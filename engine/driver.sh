@@ -285,6 +285,7 @@ tasklist_outcome() {
     RATE-LIMITED*)                    printf 'rate-limited' ;;
     PAUSED*)                          printf 'paused' ;;
     EMPTY-NO-WORK*)                   printf 'no-work' ;;
+    PLAN-INVALID*)                    printf 'plan-invalid' ;;
     BAD-REPO*)                        printf 'bad-repo' ;;
     # No status line (or one no worker writes): fall back to the scheduler state,
     # which is what distinguishes "blocked on a dep" from "never launched" from
@@ -336,11 +337,13 @@ headless_summary() {
 }
 # engine/agent.sh's exit-code contract: 0 = COMPLETE, 1 = genuine failure (stall or
 # hard cap), 2 = stopped on a Claude usage/session limit and won't retry, 3 = drained
-# at an iteration boundary because an OPERATOR PAUSE is armed. Keep in sync with the
-# header of agent.sh — the whole limit-vs-failure distinction rides on these codes,
-# and 3 is the second one that must never be read as a failed tasklist.
+# at an iteration boundary because an OPERATOR PAUSE is armed, 4 = a plan-review
+# tasklist whose PLAN turn produced no well-formed plan. Keep in sync with the header
+# of agent.sh — the whole limit-vs-failure distinction rides on these codes, and 3 is
+# the second one that must never be read as a failed tasklist.
 AGENT_RC_LIMIT=2
 AGENT_RC_PAUSED=3
+AGENT_RC_PLAN=4
 # Driver-level usage-limit self-heal (see SCHEDULER STATES above). Deliberately a
 # separate family from agent.sh's RATE_LIMIT_* per-worker knobs: those govern how
 # long ONE agent loop sleeps mid-story, these govern how many times the SCHEDULER
@@ -512,6 +515,21 @@ prd_state_source() {
   else
     cat "$SRC/$name.json"
   fi
+}
+
+# plan_sync SRC DEST — copy the PLAN ARTIFACTS (docs/plan-review.md) one way.
+#
+# Called twice per worker, in both directions. A worktree's .chief/state/ is
+# gitignored and a fresh worktree starts empty, so a plan a previous run paid for —
+# and that a human may already have reviewed — would be re-asked for every time the
+# worktree was rebuilt. Snapshots outlive worktrees; that is the same reason
+# prd.json is mirrored there. Silent and free when plan review is off: the source
+# directory simply does not exist. Never fatal — a plan is re-derivable, and losing
+# a run over a bookkeeping copy is not a trade worth making.
+plan_sync() {
+  [ -n "$(ls "$1/"*.json 2>/dev/null)" ] || return 0
+  mkdir -p "$2" 2>/dev/null && cp "$1/"*.json "$2/" 2>/dev/null
+  return 0
 }
 
 # ---------------------------------------------------------------------------
@@ -1715,6 +1733,7 @@ run_worker() {
     mkdir -p "$wtstate"
     prd_state_source > "$wtstate/prd.json" 2>/dev/null; [ -s "$wtstate/prd.json" ] || cp "$SRC/$name.json" "$wtstate/prd.json"
     echo "$branch" > "$wtstate/.last-branch"
+    plan_sync "$SNAP/$name.plans" "$wtstate/plans"          # plans a prior run already paid for
     { echo "# Chief Progress — $name"; echo "Started: $(date)"; echo "---"; } > "$wtstate/progress.txt"
     # If the last run's rebased branch failed the verify gate, surface those errors
     # into the agent's log so this run fixes them before reporting COMPLETE again.
@@ -1820,6 +1839,7 @@ run_worker() {
     remaining="$(jq '[.userStories[]|select(.passes==false)]|length' "$wtstate/prd.json" 2>/dev/null || echo '?')"
     total="$(jq '.userStories|length' "$wtstate/prd.json" 2>/dev/null || echo '?')"
     cp "$wtstate/prd.json" "$SNAP/$name.json" 2>/dev/null || true
+    plan_sync "$wtstate/plans" "$SNAP/$name.plans"          # bank what this run planned
     # _int() (defined with the self-heal helpers below, resolved at call time) keeps
     # an unreadable prd.json's '?' out of the arithmetic.
     live_set "$live" passing="$(( $(_int "$total") - $(_int "$remaining") ))" total="$(_int "$total")"
@@ -1873,6 +1893,18 @@ run_worker() {
     fi
     if [ "$agent_rc" = "$AGENT_RC_PAUSED" ]; then
       echo ">> $name drained on an OPERATOR PAUSE with all $total stor$([ "$total" = 1 ] && echo y || echo ies) passing — finishing verify+merge (a pause withholds agent turns, not finished work)"
+    fi
+    # PLAN-INVALID: agent.sh exits $AGENT_RC_PLAN when a plan-review tasklist's PLAN
+    # turn produced no well-formed artifact. A failed tasklist, but a NAMED one —
+    # branch + worktree kept, and checked before the no-work guard because a plan turn
+    # commits nothing by design (docs/plan-review.md#when-the-plan-is-malformed).
+    if [ "$agent_rc" = "$AGENT_RC_PLAN" ]; then
+      live_set "$live" phase=plan-invalid
+      event_emit tasklist.plan-invalid name="$name" state=failed \
+        detail="the plan turn wrote no well-formed plan artifact — branch + worktree kept"
+      echo "PLAN-INVALID $(( $(_int "$total") - $(_int "$remaining") ))/$total" > "$STATE/$name.status"
+      echo "!! $name stopped in the PLAN phase — no well-formed plan artifact (docs/plan-review.md); branch $branch and its worktree kept"
+      return 0
     fi
     # NO-WORK GUARD: an all-"pass" branch with zero diff vs base never did the work.
     # Fail it (dependents stay blocked) instead of silently merging an empty branch.
@@ -2128,6 +2160,11 @@ attempts_used() { _int "$(cat "$STATE/$1.attempts" 2>/dev/null)"; }
 # TERMINAL, which is what blocks its dependents, while a usage-limit pause is not. Making
 # either retryable blurs that distinction and leaves dependents neither blocked nor
 # progressing — caught by test/limitstate.sh, which is how both got here.
+# Deliberately NOT retryable: PLAN-INVALID. The three above are transient-shaped (a
+# flaky test, a base that moved), so another attempt is a real chance. A plan turn
+# that produced no well-formed artifact is a comprehension failure — usually a story
+# whose criteria the agent could not turn into a file list — and re-running it spends
+# another turn to reach the same wall while burying the one signal an operator needs.
 retryable_status() {
   case "$1" in
     VERIFY-FAILED*|MERGE-CONFLICT*|REBASE-CONFLICT*) return 0 ;;

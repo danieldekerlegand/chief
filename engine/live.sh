@@ -25,9 +25,13 @@
 #
 # PHASE VOCABULARY (the fine-grained sub-phase; the coarse lifecycle is `state`):
 #   agent.sh   agent-turn · provider-waiting · writing · rate-limited-waiting · stalled ·
-#              operator-paused
+#              operator-paused · plan-turn · plan-ready · plan-invalid
 #   driver.sh  worktree · warmup · reconcile · merge-wait · rebasing · verifying ·
-#              merging · merged · done · operator-paused
+#              merging · merged · done · operator-paused · plan-invalid
+# The plan-* phases belong to the opt-in PLAN REVIEW checkpoint (docs/plan-review.md)
+# and appear only on a tasklist that enabled it: 'plan-turn' is the agent writing a
+# plan instead of code, 'plan-ready' the artifact passing its schema check, and
+# 'plan-invalid' the stop when it does not.
 # 'operator-paused' is the OPERATOR pause (a human's `chief pause`); the two
 # rate-limited phases are the account's usage-limit window. Never conflate them — a
 # reader has to be able to tell which one is holding the run.
