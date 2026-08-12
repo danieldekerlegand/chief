@@ -26,6 +26,14 @@
 #      the branch untouched. It exists so a bad plan can never fall through into
 #      code — the one outcome plan review is there to prevent (see PLAN PHASE below
 #      and docs/plan-review.md).
+#   5  AWAITING REVIEW — a well-formed plan exists but NO HUMAN HAS APPROVED IT, and
+#      no approval can be obtained here: the reviewer is not installed, the host is
+#      non-interactive, the review window elapsed, or the annotate -> re-plan budget
+#      is spent. Like 2 and 3 this is a PARK, not a failure — the branch, the plan
+#      and every annotation are kept, and re-running resumes with the verdict already
+#      on disk (a given approval is never asked for twice). It is the one thing the
+#      gate must do instead of proceeding: an unreachable reviewer is not an
+#      approval (see engine/review.sh and docs/plan-review.md).
 # A usage limit is detected BEFORE the progress/stall accounting (see
 # _is_rate_limit below), so a limit-blocked turn can never be misread as a
 # no-progress iteration that trips STALL_LIMIT and exits 1.
@@ -294,6 +302,10 @@ _passed_ids() { jq -r '[.userStories[]? | select(.passes==true) | .id] | join(" 
 #     state. It is deliberately NOT retried in place: the bounded contract is one
 #     plan turn per story, and a loop that re-asks for a plan until it parses is
 #     exactly the unbounded spend the budget exists to prevent.
+#   • AND A PLAN IS NOT A PERMISSION. US-1 stopped here; the checkpoint is only worth
+#     its iteration if a HUMAN sees the plan, so engine/review.sh gates implementation
+#     on an approval from plannotator's documented annotate gate. An unreachable
+#     reviewer parks the tasklist (exit 5) — it never counts as a yes.
 PLAN_DIR="$STATE_DIR/plans"
 PLAN_PROMPT_FILE="$STATE_DIR/.plan-prompt.md"
 REVIEW_MODE="${CHIEF_REVIEW:-$(jq -r '.review // "none"' "$PRD_FILE" 2>/dev/null || echo none)}"
@@ -326,7 +338,7 @@ _plan_valid() {
 # caller (they depend on $CHIEF_STATE_DIR), and an agent left to guess either produces
 # an artifact the check above cannot find.
 _plan_prompt() {
-  local id="$1" rel="${2#"$CHIEF_PROJECT"/}"
+  local id="$1" rel="${2#"$CHIEF_PROJECT"/}" fb
   mkdir -p "$PLAN_DIR" 2>/dev/null || true
   _compose_prompt "$ENGINE/plan-instructions.md" "$PLAN_PROMPT_FILE"
   {
@@ -336,7 +348,14 @@ _plan_prompt() {
            "$PRD_FILE" 2>/dev/null || echo "")"
     printf -- '- Write the plan artifact to: `%s` (relative to the repo root)\n' "$rel"
     printf -- '- `"story"` in that artifact must be exactly `%s`.\n' "$id"
+    # THE REVIEWER'S OWN WORDS, verbatim, when a previous plan for this story was
+    # sent back. This is the entire value of a rejection: a re-plan briefed with
+    # "you missed the S3 path" is a different plan, while a re-plan told only that
+    # it was rejected is the same plan with different adjectives.
+    [ -z "${REVIEW_LIB_MISSING:-}" ] && fb="$(review_feedback "$2")"
+    [ -n "$fb" ] && printf '\n### A human reviewed your previous plan and sent it back\n\nRe-plan so that these are answered. Do not re-submit the same plan.\n\n%s\n' "$fb"
   } >> "$PLAN_PROMPT_FILE"
+  return 0
 }
 
 # --- LIVELINESS ---------------------------------------------------------------
@@ -365,6 +384,13 @@ if [ -f "$_AGENT_DIR/events.sh" ]; then
 else
   event_emit() { return 0; }
 fi
+# The HUMAN-APPROVAL half of the plan checkpoint (engine/review.sh), on the same
+# terms again — with one difference that matters: its absent-file fallback is not a
+# no-op. A plan-review tasklist running on an install that has no review.sh has no
+# reviewer, and "no reviewer" already has a state (a park, exit 5). Degrading it to
+# a no-op would be the one behaviour the checkpoint forbids: proceeding unapproved.
+# shellcheck source=engine/review.sh
+[ -f "$_AGENT_DIR/review.sh" ] && . "$_AGENT_DIR/review.sh" || REVIEW_LIB_MISSING=1
 LIVE="${CHIEF_LIVE_FILE:-}"
 # Stories already passing when this loop started. The event stream reports the SET
 # DIFFERENCE against it after every turn, so a turn that lands two stories reports
@@ -631,6 +657,42 @@ while :; do
   # it reaches us from a JSON file an agent edits, so anything not filename-safe is
   # folded to '_' rather than trusted into a path.
   TURN_PLAN="$PLAN_DIR/${TURN_STORY//[^A-Za-z0-9._-]/_}.plan.json"
+  # THE REVIEW GATE (engine/review.sh). Asked only when a well-formed plan already
+  # exists — there is nothing to approve before that — and answered entirely from
+  # disk, so a resumed run reads the verdict it was already given instead of asking
+  # a human the same question twice. Three answers, and the two that are not
+  # "implement" both land back in the plan/park machinery below rather than starting
+  # a second state machine:
+  #   0  approved  — fall through to the implement turn.
+  #   1  re-plan   — the reviewer sent it back; review_gate has ALREADY removed the
+  #                  plan artifact and recorded the annotations, so the very next
+  #                  check re-derives "plan turn" and _plan_prompt briefs it with
+  #                  the feedback. Bounded by $CHIEF_REVIEW_MAX_ROUNDS.
+  #   2  park      — no approval, and none obtainable here. Exit 5, below.
+  REVIEW_RC=0
+  if [ "$REVIEW_MODE" = plan ] && [ -n "$TURN_STORY" ] && _plan_valid "$TURN_PLAN" "$TURN_STORY"; then
+    # No review.sh in this install = no reviewer, which is a park and not a stub that
+    # waves the plan through. Same answer as an absent plannotator, said differently.
+    [ -n "${REVIEW_LIB_MISSING:-}" ] && echo "Plan review: this install has no engine/review.sh — nothing here can approve a plan."
+    review_gate "$TURN_STORY" "$TURN_PLAN" || REVIEW_RC=$?
+  fi
+  # AWAITING REVIEW. The park, and the whole reason the gate can be trusted: every
+  # way of failing to reach a reviewer ends HERE and not in an implement turn. It is
+  # the operator-pause drain in a different colour — branch, worktree, plan and
+  # annotations all kept, nothing half-done, and `chief run` picks it back up.
+  if [ "$REVIEW_RC" = "2" ]; then
+    echo ""
+    echo "Chief is stopping: $TURN_STORY has a plan, but no human approval — and none can be obtained here."
+    echo "$(_passes)/$(_total) stories pass; everything committed so far is kept on the branch, and the plan + annotations are kept for a reviewer."
+    echo "Exit 5 = AWAITING-REVIEW — parked for a person, NOT a failed tasklist. Approve the plan (or fix the story), then re-run."
+    live_set "$LIVE" phase=awaiting-review iter="$i" story="$TURN_STORY" \
+      passing="$(_passes)" total="$(_total)" stall="$stall" waits="$waits" retry_at=0
+    # STORY scope; the driver emits the tasklist-scope terminal when it sees exit 5 —
+    # the same two-scope split as plan-invalid, so nothing is double-counted.
+    event_emit story.awaiting-review name="${CHIEF_TASKLIST:-}" story="$TURN_STORY" \
+      state=awaiting-review detail="the plan is unapproved and no reviewer could be reached"
+    exit 5
+  fi
   # A plan already on disk and valid is never re-bought — that is what makes the phase
   # idempotent across a restart, a usage-limit stop, or a rebuilt worktree.
   if [ "$REVIEW_MODE" = plan ] && [ -n "$TURN_STORY" ] && ! _plan_valid "$TURN_PLAN" "$TURN_STORY"; then

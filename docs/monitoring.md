@@ -47,7 +47,7 @@ committed) that `chief ps`/`chief monitor` render as the first `↳` line:
 
 | Field | Shown as | Written by |
 |---|---|---|
-| `phase` | the fine-grained sub-phase, verbatim | agent: `agent-turn`, `claude-waiting`, `writing`, `rate-limited-waiting`, `stalled`, `operator-paused`, `complete`, `plan-turn`, `plan-ready`, `plan-invalid` · driver: `worktree`, `warmup`, `merge-wait`, `rebasing`, `verifying`, `merging`, `merged`, `rate-limited`, `operator-paused`, `plan-invalid`, … |
+| `phase` | the fine-grained sub-phase, verbatim | agent: `agent-turn`, `claude-waiting`, `writing`, `rate-limited-waiting`, `stalled`, `operator-paused`, `complete`, `plan-turn`, `plan-ready`, `plan-invalid`, `review-wait`, `awaiting-review` · driver: `worktree`, `warmup`, `merge-wait`, `rebasing`, `verifying`, `merging`, `merged`, `rate-limited`, `operator-paused`, `plan-invalid`, `awaiting-review`, … |
 | `phase_since` | `verifying for 41m` — elapsed **in this phase** | bumped only when the phase actually changes |
 | `story` / `iter` | `US-3 · iter 5` | the agent loop, each iteration |
 | `stall` / `waits` | `stall 2` | the agent loop's no-progress and limit-wait counters |
@@ -64,16 +64,19 @@ column:
   says so in words (`⚠ stalled — no activity for 38m`), so `chief ps | grep stalled`
   works in a script.
 - **`⏸` paused** — quiet *on purpose*, so it is never flagged stalled no matter how
-  old the heartbeat is. Two different things pause a tasklist, and the next section
+  old the heartbeat is. Three different things pause a tasklist, and the next section
   is about telling them apart.
 
-## Two pauses, one glyph — which one is holding the run?
+## Three holds, one glyph — which one is holding the run?
 
 `⏸` covers a **usage-limit** pause (state `rate-limited` — Chief waits out the
 window and re-dispatches, see [Interruptions & resume](drivers-and-safety.md#interruptions--resume)) and an **operator**
 pause (state `paused` — a human ran [`chief pause`](drivers-and-safety.md#pausing-a-run-the-operators-quota-lever),
-and only `chief resume` lifts it). Confusing them is the difference between "wait 28
-minutes" and "wait for a person", so the label and the note say which:
+and only `chief resume` lifts it), and — when a tasklist opts into
+[plan review](plan-review.md) — an **unapproved plan** (state `awaiting-review`,
+label `in-review`: the agent wrote a plan and no human has said yes). Confusing them
+is the difference between "wait 28 minutes", "wait for a person to lift a hold" and
+"go and read a plan", so the label and the note say which:
 
 ```text
 my-api  (pid 12345 · -p2 · claude · 41m · →main)
@@ -86,6 +89,8 @@ my-api  (pid 12345 · -p2 · claude · 41m · →main)
        ↳ paused: operator hold (chief pause) — armed 14:31 · branch + worktree kept · resume: chief resume · usage-limit window also armed until 15:10
    ⏸ billing                paused    2/4     chief/billing
        ↳ paused: usage limit — retry at 15:10 (28m) · re-dispatch 1/3 · paused 28m · 28m ago
+   ⏸ storage                in-review 1/3     chief/storage
+       ↳ awaiting review: a human has not approved its plan · branch + worktree + plan kept · approve it, then: chief run
    ● search                 running   1/6     chief/search
 ```
 
@@ -97,7 +102,11 @@ my-api  (pid 12345 · -p2 · claude · 41m · →main)
 - A parked tasklist reads **`paused-op`** (grep-able, distinct from the usage
   limit's `paused`) and its note carries what was kept and the command that picks it
   back up, not an ETA — Chief will never lift this one by itself.
-- Neither pause ever borrows a failure glyph, and neither is flagged stalled.
+- A tasklist parked on a plan reads **`in-review`** and names what is kept. Its plan
+  is the artifact to open (`.chief/state/snapshots/<name>.plans/`); approving it and
+  re-running is the whole resume, because the verdict is read off disk rather than
+  asked for again — see [plan-review.md](plan-review.md).
+- None of the three ever borrows a failure glyph, and none is flagged stalled.
 
 Raise the threshold when your verify hook is legitimately slow — a driver phase has
 no ticker, so a `npm ci` + `cargo build` verify can go quiet for minutes:

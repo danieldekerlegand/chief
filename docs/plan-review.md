@@ -9,8 +9,18 @@ hundred times.
 **Plan review** is the opt-in checkpoint that fixes that. When a tasklist sets
 `"review": "plan"`, each story gets one extra turn *before* any edit: the agent writes
 a structured **plan artifact** — the files it will touch, what each change is, and the
-checks it will run — and only then implements. The leverage is the point: steering a
-ten-line plan is cheap, and it is upstream of every line the plan would have produced.
+checks it will run — **a human approves it**, and only then does the agent implement.
+The leverage is the point: steering a ten-line plan is cheap, and it is upstream of
+every line the plan would have produced.
+
+```
+story  ──►  PLAN turn  ──►  human verdict  ──►  IMPLEMENT turn  ──►  commit
+              (agent)        (plannotator)         (agent)
+                  ▲                │
+                  └── annotated ───┘   bounded by CHIEF_REVIEW_MAX_ROUNDS
+                                   │
+                                   └── no reviewer ──► PARKED (AWAITING-REVIEW)
+```
 
 Everything below is what the engine does today. Enabling it is a one-word,
 reviewable diff on the tasklist; nothing changes for a tasklist that does not.
@@ -84,6 +94,107 @@ reviewer. They are the right place for a decision the plan is genuinely unsure a
   worker, and restores it when seeding the worktree — so the plan survives the
   worktree being rebuilt, not just the process dying.
 
+## The verdict: approval, by plannotator
+
+**The review surface is adopted, not built.**
+[plannotator](https://github.com/backnotprop/plannotator) (Apache-2.0 OR MIT) is a
+local browser annotation surface that already does this job — and already hooks
+Claude Code and OpenCode, two of chief's four providers. Chief does not vendor it,
+wrap its UI, or reimplement any of it. It calls the **one-shot approval gate**
+plannotator documents:
+
+```sh
+plannotator annotate <plan.md> --gate --json --require-approval --result-file <out.json>
+```
+
+and reads the JSON that command emits:
+
+| the reviewer clicked | JSON | chief does |
+|---|---|---|
+| **Approve** | `{"decision":"approved"}` | the next turn implements exactly that plan |
+| **Annotate** | `{"decision":"annotated","feedback":"…"}` | records the notes, **deletes the plan**, and re-plans with the notes in the prompt |
+| **Dismiss** / no answer | `{"decision":"dismissed"}` / nothing | parks (see below) — a non-answer is never a yes |
+
+Chief renders its JSON artifact to markdown first (`<story-id>.plan.md`, next to the
+plan) because that is what a person annotates: a table of files and changes, the
+verification the agent is committing to, any `risks`/`openQuestions` it declared, and
+every previous round's feedback so a reviewer can see whether the re-plan answered
+them.
+
+`$CHIEF_REVIEWER` may name a different program, but **the contract is the one above** —
+a reviewer chief can talk to is a program that speaks plannotator's annotate gate.
+
+### Knobs
+
+All optional, all defaulting to the unattended-safe value. Settable in the
+environment or in `.chief/config`.
+
+| variable | default | what it does |
+|---|---|---|
+| `CHIEF_REVIEWER` | `plannotator` | the reviewer program |
+| `CHIEF_REVIEW_TIMEOUT` | `900` | seconds to wait for a verdict. **`0` never launches a reviewer at all** and parks immediately — the honest setting for CI |
+| `CHIEF_REVIEW_MAX_ROUNDS` | `3` | annotate → re-plan rounds per story before chief stops spending turns |
+| `CHIEF_REVIEW_NONINTERACTIVE` | unset | `1` declares the host has nobody in front of it (`$CI` does the same) |
+
+plannotator's own gate is deliberately long-running (its shipped hooks use a four-day
+timeout) because human review is. Chief cannot hold a worker slot on that, so it
+enforces `CHIEF_REVIEW_TIMEOUT` itself and terminates the reviewer's whole process
+group when the window closes. A killed reviewer is a park, never an approval.
+
+## When nobody is there: AWAITING-REVIEW
+
+This is the part that has to be right, because chief's whole character is unattended
+and resumable. **An unreachable reviewer is not an approval, and it is not an error
+either.** It PARKS the tasklist — the same drain the operator pause already uses,
+in its own state so `chief ps` can say which of the three holds is on it.
+
+Five things park a story: no reviewer on `PATH`, `CHIEF_REVIEW_TIMEOUT=0`, a
+non-interactive host (`$CI` / `CHIEF_REVIEW_NONINTERACTIVE`), a review window that
+elapses with no verdict, and an annotate → re-plan budget that runs out.
+
+| surface | value |
+|---|---|
+| `agent.sh` exit code | `5` |
+| `<name>.status` | `AWAITING-REVIEW <passing>/<total>` |
+| scheduler state | `awaiting-review` — **non-terminal**, like `paused` and `rate-limited` |
+| `chief ps` / `monitor` | `⏸` with the label `in-review` |
+| headless `outcome` / exit | `awaiting-review` / `7` (work withheld, not broken) |
+| events | `story.awaiting-review` then `tasklist.awaiting-review` |
+
+What that buys, concretely:
+
+- **The scheduler is never blocked.** Siblings keep running; only this tasklist waits.
+- **Dependents are not cascaded to `blocked`** — a tasklist waiting on a person is
+  unfinished work with an intact branch, not broken work.
+- **Nothing is half-done.** The park happens at an iteration boundary, before any
+  edit; the branch, the worktree, the plan and every annotation are kept.
+- **Finished work still finishes.** The park withholds *agent turns*. A tasklist that
+  already has every story passing goes on to verify+merge exactly as it would have —
+  parking it would strand a mergeable branch (and its dependents) on an unbounded
+  human decision.
+
+### An approval is asked for once
+
+The verdict lands in `.chief/state/plans/<story-id>.review.json`, next to the plan:
+
+```json
+{ "story": "US-3", "reviewer": "plannotator", "decision": "approved",
+  "plan": "2551321789-239", "at": 1786548139,
+  "rounds": [ { "round": 1, "decision": "annotated", "feedback": "the S3 path is missing", "at": … },
+              { "round": 2, "decision": "approved",  "feedback": "",                       "at": … } ] }
+```
+
+Because it is a file — and because the driver mirrors `plans/*.json` into
+`.chief/state/snapshots/<name>.plans/` and restores it when the worktree is seeded —
+an approval survives process death, a usage-limit sleep, an operator pause and a
+rebuilt worktree. A resumed run reads it and implements; it does not ask again.
+
+`plan` is a checksum of the plan artifact the verdict was given for. A story that
+gets re-planned after annotations cannot inherit the approval of the plan it
+replaced — which is the one way "don't re-ask" could otherwise wave through code
+nobody agreed to. `rounds` is append-only: it is the reviewer's side of the
+conversation, and it is what the next PLAN turn is briefed with.
+
 ## When the plan is malformed
 
 A plan turn that writes no artifact, or one that fails the table above, **stops the
@@ -107,7 +218,7 @@ attempt spends a turn to reach the same wall, and buries the one signal worth re
 Fix the story text (or the plan) and re-run; the branch is exactly where it was.
 
 A successful plan turn is the mirror image: phase `plan-ready`, a `story.plan-ready`
-event, the stall counter reset, and the next iteration implements it.
+event, the stall counter reset, and the next iteration puts it in front of a human.
 
 ## Related
 
