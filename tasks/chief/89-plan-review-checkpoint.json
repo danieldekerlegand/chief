@@ -37,7 +37,7 @@
         "DEGRADATION IS EXPLICIT AND SAFE: with plan review enabled but no reviewer reachable (plannotator absent, non-interactive host, or no response within a configured window), the tasklist PARKS in a distinct state that reuses the operator-pause drain semantics — finished work still verifies and merges, no new agent turn starts, the scheduler continues with other tasklists, and `chief ps`/`monitor` shows the awaiting-review state distinctly from `paused` and `rate-limited`",
         "A reviewer's approval survives a restart: resuming a parked-for-review tasklist does not re-ask for a verdict already given"
       ],
-      "passes": false,
+      "passes": true,
       "notes": ""
     },
     {
