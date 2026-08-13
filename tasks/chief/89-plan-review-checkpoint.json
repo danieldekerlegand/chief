@@ -50,7 +50,7 @@
         "A hermetic test covers all three paths with a scripted fake reviewer: approved → implementation proceeds; rejected-with-feedback → the plan step re-runs with annotations and the retry budget is honored; no reviewer → the tasklist parks in the awaiting-review state, the scheduler proceeds with siblings, and a later approval resumes it",
         "Editing `engine/` bumps `VERSION`; existing `test/{smoke,ratelimit,noworkguard,pause,teardown}.sh` still pass"
       ],
-      "passes": false,
+      "passes": true,
       "notes": ""
     }
   ]
