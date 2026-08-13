@@ -25,6 +25,32 @@ story  ──►  PLAN turn  ──►  human verdict  ──►  IMPLEMENT turn
 Everything below is what the engine does today. Enabling it is a one-word,
 reviewable diff on the tasklist; nothing changes for a tasklist that does not.
 
+## The review-leverage hierarchy — why a plan and not the code
+
+Review time is not fungible. The same half hour buys wildly different amounts of
+correctness depending on *which artifact* you spend it on, because each one sits
+upstream of a different volume of generated code:
+
+| you review | you catch | it would have become |
+|---|---|---|
+| **research** — what the system actually does, what the requirement actually means | a misunderstanding of the problem | **thousands** of lines built on a wrong premise |
+| **plan** — which files move, what each change is, how it will be checked | a wrong seam, a missed call site, a check that proves nothing | **hundreds** of lines of the wrong change |
+| **code** — the diff | a bug on a line | **that line** — the ratio is 1:1 |
+
+Reviewing code is the *most expensive* place to find a design mistake and the *last*
+place you can. That is the whole argument for this phase, and the reason the industry
+shorthand is "thirty minutes of planning saves hours of review".
+
+Chief guarded none of the three: its loop went from acceptance criteria straight to a
+commit, and the first thing a human saw was the diff. This checkpoint adds the
+**middle** rung — the cheapest one with a mechanical artifact to hang a verdict on. A
+plan is short, it is structured (files, changes, checks), and a person can be wrong
+about it out loud in one sentence. Research review has no such artifact yet; code
+review already has git.
+
+The corollary matters as much as the rationale: **the leverage is only worth an
+iteration when there is a design to get wrong.** Below, "when to turn it on".
+
 ## Enabling it
 
 ```jsonc
@@ -38,6 +64,40 @@ reviewable diff on the tasklist; nothing changes for a tasklist that does not.
 `$CHIEF_REVIEW` overrides the tasklist for one run (`CHIEF_REVIEW=plan`,
 `CHIEF_REVIEW=none`) — the seam a host embedding chief uses. Any value other than
 `plan` is off.
+
+## When to turn it on (and when not to)
+
+The default is off because most work does not need it. The research this phase comes
+from puts roughly **40% of agent tasks in the one-shot bucket** — small, obvious,
+done in a turn — with the rest split between medium tasks that benefit from a plan
+and large ones that are unsafe without one. Plan review costs **one extra iteration
+per story** plus a human's attention, so spend it where a wrong design is expensive
+and skip it where the design is not in question.
+
+**Turn it on for:**
+
+- **Architectural tasklists** — a new seam, a trait/interface extraction, a storage
+  or protocol change. The plan *is* the decision; the code is transcription.
+- **Wide blast radius** — a change that touches many call sites, or one whose
+  rollback is a migration.
+- **Ambiguous criteria** — a story you could satisfy three different ways, where the
+  cheap way is wrong. The plan is where you find out which one the agent picked.
+- **A tasklist that already went wrong once.** A branch that came back `INCOMPLETE`
+  or was thrown away is a tasklist whose plan nobody saw.
+
+**Leave it off for:**
+
+- **One-shots** — one file, one obvious change, criteria that read like the diff.
+- **Mechanical refactors** — a rename, a move, a lint fix. There is no design to
+  review; there is a test suite, which is a better reviewer than a person here.
+- **Docs and config.** The artifact and the review are the same document.
+- **Unattended runs you will not be watching.** An enabled tasklist with nobody in
+  front of the machine parks and waits (below) — correct, but it means an overnight
+  run stops on it. Enable it on the tasklists you intend to sit with.
+
+Mixing is the normal case: enable it on the two architectural tasklists in a roadmap
+and leave the other dozen alone. `touches`/`dependsOn` scheduling is unchanged, so a
+parked review-enabled tasklist never holds up the ones that are not.
 
 ## The plan artifact
 
@@ -222,6 +282,9 @@ event, the stall counter reset, and the next iteration puts it in front of a hum
 
 ## Related
 
+- `test/plan-review.sh` — the hermetic proof of all three paths (approved · sent back
+  within budget · nobody there), with a scripted fake reviewer speaking the annotate
+  gate above. It is in the merge gate for any branch that touches the engine.
 - [tasklist-schema.md](tasklist-schema.md) — the rest of the tasklist fields
 - [events.md](events.md) — the `story.plan-*` / `tasklist.plan-invalid` contract
 - [monitoring.md](monitoring.md) — the phase vocabulary `chief ps` renders
