@@ -3,7 +3,7 @@
   "project": "chief",
   "title": "chief — roadmap and loop tracker",
   "lede": "chief started as a Ralph-loop tasklist runner and is now an observer-first observatory: contracts, collectors, chiefd and a portfolio app. The direction from here: make chief the easy way to follow many long-running gauntlet loops across repos, machines, harnesses (Claude Code, Codex, Antigravity, Devin, OpenCode) and companies — by owning the README tracker this page is drawn with, reading each harness's own state read-only, and using Git and GitHub as the transport and the second display.",
-  "updated": "2026-12-24T11:45:03+00:00",
+  "updated": "2026-12-24T14:22:16+00:00",
   "nextUp": "the three operator decisions in wave 1, then green CI with the Python suites in the gate.",
   "waves": [
     {
@@ -732,6 +732,13 @@
           "blockers": 0,
           "majors": 1,
           "note": "Done when: every recent session is listed with its branch and last activity, one proven dead never reads as running, and no conversation text is copied. Clearing a session and quitting read as active; fixed."
+        },
+        {
+          "at": "2026-12-24T14:22:16+00:00",
+          "score": 7,
+          "blockers": 0,
+          "majors": 1,
+          "note": "Critic 10: a stopped background session read as active. Fixed: its state is read."
         }
       ]
     },
@@ -764,6 +771,13 @@
           "blockers": 0,
           "majors": 2,
           "note": "Done when: a session's wakeups, next wakeup, schedules and cloud timers are in the snapshot, and one that fired or was cancelled is not. A wakeup cancelled with Esc stayed, and one-time cloud timers were hidden; fixed."
+        },
+        {
+          "at": "2026-12-24T14:22:16+00:00",
+          "score": 5,
+          "blockers": 0,
+          "majors": 3,
+          "note": "Critic 10: /exit, /clear and a long shift were misread. Fixed from the files Claude wrote."
         }
       ]
     },
@@ -796,6 +810,13 @@
           "blockers": 0,
           "majors": 1,
           "note": "Done when: each thread shows its branch, goal and how its last turn went, and a killed one stops reading as running within 15 minutes. A run stopped by a usage limit read as complete; fixed."
+        },
+        {
+          "at": "2026-12-24T14:22:16+00:00",
+          "score": 8,
+          "blockers": 0,
+          "majors": 0,
+          "note": "Critic 10: helper threads read as waiting. Fixed, and they name their parent."
         }
       ]
     },

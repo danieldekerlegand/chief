@@ -59,6 +59,17 @@ def next_match(cron: str, after: datetime, zone: tzinfo | None = None) -> dateti
     return None
 
 
+def timer_keys(name: str, given: dict[str, Any], result: dict[str, Any], folder: Path) -> list[tuple]:
+    """What a row says of which timers, so that two transcripts naming one timer can be told."""
+    if name == "session_cron_carry":
+        wake = given.get("wakeup") if isinstance(given.get("wakeup"), dict) else {}
+        jobs = [task.get("id") for task in [*(given.get("tasks") or []), *(given.get("otherArmed") or [])]] + list(given.get("ended") or [])
+    else:
+        wake = {**given, **result} if name == "ScheduleWakeup" else {}
+        jobs = [result.get("id")] if name == "CronCreate" else []
+    return [("job", str(job)) for job in jobs] + ([("wakeup", folder, parse_time(wake["scheduledFor"]), str(wake.get("reason") or "")[:300])] if wake.get("scheduledFor") else [])
+
+
 class ClaudeFilesAdapter:
     name = "claude-files"
 
@@ -99,8 +110,7 @@ class ClaudeFilesAdapter:
                 (live if running else ended)[str(entry["sessionId"])] = entry
             except (OSError, RuntimeError, ValueError, KeyError, TypeError) as exc:
                 batch.issues.append(f"cannot read {path}: {exc}")
-        older = 0
-        seen = set()
+        older, read = 0, []
         for path in sorted((self.home / "projects").glob("*/*.jsonl")):
             wrote = file_time(path)
             if path.stem not in live and wrote and observed_at - wrote > timedelta(days=self.days):
@@ -111,9 +121,23 @@ class ClaudeFilesAdapter:
             except OSError as exc:
                 batch.issues.append(f"cannot read {path}: {exc}")
                 continue
-            seen.add(path.stem)
+            read.append((path, facts))
+        # /clear and /branch carry a session's timers into a new transcript, and the old one never says so.
+        # Each timer belongs to the last transcript to speak of it. Only a job Claude numbered can be told
+        # apart anywhere; a wakeup is known by its time and reason, inside one project.
+        jobs, owner = {}, {}
+        for path, facts in sorted(read, key=lambda item: item[1]["last"].timestamp() if item[1].get("last") else 0):
+            for name, given, result, at in facts["calls"]:
+                if name == "CronCreate":
+                    jobs[str(result.get("id"))] = result
+                for key in timer_keys(name, given, result, path.parent) if at else ():
+                    if key not in owner or at >= owner[key][0]:
+                        owner[key] = (at, path)
+        for path, facts in read:
+            facts["jobs"], facts["moved"] = jobs, {key for key, (_, holder) in owner.items() if holder != path}
+            facts["folder"] = path.parent
             batch.observations.append(self._session(path.stem, live.get(path.stem), path.stem in ended, facts, str(path), observed_at))
-        for session_id in live.keys() - seen:
+        for session_id in live.keys() - {path.stem for path, _ in read}:
             batch.observations.append(self._session(session_id, live[session_id], False, {}, str(self.home / "sessions"), observed_at))
         # A session resumed from another directory has two transcripts, and the newer one speaks for it.
         batch.observations.sort(key=lambda item: item.updated_at.timestamp() if item.updated_at else 0, reverse=True)
@@ -140,7 +164,7 @@ class ClaudeFilesAdapter:
         native = {
             "liveness": "process" if entry else "inferred" if status == "active" else "unknown", "livenessReason": reason, "nativeStatus": entry.get("status"),
             "pid": entry.get("pid"), "sessionKind": entry.get("kind"), "model": facts.get("model"), "branch": facts.get("branch"),
-            "subagents": facts.get("subagents"), "loop": self._loop(facts, bool(entry), ended, now),
+            "subagents": facts.get("subagents"), "loop": self._loop(facts, bool(entry), ended, now, parse_time(entry.get("startedAt"))),
         }
         return Observation(
             id=f"claude:{session_id}", kind="native-session", provider=self.name, status=status, source=source, observed_at=now,
@@ -151,7 +175,7 @@ class ClaudeFilesAdapter:
         )
 
     @staticmethod
-    def _loop(facts: dict[str, Any], live: bool, ended: bool, now: datetime) -> dict[str, Any] | None:
+    def _loop(facts: dict[str, Any], live: bool, ended: bool, now: datetime, started: datetime | None) -> dict[str, Any] | None:
         """The timers a session set that still stand, and how often it has paced itself."""
         if not facts.get("calls"):
             return None
@@ -162,6 +186,14 @@ class ClaudeFilesAdapter:
                 # Claude's own word on the wakeup that stands: none, once Esc has cancelled it.
                 stands = given.get("wakeup")
                 wakeup = {"at": parse_time(stands.get("scheduledFor")), "name": str(stands.get("reason") or "")[:300]} if isinstance(stands, dict) else None
+                # And on its jobs: `tasks` stand, and so does what this process had armed already, until
+                # another process takes the session up. One that outlives sessions is not in this list.
+                armed = [*(given.get("tasks") or []), *(given.get("otherArmed") or [] if not (started and at and started > at) else [])]
+                crons = {key: item for key, item in crons.items() if item["durable"]} | {str(task["id"]): {
+                    "cron": task.get("cron"), "recurring": bool(task.get("recurring")), "set": parse_time(task.get("createdAt")), "durable": False,
+                    "first": parse_time(facts["jobs"].get(str(task["id"]), {}).get("nextFireAt"))} for task in armed}
+                for gone in given.get("ended") or []:
+                    crons.pop(str(gone), None)
             elif name == "ScheduleWakeup":
                 wakeup = None if given.get("stop") else {"at": parse_time(result.get("scheduledFor")), "name": str(given.get("reason") or "")[:300]}
                 wakeups += 0 if given.get("stop") else 1
@@ -179,6 +211,9 @@ class ClaudeFilesAdapter:
                 }
                 # Where another session does the work, this one's silence says nothing about it.
                 cloud[key]["elsewhere"] = bool(given.get("create_new_session_on_fire") or given.get("persistent_session_id") or known.get("elsewhere"))
+        crons = {key: item for key, item in crons.items() if ("job", key) not in facts["moved"]}
+        if wakeup and ("wakeup", facts["folder"], wakeup["at"], wakeup["name"]) in facts["moved"]:
+            wakeup = None
         # A timer in the session dies with it, except one that was asked to outlive it.
         if ended:
             wakeup, crons = None, {key: item for key, item in crons.items() if item["durable"]}
@@ -191,7 +226,8 @@ class ClaudeFilesAdapter:
             # Claude shifts each job by a fixed delay, which the time it named for the first run shows.
             shift = item["first"] - given if item["first"] and given else timedelta(0)
             again = next_match(str(item["cron"]), start - shift) if item["recurring"] else None
-            item["at"] = again + shift if again else None if item["recurring"] else item["first"] or given
+            # A shift longer than the wait would put the first run before the time Claude gave for it.
+            item["at"] = max(filter(None, (again + shift, item["first"]))) if again else None if item["recurring"] else item["first"] or given
         crons = {key: item for key, item in crons.items() if (
             # Claude Code drops a recurring job after thirty days.
             not item["set"] or now - item["set"] < timedelta(days=30) if item["recurring"] else not item["at"] or item["at"] > (now if live else last or now))}
@@ -214,7 +250,7 @@ class ClaudeFilesAdapter:
         facts: dict[str, Any] = {"subagents": len(list((path.parent / path.stem / "subagents").glob("agent-*.jsonl"))) or None}
         calls: dict[str, tuple[str, dict[str, Any]]] = {}
         done = facts["calls"] = []
-        final = whole = None
+        final = whole = spoke = None
         with path.open("rb") as handle:
             for line in handle:
                 # A transcript runs to many megabytes, so a line is parsed only when it can matter.
@@ -222,6 +258,8 @@ class ClaudeFilesAdapter:
                 # Other rows repeat what a turn said, and a timer counted twice is a timer too many.
                 timer = turn and (TIMERS.search(line) or any(key.encode() in line for key in calls)) or b'"type":"session_cron_carry"' in line
                 if turn and b'"isSidechain":true' not in line:
+                    # An error Claude Code reports itself is written as a model called <synthetic>.
+                    spoke = line if b'"type":"assistant"' in line and b'"model":"<synthetic>"' not in line and line.endswith(b"\n") else spoke
                     final = line
                     whole = line if line.endswith(b"\n") else whole  # the last one may still be being written
                 if not timer and "first" in facts and b'-title"' not in line:
@@ -252,7 +290,7 @@ class ClaudeFilesAdapter:
         try:
             row = json.loads(whole or final or b"{}")
             message = row.get("message") or {}
-            facts.update(cwd=row.get("cwd"), branch=row.get("gitBranch") if row.get("gitBranch") != "HEAD" else None, last=parse_time(row.get("timestamp")), model=message.get("model"))
+            facts.update(cwd=row.get("cwd"), branch=row.get("gitBranch") if row.get("gitBranch") != "HEAD" else None, last=parse_time(row.get("timestamp")), model=(json.loads(spoke).get("message") or {}).get("model") if spoke else None)
             content = message.get("content")
             text = content if isinstance(content, str) else "".join(str(part.get("text", "")) for part in (content if isinstance(content, list) else []) if isinstance(part, dict))
             # Esc and a command Claude Code answers itself, /clear or /exit say, are written as the user's

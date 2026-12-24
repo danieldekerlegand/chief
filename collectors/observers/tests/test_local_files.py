@@ -161,16 +161,16 @@ class LocalFilesTest(unittest.TestCase):
         self.transcript("fired", 5, *wake(30, 6))
         self.transcript("overdue", 60, *wake(61, 30))
         self.transcript("stopped", 5, *wake(30, -20), *self.timer("ScheduleWakeup", {"stop": True}, {}, 6))
-        self.transcript("cron", 5, *self.timer("CronCreate", {"cron": "*/5 * * * *"}, {"id": "a"}, 9), *self.timer("CronCreate", {"cron": "0 * * * *"}, {"id": "b"}, 8), *self.timer("CronDelete", {"id": "a"}, {}, 7))
+        self.transcript("cron", 5, *self.timer("CronCreate", {"cron": "*/5 * * * *"}, {"id": "a164"}, 9), *self.timer("CronCreate", {"cron": "0 * * * *"}, {"id": "b164"}, 8), *self.timer("CronDelete", {"id": "a164"}, {}, 7))
         self.transcript("cloud", 5, *self.timer("mcp__remote__send_later", {"name": "Resume", "message": "secret"}, {"trigger_id": "x", "fire_at": ago(-90)}, 9),
                         *self.timer("mcp__remote__create_trigger", {"name": "Nope", "cron_expression": "0 1 * * *"}, "denied", 8, is_error=True))
-        self.transcript("once", 5, *self.timer("CronCreate", {"cron": "* * * * *", "recurring": False}, {"id": "a"}, 60), *self.timer("CronCreate", {"cron": "nonsense", "recurring": False}, {"id": "b"}, 59))
+        self.transcript("once", 5, *self.timer("CronCreate", {"cron": "* * * * *", "recurring": False}, {"id": "a1671"}, 60), *self.timer("CronCreate", {"cron": "nonsense", "recurring": False}, {"id": "b1672"}, 59))
         made = lambda key, **more: {"trigger": {"id": key, "enabled": True, **more}}
         create = "mcp__remote__create_trigger"
         self.transcript("routines", 5, *self.timer(create, {"name": "Gone", "cron_expression": "0 1 * * *"}, made("x"), 50), *self.timer(create, {"name": "Kept", "cron_expression": "0 2 * * *"}, made("y", next_run_at=ago(-600)), 49),
                         *self.timer(create, {"name": "Paused", "cron_expression": "0 3 * * *"}, made("z"), 48), *self.timer("mcp__remote__delete_trigger", {"trigger_id": "x"}, {}, 47),
                         *self.timer("mcp__remote__update_trigger", {"trigger_id": "z", "enabled": False}, made("z"), 46))
-        self.transcript("left", 3 * 1440, *self.timer("CronCreate", {"cron": "*/5 * * * *"}, {"id": "a"}, 3 * 1440 + 10))
+        self.transcript("left", 3 * 1440, *self.timer("CronCreate", {"cron": "*/5 * * * *"}, {"id": "a1731"}, 3 * 1440 + 10))
         hourly = {"name": "Hourly", "cron_expression": "7 * * * *", "create_new_session_on_fire": True}
         self.transcript("hourly", 600, *self.timer(create, hourly, made("h", next_run_at=ago(610)), 620), *self.timer(create, {"name": "Once", "run_once_at": ago(90), "create_new_session_on_fire": True}, made("o"), 619))
         batch, found = self.read(ClaudeFilesAdapter(self.root))
@@ -224,9 +224,9 @@ class LocalFilesTest(unittest.TestCase):
         repeat = {"type": "api-request-blob", "message": wake(9)[0]["message"]}
         first = next_match("17 * * * *", NOW) + timedelta(minutes=7)
         for name, rows, expected in (("escaped", [*wake(9), carry()], (1, None, None)), ("kept", [*wake(9), repeat, carry(wakeup={"scheduledFor": ms(-20), "reason": "the build", "prompt": "secret"})], (1, ago(-20), "the build")),
-                                     ("late", self.timer("CronCreate", {"cron": "17 * * * *"}, {"id": "a", "nextFireAt": first.timestamp() * 1000}, 4), (0, ago(-24), None)),
-                                     ("month", self.timer("CronCreate", {"cron": "0 0 1 6 *", "recurring": False}, {"id": "a", "nextFireAt": ms(-9000)}, 4), (0, ago(-9000), None)),
-                                     ("expired", self.timer("CronCreate", {"cron": "17 * * * *"}, {"id": "a"}, 31 * 1440), (0, None, None)), ("month-old", self.timer("CronCreate", {"cron": "17 * * * *"}, {"id": "a"}, 29 * 1440), (0, ago(-17), None))):
+                                     ("late", self.timer("CronCreate", {"cron": "17 * * * *"}, {"id": "a2271", "nextFireAt": first.timestamp() * 1000}, 4), (0, ago(-24), None)),
+                                     ("month", self.timer("CronCreate", {"cron": "0 0 1 6 *", "recurring": False}, {"id": "a2281", "nextFireAt": ms(-9000)}, 4), (0, ago(-9000), None)),
+                                     ("expired", self.timer("CronCreate", {"cron": "17 * * * *"}, {"id": "a2291"}, 31 * 1440), (0, None, None)), ("month-old", self.timer("CronCreate", {"cron": "17 * * * *"}, {"id": "a2292"}, 29 * 1440), (0, ago(-17), None))):
             self.transcript(name, 3, *rows)
             batch, found = self.read(ClaudeFilesAdapter(self.root))
             loop = found[name].attributes["loop"]
@@ -235,6 +235,44 @@ class LocalFilesTest(unittest.TestCase):
         (self.root / "sessions").mkdir(); (self.root / "sessions/1.json").write_text(json.dumps({"pid": 2**22 + 5, "sessionId": "kept"}))
         dead = self.read(ClaudeFilesAdapter(self.root, runner=lambda argv: CommandResult(1, "")))[1]["kept"]
         self.assertEqual((dead.status, dead.attributes["loop"]["nextWakeupAt"]), ("gone", None))  # it died with the session
+
+    def test_timers_follow_the_session_and_end_with_it(self):
+        job = {"id": "4d73836c", "cron": "17 * * * *", "prompt": "secret", "createdAt": ms(20), "recurring": True}
+        first = NOW + timedelta(minutes=77)  # Claude's shift of an hour passes over the match at 12:17
+        made = self.timer("CronCreate", {"cron": "17 * * * *"}, {"id": "4d73836c", "nextFireAt": first.timestamp() * 1000}, 20)
+        wake = self.timer("ScheduleWakeup", {"reason": "ci"}, {"scheduledFor": ms(-30)}, 19)
+        stands = {"scheduledFor": ms(-30), "reason": "ci"}
+        carry = lambda at, **more: {"type": "attachment", "timestamp": ago(at), "attachment": {"type": "session_cron_carry", "tasks": [], **more}}
+        loops = lambda: {name: (len(item.attributes["loop"]["schedules"]), item.attributes["loop"]["nextWakeupAt"]) for name, item in self.read(ClaudeFilesAdapter(self.root))[1].items()}
+
+        self.transcript("before", 18, *made)
+        self.assertEqual(loops(), {"before": (1, ago(-77))}, "never before the time Claude gave")
+        # /clear: the same process goes on in a new transcript.
+        self.transcript("before", 18, *made, *wake)
+        self.transcript("cleared", 3, carry(10, otherArmed=[job], wakeup=stands))
+        self.assertEqual(loops(), {"before": (0, None), "cleared": (1, ago(-30))})
+        # Taken up by a new process, only `tasks` come back.
+        (self.root / "sessions").mkdir()
+        stat = Path(f"/proc/{os.getpid()}/stat")
+        entry = {"pid": os.getpid(), "sessionId": "cleared", "status": "idle", "startedAt": ms(5)}
+        if stat.exists(): entry["procStart"] = stat.read_text().rpartition(")")[2].split()[19]
+        (self.root / "sessions/1.json").write_text(json.dumps(entry))
+        self.assertEqual(self.read(ClaudeFilesAdapter(self.root, runner=lambda argv: CommandResult(0, "claude")))[1]["cleared"].attributes["loop"]["schedules"], [])
+        # /exit stops them all, and says so.
+        self.transcript("cleared", 3, carry(10, tasks=[job]), carry(9, tasks=[job], ended=["4d73836c"]))
+        self.assertEqual(loops()["cleared"], (0, None))
+
+    def test_the_model_is_the_last_one_that_answered(self):
+        self.transcript("a", 5, stop="end_turn")
+        with (self.root / "projects/-w-pier/a.jsonl").open("a") as handle:
+            for row in ({"type": "assistant", "timestamp": ago(4), "message": {"model": "<synthetic>", "content": []}}, {"type": "user", "timestamp": ago(3), "message": {"content": "secret"}}):
+                handle.write(json.dumps(row, separators=(",", ":")) + "\n")
+        self.assertEqual(self.read(ClaudeFilesAdapter(self.root))[1]["a"].attributes["model"], "m")
+
+    def test_a_background_session_says_its_state(self):
+        rows = json.dumps([{"sessionId": "a", "state": "stopped"}, {"sessionId": "b", "state": "working"}, {"sessionId": "c", "state": "novel"}])
+        found = ClaudeAdapter(lambda argv: CommandResult(0, rows)).collect(NOW).observations
+        self.assertEqual([item.status for item in found], ["gone", "active", "unknown"])
 
     def test_one_session_two_adapters_know_is_one_record(self):
         self.transcript("a", 3 * 1440)

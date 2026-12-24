@@ -11,7 +11,7 @@ without taking control of those native harnesses.
 
 chief started as a Ralph-loop tasklist runner and is now an observer-first observatory: contracts, collectors, chiefd and a portfolio app. The direction from here: make chief the easy way to follow many long-running gauntlet loops across repos, machines, harnesses (Claude Code, Codex, Antigravity, Devin, OpenCode) and companies — by owning the README tracker this page is drawn with, reading each harness's own state read-only, and using Git and GitHub as the transport and the second display.
 
-**23 of 56 items done** — 10 todo · 6 in-progress · 6 review · 4 decision owed · 6 blocked · 1 parked · 23 done. *Updated 2026-12-24 11:45.*
+**23 of 56 items done** — 10 todo · 6 in-progress · 6 review · 4 decision owed · 6 blocked · 1 parked · 23 done. *Updated 2026-12-24 14:22.*
 
 <img src=".github/roadmap/overall.svg" width="640" alt="23 of 56 items done">
 
@@ -75,9 +75,9 @@ chief started as a Ralph-loop tasklist runner and is now an observer-first obser
 | 3 | `vibe-trackers-adapter` | Project vibe-trackers and cuneiform-loops state into the same board, read-only<br>*Read against the real sites, tested on invented ones. Done when: every open row is on the board once, with its own status, and nothing unknown reads as zero or done.* · rounds 8 → 6 → 9 → 9 | done | feature | rosetta tracking-source-survey |
 | 3 | `shots-pipeline` | Before/after screenshots: resize, commit, caption, show on the board<br>*Built into chief track shot. Done when: a screenshot from anywhere lands in the repo at 1400px or less, captioned, and shows on the README and the board.* · rounds 6 → 7 → 9 → 7 → 7 | review | feature | argos .github/ux-progress |
 | 4 | `claude-hooks-sidecar` | Claude Code hooks (Stop, SubagentStop) write loop-run sidecars and tracker rows | todo | feature | gap: attribution 'hook' exists, nothing uses it |
-| 4 | `claude-transcript-adapter` | Read ~/.claude/projects JSONL, sessions and todos read-only<br>*Built, checked against a real session. Done when: every recent session is listed with its branch and last activity, a dead one never reads as running, and no conversation text is copied.* · rounds 7 → 7 → 7 | in-progress | feature | gap analysis |
-| 4 | `claude-loop-schedule` | Observe /loop iterations, wakeups, scheduled tasks and cloud sessions<br>*Built with the transcript adapter. Done when: a session's wakeups, next wakeup, schedules and cloud timers are in the snapshot, and one that fired or was cancelled is not.* · rounds 7 → 6 → 6 | in-progress | feature | gap analysis |
-| 4 | `codex-rollout-adapter` | Codex: read session rollouts and goals for status, turns and liveness<br>*Built, checked against files Codex 0.180 wrote. Done when: each thread shows its branch, goal and how its last turn went, and a killed one never reads as running.* · rounds 7 → 9 → 7 | in-progress | feature | native-observation-adapters.md |
+| 4 | `claude-transcript-adapter` | Read ~/.claude/projects JSONL, sessions and todos read-only<br>*Built, checked against a real session. Done when: every recent session is listed with its branch and last activity, a dead one never reads as running, and no conversation text is copied.* · rounds 7 → 7 → 7 → 7 | in-progress | feature | gap analysis |
+| 4 | `claude-loop-schedule` | Observe /loop iterations, wakeups, scheduled tasks and cloud sessions<br>*Built with the transcript adapter. Done when: a session's wakeups, next wakeup, schedules and cloud timers are in the snapshot, and one that fired or was cancelled is not.* · rounds 7 → 6 → 6 → 5 | in-progress | feature | gap analysis |
+| 4 | `codex-rollout-adapter` | Codex: read session rollouts and goals for status, turns and liveness<br>*Built, checked against files Codex 0.180 wrote. Done when: each thread shows its branch, goal and how its last turn went, and a killed one never reads as running.* · rounds 7 → 9 → 7 → 8 | in-progress | feature | native-observation-adapters.md |
 | 4 | `opencode-adapter` | OpenCode native-session adapter (already in the contract enum)<br>*Built, checked against files OpenCode 1.19 wrote. Done when: each session shows its state from its last message, read without writing to its database.* · rounds 8 → 9 → 9 | done | feature | portable-gauntlet-observation.md |
 | 4 | `devin-adapter` | Devin native-session adapter (already in the contract enum)<br>*Devin keeps its sessions in its cloud, so this needs an API key from the operator and a real account to check against.* | blocked | feature | portable-gauntlet-observation.md |
 | 4 | `antigravity-adapter` | Add antigravity to the provider enum and read ~/.gemini/antigravity<br>*Needs sample files: Antigravity is a desktop app that cannot run in the loop's container. A look at ~/.gemini/antigravity on the operator's machine would unblock it.* | blocked | feature | gap analysis |
@@ -487,7 +487,7 @@ tree at once.
 
 ## Status
 
-**v0.9.59** (current version: [`VERSION`](VERSION)) — extracted from a production setup where it drives real multi-tasklist
+**v0.9.60** (current version: [`VERSION`](VERSION)) — extracted from a production setup where it drives real multi-tasklist
 programs, then generalized: self-installing/updating, a cross-repo run monitor,
 hardened merge safety (no-work guard, verify-failure re-engagement, mid-merge
 crash recovery), and offline end-to-end tests. Known limit: parallel drivers rely on the

@@ -29,6 +29,11 @@ replacement for the versioned public contracts in `packages/contracts/`.
   they are killed. An open turn counts as `active` only while something was written in the last 15 minutes;
   after that the session is `unknown`, and `livenessReason` says why. Only Claude Code records its process, so
   only there can a death on this machine be proven at once, and the session is `gone`.
+- **A timer counts for the session that holds it now.** `/clear` hands a session's schedules to a new
+  transcript and `/exit` stops them, and Claude writes both down. A job in a session that nobody can show to
+  be running is listed as Claude last left it, and is overdue once its time has passed. A finished Codex
+  helper thread is over, like `codex exec`, and names its `parentId`.
+- **A Codex branch is the one the thread started on.** Codex does not record a later checkout.
 - **A file or database that cannot be read is an issue, not a guess.** The batch turns `degraded`, names it,
   and keeps what the others say. A line of a log this reader does not know is skipped, as most are; when that
   leaves nothing to say how the last turn went, the session is `unknown`.

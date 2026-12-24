@@ -7,6 +7,7 @@ the title Codex gives a thread, which may quote the first prompt.
 from __future__ import annotations
 
 import json
+import re
 import sqlite3
 from datetime import datetime, timedelta
 from pathlib import Path
@@ -105,19 +106,23 @@ class CodexAdapter:
             if isinstance(error, dict):  # a kind that carries details of its own
                 error = next(iter(error))
             goal = goals.get(session_id, {})
-            source = row.get("source") or meta.get("source")
+            source, parent = row.get("source") or meta.get("source"), None
+            # A helper thread's source is an object, written out as text in the database, naming its parent.
+            if isinstance(source, dict) or str(source).startswith("{"):
+                found = re.search(r'"parent_thread_id"\s*:\s*"([^"]+)"', source if isinstance(source, str) else json.dumps(source))
+                source, parent = "subagent" if "subagent" in source else "other", found.group(1) if found else None
             if row.get("archived"):
                 status, reason = "complete", "the thread is archived"
             elif turn is None:
                 status, reason = "unknown", "no rollout says how its last turn went"
             else:
-                # A finished `codex exec` is over; an interactive thread waits for its next prompt.
-                status, reason = turn_status(turn == "task_started", "failed" if error else "waiting" if source != "exec" else "gone" if turn == "turn_aborted" else "complete", updated, observed_at)
+                # A finished `codex exec` or helper thread is over; an interactive thread waits for its next prompt.
+                status, reason = turn_status(turn == "task_started", "failed" if error else "waiting" if source not in ("exec", "subagent") else "gone" if turn == "turn_aborted" else "complete", updated, observed_at)
                 if status in ("waiting", "failed") and goal.get("status") in GOAL_STATUS and goal["status"] != "active":
                     status, reason = GOAL_STATUS[goal["status"]], f"its goal is {goal['status'].replace('_', ' ')}"
             git = meta.get("git") if isinstance(meta.get("git"), dict) else {}
             native = {"liveness": "inferred" if status == "active" else "unknown", "livenessReason": reason, "lastTurnEvent": turn, "error": str(error)[:200] if error else None,
-                      "model": row.get("model"), "sessionKind": source if isinstance(source, str) else None, "branch": row.get("git_branch") or git.get("branch"),
+                      "model": row.get("model"), "sessionKind": source, "parentId": parent, "branch": row.get("git_branch") or git.get("branch"),
                       "tokensUsed": row.get("tokens_used"), "goalStatus": goal.get("status"), "goalTokensUsed": goal.get("tokens_used"), "goalTokenBudget": goal.get("token_budget")}
             batch.observations.append(Observation(
                 id=f"codex:{session_id}", kind="native-session", provider=self.name, status=status,

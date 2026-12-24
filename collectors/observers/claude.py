@@ -13,6 +13,7 @@ from .base import (
 STATUS = {
     "busy": "active",
     "running": "active",
+    "working": "active",
     "idle": "waiting",
     "waiting": "waiting",
     "paused": "paused",
@@ -67,7 +68,8 @@ class ClaudeAdapter:
                 batch.status = "degraded"
                 batch.issues.append(f"ignored Claude record without sessionId at index {position}")
                 continue
-            raw_status = str(row.get("status") or "").lower()
+            # A session in the background that has no process has a `state` and no `status`.
+            raw_status = str(row.get("status") or row.get("state") or "").lower()
             started = parse_time(row.get("startedAt"))
             ended = parse_time(row.get("endedAt"))
             # This command is a live inventory. Its observation is fresh even when the session itself
