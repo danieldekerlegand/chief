@@ -14,5 +14,9 @@ npm run portfolio:collect
 npm run portfolio:serve
 ```
 
+`private.loopRuns` is one glob or a list of them, each relative to `private.root` unless it is absolute
+or starts with `~`. A matching file that is not a valid `chief.loop-run/v1` manifest is named, with the
+reason, on the Sources page.
+
 `portfolio.json` is local configuration and may point at private repositories. Generated
 `snapshot.json` contains local paths and private summaries and is ignored by Git.

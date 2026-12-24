@@ -163,8 +163,9 @@ The runner validates the manifest with Chief's dependency-free validator
 (`collectors/gauntlet/validate_observation.py`: schema plus links and derived counts) **before writing
 it**, and writes nothing if the manifest is invalid. Chief then reads it like any other loop-run manifest.
 The portfolio collector reads the manifests its `loopRuns` setting names (by default Rosetta's private
-data, `portfolio/loop-runs/*.json`), so a run directory outside that path is collected once the
-manifest is copied or linked there, or once the setting also names it. Chief never writes to the run
+data, `portfolio/loop-runs/*.json`). The setting takes one pattern or a list, and a pattern may be
+absolute or start with `~`, so a run directory is collected where it stands once the setting names it.
+A file that matches and is not a valid manifest is named in the snapshot's `loop-runs` source. Chief never writes to the run
 directory. Live run data wins over the compendium for execution state
 ([observer-first decision](../decisions/native-harness-observer-first.md)).
 

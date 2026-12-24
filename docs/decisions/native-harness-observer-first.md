@@ -1,6 +1,8 @@
 # Decision: Chief observes native coding harnesses first
 
-**Status:** Accepted · **Date:** 2026-10-21
+> **Status:** Current · **Updated:** 2026-10-21 · **Owner:** chief
+
+**Phase:** decided
 
 Chief's primary product is a local development-operations observatory. Claude Code, Codex,
 OpenCode, and other coding harnesses own their agent sessions, delegation, context, worktrees,

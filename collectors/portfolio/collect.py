@@ -3,8 +3,10 @@
 from __future__ import annotations
 
 import argparse
+import glob
 import hashlib
 import json
+import os
 import re
 import subprocess
 import sys
@@ -193,22 +195,38 @@ def external_runs(private_root: Path, pattern: str) -> list[dict[str, Any]]:
     return runs
 
 
-def loop_run_manifests(private_root: Path, pattern: str) -> list[dict[str, Any]]:
-    runs = []
-    for path in sorted(private_root.glob(pattern)):
+def loop_run_manifests(private_root: Path, patterns: str | list[str]) -> tuple[list[dict[str, Any]], list[str]]:
+    """Import every valid loop-run manifest, and name every file that is not one.
+
+    A pattern is relative to the private workspace unless it is absolute or starts
+    with ``~``, so a manifest can be read where its run wrote it.
+    """
+    paths: dict[Path, Path] = {}
+    for pattern in [patterns] if isinstance(patterns, str) else patterns:
+        expanded = os.path.join(glob.escape(str(private_root)), os.path.expanduser(pattern))
+        for name in sorted(glob.glob(expanded, recursive=True)):
+            paths.setdefault(Path(name).resolve(), Path(name))
+    runs, issues = [], []
+    for path in paths.values():
         try:
             data = json.loads(path.read_text())
-        except (ValueError, OSError):
+        except (ValueError, OSError) as exc:
+            issues.append(f"{path}: unreadable: {exc}")
             continue
         version = data.get("schemaVersion") if isinstance(data, dict) else None
-        if version == "chief.loop-run/v1" and validate_loop_run(data):
+        if version != "chief.loop-run/v1":
+            issues.append(f"{path}: schemaVersion is {version!r}, not 'chief.loop-run/v1'")
             continue
-        if isinstance(data, dict) and version == "chief.loop-run/v1":
-            item = dict(data)
-            item["extensions"] = dict(item.get("extensions", {}))
-            item["extensions"]["chief.portfolio"] = {"source": str(path)}
-            runs.append(item)
-    return runs
+        errors = validate_loop_run(data)
+        if errors:
+            more = f" (and {len(errors) - 1} more)" if len(errors) > 1 else ""
+            issues.append(f"{path}: invalid: {errors[0]}{more}")
+            continue
+        item = dict(data)
+        item["extensions"] = dict(item.get("extensions", {}))
+        item["extensions"]["chief.portfolio"] = {"source": str(path)}
+        runs.append(item)
+    return runs, issues
 
 
 def native_observations(settings: dict[str, Any]) -> dict[str, Any]:
@@ -266,7 +284,7 @@ def tracker_runs(root: Path) -> list[dict[str, Any]]:
             nav_data = json.loads(nav_path.read_text())
             for item in nav_data.get("nav", []) + nav_data.get("archived", []):
                 if isinstance(item, dict):
-                    nav[item.get("key") or item.get("id")] = item.get("url", "")
+                    nav[item.get("key") or item.get("id")] = item.get("url") or item.get("href") or ""
         except (ValueError, OSError):
             pass
     for state_path in sorted(root.glob("*/state.json")):
@@ -323,7 +341,11 @@ def collect(config_path: Path) -> dict[str, Any]:
     if private:
         sources.append({"id": "private", "kind": "private-workspace", "location": str(private_root), "status": "ok" if private_root.exists() else "missing"})
     runs = external_runs(private_root, private.get("runs", "portfolio/runs/*.json")) if private else []
-    loop_runs = loop_run_manifests(private_root, private.get("loopRuns", "portfolio/loop-runs/*.json")) if private else []
+    loop_runs: list[dict[str, Any]] = []
+    if private:
+        loop_patterns = private.get("loopRuns", "portfolio/loop-runs/*.json")
+        loop_runs, loop_issues = loop_run_manifests(private_root, loop_patterns)
+        sources.append({"id": "loop-runs", "kind": "loop-run-manifests", "location": loop_patterns if isinstance(loop_patterns, str) else ", ".join(loop_patterns), "status": "degraded" if loop_issues else "ok", "message": "; ".join([f"{len(loop_runs)} imported", *loop_issues])})
     research_sources_found, research = research_sources(private_root, private.get("research", "portfolio/sources/*.json")) if private else ([], [])
     sources.extend(research_sources_found)
     for index, tracker in enumerate(config.get("trackers", [])):

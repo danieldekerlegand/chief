@@ -1,6 +1,8 @@
 # Gauntlets in Chief
 
-**Status:** Compatibility path · **Updated:** 2026-10-21 · **Owner:** chief
+> **Status:** Current · **Updated:** 2026-10-21 · **Owner:** chief
+
+**Phase:** compatibility path
 
 > **Superseded default:** The execution-first workflow below remains supported for existing
 > tasklists, but [Chief now observes native coding harnesses first](decisions/native-harness-observer-first.md).

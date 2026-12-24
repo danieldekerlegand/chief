@@ -1,6 +1,8 @@
 # Decision: Chief is the development-operations monorepo
 
-**Status:** Accepted · **Date:** 2026-10-21
+> **Status:** Current · **Updated:** 2026-10-21 · **Owner:** chief
+
+**Phase:** decided
 
 Chief's runner, the former Chief Cloud control plane, and Rosetta's reusable portfolio
 observability solve one operational problem at different timescales. They share a project catalog,

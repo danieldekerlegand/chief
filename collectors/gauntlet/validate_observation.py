@@ -110,11 +110,11 @@ def validate_semantics(data: dict[str, Any]) -> list[str]:
                 if round_id in rounds:
                     errors.append(f"duplicate round id: {round_id}")
                 rounds[round_id] = round_item
-                if current is not None and round_item.get("number") == current:
-                    break
-            else:
-                if current is not None:
-                    errors.append(f"{lane_id}/{stage.get('id')}: current round has no round record")
+            # Several records may share one number (one per critic lens), so index them
+            # all before asking whether the current number has any.
+            numbers = {item.get("number") for item in stage.get("rounds", [])}
+            if current is not None and current not in numbers:
+                errors.append(f"{lane_id}/{stage.get('id')}: current round has no round record")
 
         progress = lane.get("progress", {})
         lane_stages = lane.get("stages", [])
@@ -211,7 +211,8 @@ def validate_semantics(data: dict[str, Any]) -> list[str]:
 
 
 def validate(data: dict[str, Any]) -> list[str]:
-    return validate_schema(data, _load_schema(ROOT_SCHEMA)) + validate_semantics(data)
+    # The semantic pass reads the shapes the schema promises, so it only runs on them.
+    return validate_schema(data, _load_schema(ROOT_SCHEMA)) or validate_semantics(data)
 
 
 def main() -> None:

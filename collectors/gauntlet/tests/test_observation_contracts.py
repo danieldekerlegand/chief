@@ -65,6 +65,20 @@ class ObservationContractTests(unittest.TestCase):
         data["nativeSessions"][0]["madeUpState"] = True
         self.assertTrue(any("unknown property madeUpState" in error for error in MODULE.validate(data)))
 
+    def test_lens_rounds_may_share_the_current_number(self):
+        data = self.fixture()
+        stage = next(stage for lane in data["lanes"] for stage in lane["stages"]
+                     if stage["roundSummary"]["current"] is not None)
+        current = next(r for r in stage["rounds"] if r["number"] == stage["roundSummary"]["current"])
+        lens = {**copy.deepcopy(current), "id": current["id"] + "-second-lens"}
+        stage["rounds"].append(lens)
+        lane = next(lane for lane in data["lanes"] if stage in lane["stages"])
+        data["nativeSessions"][0]["links"] = [{"laneId": lane["id"], "stageId": stage["id"], "roundId": lens["id"]}]
+        self.assertEqual(MODULE.validate(data), [])
+        stage["roundSummary"]["current"] = 1 + max(r["number"] for r in stage["rounds"])
+        stage["roundSummary"]["cap"] = None
+        self.assertTrue(any("no round record" in error for error in MODULE.validate(data)))
+
 
 if __name__ == "__main__":
     unittest.main()

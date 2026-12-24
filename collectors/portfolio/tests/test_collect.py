@@ -2,10 +2,13 @@ import json
 import tempfile
 import unittest
 from pathlib import Path
+from unittest.mock import patch
 import sys
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from collect import external_runs, gauntlet_compendium, link_gauntlet_runs, loop_run_manifests, roadmap_items, research_sources, tracker_runs
+from collect import collect, external_runs, gauntlet_compendium, link_gauntlet_runs, loop_run_manifests, roadmap_items, research_sources, tracker_runs
 from collectors.gauntlet.validate_observation import validate
+
+FIXTURE=Path(__file__).resolve().parents[3]/'packages/contracts/fixtures/insimul-current-lanes.json'
 
 class CollectorTests(unittest.TestCase):
     def test_roadmap_statuses(self):
@@ -60,13 +63,45 @@ class CollectorTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as d:
             source=Path(__file__).resolve().parents[3]/'packages/contracts/fixtures/insimul-current-lanes.json'
             root=Path(d); (root/'runs').mkdir(); (root/'runs'/'x.json').write_text(source.read_text())
-            imported=loop_run_manifests(root,'runs/*.json')[0]
+            runs, issues=loop_run_manifests(root,'runs/*.json')
+            self.assertEqual(issues, []); imported=runs[0]
             self.assertEqual(imported['id'],'insimul:dual-native-lanes-2026-10-17')
             self.assertEqual(validate(imported), [])
 
-    def test_invalid_canonical_loop_run_is_rejected(self):
+    def test_a_file_that_is_not_a_valid_loop_run_is_named(self):
         with tempfile.TemporaryDirectory() as d:
-            root=Path(d); (root/'runs').mkdir(); (root/'runs'/'x.json').write_text(json.dumps({"schemaVersion":"chief.loop-run/v1","id":"x","lanes":[]}))
-            self.assertEqual(loop_run_manifests(root,'runs/*.json'),[])
+            root=Path(d); (root/'runs').mkdir()
+            (root/'runs'/'invalid.json').write_text(json.dumps({"schemaVersion":"chief.loop-run/v1","id":"x","lanes":["not a lane"]}))
+            (root/'runs'/'other.json').write_text(json.dumps({"schemaVersion":"chief.loop-run/v2"}))
+            (root/'runs'/'torn.json').write_text('{"schemaVersion":')
+            runs, issues=loop_run_manifests(root,'runs/*.json')
+            self.assertEqual(runs,[])
+            self.assertEqual([Path(issue.split(": ")[0]).name for issue in issues],['invalid.json','other.json','torn.json'])
+
+    def test_loop_run_patterns_may_be_absolute_home_relative_or_a_list(self):
+        with tempfile.TemporaryDirectory() as d:
+            root=Path(d); private=root/'private'; elsewhere=root/'home'/'run'; private.mkdir(); elsewhere.mkdir(parents=True)
+            (elsewhere/'run.json').write_text(FIXTURE.read_text())
+            with patch.dict('os.environ',{'HOME':str(root/'home')}):
+                for patterns in (str(elsewhere/'*.json'), '~/run/*.json', ['none/*.json','~/run/*.json',str(elsewhere/'*.json')]):
+                    runs, issues=loop_run_manifests(private,patterns)
+                    self.assertEqual((len(runs),issues),(1,[]),patterns)
+
+    def test_a_lost_loop_run_degrades_its_source(self):
+        with tempfile.TemporaryDirectory() as d:
+            root=Path(d); (root/'runs').mkdir(); (root/'runs'/'torn.json').write_text('{')
+            config=root/'config.json'
+            config.write_text(json.dumps({"workspace":{"root":d},"private":{"root":d,"loopRuns":"runs/*.json"}}))
+            source=next(x for x in collect(config)["sources"] if x["id"]=="loop-runs")
+            self.assertEqual(source["status"],"degraded")
+            self.assertIn("torn.json",source["message"])
+
+    def test_nav_links_read_url_or_href(self):
+        with tempfile.TemporaryDirectory() as d:
+            root=Path(d)
+            for key in ("a","b"):
+                (root/key).mkdir(); (root/key/'state.json').write_text('{"status":"running"}')
+            (root/'nav.json').write_text(json.dumps({"nav":[{"key":"a","href":"a/"},{"key":"b","url":"b/","href":"old/"}]}))
+            self.assertEqual({x["id"]:x["url"] for x in tracker_runs(root)},{"vibe:a":"a/","vibe:b":"b/"})
 
 if __name__ == "__main__": unittest.main()
