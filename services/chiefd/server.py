@@ -539,14 +539,14 @@ def main(argv: list[str] | None = None) -> None:
         collect_interval=args.collect_interval,
     )
     running.append(service)
-    host, port = service.address
-    print(f"chiefd {SERVICE_VERSION}: http://{host}:{port}", flush=True)
-
     def stop(_signum: int, _frame: object) -> None:
         threading.Thread(target=service.shutdown, daemon=True).start()
 
     signal.signal(signal.SIGINT, stop)
     signal.signal(signal.SIGTERM, stop)
+    # Said last: whoever waits for this line may stop the service at once.
+    host, port = service.address
+    print(f"chiefd {SERVICE_VERSION}: http://{host}:{port}", flush=True)
     try:
         service.serve_forever()
     finally:
