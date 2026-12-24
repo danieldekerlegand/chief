@@ -152,5 +152,14 @@ if touches '^tasks/chief/.+\.json$'; then
   fi
 fi
 
+# ── 5) Collectors, chiefd, contracts and the web apps ───────────────────────
+# Everything above gates the shell engine; a branch that broke every adapter used to
+# leave here with "OK". One script holds the whole list and DISCOVERS the suites, so
+# this and CI cannot name different ones.
+if touches '^(apps|collectors|services|packages)/|^test/python-suites\.sh$|\.py$'; then
+  say "python — suites, app syntax, example collection (test/python-suites.sh)"
+  bash test/python-suites.sh || block "a Python suite, an app script or the example collection is broken"
+fi
+
 say "OK (allowing merge)"
 exit 0

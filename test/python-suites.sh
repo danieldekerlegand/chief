@@ -1,0 +1,72 @@
+#!/usr/bin/env bash
+# test/python-suites.sh — the gate for everything that is not the shell engine: the
+# collectors, chiefd, the contracts they validate against, and the two web apps.
+#
+# CLAUDE.md's gate table listed these commands and nothing ran them: `.chief/verify.sh`
+# returned "OK (allowing merge)" over a branch that broke every adapter, and CI never
+# started Python at all.
+#
+#   PART A  every tracked `test_*.py` directory, DISCOVERED from git rather than listed,
+#           so a suite added next month is in the gate the day it is committed. A suite
+#           that collects ZERO tests fails: before Python 3.12 unittest exits 0 on one.
+#   PART B  every tracked app script parses (`node --check`).
+#   PART C  the example configuration collects end to end into a valid snapshot, from a
+#           $HOME of this test's own holding one repo, which has to come out the far end:
+#           a snapshot of nothing is also valid JSON.
+set -euo pipefail
+
+ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"; . "$ROOT/test/lib.sh"
+WORK="$(mktemp -d)"
+trap 'rm -rf "$WORK"' EXIT
+cd "$ROOT"
+fail() { echo "PYTHON-SUITES FAIL: $*" >&2; exit 1; }
+command -v python3 >/dev/null || fail "python3 required"
+export PYTHONDONTWRITEBYTECODE=1
+
+# run_suite DIR — run one suite from $PWD; non-zero when it is red OR collected nothing.
+run_suite() {
+  local log="$WORK/suite.log" n
+  python3 -m unittest discover -s "$1" >"$log" 2>&1 || { cat "$log" >&2; return 1; }
+  n="$(sed -n 's/^Ran \([0-9]*\) test.*/\1/p' "$log")"
+  [ "${n:-0}" -gt 0 ] || { echo "  $1 collected no tests" >&2; return 1; }
+  echo "  ok   $1 ($n tests)"
+}
+
+# ── PART A · the suites ──────────────────────────────────────────────────────
+# The control first: a directory with nothing to run, and one red test, are both refused.
+mkdir -p "$WORK/none" "$WORK/red"
+printf 'import unittest\nclass T(unittest.TestCase):\n    def test_red(self): self.fail("control")\n' > "$WORK/red/test_red.py"
+run_suite "$WORK/none" 2>/dev/null && fail "PART A · an EMPTY suite was accepted"
+run_suite "$WORK/red" 2>/dev/null && fail "PART A · a RED suite was accepted"
+
+suites="$(git ls-files '*/test_*.py' | sed 's#/[^/]*$##' | sort -u)"
+[ -n "$suites" ] || fail "PART A · no Python suites found — the discovery is broken, not the tree"
+for d in $suites; do run_suite "$d" || fail "PART A · $d"; done
+
+# ── PART B · the app scripts ─────────────────────────────────────────────────
+if command -v node >/dev/null 2>&1; then
+  scripts="$(git ls-files 'apps/*.js' 'apps/*.mjs')"
+  [ -n "$scripts" ] || fail "PART B · no app scripts found — the discovery is broken, not the tree"
+  for f in $scripts; do node --check "$f" || fail "PART B · $f does not parse"; echo "  ok   $f parses"; done
+else
+  echo "  skip PART B — node not installed (CI enforces it)"
+fi
+
+# ── PART C · the example configuration, collected ────────────────────────────
+repo="$WORK/home/Development/fixture-repo"
+mkdir -p "$repo"
+git -C "$repo" init -q
+printf '| Status | Milestone |\n|---|---|\n| ✅ | Fixture milestone |\n' > "$repo/ROADMAP.md"
+HOME="$WORK/home" python3 collectors/portfolio/collect.py \
+  --config collectors/portfolio/portfolio.example.json --output "$WORK/snapshot.json" >/dev/null \
+  || fail "PART C · the example configuration does not collect"
+python3 - "$WORK/snapshot.json" <<'PY' || fail "PART C · the snapshot lost the one repo it was given"
+import json, sys
+snapshot = json.load(open(sys.argv[1], encoding="utf-8"))
+assert snapshot["schemaVersion"] == "chief.portfolio/v1", snapshot["schemaVersion"]
+assert [p["name"] for p in snapshot["projects"]] == ["fixture-repo"], snapshot["projects"]
+assert [r["title"] for r in snapshot["roadmap"]] == ["Fixture milestone"], snapshot["roadmap"]
+PY
+echo "  ok   the example configuration collects its fixture repo"
+
+echo "PYTHON-SUITES PASS — every discovered suite is green, the apps parse, the example collects"

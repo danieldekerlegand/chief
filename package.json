@@ -13,6 +13,7 @@
     "chiefd:test": "python3 -m unittest discover -s services/chiefd/tests",
     "desktop:check": "npm --prefix apps/desktop run check",
     "gauntlet:format": "python3 collectors/gauntlet/format.py",
-    "gauntlet:test": "python3 -m unittest discover -s collectors/gauntlet/tests"
+    "gauntlet:test": "python3 -m unittest discover -s collectors/gauntlet/tests",
+    "test:python": "bash test/python-suites.sh"
   }
 }

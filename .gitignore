@@ -3,3 +3,4 @@
 .chief/state/
 collectors/portfolio/portfolio.json
 apps/portfolio/public/snapshot.json
+__pycache__/

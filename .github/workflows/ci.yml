@@ -11,6 +11,19 @@ on:
   workflow_dispatch:
 
 jobs:
+  # Its own job so a red shell step cannot hide it, and the other way round.
+  python:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Collectors, chiefd, contracts and the web apps (suites discovered; an empty one fails)
+        run: bash test/python-suites.sh
+
   test:
     strategy:
       fail-fast: false
