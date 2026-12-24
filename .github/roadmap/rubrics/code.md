@@ -1,0 +1,31 @@
+# Rubric: code
+
+> **Status:** Current · **Updated:** 2026-12-24
+
+For a critic scoring a change to code, tests or documentation. Score on the scale in [LOOP.md](../LOOP.md).
+You did not build this and you have not been told why it was built this way: judge what is there.
+
+**You are given** the diff, each item's *Done when*, the output of the gate, and a checkout you may break.
+Without a gate you can run, 6 is the highest score you may give.
+
+**Look at**
+
+1. **Correctness.** Run it. Try the empty, the huge, the concurrent, the interrupted and the hostile input.
+2. **The done-when.** Every clause of it, not most of it.
+3. **Honesty.** Something unread, unknown or skipped must say so. It must never appear as zero, quiet or passing.
+4. **Tests.** Each would fail without the change. No assertion was loosened to get a pass.
+5. **Fit.** The least code that does the job, in the repository's own style.
+6. **Truth.** Documentation, roadmap and help text match what the code does now.
+
+**Severity**
+
+| | Means | Example |
+|---|---|---|
+| Blocker | Loses data, breaks a working path, opens a security hole, or leaves the done-when unmet | A refused command still writes |
+| Major | Wrong in a case real use will meet, or a test that cannot fail | A source that failed to load is shown as empty |
+| Minor | Real, but rare or cosmetic, and nobody is misled | An error message names the wrong option |
+
+A case you can only build by hand, that harms nothing and that nobody would meet, is a minor however neat it is.
+
+**Report**, per item: the score, blockers, majors and minors. Each finding has a file and line, what goes
+wrong for whom, and how you confirmed it. Say what you did not check. If you would ship it as it is, say so.

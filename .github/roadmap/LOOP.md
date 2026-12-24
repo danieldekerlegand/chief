@@ -54,6 +54,9 @@ Code items are judged on correctness (the gate, the tests the done-when names), 
 done-when, simplicity and fit with the repo's conventions, and truth (docs, ROADMAP and tracker match the
 tree). A critic that cannot run the gate scores at most 6.
 
+Hand the critic the rubric for its kind of item. Each says what to look at, what counts as a blocker, a major
+or a minor, and what to report: [code](rubrics/code.md), [UI](rubrics/ui.md), [research](rubrics/research.md).
+
 ## UI items: until the judge is wowed
 
 UI items (those with a target in the tracker) are judged by a **blind design judge** on screenshots, not on
@@ -62,9 +65,7 @@ empty state unless the empty state is the subject). Give the judge before and af
 without saying which is which. The judge scores each screen 1–10 against the benchmarks, then the item.
 
 - **Benchmarks:** Linear, Vercel's deployments view, GitHub Actions' run graph, Grafana.
-- **Axes:** first impression and visual craft · hierarchy and layout · copy in the user's words · states
-  (loading, empty, error, long data) · consistency (one design system, tokens not literals) · responsiveness
-  · accessibility (keyboard-only, AA contrast, axe 0 serious) · delight.
+- **Axes and severity:** [rubrics/ui.md](rubrics/ui.md).
 - **Pass:** every screen ≥ 9, 0 blockers, 0 majors, on two consecutive rounds — or two independent judges
   both ≥ 9. Polish notes below major never block a pass; log them as new items.
 - **Evidence:** keep JPEGs ≤ 1400 px under `.github/roadmap/shots/<id>/` and record the best before/after

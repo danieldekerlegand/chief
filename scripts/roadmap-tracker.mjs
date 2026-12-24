@@ -68,13 +68,18 @@ function lock() {
   const file = join(git.status === 0 ? git.stdout.trim() : OUT, 'roadmap-tracker.lock');
   const mine = `${file}.${process.pid}`, breaking = `${file}.breaking`;
   const take = (path) => { try { linkSync(mine, path); return true; } catch (e) { if (e.code === 'EEXIST') return false; die(`cannot lock: ${e.message}`); } };
-  // The pid holding the lock, if that process is gone. A lock is linked whole, so it always names one.
+  // Whether the process holding the lock is gone. A lock is linked whole, so it always names one. The
+  // holder may finish, and another take the lock, while this looks; so the lock has to name the same
+  // process afterwards. A dead one cannot let go of it any more.
+  const holder = () => { try { return Number(readFileSync(file, 'utf8')); } catch { return 0; } };
   const dead = () => {
-    let pid;
-    try { pid = Number(readFileSync(file, 'utf8')); } catch { return false; }   // released meanwhile
-    try { process.kill(pid, 0); } catch (e) { return e.code === 'ESRCH'; }
+    const pid = holder();
+    let gone = false;
+    if (!pid) return false;                      // released meanwhile
+    try { process.kill(pid, 0); } catch (e) { gone = e.code === 'ESRCH'; }
     // A killed writer nobody has waited for still answers a signal.
-    return /^\s*Z/.test(spawnSync('ps', ['-o', 'stat=', '-p', String(pid)], { encoding: 'utf8' }).stdout ?? '');
+    gone ||= /^\s*Z/.test(spawnSync('ps', ['-o', 'stat=', '-p', String(pid)], { encoding: 'utf8' }).stdout ?? '');
+    return gone && holder() === pid;
   };
   process.on('exit', () => rmSync(mine, { force: true }));
   try { writeFileSync(mine, String(process.pid)); } catch (e) { die(`cannot lock: ${e.message}`); }

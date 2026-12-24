@@ -116,6 +116,21 @@ pids=""; for n in 1 2 3 4 5 6; do TMPDIR="$WORK" track add "late-$n" --wave 1 --
 for p in $pids; do wait "$p" || fail "PART E · a dead writer's lock was not cleared"; done
 [ "$(state '[.items[] | select(.id | startswith("late-"))] | length')" = 6 ] || fail "PART E · clearing a dead lock lost an item"
 [ -z "$(ls "$LOCK"* 2>/dev/null)" ] || fail "PART E · a lock was left behind"
+# The holder finishes and another writer takes the lock while a waiter is still looking at the first
+# one: the waiter must not clear the new one. This `ps` makes the swap at exactly that moment.
+sleep 30 & A=$!; sleep 30 & B=$!; mkdir -p "$WORK/swap"; printf '%s' "$A" > "$LOCK"
+cat > "$WORK/swap/ps" <<SH
+#!/usr/bin/env bash
+echo x >> "$WORK/looks"
+[ "\$(wc -l < "$WORK/looks")" -lt 2 ] || printf '%s' "$B" > "$LOCK"
+for pid in "\$@"; do :; done
+[ "\$pid" != "$A" ] || echo Z
+SH
+chmod +x "$WORK/swap/ps"
+( PATH="$WORK/swap:$PATH"; track add swapped --wave 1 --title Swapped >/dev/null ) & waiter=$!
+for _ in $(seq 200); do [ "$(cat "$WORK/looks" 2>/dev/null | wc -l)" -lt 3 ] || break; kill -0 "$waiter" 2>/dev/null || break; sleep 0.1; done
+[ "$(cat "$LOCK" 2>/dev/null)" = "$B" ] || fail "PART E · a waiter cleared a lock somebody had just taken"
+rm -f "$LOCK"; kill "$A" "$B"; wait "$waiter" || fail "PART E · the waiter never got its turn"
 echo "  ok   PART E — twelve writers at once, twelve items"
 
 # ── PART F ── a screenshot wider than a README shows is shrunk ───────────────
@@ -142,6 +157,8 @@ NEW="$WORK/peach"; mkdir -p "$NEW/src"; git -C "$NEW" init -q; printf '# Peach\n
 grep -qx 'Mine\.' "$NEW/README.md" && grep -qx '<!-- roadmap:start -->' "$NEW/README.md" || fail "PART G · the README lost its text or got no section"
 ( cd "$NEW" && "$ROOT/bin/chief" track --check ) || fail "PART G · a tracker just started is stale or drifted"
 head -1 "$NEW/.github/roadmap/LOOP.md" | grep -qx '# Gauntlet loop — peach' || fail "PART G · the brief is not this repository's"
+# Every rubric the brief hands to a critic came with it, and none came that it does not hand out.
+[ "$(grep -o 'rubrics/[a-z]*\.md' "$NEW/.github/roadmap/LOOP.md" | sort -u)" = "$(cd "$NEW/.github/roadmap" && ls -d rubrics/*.md)" ] || fail "PART G · the brief and the rubrics disagree"
 grep -q 'chief-main' "$NEW/.github/roadmap/LOOP.md" && fail "PART G · chief's own section came along"
 [ "$(grep -c '^## This repo$' "$NEW/.github/roadmap/LOOP.md")" = 1 ] || fail "PART G · no section for the repository to fill in"
 if command -v python3 >/dev/null 2>&1; then python3 "$ROOT/collectors/gauntlet/validate_tracker.py" "$NEW/.github/roadmap/roadmap.json" >/dev/null || fail "PART G · the new state breaks its contract"; fi

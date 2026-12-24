@@ -22,7 +22,7 @@ no `.chief/config`. The vendored copy takes the same commands, except `init`, `v
 |---|---|
 | `chief track` | Render the README section and the bars |
 | `chief track --check` | Exit 1 when the section or a bar is stale, or when the vendored renderer has drifted from chief's |
-| `chief track init` | Start a tracker: an empty state, the loop brief `LOOP.md`, and the renderer. A file that exists is kept |
+| `chief track init` | Start a tracker: an empty state, the loop brief `LOOP.md`, the critics' rubrics, and the renderer. A file that exists is kept |
 | `chief track vendor` | Copy chief's renderer into the repository, byte for byte |
 | `chief track set <id> <status> [--note …]` | Move an item |
 | `chief track round <id> [--score N] [--blockers N] [--majors N] [--note …]` | Record a critic's round |
@@ -36,7 +36,9 @@ option it does not take) exits 2 and changes nothing.
 `chief track init` starts one with a single wave. Edit `waves` in `.github/roadmap/roadmap.json` by hand (the
 [fixture](../../packages/contracts/fixtures/readme-tracker.json) shows every field), then `chief track add`
 the items. `LOOP.md` is the standing brief a long-running loop follows: chief's own rules, with a last
-section, *This repo*, for you to fill in.
+section, *This repo*, for you to fill in. It hands each critic one of three rubrics, in
+`.github/roadmap/rubrics/`: [code](../../.github/roadmap/rubrics/code.md),
+[UI](../../.github/roadmap/rubrics/ui.md) or [research](../../.github/roadmap/rubrics/research.md).
 
 ## Vocabulary
 
