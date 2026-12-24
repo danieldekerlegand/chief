@@ -12,7 +12,8 @@ TEMPLATES = CHIEF / "templates" / "console"
 READ = ["Read", "Glob", "Grep"]
 GIT = [f"Bash(git {verb}:*)" for verb in ("show", "log", "ls-tree", "grep", "diff")]
 # Read-only git still has options that write a file or run a program, and takes them cut short (--outp) or joined (-nO).
-NEVER = ["Bash(git * --o*)", "Bash(git * --ext*)", "Bash(git * --textc*)", "Bash(git grep *O*)",
+# A joined -O cannot be told from a capital O in what is searched for, so `git grep` refuses both; Grep takes either.
+NEVER = ["Bash(git * --out*)", "Bash(git * --op*)", "Bash(git * --ext*)", "Bash(git * --textc*)", "Bash(git grep *O*)",
          *(f"Read({place}/**)" for place in ("~/.claude", "~/.ssh", "~/.aws", "~/.gnupg", "~/.config/gh"))]
 COMMIT = [f"Bash(git {verb}:*)" for verb in ("status", "add", "commit", "restore", "rm", "mv")]
 

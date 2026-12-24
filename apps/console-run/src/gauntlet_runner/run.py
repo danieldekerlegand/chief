@@ -21,6 +21,11 @@ SEVERITIES = ("blocker", "major", "minor")
 AT_ONCE = 4
 
 
+def mute() -> None:
+    """Nobody reads what is printed any more, and that is no reason to fail."""
+    os.dup2(os.open(os.devnull, os.O_WRONLY), sys.stdout.fileno())
+
+
 def now() -> str:
     return datetime.now(timezone.utc).isoformat(timespec="seconds").replace("+00:00", "Z")
 
@@ -52,7 +57,7 @@ class Run:
         try:
             print(line, flush=True)
         except OSError:   # the terminal is gone, or the pipe: the run still has its own log, and a record to write
-            sys.stdout = open(os.devnull, "w")
+            mute()
         with (self.dir / "log.txt").open("a") as out:
             out.write(f"{now()} {line}\n")
 
@@ -208,6 +213,8 @@ class Run:
         if last >= 1 and not self.has("architecture.md"):
             await self.document(self.synthesize_call(), {"ARCHITECTURE": "architecture.md"})
         if last >= 2 and not (self.has("plan.md") and self.has("roadmap.json")):
+            if (self.dir / "critic").exists():   # the plan was taken away: what judged it, and what came of it, was about that one
+                self.aside("gauntlet")
             await self.document(self.plan_call(), {"PLAN": "plan.md", "ROADMAP": "roadmap.json"})
         if last >= 3:
             await self.gauntlet()
@@ -223,7 +230,8 @@ class Run:
             self.log(f"round {number}: {sum(map(manifest.passes, verdicts))} of {len(verdicts)} lenses pass, {counts[0]} blockers, {counts[1]} majors, {counts[2]} minors")
             if passed or number == self.settings["rounds"]:
                 return
-            if self.settings["to"] == "gauntlet":
+            if self.settings["to"] == "gauntlet" and not self.has(f"judged/plan-r{number}.md"):
+                self.log("the next step is a revision, which --to gauntlet leaves out")
                 return
             # The plan this round judged is kept, and its copy is written last: it says the revision is whole.
             if not self.has(f"judged/plan-r{number}.md"):
@@ -235,7 +243,10 @@ class Run:
 
     async def judge(self, lens: str, number: int) -> None:
         answer = await self.ask(self.critic_call(lens, number))
-        self.write(f"critic/{lens}-r{number}.json", json.dumps(verdict(answer, lens, number), indent=2) + "\n")
+        found = verdict(answer, lens, number)
+        if found["findings"][:1] and found["findings"][0]["id"] == "unreadable":
+            self.write(f"unusable/critic-{lens}-r{number}.txt", answer)
+        self.write(f"critic/{lens}-r{number}.json", json.dumps(found, indent=2) + "\n")
 
     async def final(self) -> None:
         if not all(self.has(f"final/{name}") for name in ("plan.md", "decisions.md", "roadmap.json")):
@@ -307,7 +318,14 @@ class Run:
 def verdict(answer: str, lens: str, number: int) -> dict[str, Any]:
     """The critic's answer as a verdict. One that cannot be read is a major finding, never a pass."""
     try:
-        data = json.loads(answer[answer.index("{"):answer.rindex("}") + 1])
+        data = None
+        for start in list(re.finditer(r"\{", answer))[:200]:   # there may be braces in the words before it
+            try:
+                data = json.JSONDecoder().raw_decode(answer, start.start())[0]
+            except ValueError:
+                continue
+            if "findings" in data:
+                break
         findings, seen = [], set()
         for index, finding in enumerate(data["findings"], 1):
             name = str(finding.get("id") or f"f{index}")

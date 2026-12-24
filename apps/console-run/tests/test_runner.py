@@ -99,6 +99,7 @@ class PlanTests(Case):
         self.assertEqual(self.asked().count("CRITIC"), 4)
         self.assertIn("Revised plan", self.text("plan.md"))
         self.assertIn("First plan", self.text("judged/plan-r1.md"))
+        self.assertTrue((self.run / "judged/roadmap-r1.json").is_file())
         document, stages = self.observed()
         self.assertEqual((stages["gauntlet"]["status"], stages["gauntlet"]["roundSummary"]["observed"], stages["revise"]["status"]), ("passed", 2, "passed"))
         self.assertEqual({finding["status"] for finding in document["findings"]}, {"superseded"})
@@ -160,11 +161,47 @@ class PlanTests(Case):
 
     def test_the_brief_brings_its_own_lens(self):
         (self.room / "money.md").write_text("Does it pay?\n")
+        (self.room / "RULES.md").write_text("Keep it small.\n")
         (self.room / "brief.md").write_text("# B\n\nlens-file: money.md\nrules: RULES.md\n")
         self.start("--to", "gauntlet")
         self.assertTrue((self.run / "critic/money-r1.json").is_file())
         self.assertTrue(any(str(self.room / "money.md") in call["prompt"] for call in self.calls()))
         self.assertTrue(any(str(self.room / "RULES.md") in call["prompt"] for call in self.calls()))
+
+    def test_rules_in_a_briefs_own_words_are_not_a_file(self):
+        (self.room / "brief.md").write_text("# B\n\nRules:\n- keep it small\n\nrules:\n- and kind\n")
+        self.assertIn("Standing rules that bind the plan: none.", self.start("--dry-run"))
+        (self.room / "brief.md").write_text("# B\n\nrules: NONE.md\n")
+        self.assertIn("no such file", self.start("--dry-run", code=2))
+
+    def test_words_before_a_verdict_do_no_harm(self):
+        self.start("--to", "gauntlet", rules=[{"match": "CRITIC", "answer": 'Checked the `{id}` route and {"a": 1}.\n' + json.dumps({**FAIL, "verdict": "pass", "findings": []}) + "\nDone {}."}])
+        self.assertEqual(self.observed()[1]["gauntlet"]["status"], "passed")
+
+    def test_to_the_gauntlet_judges_a_revision_that_waits(self):
+        self.start(rules=[{"match": "round 2", "error": CREDIT, "usd": 0}, {"match": "CRITIC", "answer": FAIL}], code=1)
+        self.start("--to", "gauntlet", fresh=False)
+        self.assertEqual(self.asked(), ["CRITIC", "CRITIC"])
+
+    def test_a_plan_that_is_taken_away_is_made_and_judged_again(self):
+        self.start()
+        (self.run / "plan.md").unlink()
+        self.start(fresh=False)
+        self.assertEqual(self.asked(), ["PLANNER", "CRITIC", "CRITIC", "FINALIZER"])
+
+    def test_a_subsystem_is_mapped_in_every_repository_that_has_it(self):
+        (self.room / "other/cart").mkdir(parents=True)
+        (self.room / "other/cart/a").write_text("a")
+        git(self.room / "other", "init", "-q")
+        git(self.room / "other", "add", ".")
+        git(self.room / "other", "commit", "-qm", "first")
+        said = self.start(str(self.room / "other"), "--subsystems", "cart", "--dry-run")
+        self.assertIn(f"({self.repo}/cart, {self.room}/other/cart)", said)
+
+    def test_a_rehearsal_may_be_cut_short(self):
+        with self.launch("--dry-run") as process:
+            process.stdout.close()
+            self.assertEqual(process.wait(timeout=60), 0)
 
     def test_an_unusable_answer_stops_the_run_and_is_kept(self):
         self.assertIn("=== ROADMAP ===", self.start(rules=[{"match": "the PLANNER", "answer": "=== PLAN ===\nonly a plan"}], code=1))
@@ -236,7 +273,9 @@ class PlanTests(Case):
             self.assertLessEqual(call["options"]["max_turns"], 80)
             self.assertTrue(call["options"]["strict_mcp_config"])
             self.assertIn(f"Read(/{self.room}/sign-in/**)", call["options"]["disallowed_tools"])
-            self.assertIn("Bash(git * --o*)", call["options"]["disallowed_tools"])
+            for rule in ("Bash(git grep *O*)", "Bash(git * --op*)", "Read(~/.ssh/**)"):
+                self.assertIn(rule, call["options"]["disallowed_tools"])
+            self.assertIn("Bash(git * --out*)", call["options"]["disallowed_tools"])
 
 
 class TasklistTests(Case):
@@ -404,6 +443,13 @@ class ExecuteTests(Case):
         self.assertIn("Bash(./heavy.sh npm test:*)", builder["options"]["allowed_tools"])
         self.assertNotIn("Bash", [rule for rule in builder["options"]["allowed_tools"]])
         self.assertEqual(builder["options"]["add_dirs"], [])
+        self.assertIn(f"Edit(/{builder['options']['cwd']}/**)", builder["options"]["allowed_tools"])
+        self.assertIn(f"Read(/{self.run}/**)", builder["options"]["allowed_tools"])
+        self.assertIn(f"Read(/{self.repo}/**)", builder["options"]["allowed_tools"])
+        self.assertFalse({"Edit", "Write", "Read"} & set(builder["options"]["allowed_tools"]))
+        self.assertIn("`./heavy.sh .chief/verify.sh`, `./heavy.sh npm test`", builder["prompt"])
+        self.assertIn("major = an acceptance criterion", critic["prompt"])
+        self.assertEqual(critic["at"], git(self.repo, "rev-parse", "chief/12-pay~1"))
         self.assertIn("## chief/12-pay", builder["head"])
         self.assertIn("## HEAD (no branch)", critic["head"])
         self.assertNotEqual(builder["options"]["cwd"], critic["options"]["cwd"])
@@ -472,7 +518,7 @@ class ExecuteTests(Case):
         after = {"blank": "x\nb\n\n", "crlf": "x\r\nb\r\n", "latin": "x\xe9\nb\n", "binary": "\x00\x02\xff"}
         self.execute(rules=[{"match": "the BUILDER", "change": after}])
         self.left_alone()
-        git(self.repo, "apply", str(self.run / "build/12-pay/round-5/uncommitted.patch"))
+        git(self.repo, "apply", str(self.run / "build/12-pay/left-1.patch"))
         for name, text in after.items():
             self.assertEqual((self.repo / name).read_bytes(), text.encode("latin-1"))
 
@@ -491,8 +537,30 @@ class ExecuteTests(Case):
         self.execute(rules=[{"match": "the BUILDER", "leave": "half", "times": 5}])
         self.assertNotIn("CRITIC", self.asked())
         self.assertIn("nothing-committed", self.text("build/12-pay/round-1/verdict.json"))
-        self.assertIn("not committed", self.text("build/12-pay/round-5/uncommitted.patch"))
+        self.assertIn("not committed", self.text("build/12-pay/left-1.patch"))
         self.left_alone()
+
+    def test_a_second_attempt_does_not_cost_the_first_ones_work(self):
+        for number in (1, 2):
+            self.execute(rules=[{"match": "the BUILDER", "leave": f"half-{number}", "raises": "cut off"}], fresh=number == 1, code=1)
+        self.assertIn("half-1", self.text("build/12-pay/left-1.patch"))
+        self.assertIn("half-2", self.text("build/12-pay/left-2.patch"))
+        self.start(fresh=False, rules=[{"match": "the BUILDER", "commit": "pay"}])
+        self.assertIn("build/12-pay/left-1.patch`", self.calls()[0]["prompt"])
+
+    def test_what_cannot_be_saved_is_not_thrown_away(self):
+        said = self.execute(rules=[{"match": "the BUILDER", "leave": "half", "lock": True, "raises": "cut off"}], code=1)
+        room = Path(re.search("its worktree stays: (.+)", said)[1])
+        self.addCleanup(subprocess.run, ["rm", "-r", str(room.parent)])
+        self.assertTrue((room / "half").is_file())
+
+    def test_a_branch_that_was_merged_is_not_made_again_empty(self):
+        built = [{"match": "the BUILDER", "commit": "pay"}]
+        self.execute(rules=built)
+        git(self.repo, "merge", "-q", "chief/12-pay")
+        git(self.repo, "branch", "-d", "chief/12-pay")
+        self.assertIn("is gone", self.start(fresh=False, code=1))
+        self.start("--from", "execute", fresh=False, rules=built)
 
     def test_a_branch_it_did_not_make_is_refused(self):
         git(self.repo, "branch", "chief/12-pay")
@@ -502,7 +570,7 @@ class ExecuteTests(Case):
     def test_a_failed_builder_leaves_no_worktree(self):
         self.execute(rules=[{"match": "the BUILDER", "raises": "died", "leave": "half"}], code=1)
         self.left_alone()
-        self.assertTrue((self.run / "build/12-pay/round-1/uncommitted.patch").is_file())
+        self.assertTrue((self.run / "build/12-pay/left-1.patch").is_file())
 
     def test_a_stopped_builder_leaves_no_worktree(self):
         self.assertEqual(self.cut(signal.SIGTERM, "--mode", "execute", "--tasklist", "12", rules=[{"match": "the BUILDER", "leave": "half", "seconds": 60}]), 1)
@@ -514,7 +582,7 @@ class ExecuteTests(Case):
         self.assertEqual(len(git(self.repo, "worktree", "list").splitlines()), 2)
         self.start(fresh=False, rules=[{"match": "the BUILDER", "commit": "pay"}])
         self.left_alone()
-        self.assertIn("not committed", self.text("build/12-pay/killed.patch"))
+        self.assertIn("not committed", self.text("build/12-pay/left-1.patch"))
 
     def test_it_goes_on_with_its_own_branch(self):
         self.execute(rules=[{"match": "the BUILDER", "commit": "pay"}, {"match": "CRITIC", "error": CREDIT}], code=1)

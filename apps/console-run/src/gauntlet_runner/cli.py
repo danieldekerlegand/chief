@@ -15,7 +15,7 @@ from pathlib import Path
 from typing import Any
 
 from . import Stop, build, calls, credential, manifest
-from .run import Run, now
+from .run import Run, mute, now
 
 
 def pairs(text: str, number: bool = False) -> dict[str, Any]:
@@ -71,10 +71,10 @@ def subsystems(text: str | None, repos: list[Path]) -> dict[str, list[str]]:
         name = name.strip()
         if not re.fullmatch(r"\w[\w.-]*", name):
             raise Stop(f"--subsystems: {name!r} cannot name a file")
-        places = [next((repo / path for repo in repos if (repo / path).exists()), None) for path in (paths or name).split(":")]
-        if paths and None in places:
+        places = {path: [str(repo / path) for repo in repos if (repo / path).exists()] for path in (paths or name).split(":")}
+        if paths and not all(places.values()):
             raise Stop(f"--subsystems: {part}: no such path in {', '.join(map(str, repos))}")
-        found[name] = [str(place) for place in places if place] or [f"wherever {name} lives"]
+        found[name] = [place for there in places.values() for place in there] or [f"wherever {name} lives"]
     return found
 
 
@@ -107,7 +107,10 @@ def settle(args: argparse.Namespace) -> tuple[Path, dict[str, Any]]:
             raise Stop(f"no brief at {args.brief}")
         brief = args.brief.read_text()
         # A brief may name its own lens files and the rules that bind the plan, a line each.
-        named = {key: [(args.brief.parent / value).resolve() for value in re.findall(rf"^{key}:\s*(\S.*?)\s*$", brief, re.M | re.I)] for key in ("lens-file", "rules")}
+        named = {key: [(args.brief.parent / value).resolve() for value in re.findall(rf"^{key}:[ \t]*(\S.*?)[ \t]*$", brief, re.M)] for key in ("lens-file", "rules")}
+        for path in named["rules"]:
+            if not path.is_file():
+                raise Stop(f"the brief's line `rules:` names {path}, and there is no such file. The path is from the brief's folder; write rules that are not a file under another heading")
         heading = re.search(r"^#\s+(.+)$", brief, re.M)
         settings = {"project": Path(repos[0]).name, "title": heading[1].strip() if heading else args.brief.stem, "brief": str(args.brief.resolve()), "rules": list(map(str, named["rules"])), "mode": "plan", "tasklist": None, "base": None, "keychain": None,
                     "allow": [], "lock": None, "budget": 50.0, "caps": {}, "models": {}, "rounds": 3, "to": None, "invocations": [], "branches": {}, "again": {},
@@ -187,14 +190,20 @@ def carry(run: Run, start: str | None) -> dict[str, str] | None:
 
 
 def main(argv: list[str] | None = None) -> int:
-    args = options().parse_args(argv)
+    args = options().parse_intermixed_args(argv)
     try:
         if args.check:
-            print(f"credential: {credential.find(args.keychain).source}")
+            kept = args.run_dir and args.run_dir.expanduser() / "run.json"
+            item = args.keychain or (json.loads(kept.read_text())["keychain"] if kept and kept.is_file() else None)
+            print(f"credential: {credential.find(item).source}")
             return 0
         folder, settings = settle(args)
         if args.dry_run:
-            rehearse(Run(folder, settings, None))
+            try:
+                rehearse(Run(folder, settings, None))
+                sys.stdout.flush()
+            except BrokenPipeError:   # `| head` has read enough
+                mute()
             return 0
         run = Run(folder, settings, credential.find(settings["keychain"]))
         import claude_agent_sdk  # noqa: F401 - missing is said before anything is made

@@ -31,9 +31,11 @@ def gates(settings: dict[str, Any]) -> list[str]:
 def requests(run: Run, stem: str, branch: str, number: int, base: str, builder: Path, judge: Path) -> tuple[calls.Call, calls.Call]:
     record = run.dir / "build" / stem
     seen = [run.dir, *run.repos]
-    note = f"The tasklist is `{record}/tasklist.json`."
+    commands = ", ".join(f"`{gate.removesuffix(':*')}`" for gate in gates(run.settings))
+    note = f"The tasklist is `{record}/tasklist.json`. Besides git you may run only: {commands}. Any other command is refused; say which one you needed."
+    left = [f"`{path}`" for path in sorted(record.glob("**/*.patch"))]
     values = {"TASKLIST": stem, "BRANCH": branch, "ROUND": number}
-    made = run.call("build", "execute", f"build/{stem}/r{number}", {**values, "WORKTREE": builder}, cwd=builder, dirs=seen, gates=gates(run.settings), extra=note, round=number, branch=branch)
+    made = run.call("build", "execute", f"build/{stem}/r{number}", {**values, "WORKTREE": builder}, cwd=builder, dirs=seen, gates=gates(run.settings), extra=note + (f" An attempt that was cut off left work it had not committed: {', '.join(left)}." if left else ""), round=number, branch=branch)
     note += f" Compare with the base branch `{base}`."
     judged = run.call("build-critic", "execute", f"build-critic/{stem}/r{number}", {**values, "WORKTREE": judge}, cwd=judge, dirs=seen, gates=gates(run.settings), extra=note, round=number, branch=branch)
     return made, judged
@@ -60,17 +62,19 @@ def tasklist(run: Run) -> tuple[str, dict[str, Any]]:
     return next(iter(found.items()))
 
 
-def clear(run: Run, room: Path, patch: str) -> None:
+def clear(run: Run, room: Path, record: str) -> None:
     """Take a room's worktrees away. What the builder left uncommitted goes with them, so it is kept as a patch, byte for byte."""
     repo, builder = run.repos[0], room / "builder"
     if builder.is_dir():
-        git(builder, "add", "-A", check=False)
-        left = subprocess.run(["git", "-C", str(builder), "diff", "--cached", "--binary", "--no-ext-diff", "--no-textconv", "--no-color"], capture_output=True)
+        left = subprocess.run(["git", "-C", str(builder), "add", "-A"], capture_output=True)
+        if not left.returncode:
+            left = subprocess.run(["git", "-C", str(builder), "diff", "--cached", "--binary", "--no-ext-diff", "--no-textconv", "--no-color"], capture_output=True)
         if left.returncode:
             run.log(f"what the builder left could not be saved, so its worktree stays: {builder}")
             return
         if left.stdout:
-            run.write(patch, left.stdout)
+            number = 1 + len(list((run.dir / record).glob("*.patch")))
+            run.write(f"{record}/left-{number}.patch", left.stdout)
     for tree in (builder, room / "critic"):
         git(repo, "worktree", "remove", "--force", str(tree), check=False)
     shutil.rmtree(room, ignore_errors=True)
@@ -90,13 +94,15 @@ async def execute(run: Run) -> None:
     exists = bool(git(repo, "rev-parse", "--verify", "--quiet", f"refs/heads/{branch}", check=False))
     if exists and branch not in made:
         raise Stop(f"the branch {branch} is there already, and this run did not make it", stage="execute")
+    if not exists and list((run.dir / record).glob("round-*/report.md")):
+        raise Stop(f"{branch} is gone, merged or deleted since this run built it. --from execute builds it again", stage="execute")
     made[branch] = {"base": base, "stem": stem}
     run.save()
     run.write(f"{record}/tasklist.json", json.dumps(wanted, indent=2) + "\n")
     # A runner that was killed left its room behind, and its worktree still holds a branch.
     for tree, held in re.findall(r"^worktree (.+/gauntlet-runner-[^/]+)/builder\nHEAD .*\nbranch refs/heads/(.+)$", git(repo, "worktree", "list", "--porcelain"), re.M):
         if held in made:
-            clear(run, Path(tree), f"build/{made[held]['stem']}/killed.patch")
+            clear(run, Path(tree), f"build/{made[held]['stem']}")
     room = Path(tempfile.mkdtemp(prefix="gauntlet-runner-")).resolve()
     builder, judge = room / "builder", room / "critic"
     number = 1
@@ -123,4 +129,4 @@ async def execute(run: Run) -> None:
                 break
         run.log(f"{branch} is left for you: nothing was merged")
     finally:
-        clear(run, room, f"{record}/round-{number}/uncommitted.patch")
+        clear(run, room, record)

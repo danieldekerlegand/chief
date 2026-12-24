@@ -32,7 +32,8 @@ def find(keychain: str | None) -> Credential:
         # The SDK would bill it in place of the Console sign-in, and every other child of this shell has it too.
         raise Stop(f"{leaked} is set in this shell. Unset it: every process started from here inherits it")
     # Another service's key is no business of an agent's either, and the SDK passes this environment on.
-    blank = {name: "" for name in os.environ if name.endswith("_API_KEY")}
+    # And a cloud provider's switch would bill that provider.
+    blank = {name: "" for name in os.environ if name.endswith("_API_KEY") or name in ("CLAUDE_CODE_USE_BEDROCK", "CLAUDE_CODE_USE_VERTEX", "CLAUDE_CODE_USE_FOUNDRY")}
     if keychain:
         try:
             done = subprocess.run(["security", "find-generic-password", "-s", keychain, "-w"], capture_output=True, text=True, timeout=60)
@@ -44,6 +45,6 @@ def find(keychain: str | None) -> Credential:
         # Scrubbed, so a test command an agent runs does not inherit the key.
         return Credential(f"the Keychain item {keychain!r}", {**blank, "ANTHROPIC_API_KEY": secret, "CLAUDE_CODE_SUBPROCESS_ENV_SCRUB": "1"}, secret)
     place = home()
-    if not place.is_dir() or not any(place.iterdir()):
+    if not any((place / name).is_file() for name in (".claude.json", ".credentials.json")):
         raise Stop(f"no Console sign-in at {place}. Make one with: CLAUDE_CONFIG_DIR={place} claude /login")
     return Credential(f"the Console sign-in in {place}", {**blank, "CLAUDE_CONFIG_DIR": str(place)})
