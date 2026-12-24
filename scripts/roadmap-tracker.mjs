@@ -446,8 +446,8 @@ function reports(s, committed) {
 
 // Text on a pull request notifies people and shows up on the issues it names. A tracker's notes do neither,
 // written plainly or as an entity. What is in a code span or an address does nothing, and is left alone.
-const quiet = (text) => text.replace(new RegExp(`${CODE}|https?://[^\\s<>")]+|&(?=#|commat;|num;)|(?:@(?=\\w)|#(?=\\d)|\\bGH-(?=\\d))`, 'gi'),
-  (m, span) => (span || /^http/i.test(m) ? m : m === '&' ? '&amp;' : `${m}\u200b`));
+const quiet = (text) => text.replace(new RegExp(`${CODE}|(?:https?://|www\\.)[^\\s<>")\`]+|&(?=#|commat;|num;)|(?:(?<![a-z0-9])@(?=\\w)|#(?=\\d)|(?<![a-z0-9])GH-(?=\\d))`, 'gi'),
+  (m, span) => (span || /^(http|www)/i.test(m) ? m : m === '&' ? '&amp;' : `${m}\u200b`));
 // The comment: what the tracker says after a pull request and did not say before it.
 function digest(was, now, at, sha, home) {
   const same = (a, b) => JSON.stringify(a) === JSON.stringify(b), before = (it) => was.items.find((i) => i.id === it.id);
@@ -470,11 +470,11 @@ function digest(was, now, at, sha, home) {
   const c = counts(now.items), d = c.done - counts(was.items).done;
   const head = [
     `### ${line(clip(now.title || 'Roadmap', 200))}`,
-    `**${c.done} of ${now.items.length} items done**${d ? ` (${d > 0 ? '+' : '−'}${Math.abs(d)} here)` : ''}.${changed.length || gone.length ? '' : ' This pull request changes no item.'}`,
+    `**${c.done} of ${now.items.length} items done**${d ? ` (${d > 0 ? '+' : '−'}${Math.abs(d)} here)` : ''}.${changed.length || gone.length ? '' : ' This pull request changes no item.'}${was.broken ? ' The tracker it started from cannot be read, so every item counts as new.' : ''}`,
     loops.length && reports({ ...now, loops: loops.slice(0, 10) }, 0).map((l) => `- \`${l.name}\` ${line(clip(l.title, 300))} · reported ${l.when}`).join('\n') + (loops.length > 10 ? `\n- and ${loops.length - 10} more` : ''),
   ];
   const tail = [
-    fresh.length && `**Added to the board:** ${list(fresh)}`,
+    fresh.length && `**Added to the board, to do:**\n\n${fresh.slice(0, 20).map((it) => `- \`${it.id}\` ${line(clip(it.title, 200))}`).join('\n')}${fresh.length > 20 ? `\n- and ${fresh.length - 20} more` : ''}`,
     gone.length && `**Taken off the board:** ${list(gone)}`,
     `<sub>From [the tracker](${web}/blob/${sha}/${encoded(home)}README.md) at ${sha.slice(0, 7)}. Edited in place by \`chief track comment\`.</sub>`,
   ];
@@ -483,6 +483,35 @@ function digest(was, now, at, sha, home) {
   do body = quiet([...head, ...parts.slice(0, shown), shown < parts.length && `*${parts.length - shown} more changed items are in the tracker.*`, ...tail].filter(Boolean).join('\n\n'));
   while (Buffer.byteLength(body) > 60000 && shown-- > 0);
   return { body, empty: !changed.length && !gone.length && !loops.length };
+}
+
+// Writes or edits the comment on one pull request.
+function remark(at, where, pr, dry) {
+  // An open one is compared with its base as it is now: the commit GitHub noted may be from before a merge.
+  const { head, base, state: is } = ask(at, `pulls/${pr}`), fork = ask(at, `compare/${is === 'open' ? encoded(base.ref) : base.sha}...${head.sha}?per_page=1`).merge_base_commit.sha;
+  const none = { items: [], loops: [] };
+  const read = (sha) => {
+    const { out, wrong } = gh(at, `contents/${encoded(where + relative(ROOT, STATE))}?ref=${sha}`);
+    return !wrong ? out : /HTTP 404/.test(wrong) ? '' : die(`${at.host}/${at.repo} did not give the tracker in ${sha.slice(0, 7)}: ${wrong}`);
+  };
+  // What was there before may be broken, and this the pull request that repairs it.
+  const old = read(fork), text = read(head.sha);
+  let was = old ? { ...none, broken: true } : none, now = none;
+  try { const s = JSON.parse(old); if (Array.isArray(s.items) && Array.isArray(s.loops)) was = s; } catch { /* none, or broken */ }
+  if (text) sound(now = load(text, `the tracker in ${head.sha.slice(0, 7)}`));
+  const mark = `<!-- chief track comment ${encoded(where)}-->`, { body, empty } = digest(was, now, at, head.sha, where);
+  if (dry) return console.log(body);
+  // Anyone may write that line. A person's is taken at it when it is one's own, or when they may write here.
+  const me = process.env.GITHUB_ACTIONS ? '' : gh(at, '/user').out, login = me && JSON.parse(me).login;
+  const trusted = ({ type, login: by }) => type === 'Bot' || by === login || ['admin', 'write'].includes(JSON.parse(gh(at, `collaborators/${by}/permission`).out ?? '{}').permission);
+  let mine;
+  for (let page = 1, some; !mine && (!some || some.length === 100); page++) {
+    some = ask(at, `issues/${pr}/comments?per_page=100&page=${page}`);
+    mine = some.find((c) => c.body?.startsWith(mark) && c.user && trusted(c.user));
+  }
+  if (!mine && empty) return console.log(`${at.repo}#${pr} changes no item or loop in the tracker`);
+  const { html_url: url } = mine ? ask(at, `issues/comments/${mine.id}`, { body: `${mark}\n${body}` }, 'PATCH') : ask(at, `issues/${pr}/comments`, { body: `${mark}\n${body}` });
+  console.log(`${mine ? 'edited' : 'wrote'} ${url}`);
 }
 
 const COMMANDS = {
@@ -589,39 +618,15 @@ const COMMANDS = {
   comment(args) {
     const [dry, rest] = command(args), [o] = parse(rest, '', ['pr']);
     const at = home(git('rev-parse', '--verify', 'HEAD')), where = prefix();
-    let pr = o.pr === undefined ? undefined : number('pr', o.pr, 1);
-    if (!pr && process.env.GITHUB_ACTIONS) pr = JSON.parse(readFileSync(process.env.GITHUB_EVENT_PATH, 'utf8')).pull_request?.number ?? die('this workflow run is not about a pull request; name one with --pr');
-    if (!pr) {
-      const sha = git('rev-parse', 'HEAD'), open = ask(at, `commits/${sha}/pulls`).filter((p) => p.state === 'open').map((p) => p.number);
-      if (open.length !== 1) die(`${open.length ? `pull requests ${open.join(', ')} have` : 'no open pull request has'} ${sha.slice(0, 7)} on ${at.repo}; name one with --pr`);
-      [pr] = open;
+    const event = process.env.GITHUB_ACTIONS && JSON.parse(readFileSync(process.env.GITHUB_EVENT_PATH, 'utf8')).pull_request?.number;
+    let all = [o.pr === undefined ? event : number('pr', o.pr, 1)];
+    if (!all[0]) {
+      const sha = git('rev-parse', 'HEAD'), none = `no open pull request has ${sha.slice(0, 7)} on ${at.repo}`;
+      all = ask(at, `commits/${sha}/pulls`).filter((p) => p.state === 'open').map((p) => p.number);
+      // A push to a branch that has none is nothing wrong.
+      if (!all.length) return process.env.GITHUB_ACTIONS ? console.log(none) : die(`${none}; push it, or name one with --pr`);
     }
-    // An open one is compared with its base as it is now: the commit GitHub noted may be from before a merge.
-    const { head, base, state: is } = ask(at, `pulls/${pr}`), fork = ask(at, `compare/${is === 'open' ? encoded(base.ref) : base.sha}...${head.sha}?per_page=1`).merge_base_commit.sha;
-    const none = { items: [], loops: [] };
-    const read = (sha) => {
-      const { out, wrong } = gh(at, `contents/${encoded(where + relative(ROOT, STATE))}?ref=${sha}`);
-      return !wrong ? out : /HTTP 404/.test(wrong) ? '' : die(`${at.host}/${at.repo} did not give the tracker in ${sha.slice(0, 7)}: ${wrong}`);
-    };
-    // What was there before may be broken, and this the pull request that repairs it.
-    const old = read(fork), text = read(head.sha);
-    let was = none, now = none;
-    try { const s = JSON.parse(old); if (Array.isArray(s.items) && Array.isArray(s.loops)) was = s; } catch { /* as if there were none */ }
-    if (text) sound(now = load(text, `the tracker in ${head.sha.slice(0, 7)}`));
-    if (!text && !old) return console.log(`no tracker in ${head.sha.slice(0, 7)}, the head of ${at.repo}#${pr}`);
-    const mark = `<!-- chief track comment ${encoded(where)}-->`, { body, empty } = digest(was, now, at, head.sha, where);
-    if (dry) return console.log(body);
-    // Anyone may write that line. A person's is taken at it when it is one's own, or when they may write here.
-    const me = process.env.GITHUB_ACTIONS ? '' : gh(at, '/user').out, login = me && JSON.parse(me).login;
-    const trusted = ({ type, login: by }) => type === 'Bot' || by === login || ['admin', 'write'].includes(JSON.parse(gh(at, `collaborators/${by}/permission`).out ?? '{}').permission);
-    let mine;
-    for (let page = 1, some; !mine && (!some || some.length === 100); page++) {
-      some = ask(at, `issues/${pr}/comments?per_page=100&page=${page}`);
-      mine = some.find((c) => c.body?.startsWith(mark) && c.user && trusted(c.user));
-    }
-    if (!mine && empty) return console.log(`${at.repo}#${pr} changes nothing in the tracker`);
-    const { html_url: url } = mine ? ask(at, `issues/comments/${mine.id}`, { body: `${mark}\n${body}` }, 'PATCH') : ask(at, `issues/${pr}/comments`, { body: `${mark}\n${body}` });
-    console.log(`${mine ? 'edited' : 'wrote'} ${url}`);
+    for (const pr of all) remark(at, where, pr, dry);
   },
 };
 

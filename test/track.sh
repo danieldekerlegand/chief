@@ -350,9 +350,9 @@ case "$6 $path" in
 esac
 SH
 chmod +x "$API/bin/gh"; export API
-jq -n '{schemaVersion: "chief.readme-tracker/v1", title: "Plan", waves: [{id: 1}], items: [{id: "same", wave: 1, title: "Same", status: "done"}, {id: "moved", wave: 1, title: "Moved | on", status: "in-progress", rounds: [{score: 5}], shots: [{before: "old.png"}]}, {id: "left", wave: 1, title: "L", status: "todo"}],
+jq -n '{schemaVersion: "chief.readme-tracker/v1", title: "Plan", waves: [{id: 1}], items: [{id: "same", wave: 1, title: "Same", status: "done"}, {id: "moved", wave: 1, title: "Moved | on", status: "in-progress", rounds: [{score: 5, note: "first"}], shots: [{before: "old.png"}]}, {id: "left", wave: 1, title: "L", status: "todo"}],
   loops: [{id: "quiet", status: "paused"}]}' > "$API/state-fork"
-jq '.items = [.items[0], (.items[1] + {status: "done", target: 9, note: "Thanks @sam, see #12, GH-3, `@code | #4`, https://x.test/@a/b#2-c, [x](https://x.test/@d)@kim &#64;sam", rounds: [{score: 5}, {score: 9, blockers: 0, majors: 0, note: "by @kim"}], shots: [{before: "old.png"}, {before: ".github/roadmap/shots/a b.png", after: "https://x.test/r@v1/b@2x.png", caption: "Now"}]}), {id: "new", wave: 1, title: "New", status: "todo"}]
+jq '.items = [.items[0], (.items[1] + {status: "done", target: 9, note: "Thanks @sam, see #12, GH-3, `@code | #4`, _GH-5_ `x|y`, www.x.test/@w, a@b.test <b>, https://x.test/`q`@sam &num;6, https://x.test/@a/b#2-c, [x](https://x.test/@d)@kim &#64;sam", rounds: [{score: 1, note: "sixth back"}, {score: 5}, {score: 5}, {score: 5}, {score: 5}, {score: 9, blockers: 0, majors: 0, note: "by @kim"}], shots: [{before: "old.png"}, {before: ".github/roadmap/shots/a b.png", after: "https://x.test/r@v1/b@2x.png", caption: "Now"}]}), {id: "new", wave: 1, title: "New", status: "todo"}]
   | .loops += [{id: "main", status: "active", item: "moved", updatedAt: "2026-01-02T03:04:00Z"}]' "$API/state-fork" > "$API/state-head000000"
 # Somebody else wrote the marker, a hundred others wrote in between, and one wrote in it by hand.
 jq -n '[{id: 1, body: "<!-- chief track comment -->\nnot ours", user: {type: "User", login: "stranger"}}] + [range(2; 105) | {id: ., body: "talk", user: {type: "User", login: "writer"}}]' > "$API/comments"
@@ -364,11 +364,11 @@ grep -q '^#### `moved`' "$WORK/out" && ! grep -qv '^GET ' "$API/log" || fail "PA
 comment "$ROOT/bin/chief" track comment 2>/dev/null | grep -qx 'wrote https://github.test/900' || fail "PART J · the first comment"
 Z="$(printf '\342\200\213')"
 for line in '<!-- chief track comment -->' '### Plan' '**2 of 3 items done** (+1 here).' '- `loop/main` ▶ active · moved · last score 9 · reported 2026-01-02 03:04 UTC' '#### `moved` Moved | on' \
-  '**done** (was in-progress) · rounds 5 → 9 (target 9)' "Thanks @${Z}sam, see #${Z}12, GH-${Z}3, \`@code | #4\`, https://x.test/@a/b#2-c, [x](https://x.test/@d)@${Z}kim &amp;#${Z}64;sam" "| 2 | 9 | 0 | 0 | by @${Z}kim |" \
-  '| <img src="https://github.com/o/r/raw/head000000/.github/roadmap/shots/a%20b.png" width="400"> | <img src="https://x.test/r@v1/b@2x.png" width="400"> |' '**Added to the board:** `new`' '**Taken off the board:** `left`'; do
+  '**done** (was in-progress) · rounds 1 → 5 → 5 → 5 → 5 → 9 (target 9)' "Thanks @${Z}sam, see #${Z}12, GH-${Z}3, \`@code | #4\`, _GH-${Z}5_ \`x|y\`, www.x.test/@w, a@b.test &lt;b>, https://x.test/\`q\`@${Z}sam &amp;num;6, https://x.test/@a/b#2-c, [x](https://x.test/@d)@${Z}kim &amp;#${Z}64;sam" "| 6 | 9 | 0 | 0 | by @${Z}kim |" \
+  '| <img src="https://github.com/o/r/raw/head000000/.github/roadmap/shots/a%20b.png" width="400"> | <img src="https://x.test/r@v1/b@2x.png" width="400"> |' '**Added to the board, to do:**' '- `new` New' '**Taken off the board:** `left`'; do
   said | grep -qxF -- "$line" || fail "PART J · the comment lacks '$line': $(said)"
 done
-said | grep -q 'old\.png\|`same`\|loop/quiet' && fail "PART J · the comment shows what did not change: $(said)"
+said | grep -q 'sixth back\|old\.png\|`same`\|loop/quiet' && fail "PART J · the comment shows what did not change: $(said)"
 jq '.items[1].status = "review"' "$API/state-head000000" > "$API/s" && mv "$API/s" "$API/state-head000000"
 echo '{"pull_request": {"number": 7}}' > "$WORK/event"; mv "$API/pulls" "$API/kept"; echo '[]' > "$API/pulls"   # a merge commit is on none
 ( cd "$HUB" && env -u GH_REPO PATH="$API/bin:$PATH" GITHUB_ACTIONS=true GITHUB_REPOSITORY=o/r GITHUB_SERVER_URL=https://github.com GITHUB_EVENT_PATH="$WORK/event" "$ROOT/bin/chief" track comment 2>/dev/null ) | grep -qx 'edited https://github.test/900' || fail "PART J · the second run"
@@ -383,9 +383,9 @@ comment "$ROOT/bin/chief" track comment --pr 7 >/dev/null 2>&1; body="$(jq -r '.
 [ "$(printf %s "$body" | wc -c)" -lt 61000 ] && printf %s "$body" | grep -q 'more changed items are in the tracker' && printf %s "$body" | grep -q 'Edited in place' || fail "PART J · a long comment"
 # Nothing changed: a comment that is there says so, and none is made for it. No tracker in the base is an empty one.
 cp "$API/state-fork" "$API/state-head000000"; comment "$ROOT/bin/chief" track comment >/dev/null 2>&1; jq -r '.[] | select(.id == 900).body' "$API/comments" | grep -q 'changes no item' || fail "PART J · an old comment was left standing"
-echo '[]' > "$API/comments"; comment "$ROOT/bin/chief" track comment 2>/dev/null | grep -q 'changes nothing in the tracker' && [ "$(cat "$API/comments")" = '[]' ] || fail "PART J · a comment about nothing"
+echo '[]' > "$API/comments"; comment "$ROOT/bin/chief" track comment 2>/dev/null | grep -q 'changes no item or loop' && [ "$(cat "$API/comments")" = '[]' ] || fail "PART J · a comment about nothing"
 cp "$API/kept" "$API/state-head000000"; mv "$API/state-fork" "$API/kept-state"; comment "$ROOT/bin/chief" track comment >/dev/null 2>&1 && said | grep -q '^#### `same`' || fail "PART J · the pull request that brings the tracker"
-echo '{broken' > "$API/state-fork"; comment "$ROOT/bin/chief" track comment >/dev/null 2>&1 || fail "PART J · the pull request that repairs the tracker"
+echo '{broken' > "$API/state-fork"; comment "$ROOT/bin/chief" track comment >/dev/null 2>&1 && said | grep -q "started from cannot be read" || fail "PART J · the pull request that repairs the tracker"
 touch "$API/down"; comment "$ROOT/bin/chief" track comment >"$WORK/out" 2>&1 && fail "PART J · a tracker it could not read passed for none"
 grep -q 'did not give the tracker in fork: .*502' "$WORK/out" || fail "PART J · GitHub's reason: $(cat "$WORK/out")"; rm "$API/down"
 jq '.loops = [range(14) | {id: "l\(.)", status: "active"}]' "$API/state-head000000" > "$API/s" && mv "$API/s" "$API/state-head000000"
@@ -394,7 +394,14 @@ comment "$ROOT/bin/chief" track comment >/dev/null 2>&1; [ "$(said | grep -c '^-
 jq '.[0].user = {type: "User", login: "me"}' "$API/comments" > "$API/c" && mv "$API/c" "$API/comments"; comment "$ROOT/bin/chief" track comment >/dev/null 2>&1
 [ "$(jq length "$API/comments")" = 1 ] || fail "PART J · a second comment by the same person"
 cp "$API/kept-state" "$API/state-fork"; rm "$API/state-head000000"; comment "$ROOT/bin/chief" track comment >/dev/null 2>&1; said | grep -q '^\*\*Taken off the board:\*\* `same`' || fail "PART J · the pull request that takes the tracker away: $(said)"
-rm "$API/state-fork"; comment "$ROOT/bin/chief" track comment 2>/dev/null | grep -q '^no tracker in head000' || fail "PART J · no tracker"
+rm "$API/state-fork"; comment "$ROOT/bin/chief" track comment >/dev/null 2>&1; said | grep -q '^\*\*0 of 0 items done\*\*' || fail "PART J · a tracker that came and went"
+echo '[]' > "$API/comments"; comment "$ROOT/bin/chief" track comment >/dev/null 2>&1; [ "$(cat "$API/comments")" = '[]' ] || fail "PART J · a comment without a tracker"
+# In Actions a push is on no pull request, on one, or on two.
+cp "$API/kept-state" "$API/state-head000000"; echo '{}' > "$WORK/event"
+push() { ( cd "$HUB" && env -u GH_REPO PATH="$API/bin:$PATH" GITHUB_ACTIONS=true GITHUB_REPOSITORY=o/r GITHUB_SERVER_URL=https://github.com GITHUB_EVENT_PATH="$WORK/event" "$ROOT/bin/chief" track comment 2>/dev/null ); }
+push | grep -q '^wrote ' || fail "PART J · a push to a pull request"
+echo '[{"number": 7, "state": "open"}, {"number": 7, "state": "open"}]' > "$API/pulls"; [ "$(push | grep -c '^edited ')" = 2 ] || fail "PART J · a push to two pull requests"
+echo '[]' > "$API/pulls"; push | grep -q '^no open pull request has' || fail "PART J · a push to a branch without a pull request failed the workflow"
 echo '[]' > "$API/pulls"; for bad in "" "--pr x" "--pr 0" "--sha a"; do
   # shellcheck disable=SC2086
   comment "$ROOT/bin/chief" track comment $bad >/dev/null 2>&1 && fail "PART J · accepted: comment $bad"

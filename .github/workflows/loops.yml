@@ -4,7 +4,9 @@ on:
   push:
     branches: ['**']
     paths: ['.github/roadmap/roadmap.json']
+  # Later pushes are seen above, also while the pull request has conflicts.
   pull_request:
+    types: [opened, reopened]
     paths: ['.github/roadmap/roadmap.json']
 permissions:
   contents: read
@@ -21,9 +23,9 @@ jobs:
           GH_TOKEN: ${{ github.token }}
   comment:
     # A pull request from a fork gets a token that may not write.
-    if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository
+    if: github.event_name == 'push' || github.event.pull_request.head.repo.full_name == github.repository
     runs-on: ubuntu-latest
-    concurrency: loops-comment-${{ github.event.number }}
+    concurrency: loops-comment-${{ github.head_ref || github.ref_name }}
     steps:
       - uses: actions/checkout@v4
       - run: node scripts/roadmap-tracker.mjs comment

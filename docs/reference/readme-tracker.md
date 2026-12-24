@@ -75,20 +75,21 @@ loop that is `complete` or `cancelled` is shown for a day after its last report,
 
 ### On a pull request
 
-`chief track comment` keeps one comment on the pull request that holds `HEAD`, or on `--pr <number>`. It compares the
+`chief track comment` keeps one comment on each open pull request that holds `HEAD`, or on `--pr <number>`. It compares the
 tracker at the pull request's pushed head with the commit it branched from, and shows:
 
 - each item that changed: its status, its note, its last five rounds, and the newest before/after pair added here;
 - what the loops that reported there said last;
-- the items that were added or taken off.
+- the items that were added, still to do, or taken off.
 
 Run again, it edits that comment, if you wrote it, a bot did, or somebody who may write to the repository. A pull
 request that changes nothing in the tracker gets none. A note never
 notifies anyone: `@name` and `#12` are shown as text, though a full link stays a link. `--dry-run` reads from
 GitHub, prints the comment and sends nothing.
 
-The workflow below runs only while the pull request changes the state. When a later push undoes all of that, the
-comment stays as it was: run the command once, or delete it.
+The workflow below runs it on every push that changes the state, and when a pull request is opened. It leaves out
+pull requests from forks, and one that has conflicts when it is opened, until the next such push. Run the command by
+hand for those.
 
 ### On every report
 
@@ -101,7 +102,9 @@ on:
   push:
     branches: ['**']
     paths: ['.github/roadmap/roadmap.json']
+  # Later pushes are seen above, also while the pull request has conflicts.
   pull_request:
+    types: [opened, reopened]
     paths: ['.github/roadmap/roadmap.json']
 permissions:
   contents: read
@@ -118,9 +121,9 @@ jobs:
           GH_TOKEN: ${{ github.token }}
   comment:
     # A pull request from a fork gets a token that may not write.
-    if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository
+    if: github.event_name == 'push' || github.event.pull_request.head.repo.full_name == github.repository
     runs-on: ubuntu-latest
-    concurrency: loops-comment-${{ github.event.number }}
+    concurrency: loops-comment-${{ github.head_ref || github.ref_name }}
     steps:
       - uses: actions/checkout@v4
       - run: node scripts/roadmap-tracker.mjs comment
