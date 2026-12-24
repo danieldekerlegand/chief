@@ -131,7 +131,7 @@ for p in $pids; do wait "$p" || fail "PART E · a dead writer's lock was not cle
 [ -z "$(ls "$LOCK"* 2>/dev/null)" ] || fail "PART E · a lock was left behind"
 # The holder finishes and another writer takes the lock while a waiter is still looking at the first
 # one: the waiter must not clear the new one. This `ps` makes the swap at exactly that moment.
-sleep 30 & A=$!; sleep 30 & B=$!; mkdir -p "$WORK/swap"; printf '%s' "$A" > "$LOCK"
+sleep 120 & A=$!; sleep 120 & B=$!; mkdir -p "$WORK/swap"; printf '%s' "$A" > "$LOCK"
 cat > "$WORK/swap/ps" <<SH
 #!/usr/bin/env bash
 echo x >> "$WORK/looks"
@@ -141,7 +141,8 @@ for pid in "\$@"; do :; done
 SH
 chmod +x "$WORK/swap/ps"
 ( PATH="$WORK/swap:$PATH"; track add swapped --wave 1 --title Swapped >/dev/null ) & waiter=$!
-for _ in $(seq 200); do [ "$(cat "$WORK/looks" 2>/dev/null | wc -l)" -lt 3 ] || break; kill -0 "$waiter" 2>/dev/null || break; sleep 0.1; done
+for _ in $(seq 600); do [ "$(cat "$WORK/looks" 2>/dev/null | wc -l)" -lt 3 ] || break; kill -0 "$waiter" 2>/dev/null || break; sleep 0.1; done
+[ "$(cat "$WORK/looks" 2>/dev/null | wc -l)" -ge 3 ] || fail "PART E · the waiter stopped looking, or this machine stalled for a minute: lock $(cat "$LOCK" 2>/dev/null), first $A, second $B"
 [ "$(cat "$LOCK" 2>/dev/null)" = "$B" ] || fail "PART E · a waiter cleared a lock somebody had just taken"
 rm -f "$LOCK"; kill "$A" "$B"; wait "$waiter" || fail "PART E · the waiter never got its turn"
 echo "  ok   PART E — twelve writers at once, twelve items"
@@ -223,7 +224,7 @@ cmp -s "$ROOT/scripts/roadmap-tracker.mjs" "$COPY" && fail "PART C · the origin
 echo "  ok   PART C — absent is reported, one byte is drift, vendor repairs it"
 
 # ── PART I ───────────────────────────────────────────────────────────────────
-# A stand-in gh writes down each call and its body. The fork is `origin`; its parent is `upstream`.
+# A stand-in gh writes down each call and its body. The fork is `origin`; its parent is `base`, which git lists first.
 GHB="$WORK/ghb"; HUB="$WORK/hub"; mkdir -p "$GHB" "$HUB/.github/roadmap"; git -C "$HUB" init -q
 cat > "$GHB/gh" <<'SH'
 #!/usr/bin/env bash
@@ -247,10 +248,10 @@ echo '# hub' > "$HUB/README.md"; hub add -A; hub commit -qm one; SHA="$(hub rev-
 checks() { ( cd "$HUB" && export PATH="$GHB:$PATH" GH_LOG="$WORK/gh.log" && : > "$GH_LOG" && env -u GITHUB_ACTIONS -u GITHUB_REPOSITORY -u GH_REPO "$@" ); }
 track_checks() { checks "$ROOT/bin/chief" track checks "$@"; }
 logged() { jq -rs "$1" "$WORK/gh.log"; }
-hub remote add upstream https://github.com/parent/r.git; hub remote add origin git@github.com:me/r.git
-track_checks >"$WORK/out" 2>&1 && fail "PART I · published a commit that was never pushed"
-grep -q 'Push it first' "$WORK/out" || fail "PART I · an unpushed commit: $(cat "$WORK/out")"
-for remote in upstream origin; do hub update-ref "refs/remotes/$remote/main" "$SHA"; done
+hub remote add base https://github.com/parent/r.git; hub remote add origin git@github.com:me/r.git
+track_checks >"$WORK/out" 2>&1 && fail "PART I · guessed between two remotes"
+grep -q 'which of base, origin has .*GH_REPO' "$WORK/out" || fail "PART I · an unpushed commit: $(cat "$WORK/out")"
+for remote in base origin; do hub update-ref "refs/remotes/$remote/main" "$SHA"; done
 echo broken > "$HUB/.github/roadmap/roadmap.json"        # not committed, so not what is published
 track_checks >"$WORK/out" 2>/dev/null || fail "PART I · statuses"
 grep -q 'on github.com/me/r@' "$WORK/out" || fail "PART I · it does not say where it published: $(cat "$WORK/out")"
@@ -277,11 +278,25 @@ work:me/r.js github.com/repos/me/r.js
 git@github.com-work:me/r.git github.com/repos/me/r
 git@ghe.test:/me/r.git ghe.test/repos/me/r
 https://ghe/me/r/ ghe/repos/me/r
+https://www.github.com/me/.github github.com/repos/me/.github
 URLS
-hub remote set-url origin /srv/git/r; track_checks >"$WORK/out" 2>&1 && fail "PART I · published to a folder"
-grep -q GH_REPO "$WORK/out" || fail "PART I · a folder: $(cat "$WORK/out")"
+for url in /srv/git/r ../r; do
+  hub remote set-url origin "$url"; track_checks >"$WORK/out" 2>&1 && fail "PART I · published to a folder, $url"
+  grep -q GH_REPO "$WORK/out" || fail "PART I · a folder: $(cat "$WORK/out")"
+done
+checks GH_REPO=named/r GH_HOST=ghe.test "$ROOT/bin/chief" track checks >/dev/null 2>&1 && [ "$(logged '.[0].to')" = "ghe.test/repos/named/r/statuses/$SHA" ] || fail "PART I · GH_HOST"
+checks GH_REPO=work/named/r "$ROOT/bin/chief" track checks >/dev/null 2>&1 && [ "$(logged '.[0].to')" = "work/repos/named/r/statuses/$SHA" ] || fail "PART I · GH_REPO with a host"
 checks GH_REPO=named/r "$ROOT/bin/chief" track checks >/dev/null 2>&1 && [ "$(logged '.[0].to')" = "github.com/repos/named/r/statuses/$SHA" ] || fail "PART I · GH_REPO"
-hub remote remove origin; track_checks >/dev/null 2>&1; [ "$(logged '.[0].to')" = "github.com/repos/parent/r/statuses/$SHA" ] || fail "PART I · the one remote that holds it"
+hub update-ref -d refs/remotes/origin/main; track_checks >/dev/null 2>&1; [ "$(logged '.[0].to')" = "github.com/repos/parent/r/statuses/$SHA" ] || fail "PART I · the one remote that holds it"
+# A shallow clone keeps no ref for a branch it pushed. With one remote, GitHub is asked.
+hub remote remove origin; hub update-ref -d refs/remotes/base/main
+track_checks >/dev/null 2>&1; [ "$(logged '.[0].to')" = "github.com/repos/parent/r/statuses/$SHA" ] || fail "PART I · a pushed branch of a shallow clone"
+mkdir -p "$WORK/nogh"; for tool in bash node git jq dirname cat ps; do ln -sf "$(command -v "$tool")" "$WORK/nogh/$tool"; done
+( cd "$HUB" && PATH="$WORK/nogh" ROADMAP_ROOT="$HUB" node "$ROOT/scripts/roadmap-tracker.mjs" checks ) >"$WORK/out" 2>&1 && fail "PART I · no gh read as published"
+grep -q 'needs the gh CLI' "$WORK/out" || fail "PART I · no gh: $(cat "$WORK/out")"
+touch "$HUB/.git/roadmap-tracker.lock"; track_checks >/dev/null 2>&1 & held=$!
+for _ in $(seq 100); do kill -0 "$held" 2>/dev/null || break; sleep 0.1; done
+kill "$held" 2>/dev/null && fail "PART I · it waits for a writer, and writes nothing"; rm "$HUB/.git/roadmap-tracker.lock"
 for where in x=x GITHUB_ACTIONS=true; do
   checks "$where" "$ROOT/bin/chief" track checks --dry-run 2>/dev/null | grep -q 'would publish .* loop/main on github.com/parent/r@' || fail "PART I · a rehearsal says nothing ($where)"
   [ ! -s "$WORK/gh.log" ] || fail "PART I · a rehearsal was sent ($where)"
@@ -293,11 +308,13 @@ for bad in "--sha nothing" "--sha --output=x" "--when now" "main"; do
   # shellcheck disable=SC2086
   track_checks $bad >/dev/null 2>&1 && fail "PART I · accepted: checks $bad"
 done
-GIT_COMMITTER_DATE=2020-01-01T12:00:00Z hub commit -q --allow-empty -m then; hub update-ref refs/remotes/upstream/main HEAD
+GIT_COMMITTER_DATE=2020-01-01T12:00:00Z hub commit -q --allow-empty -m then; hub update-ref refs/remotes/base/main HEAD
 track_checks 2>/dev/null | grep -q loop/old || fail "PART I · a finished loop's day is counted from now, not from the commit"
-jq '.loops[0].item = "nobody"' <(hub show HEAD:.github/roadmap/roadmap.json) > "$HUB/.github/roadmap/roadmap.json"; hub commit -qam unsound; hub update-ref refs/remotes/upstream/main HEAD
+jq '.loops[0].item = "nobody"' <(hub show HEAD:.github/roadmap/roadmap.json) > "$HUB/.github/roadmap/roadmap.json"; hub commit -qam unsound; hub update-ref refs/remotes/base/main HEAD
 track_checks >/dev/null 2>&1 && fail "PART I · an unsound state was published"
-hub rm -qrf .github; hub commit -qm two; hub update-ref refs/remotes/upstream/main HEAD
+mkdir -p "$HUB/my app#1/.github"; hub show "$SHA:.github/roadmap/roadmap.json" > "$HUB/state"; mkdir "$HUB/my app#1/.github/roadmap"; mv "$HUB/state" "$HUB/my app#1/.github/roadmap/roadmap.json"; hub add -A; hub commit -qm sub
+checks ROADMAP_ROOT="$HUB/my app#1" node "$ROOT/scripts/roadmap-tracker.mjs" checks >/dev/null 2>&1 && logged '.[0].body.target_url' | grep -q '/my%20app%231/README.md$' || fail "PART I · a tracker in a subdirectory: $(logged '.[0]')"
+hub rm -qrf .github; hub commit -qm two; hub update-ref refs/remotes/base/main HEAD
 [ "$(track_checks 2>/dev/null)" = "no tracker in $(hub rev-parse HEAD | cut -c1-7)" ] || fail "PART I · a commit that removes the tracker"
 sed -n '/^```yaml/,/^```$/p' "$ROOT/docs/reference/readme-tracker.md" | sed '1d;$d' | cmp -s - <(sed 1d "$ROOT/.github/workflows/loops.yml") || fail "PART I · the documented workflow is not the one chief runs"
 echo "  ok   PART I — a commit's loops are published as it states them, never red, and a refusal is said"

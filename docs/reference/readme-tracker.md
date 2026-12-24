@@ -59,7 +59,8 @@ committed is not shown, and the commit has to be pushed first. It goes through t
 [`gh`](https://cli.github.com) CLI, whose sign-in decides who may do this.
 
 It publishes to the repository whose remote holds the commit, `origin` before any other, so a fork's loops stay
-on the fork. `GH_REPO=owner/repo` (or `host/owner/repo`) names another. Every line it prints says which it was.
+on the fork. With several remotes, it has to know which one holds the commit: a shallow clone may not.
+`GH_REPO=owner/repo` (or `host/owner/repo`) names the repository and decides over all of this. Every line it prints says which it was.
 
 | Run | Makes | A `complete` loop | Every other status |
 |---|---|---|---|

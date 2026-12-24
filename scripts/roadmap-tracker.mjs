@@ -320,6 +320,7 @@ function sound(s) {
   for (const i of s.items) {
     if (!/^[A-Za-z0-9][A-Za-z0-9._-]*$/.test(i.id)) die(`item id ${JSON.stringify(i.id)} must be letters, digits, dots, dashes and underscores`);
     if (!i.title) die(`item ${i.id}: needs a title`);
+    if (i.rounds != null && !(Array.isArray(i.rounds) && i.rounds.every((r) => r && typeof r === 'object'))) die(`item ${i.id}: "rounds" must be a list of objects`);
   }
   if (s.loops.some((l) => !l.id)) die('a loop needs an id');
   for (const i of s.items) {
@@ -371,18 +372,20 @@ function git(...args) {
   return run.stdout.trim();
 }
 // Where the commit is: Actions' own repository, the one GH_REPO names, or that of a remote that holds the
-// commit, origin before others. gh by itself would take a fork's parent.
+// commit, origin before others. gh by itself would take a fork's parent. A shallow clone does not know what it
+// pushed; with one remote there is nothing to choose, and GitHub says whether it has the commit.
 function home(sha) {
-  const { GITHUB_ACTIONS, GITHUB_REPOSITORY, GITHUB_SERVER_URL, GH_REPO } = process.env;
+  const { GITHUB_ACTIONS, GITHUB_REPOSITORY, GITHUB_SERVER_URL, GH_REPO, GH_HOST } = process.env;
   let url = GITHUB_ACTIONS && GITHUB_REPOSITORY ? `${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}` : GH_REPO;
   if (!url) {
     const refs = git('for-each-ref', '--contains', sha, '--format=%(refname)', 'refs/remotes').split('\n');
-    const holds = git('remote').split('\n').filter((name) => name && refs.some((ref) => ref.startsWith(`refs/remotes/${name}/`)));
-    if (!holds.length) die(`no remote has ${sha.slice(0, 7)}. Push it first, or fetch if it was pushed elsewhere`);
+    const remotes = git('remote').split('\n').filter(Boolean);
+    const holds = remotes.length === 1 ? remotes : remotes.filter((name) => refs.some((ref) => ref.startsWith(`refs/remotes/${name}/`)));
+    if (!holds.length) die(remotes.length ? `cannot tell which of ${remotes.join(', ')} has ${sha.slice(0, 7)}. Push it, or name the repository as GH_REPO=owner/repo` : 'no remote to publish to; name the repository as GH_REPO=owner/repo');
     url = git('remote', 'get-url', holds.includes('origin') ? 'origin' : holds[0]);
   }
-  const [, scheme, named, repo] = url.match(/^(?:([\w+]+):\/\/)?(?:[^@/]+@)?(?:([^/:]+)(?::\d+)?[/:]\/?)??([^/:]+\/[^/:]+?)(?:\.git)?\/?$/) ?? die(`cannot tell the GitHub repository from ${url.replace(/\/\/[^@/]*@/, '//')}; name it as GH_REPO=owner/repo`);
-  let host = named ?? 'github.com';
+  const [, scheme, named, repo] = url.match(/^(?:([\w+]+):\/\/)?(?:[^@/]+@)?(?:([^/:]+)(?::\d+)?[/:]\/?)??([\w-]+\/[\w.-]+?)(?:\.git)?\/?$/) ?? die(`cannot tell the GitHub repository from ${url.replace(/\/\/[^@/]*@/, '//')}; name it as GH_REPO=owner/repo`);
+  let host = named?.replace(/^www\./, '') ?? (GH_HOST || 'github.com');
   // Over SSH the name may be an alias, as someone with two accounts or a key per repository has.
   if (named && !GH_REPO && !/^http/.test(scheme)) host = spawnSync('ssh', ['-G', '--', named], { encoding: 'utf8' }).stdout?.match(/^hostname (\S+)$/m)?.[1] ?? named;
   return { host: host === 'ssh.github.com' ? 'github.com' : host, repo };
@@ -408,7 +411,7 @@ function reports(s, committed) {
     return {
       name: `loop/${l.id}`,
       done: l.status === 'complete',
-      title: [`${LOOP_ICON[l.status]} ${l.status}`, l.item, l.stage, l.round != null && `round ${l.round}`, scored && `last score ${scored}`].filter(Boolean).join(' · '),
+      title: [`${LOOP_ICON[l.status]} ${l.status}`, l.item, l.stage, l.round != null && `round ${l.round}`, scored != null && `last score ${scored}`].filter(Boolean).join(' · '),
       when: utc(l.updatedAt),
       summary: [
         `**${cell(l.title || l.id)}**${l.summary ? `: ${prose(l.summary)}` : ''}`,
@@ -509,7 +512,7 @@ const COMMANDS = {
     const found = reports(s, Number(git('show', '-s', '--format=%ct', sha)) * 1000);
     if (!found.length) return console.log(`no loop to publish at ${short}`);
     const runs = Boolean(process.env.GITHUB_ACTIONS), kind = runs ? 'check run' : 'commit status', at = home(sha);
-    const page = `https://${at.host}/${at.repo}/blob/${sha}/${encodeURI(git('rev-parse', '--show-prefix'))}README.md`;
+    const page = `https://${at.host}/${at.repo}/blob/${sha}/${git('rev-parse', '--show-prefix').split('/').map(encodeURIComponent).join('/')}README.md`;
     for (const { name, done, title, when, summary } of found) {
       const age = ` · reported ${when}`, line = [...title].slice(0, 140 - age.length).join('') + age;   // 140 is what a status takes
       let wrong = '';
