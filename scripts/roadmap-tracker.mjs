@@ -538,6 +538,7 @@ function settings(s) {
 }
 // The repository by the name it has now: a remote may still hold an older one, and GitHub answers to both.
 function present() {
+  if (spawnSync('git', ['-C', ROOT, 'rev-parse', '--verify', '-q', 'HEAD']).status !== 0) die('nothing is committed here yet; commit and push first');
   const at = home(git('rev-parse', '--verify', 'HEAD')), { full_name: repo, default_branch: main } = ask(at, `/repos/${at.repo}`);
   return { ...at, repo, main };
 }
@@ -615,9 +616,9 @@ function board(at, name) {
 
 // One sync: what it says, what it sends, and what the state is to take over afterwards.
 function syncing(at, where, s, dry) {
-  const later = [], failed = (what, wrong) => { console.error(`roadmap-tracker: ${what}: ${wrong}`); process.exitCode = 2; };
-  return {
-    at, where, s, later, failed, fresh: new Set(), number: locate(at),
+  const later = [], failed = (what, wrong) => { console.error(`roadmap-tracker: ${what}: ${wrong}`); process.exitCode = 2; run.tired ||= /rate limit|HTTP 429/i.test(wrong); };
+  const run = {
+    at, where, s, later, failed, number: locate(at),
     // To the state read here now, and to the one that is there when all is sent.
     take(change) { change(s); later.push(change); },
     say: (text) => console.log(text),
@@ -629,6 +630,7 @@ function syncing(at, where, s, dry) {
       return wrong ? undefined : out ? JSON.parse(out) : {};
     },
   };
+  return run;
 }
 // Labelled issues nobody has linked yet: one made for an item is linked to it, any other becomes an item.
 function bring(run, issues, wave) {
@@ -642,40 +644,42 @@ function bring(run, issues, wave) {
     } else if (!own && i.state === 'open' && !(i.body?.includes(TAG) && may(at, i.user))) {
       const title = clip(i.title.replace(/\s+/g, ' ').trim(), 200) || id, category = i.labels?.some((l) => word(l.name ?? l) === 'bug') ? 'fix' : 'feature';
       run.take((to) => { if (!to.items.some((x) => x.id === id)) to.items.push({ id, status: 'todo', category, source: web(at, i.number), wave, title, extensions: { github: { issue: web(at, i.number) } } }); });
-      run.fresh.add(id);
       run.took(`#${i.number} is new here: ${id}, ${title}`);
     }
   }
 }
-// The card of one item. A person moved it when it is not where both sides last had it, and that counts unless the
-// item changed as well. Done is not taken over: a board puts a card there by itself when an issue is closed.
+// The card of one item. Each side is held against what both last agreed on: a card that moved counts, unless the
+// item changed as well, and where neither did there is nothing to do. The first time there is nothing to hold them
+// against, and an item that is still to do gives way. Done is the operator's, both ways: a board moves a card there,
+// and back, by itself when an issue is closed or opened again.
 function card(run, b, it, n) {
   const { at } = run, was = it.status, want = column(b, was), last = it.extensions.github;
-  const { column: seen, status: agreed, added } = last.board === b.name ? last : {};
+  const { column: seen, status: agreed, added } = last.board === b.name ? last : {}, changed = was !== (agreed ?? 'todo');
   if (!want) return run.failed(`the card of ${it.id}`, `the board has no column for ${was}, such as ${COLUMNS[was][0]}`);
   const settle = (status, name, made) => (status === agreed && name === seen && !added && !made) || run.take((to) => {
     const x = to.items.find((i) => i.id === it.id);
     if (!x || x.status !== was) return;   // it changed meanwhile, and the next sync sees to that
-    if (status !== was) { x.status = status; delete x.doneAt; }
+    x.status = status;
     remember(x, { status, column: name, board: b.name, added: made });
   });
   let c = b.cards.get(web(at, n).toLowerCase());
-  // One that was taken off the board comes back when the item changes. An archived one stays where it was put.
+  if (!c && seen && !changed) return;   // somebody took it off the board
   if (c?.archived) {
-    if (was !== agreed) { run.say(`${it.id}: its card is archived, and stays so; it is ${was} here`); settle(was, c.column); }
-    return;
+    if (changed) run.say(`${it.id}: its card is archived, and stays so; it is ${was} here`);
+    return settle(was, c.column);
   }
-  if (!c && seen && was === agreed) return;
   if (c?.column === want.name) return settle(was, want.name);
+  if (c?.column && word(c.column) === word(seen) && !changed) return settle(was, c.column);
   if (c?.column && word(c.column) !== word(seen)) {
     const to = ITEM_STATUSES.find((x) => column(b, x)?.name === c.column);
     // Many boards put a card that was just added into their first column, a moment after it was placed here.
     if (added && to === 'todo') run.say(`${it.id}: the board put its new card in ${c.column}, and it is ${was} here`);
-    else if (!run.fresh.has(it.id) && was !== agreed) run.say(`${it.id}: its card is in ${c.column}, and it is ${was} here since; the tracker decides`);
-    else if (!to || to === 'done') return run.say(`${it.id}: its card is in ${c.column}, and it stays ${was} here${to ? `; if you accept it, run: chief track set ${it.id} done` : ''}`);
+    else if (changed) run.say(`${it.id}: its card is in ${c.column}, and it is ${was} here${agreed ? ' since' : ''}; the tracker decides`);
     else {
-      settle(to, c.column);
-      return run.took(`${it.id}: its card is in ${c.column}, so it is ${to} (was ${was})`);
+      const taken = to && to !== 'done' && was !== 'done';
+      if (taken) run.took(`${it.id}: its card is in ${c.column}, so it is ${to} (was ${was})`);
+      else run.say(`${it.id}: its card is in ${c.column}, and it stays ${was} here${to ? `; to change that, run: chief track set ${it.id} ${to}` : ''}`);
+      return settle(taken ? to : was, c.column);
     }
   }
   const [owner, repo] = at.repo.split('/');
@@ -690,6 +694,7 @@ function issue(run, it, i) {
   const { closed } = it.extensions.github, done = it.status === 'done';
   const shut = (yes) => Boolean(closed) === yes || run.take((to) => { const x = to.items.find((y) => y.id === it.id); if (x?.status === it.status) remember(x, { closed: yes || undefined }); });
   if (start >= 0 && end < 0) run.say(`${it.id}: #${i.number} is not brought up to date, for the line ${CLOSE} is gone from its text`);
+  if (start < 0 && body.includes(TAG)) run.say(`${it.id}: #${i.number} is not brought up to date, for its text names another item. Put ${tag(where, it.id)} there instead`);
   const next = start >= 0 && end > 0 ? body.slice(0, start) + about(it, at, where) + body.slice(end + CLOSE.length) : body;
   if (next !== body) change.body = next;
   if (done && i.state === 'open' && !closed) Object.assign(change, { state: 'closed', state_reason: 'completed' });
@@ -870,12 +875,13 @@ const COMMANDS = {
     const linked = s.items.filter(issueOf), b = name && linked.length ? board(at, name) : undefined;
     if (b?.wrong) run.failed(`the board ${name} was left out`, b.wrong);
     for (const it of linked) {
+      if (run.tired) { run.failed('stopped', 'GitHub takes no more for now; run it again later, and it goes on from here'); break; }
       const url = issueOf(it), n = run.number(url), { i, wrong, gone } = n === undefined ? { wrong: `sync works on ${at.host}/${at.repo}`, gone: true } : issues.has(n) ? { i: issues.get(n) } : fetched(at, n);
       if (gone) run.failed(`${it.id} is left as it is, for ${url} is not its issue here`, `${wrong}. To tie it to another, or to none: chief track link ${it.id} --issue <number|none>`);
       else if (wrong) run.failed(`${it.id}: ${url} could not be read`, wrong);
       if (wrong) continue;
       if (b && !b.wrong) card(run, b, it, n);
-      issue(run, it, i);
+      if (!run.tired) issue(run, it, i);
     }
     if (run.later.length && !dry) { lock(); keep(run.later); }   // not before: nobody waits for GitHub
     if (!linked.length) console.log(`no item is linked to an issue, and none is labelled ${label} on ${at.host}/${at.repo}`);

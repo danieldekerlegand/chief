@@ -20,6 +20,7 @@ const path = `${method} ${url.pathname.slice(1).replace('repos/o/renamed', 'repo
 if (a[0] !== 'api' || a[2] !== 'github.com') refuse('not a call to github.com');
 if (method !== 'GET') db.sent.push({ path, body });
 const done = (x) => { fs.writeFileSync(process.env.DB, JSON.stringify(db)); console.log(a.includes('--jq') ? x.map((y) => JSON.stringify(y)).join('\n') : JSON.stringify(x)); process.exit(); };
+if (db.limit && method !== 'GET') { fs.writeFileSync(process.env.DB, JSON.stringify(db)); refuse('You have exceeded a secondary rate limit (HTTP 403)'); }
 if (db.refuse && path.includes(db.refuse)) refuse('Forbidden (HTTP 403)');
 // GitHub answers to an old name of a repository, always with the new one.
 const name = db.name ?? 'o/r'; for (const i of db.issues) i.html_url = `https://github.com/${i.now ?? `${name}/${i.pull_request ? 'pull' : 'issues'}/${i.number}`}`;
@@ -52,7 +53,7 @@ state() { jq -r "$1" .github/roadmap/roadmap.json; }
 at() { state ".items[] | select(.id == \"$1\") | $2"; }
 quiet_sync() { change '.sent = []'; track sync || fail "$1"; [ "$(db '.sent | length')" = 0 ] && git diff --quiet || fail "$1: a second sync still had something to do: $(db .sent)"; }
 save() { git add -A; git commit -q --allow-empty -m s; }
-track init || fail "init"; track add one --wave 1 --title "First @sam" --note 'by @sam, see #3 <!-- /chief track item --> `<!-- /chief track item -->`'; track add two --wave 1 --title Two; track add three --wave 1 --title Three; save
+track init || fail "init"; track link x && fail "an unknown item"; track add x --wave 1 --title X; track link x && fail "nothing committed"; said 'commit and push first' || fail "nothing committed: the reason"; rm -rf .github scripts; printf '# R\n' > README.md; track init; track add one --wave 1 --title "First @sam" --note 'by @sam, see #3 <!-- /chief track item --> `<!-- /chief track item -->`'; track add two --wave 1 --title Two; track add three --wave 1 --title Three; save
 
 # ── A · link ────────────────────────────────────────────────────────────────
 track link one --dry-run && [ "$(db '.sent | length')" = 0 ] && git diff --quiet || fail "A · a rehearsal sent or wrote something"
@@ -107,7 +108,8 @@ change '(.issues[] | select(.number == 1000)).body |= "<!-- chief track item one
 # In a fork or a copy the items come along, and their numbers are other people's issues.
 jq '(.items[] | select(.id == "three")) |= (.status = "done" | .extensions = {github: {issue: "https://github.com/o/up/issues/301"}})' .github/roadmap/roadmap.json > "$WORK/s"; cp "$WORK/s" .github/roadmap/roadmap.json
 change '.sent = []'; track sync && fail "C · an upstream issue passed"; said 'three is left as it is, for https://github.com/o/up/issues/301 is not its issue here: sync works on github.com/o/r' && [ "$(db '.sent | length')" = 0 ] || fail "C · it touched another issue: $(db .sent)"
-git checkout -q .
+sed -i.bak 's#github.com/o/up/issues/301#ghe.test/o/r/issues/301#' .github/roadmap/roadmap.json; rm .github/roadmap/roadmap.json.bak; track sync && fail "C · an issue on another host passed"; [ "$(db '.sent | length')" = 0 ] || fail "C · the same number on another host"
+git checkout -q .; sed -i.bak 's/"id": "one"/"id": "uno"/' .github/roadmap/roadmap.json; rm .github/roadmap/roadmap.json.bak; track sync && said 'its text names another item' || fail "C · a renamed item"; git checkout -q .
 # A transferred issue is answered with the one it became, whose number is somebody else's here.
 change '.issues += [{number: 2, state: "open", title: "Precious", body: "precious", labels: []}, {number: 400, state: "open", title: "M", body: "", labels: []}]'
 track link three --issue 400; change '(.issues[] | select(.number == 400)).now = "o/new/issues/2"'; track set three done; change '.sent = []'
@@ -130,18 +132,21 @@ move() { change "(.cards[] | select(.number == $1 and .repo == null)).column = \
 move 300 Done; track sync && said 'chief track set issue-300 done' && [ "$(at issue-300 .status) $(col 300)" = 'review Done' ] || fail "D · a board made an item done, or was overruled in silence"
 track set issue-300 todo; track sync; save; change '.columns += ["Later"]'
 move 300 Later; track sync && said 'is in Later, and it stays todo here' && [ "$(col 300)" = Later ] || fail "D · a column that is no status"
-track set issue-300 blocked; track sync && said 'the tracker decides' && [ "$(at issue-300 .status) $(col 300)" = 'blocked In Progress' ] || fail "D · both sides changed"
+track set issue-300 blocked; track sync && [ "$(at issue-300 .status) $(col 300)" = 'blocked In Progress' ] || fail "D · out of a column that is no status"
 # The same column for both does not hide that the item changed.
 save; track set issue-300 decision; move 300 Todo; track sync && said 'the tracker decides' && [ "$(at issue-300 .status) $(col 300)" = 'decision In Progress' ] || fail "D · a moved card beat an item that changed within its column"
 change '.columns += ["Blocked"]'; track set issue-300 blocked; track sync && [ "$(col 300)" = Blocked ] || fail "D · a column of its own"
 save; track link issue-300 --issue 300 && said already; track link issue-300 --issue none; track link issue-300 --issue 300; move 300 Todo; track sync && said 'the tracker decides' && [ "$(col 300)" = Blocked ] || fail "D · tied anew, it remembered what was agreed before"
 # A card that a person placed before its issue was an item.
-change '.issues += [{number: 310, state: "open", title: "Placed", labels: [{name: "roadmap"}]}, {number: 311, state: "open", title: "Finished", labels: [{name: "roadmap"}]}] | .cards += [{id: 90, number: 310, column: "In Progress"}, {id: 91, number: 311, column: "Done"}]'
-track sync && [ "$(at issue-310 .status) $(col 310) $(at issue-311 .status) $(col 311)" = 'in-progress In Progress todo Done' ] || fail "D · a card that was there first: $(cat "$WORK/said")"
-change '.issues |= map(select(.number != 311)) | .cards |= map(select(.number != 311))'; jq '.items |= map(select(.id != "issue-311"))' .github/roadmap/roadmap.json > "$WORK/s"; cp "$WORK/s" .github/roadmap/roadmap.json; track; save
+change '.issues += [{number: 310, state: "open", title: "Placed", labels: [{name: "roadmap"}]}, {number: 311, state: "open", title: "Finished", labels: [{name: "roadmap"}]}, {number: 312, state: "open", title: "Later", labels: [{name: "roadmap"}]}] | .cards += [{id: 92, number: 312, column: "Later"}, {id: 90, number: 310, column: "In Progress"}, {id: 91, number: 311, column: "Done"}]'
+track sync && [ "$(at issue-310 .status) $(col 310) $(at issue-311 .status) $(col 311) $(at issue-312 .status) $(col 312)" = 'in-progress In Progress todo Done todo Later' ] || fail "D · a card that was there first: $(cat "$WORK/said")"
+save; quiet_sync "D · cards that were left alone"; track set issue-312 review; track sync && [ "$(col 312) $(col 311)" = 'In Progress Done' ] || fail "D · left alone, it no longer followed its item"
+change '.issues |= map(select(.number != 311 and .number != 312)) | .cards |= map(select(.number != 311 and .number != 312))'; jq '.items |= map(select(.id != "issue-311" and .id != "issue-312"))' .github/roadmap/roadmap.json > "$WORK/s"; cp "$WORK/s" .github/roadmap/roadmap.json; track; save
+# Opened again, an issue takes its card out of Done on many boards. That undoes nothing here either.
+move 1000 Todo; track sync && said 'track set one todo' && [ "$(at one .status) $(col 1000)" = 'done Todo' ] || fail "D · a board undid a done item"; save; quiet_sync "D · a board undid a done item"; move 1000 Done; track sync; save
 # Archived, or taken off: it stays away until the item changes.
 change '(.cards[] | select(.number == 1000)).archived = "2026-01-01" | .sent = []'; track set one review; track sync && said 'its card is archived, and stays so' && ! db '.sent[].path' | grep -q projectsV2 || fail "D · an archived card"
-track set one done; track sync; save change '.cards |= map(select(.number != 310))'; quiet_sync "D · a card that was put away"
+track set one done; track sync; save; change '.cards |= map(select(.number != 310))'; quiet_sync "D · a card that was put away"
 track set issue-310 review; track sync && [ "$(col 310)" = 'In Progress' ] || fail "D · a card that was taken off never came back"
 change '(.cards[] | select(.number == 1000)).archived = null'; save
 # A board that puts new cards into its first column, a moment later.
@@ -155,7 +160,8 @@ track sync && [ "$(db '.cards | length')" = 5 ] || fail "D · another board stay
 change '.name = "o/renamed" | .sent = []'; track sync && ! db '.sent[].path' | grep -q projectsV2 || fail "D · a renamed repository moved cards"
 quiet_sync "D · a renamed repository"; change 'del(.name)'; track sync
 change '.columns = ["Backlog", "Ready", "In progress", "In review", "Done"] | .owner = "users" | .cards |= map(.column |= ({"Todo": "Backlog", "In Progress": "In progress", "Blocked": "In progress"}[.] // .))'
-track sync || fail "D · a person's board"; save; quiet_sync "D · a person's board"; [ "$(col 310)" = 'In review' ] || fail "D · In review is review"
+track sync || fail "D · a person's board"; save; quiet_sync "D · a person's board"
+track set issue-310 todo; track sync; track set issue-310 review; track sync; [ "$(col 310)" = 'In review' ] || fail "D · In review is review"; save
 move 310 Backlog; track sync && [ "$(at issue-310 .status)" = todo ] || fail "D · Backlog is todo"
 track set issue-300 todo; track sync; save; change '.columns = ["Todo", "In Progress", "Done", "Blocked"] | del(.owner) | .cards |= map(.column |= ({"Backlog": "Todo", "In progress": "In Progress", "In review": "In Progress"}[.] // .))'; track sync; save
 echo "  ok   D — cards follow the items, a person's move is taken, and done stays the operator's"
@@ -175,13 +181,13 @@ change 'del(.refuse) | .issues |= map(select(.number != 5))'; track sync && fail
 change '.refuse = "GET repos/o/r/issues"'; cp .github/roadmap/roadmap.json "$WORK/s"; track sync && fail "F · nothing could be read, and it passed"; cmp -s "$WORK/s" .github/roadmap/roadmap.json || fail "F · a sync that read nothing wrote the state"; change 'del(.refuse)'
 for bad in '{"board": "acme"}' '{"label": "a,b"}' '{"wave": 9}'; do jq --argjson g "$bad" '.extensions.github = $g' "$WORK/s" > .github/roadmap/roadmap.json; track sync && fail "F · accepted: $bad"; said extensions.github || fail "F · which setting: $bad"; done
 cp "$WORK/s" .github/roadmap/roadmap.json; jq '.items[0].status = "odd"' "$WORK/s" > .github/roadmap/roadmap.json; change '.sent = []'; track sync && fail "F · an unsound state passed"; [ "$(db '.sent | length')" = 0 ] && said 'status must be one of' || fail "F · an unsound state was sent"
-cp "$WORK/s" .github/roadmap/roadmap.json; change '.refuse = "GET repos/o/r/issues/5"'; track sync && fail "F · an issue that could not be read"; said 'issues/5 could not be read: gh: Forbidden' || fail "F · a refusal passed for a lost issue"; change 'del(.refuse)'
+cp "$WORK/s" .github/roadmap/roadmap.json; change '.refuse = "GET repos/o/r/issues/5"'; track sync && fail "F · an issue that could not be read"; said 'issues/5 could not be read: gh: Forbidden' || fail "F · a refusal passed for a lost issue"
+change '.limit = true | .sent = []'; track set late blocked; track set one review; track sync && fail "F · a limit passed"; said 'run it again later' && [ "$(db '.sent | length')" -lt 2 ] || fail "F · it went on asking"; change 'del(.refuse, .limit)'
 track sync x && fail "F · an argument it does not take"
 # A loop reports while GitHub is asked: what it wrote stays.
 change '(.cards[] | select(.number == 300 and .repo == null)).column = "Todo"'; printf '#!/bin/sh\n[ -e "%s/once" ] || { touch "%s/once"; PATH="%s/bin:$PATH" "%s/bin/chief" track loop lane --status active >/dev/null; }\nexec "%s/bin/gh" "$@"\n' "$WORK" "$WORK" "$WORK" "$ROOT" "$WORK" > "$WORK/slow"; mkdir -p "$WORK/late"; mv "$WORK/slow" "$WORK/late/gh"; chmod +x "$WORK/late/gh"
 PATH="$WORK/late:$PATH" "$ROOT/bin/chief" track sync > "$WORK/said" 2>&1 || true; [ "$(state '.loops[0].id') $(at issue-300 .status)" = 'lane todo' ] || fail "F · a report made meanwhile was lost: $(state .loops)"
 change '(.cards[] | select(.number == 300 and .repo == null)).column = "Blocked"'; rm "$WORK/once"; sed -i.bak 's/loop lane --status active/set issue-300 review/' "$WORK/late/gh"
 PATH="$WORK/late:$PATH" "$ROOT/bin/chief" track sync > "$WORK/said" 2>&1 || true; [ "$(at issue-300 .status)" = review ] || fail "F · a status set meanwhile was overruled"
-change '(.cards[] | select(.number == 1000)).column = "In Progress"'; track sync || true; [ "$(at one '"\(.status) \(.doneAt)"')" = 'in-progress null' ] || fail "F · an item taken back from done keeps its day"
 echo "  ok   F — a refusal is said and stops nothing else, and nobody's report is lost"
 echo "TRACK-SYNC PASS — items, issues and a board agree both ways, and only the operator makes an item done"

@@ -146,17 +146,20 @@ tracker is yours to commit. Other issues are never touched.
 | On GitHub | In the tracker |
 |---|---|
 | An open issue with the label `roadmap` that is no item yet | Becomes a `todo` item, `issue-<number>`, in the last wave: a `fix` when it is labelled `bug`, a `feature` otherwise. Its text is not copied |
-| A person moves the card of a linked item, or the issue of a new item has a card already | The item takes that status |
-| The card goes to *Done*, or the issue is closed | Nothing changes: `sync` says so, and you decide. GitHub does both by itself, for one when a pull request that names the issue is merged |
+| A person moves the card of a linked item | The item takes that status |
+| The issue of a `todo` item has a card already when `sync` first sees it | The same. Any other item keeps its status, and the card moves |
+| The card goes to *Done* or comes from there, or the issue is closed or opened again | Nothing changes: `sync` says so, and you decide. GitHub does all of it by itself, for one when a pull request that names the issue is merged |
 | The issue is deleted, was transferred, or belongs to the repository this one was forked or copied from | The item is left alone, and `sync` exits 2, until `chief track link <id> --issue <number>` or `--issue none` settles it |
 
 | In the tracker | On GitHub |
 |---|---|
 | The status, scores or note of a linked item change | The first part of an issue that `link` opened is rewritten. What people write above or below it stays |
 | An item is `done` | Its issue is closed, once: when somebody opens it again, `sync` says so and leaves it |
-| An item has another status | Its card moves to that column; an issue without a card gets one. A card that you take off the board comes back only when the item changes, and an archived one stays archived |
+| An item has another status | Its card moves to that column; an issue without a card gets one. A card that you archive or take off the board is left alone until the item changes. Then one that is gone comes back, and one that GitHub still lists as archived stays so, and `sync` says it |
 
 When a card was moved and the item changed as well since the last sync, the tracker decides, and `sync` says so.
+Where neither changed, nothing is done. Many boards move a card that was just added into *Todo* by themselves, so the
+first such move of a card that `sync` made is put back.
 
 `sync` runs on one branch, the default one, and only when it holds what GitHub has: two branches with two states of
 an item would undo each other. Commit and push what it changed, since it remembers there what both sides last
