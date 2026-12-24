@@ -93,8 +93,9 @@ matches a sibling item's slug is rewritten to that sibling's generated stem**:
 `"deps": ["widget-store-schema"]` becomes `"dependsOn": ["42-widget-store-schema"]`. If two
 titles slug identically, the first item wins. A slug is cut back to a whole word at 48
 characters; `--dry-run` shows the names. A `<repo>:`-qualified dep is never
-rewritten — it names work in another repo. A dep that matches no sibling is passed through
-verbatim (that is how you point at an existing tasklist like `41-old-thing`).
+rewritten — it names work in another repo, and one that names this repo must give the full
+name. A dep that matches no sibling is passed through verbatim (that is how you point at an
+existing tasklist like `41-old-thing`).
 
 **A dep that can never be met is refused**, with exit 2 and before anything is written, for
 the items that have it would never start:
@@ -102,7 +103,8 @@ the items that have it would never start:
 ```
 chief gen: these dependencies can never be met, so the items that have them would never start:
   - phases[0].items[0].deps[0]: "widget-read-api" — waits for this item in turn: 42-widget-store-schema → 43-widget-read-api → 42-widget-store-schema
-  - phases[0].items[1].deps[0]: "Widget store schema" — names no item of this roadmap and no tasklist of this repository; did you mean "widget-store-schema"?
+  - phases[0].items[1].deps[0]: "widget-store-schema" — waits for this item in turn: 43-widget-read-api → 42-widget-store-schema → 43-widget-read-api
+  - phases[0].items[2].deps[0]: "Widget store schema" — names no item of this roadmap and no tasklist of this repository; did you mean "widget-store-schema"?
 ```
 
 | The dep | What happens |

@@ -225,6 +225,14 @@ out="$("$CHIEF" gen "$WORK/good.json" --dry-run 2>"$WORK/warn.log")" || { cat "$
 [ "$(jq -sc 'map(.tasklist.dependsOn)' <<<"$out")" = '[["47-three","07-early-work"],["45-one","41-old-thing"],[],["46-two","45-one","46-two"],["../up:10-there","../up:12-soon","nowhere:1-x"]]' ] || fail "deps came out changed: $out"
 [ "$(jq -sc 'map(keys) | unique' <<<"$out")" = '[["name","path","tasklist"]]' ] || fail "the dry run emits other keys: $out"
 grep -A1 'not checked' "$WORK/warn.log" | grep -q 'nowhere:1-x' || { cat "$WORK/warn.log"; fail "an unchecked repo was not noted"; }
+# This repository by its own name is this repository, and what the shell exports decides nothing.
+echo "$REPO" > "$WORK/reg"; echo "$WORK/up" >> "$WORK/reg"; echo '{"branchName":' > tasks/chief/completed/39-torn.json
+items 'One|repo:46-two' 'Two|repo:41-old-thing,up:10-there' > "$WORK/good.json"
+( export REPO=org/name TASKS_REL=x COMPLETED=/nowhere CHIEF_REPOS="$WORK/reg"; "$CHIEF" gen "$WORK/good.json" --dry-run ) >"$WORK/out" 2>"$WORK/warn.log" && [ ! -s "$WORK/warn.log" ] || { cat "$WORK/warn.log"; fail "this repository's own name, or an exported REPO"; }
+[ "$(jq -sc 'map(.tasklist.dependsOn[0])' "$WORK/out")" = '["repo:46-two","repo:41-old-thing"]' ] || fail "a dep on this repository by name came out changed"
+CHIEF_REPOS="$WORK/reg" reject "a circle through this repository's own name" "$(items 'One|repo:46-two,up:13-x,up:13-x' 'Two|one,39-torn')" '"repo:46-two" — waits for this item in turn: 45-one → 46-two → 45-one'
+[ "$(grep -c 'phases\[0\]' <<<"$out")" = 5 ] && grep -q '39-torn" — its record cannot be read' <<<"$out" || fail "not each dep once: $out"
+reject "a dep of two lines" '{"phases":[{"name":"P","items":[{"title":"T","description":"d","deps":["a\nb"]}]}]}' 'one name on one line'
 items 'One|46-widget-read-api' > "$WORK/good.json"; "$CHIEF" gen "$WORK/good.json" --out "$WORK/stage" --dry-run >/dev/null 2>&1 || fail "a staged tasklist was refused"
 ok "circles and names that nothing has are refused at once, and everything that can be met passes"
 
