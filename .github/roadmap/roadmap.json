@@ -422,6 +422,75 @@
       "wave": 7
     },
     {
+      "id": "impact-links",
+      "title": "Snapshot: a finding can carry a verdict and link to the project, plan or roadmap item it affects",
+      "status": "todo",
+      "category": "unblock",
+      "source": "owner request 2026-12-24",
+      "note": "Extends finding in portfolio.schema.json and the collector. A record without links stays valid.",
+      "wave": 7
+    },
+    {
+      "id": "market-overview",
+      "title": "Market overview: every project with its status and what changed around it",
+      "status": "todo",
+      "category": "feature",
+      "source": "owner request 2026-12-24",
+      "note": "Status comes from tracker-collector. Shares the design system observatory-ui-wow sets: agree the order first.",
+      "target": 9,
+      "wave": 7
+    },
+    {
+      "id": "market-project-page",
+      "title": "Project page: competitors with verdicts, claims at risk, implied work, a link to progress",
+      "status": "todo",
+      "category": "feature",
+      "source": "owner request 2026-12-24",
+      "note": "Needs impact-links.",
+      "target": 9,
+      "wave": 7
+    },
+    {
+      "id": "market-feed",
+      "title": "Market feed: changes in open-source projects and private companies, filtered by project and verdict",
+      "status": "todo",
+      "category": "feature",
+      "source": "owner request 2026-12-24",
+      "note": "Needs impact-links.",
+      "target": 9,
+      "wave": 7
+    },
+    {
+      "id": "impact-view",
+      "title": "Impact view: from one finding to the plans and roadmap items it affects, and back",
+      "status": "todo",
+      "category": "feature",
+      "source": "owner request 2026-12-24",
+      "note": "Needs impact-links.",
+      "target": 9,
+      "wave": 7
+    },
+    {
+      "id": "market-desktop",
+      "title": "Desktop: notify on a new threat, open straight to the finding",
+      "status": "todo",
+      "category": "feature",
+      "source": "owner request 2026-12-24",
+      "note": "Builds on desktop-native-shell.",
+      "target": 9,
+      "wave": 7
+    },
+    {
+      "id": "market-states-a11y-copy",
+      "title": "Market views: responsive, keyboard, contrast, stale-data states and copy",
+      "status": "todo",
+      "category": "feature",
+      "source": "owner request 2026-12-24",
+      "note": "Judge with invented sample data only: this repo is public.",
+      "target": 9,
+      "wave": 7
+    },
+    {
       "wave": 8,
       "id": "import-chief-cloud",
       "title": "Import chief-cloud behind event/account seams (migration inventory first)",

@@ -11,9 +11,9 @@ without taking control of those native harnesses.
 
 chief started as a Ralph-loop tasklist runner and is now an observer-first observatory: contracts, collectors, chiefd and a portfolio app. The direction from here: make chief the easy way to follow many long-running gauntlet loops across repos, machines, harnesses (Claude Code, Codex, Antigravity, Devin, OpenCode) and companies — by owning the README tracker this page is drawn with, reading each harness's own state read-only, and using Git and GitHub as the transport and the second display.
 
-**6 of 52 items done** — 36 todo · 2 in-progress · 6 decision owed · 1 blocked · 1 parked · 6 done. *Updated 2026-12-23 23:30.*
+**6 of 59 items done** — 43 todo · 2 in-progress · 6 decision owed · 1 blocked · 1 parked · 6 done. *Updated 2026-12-23 23:30.*
 
-<img src=".github/roadmap/overall.svg" width="640" alt="6 of 52 items done">
+<img src=".github/roadmap/overall.svg" width="640" alt="6 of 59 items done">
 
 *One segment per item: green done · striped blue in progress · purple in review · amber decision owed · red blocked · light grey parked · grey not started.*
 
@@ -34,7 +34,7 @@ chief started as a Ralph-loop tasklist runner and is now an observer-first obser
 | 4 | Harness adapters | Each harness's own state, read-only, into chief.* records | <img src=".github/roadmap/wave-4.svg" width="220" alt="0 of 9"> 0 / 9 |
 | 5 | Loop kit | What a /loop or workflow needs to report itself | <img src=".github/roadmap/wave-5.svg" width="220" alt="0 of 4"> 0 / 4 |
 | 6 | GitHub as the second display | Checks, PR comments, issues and Projects | <img src=".github/roadmap/wave-6.svg" width="220" alt="0 of 3"> 0 / 3 |
-| 7 | UI gauntlet | The observatory and desktop app, until the judge is wowed | <img src=".github/roadmap/wave-7.svg" width="220" alt="0 of 2"> 0 / 2 |
+| 7 | UI gauntlet | The observatory and desktop app, until the judge is wowed | <img src=".github/roadmap/wave-7.svg" width="220" alt="0 of 9"> 0 / 9 |
 | 8 | Later | Imports, extraction and upkeep | <img src=".github/roadmap/wave-8.svg" width="220" alt="0 of 7"> 0 / 7 |
 
 <details><summary><b>Every item, by wave</b></summary>
@@ -86,6 +86,13 @@ chief started as a Ralph-loop tasklist runner and is now an observer-first obser
 | 6 | `github-issues-projects` | Map tracker items to issues and a Projects board, both ways | todo | feature | gap analysis |
 | 7 | `observatory-ui-wow` | Observatory redesign: bars, loop drill-down, timelines, shots, until the judge is wowed<br>*Today: hand-minified vanilla JS, numbers without bars, no drill-down.* | todo | feature | owner request 2026-12-23 |
 | 7 | `desktop-native-shell` | Desktop app: a native tray summary, deep links, per-loop notifications instead of an iframe | todo | feature | apps/desktop |
+| 7 | `impact-links` | Snapshot: a finding can carry a verdict and link to the project, plan or roadmap item it affects<br>*Extends finding in portfolio.schema.json and the collector. A record without links stays valid.* | todo | unblock | owner request 2026-12-24 |
+| 7 | `market-overview` | Market overview: every project with its status and what changed around it<br>*Status comes from tracker-collector. Shares the design system observatory-ui-wow sets: agree the order first.* | todo | feature | owner request 2026-12-24 |
+| 7 | `market-project-page` | Project page: competitors with verdicts, claims at risk, implied work, a link to progress<br>*Needs impact-links.* | todo | feature | owner request 2026-12-24 |
+| 7 | `market-feed` | Market feed: changes in open-source projects and private companies, filtered by project and verdict<br>*Needs impact-links.* | todo | feature | owner request 2026-12-24 |
+| 7 | `impact-view` | Impact view: from one finding to the plans and roadmap items it affects, and back<br>*Needs impact-links.* | todo | feature | owner request 2026-12-24 |
+| 7 | `market-desktop` | Desktop: notify on a new threat, open straight to the finding<br>*Builds on desktop-native-shell.* | todo | feature | owner request 2026-12-24 |
+| 7 | `market-states-a11y-copy` | Market views: responsive, keyboard, contrast, stale-data states and copy<br>*Judge with invented sample data only: this repo is public.* | todo | feature | owner request 2026-12-24 |
 | 8 | `import-chief-cloud` | Import chief-cloud behind event/account seams (migration inventory first)<br>*Waits on decide-chief-cloud-future* | blocked | replace | portfolio-monorepo ADR |
 | 8 | `rosetta-watch-extract` | Extract rosetta's competitor watch into chief; keep strategy private | todo | replace | ROADMAP monorepo row |
 | 8 | `evidence-manifests` | First-class evidence: screenshots, video, logs, hashes, object storage | todo | feature | ROADMAP monorepo row |
