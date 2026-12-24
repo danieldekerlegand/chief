@@ -21,7 +21,9 @@ if str(REPO_ROOT) not in sys.path:
 
 from collectors.observers.chief import ChiefAdapter
 from collectors.observers.claude import ClaudeAdapter
+from collectors.observers.claude_files import ClaudeFilesAdapter
 from collectors.observers.codex import CodexAdapter
+from collectors.observers.opencode import OpenCodeAdapter
 from collectors.observers.collect import collect as collect_observations
 from collectors.observers.git import GitAdapter
 from collectors.observers.tracker import TrackerAdapter
@@ -247,6 +249,10 @@ def native_observations(settings: dict[str, Any]) -> dict[str, Any]:
     adapters = []
     if settings.get("claude"):
         adapters.append(ClaudeAdapter())
+    if settings.get("claudeHome"):
+        adapters.append(ClaudeFilesAdapter(Path(settings["claudeHome"])))
+    if settings.get("opencodeHome"):
+        adapters.append(OpenCodeAdapter(Path(settings["opencodeHome"])))
     if settings.get("codexHome"):
         adapters.append(CodexAdapter(Path(settings["codexHome"]).expanduser()))
     if settings.get("chiefRuns"):

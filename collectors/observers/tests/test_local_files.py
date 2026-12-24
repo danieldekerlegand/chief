@@ -1,0 +1,170 @@
+"""The adapters that read other tools' undocumented files. Every shape here was copied from files
+the real tools wrote (Codex 0.180, OpenCode 1.19, Claude Code 2.1); every value is invented."""
+import json
+import os
+import sqlite3
+import subprocess
+import sys
+import tempfile
+import unittest
+from contextlib import closing
+from datetime import datetime, timedelta, timezone
+from pathlib import Path
+
+from collectors.gauntlet.validate_observation import validate_schema
+from collectors.observers.base import read_sqlite
+from collectors.observers.claude_files import ClaudeFilesAdapter
+from collectors.observers.codex import CodexAdapter
+from collectors.observers.collect import collect
+from collectors.observers.opencode import OpenCodeAdapter
+
+NOW = datetime(2026, 1, 10, 12, 0, tzinfo=timezone.utc)
+SCHEMA = Path(__file__).resolve().parents[3] / "packages/contracts/native-session.schema.json"
+
+
+def ago(minutes):
+    return (NOW - timedelta(minutes=minutes)).isoformat().replace("+00:00", "Z")
+
+
+def ms(minutes):
+    return int((NOW - timedelta(minutes=minutes)).timestamp() * 1000)
+
+
+def lines(path, rows, minutes):
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text("".join(json.dumps(row, separators=(",", ":")) + "\n" for row in rows))
+    os.utime(path, (ms(minutes) / 1000,) * 2)
+
+
+class LocalFilesTest(unittest.TestCase):
+    def setUp(self):
+        directory = tempfile.TemporaryDirectory()
+        self.addCleanup(directory.cleanup)
+        self.root = Path(directory.name)
+
+    def database(self, name, *statements):
+        with closing(sqlite3.connect(self.root / name)) as connection:
+            for statement, *values in statements:
+                connection.execute(statement, *values)
+            connection.commit()
+
+    def read(self, adapter):
+        batch = adapter.collect(NOW)
+        for item in batch.observations:
+            self.assertEqual(validate_schema(item.to_native_session(), json.loads(SCHEMA.read_text()), schema_path=SCHEMA), [])
+        return batch, {item.id.partition(":")[2]: item for item in batch.observations}
+
+    def test_a_database_is_read_without_touching_its_directory(self):
+        # The owner is another process, as it is in life: one process shares its shared memory with itself.
+        owner = subprocess.Popen([sys.executable, "-c", "import sqlite3, sys; c = sqlite3.connect(sys.argv[1]); c.execute('pragma journal_mode=wal'); c.execute('create table t (n)'); c.execute('insert into t values (7)'); c.commit(); print(1, flush=True); sys.stdin.read()", str(self.root / "live.db")], stdin=subprocess.PIPE, stdout=subprocess.PIPE)
+        self.addCleanup(owner.communicate)
+        owner.stdout.readline()
+        for name in ("live.db", "live.db-wal"):  # what a killed owner leaves: a log and no shared memory
+            (self.root / name.replace("live", "left")).write_bytes((self.root / name).read_bytes())
+        self.database("rest.db", ["create table t (n)"], ["insert into t values (7)"])
+        look = lambda: {path.name: (path.stat().st_mtime_ns, path.read_bytes()) for path in self.root.iterdir()}
+        before = look()
+        for name in ("live.db", "left.db", "rest.db"):
+            self.assertEqual(read_sqlite(self.root / name, "select n from t"), [{"n": 7}], name)
+        self.assertEqual(look(), before)
+
+    def test_codex_says_how_the_last_turn_went_and_never_trusts_an_old_open_one(self):
+        ids = {name: f"00000000-0000-0000-0000-00000000000{n}" for n, name in enumerate(("done", "exec", "open", "killed", "goal", "old", "bare"))}
+        event = lambda kind, minutes: {"timestamp": ago(minutes), "type": "event_msg", "payload": {"type": kind}}
+        for name, last, minutes in (("done", "task_complete", 60), ("exec", "task_complete", 60), ("open", "task_started", 2), ("killed", "task_started", 300), ("goal", "turn_aborted", 30), ("old", "task_complete", 90000)):
+            meta = {"timestamp": ago(minutes + 5), "type": "session_meta", "payload": {"id": ids[name], "timestamp": ago(minutes + 5), "cwd": "/w/pier", "source": "exec" if name == "exec" else "cli", "git": {"branch": "pear"}, "base_instructions": "secret"}}
+            lines(self.root / f"sessions/2026/01/09/rollout-2026-01-09T00-00-00-{ids[name]}.jsonl", [meta, event("task_started", minutes + 4), event(last, minutes)], minutes)
+        self.database("state_4.sqlite", ["create table threads (id, title)"], ["insert into threads values (?, 'superseded')", (ids["done"],)])
+        self.database("state_12.sqlite", ["create table threads (id, title, name, first_user_message, updated_at_ms, archived, tokens_used)"],
+                      ["insert into threads values (?, 'Mend the pier', null, 'secret', ?, 0, 42)", (ids["done"], ms(60))], ["insert into threads values (?, 'Only a row', null, 'secret', ?, 0, 0)", (ids["bare"], ms(60))])
+        self.database("goals_1.sqlite", ["create table thread_goals (thread_id, status, objective, tokens_used, token_budget)"], ["insert into thread_goals values (?, 'blocked', 'secret', 5, 10)", (ids["goal"],)])
+        batch, found = self.read(CodexAdapter(self.root))
+        self.assertEqual({name: found[ids[name]].status for name in ids if name != "old"},
+                         {"done": "waiting", "exec": "complete", "open": "active", "killed": "unknown", "goal": "blocked", "bare": "unknown"})
+        self.assertNotIn(ids["old"], found)
+        self.assertIn("1 sessions older", batch.issues[-1])
+        done = found[ids["done"]]
+        self.assertEqual((done.title, done.project_path, done.attributes["branch"], done.attributes["tokensUsed"], batch.status), ("Mend the pier", "/w/pier", "pear", 42, "ok"))
+        self.assertNotIn("secret", json.dumps(batch.to_dict()))
+
+    def test_a_codex_database_of_another_shape_is_an_issue_and_loses_no_session(self):
+        lines(self.root / "sessions/2026/01/10/rollout-2026-01-10T00-00-00-00000000-0000-0000-0000-000000000001.jsonl", [{"type": "event_msg", "timestamp": ago(1), "payload": {"type": "task_started"}}], 1)
+        self.database("state_5.sqlite", ["create table something_else (id)"])
+        batch, found = self.read(CodexAdapter(self.root))
+        self.assertEqual((batch.status, [item.status for item in found.values()]), ("degraded", ["active"]))
+        self.assertIn("state_5.sqlite", batch.issues[0])
+
+    def test_opencode_reads_the_last_message_and_not_the_conversation(self):
+        message = lambda **fields: json.dumps({"role": "assistant", "time": {"created": ms(3), "completed": ms(2)}, "finish": "stop", **fields})
+        rows = {"done": message(), "writing": message(time={"created": ms(3)}, finish=None), "tools": message(finish="tool-calls"), "asked": json.dumps({"role": "user", "time": {"created": ms(3)}}),
+                "aborted": message(error={"name": "MessageAbortedError"}), "failed": message(error={"name": "APIError"}), "killed": message(time={"created": ms(400)})}
+        self.database("opencode.db", ["create table session (id, parent_id, title, directory, model, time_created, time_updated, time_archived)"], ["create table message (id, session_id, time_created, data)"],
+                      *(["insert into session values (?, null, ?, '/w/pier', '{\"id\":\"m\"}', ?, ?, null)", (name, name, ms(500), ms(400 if name == "killed" else 3))] for name in rows),
+                      ["insert into session values ('empty', 'done', 'x', '/w/pier', null, ?, ?, null)", (ms(5), ms(5))],
+                      *(["insert into message values (?, ?, ?, ?)", (f"m1-{name}", name, ms(450), message(finish="tool-calls"))] for name in rows),
+                      *(["insert into message values (?, ?, ?, ?)", (f"m2-{name}", name, ms(3), data)] for name, data in rows.items()))
+        batch, found = self.read(OpenCodeAdapter(self.root))
+        self.assertEqual({name: item.status for name, item in found.items()},
+                         {"done": "waiting", "writing": "active", "tools": "active", "asked": "active", "aborted": "waiting", "failed": "failed", "killed": "unknown", "empty": "unknown"})
+        self.assertEqual((found["done"].attributes["subagents"], found["empty"].attributes["parentId"], batch.status), (1, "done", "ok"))
+        self.assertEqual(OpenCodeAdapter(self.root / "none").collect(NOW).status, "unavailable")
+
+    def transcript(self, name, minutes, *rows, stop="end_turn"):
+        base = {"cwd": "/w/pier", "gitBranch": "pear", "isSidechain": False}
+        lines(self.root / f"projects/-w-pier/{name}.jsonl", [
+            {**base, "type": "user", "timestamp": ago(minutes + 60), "message": {"content": "secret"}}, *({**base, **row} for row in rows),
+            {**base, "type": "assistant", "timestamp": ago(minutes), "message": {"model": "m", "stop_reason": stop, "content": [{"type": "text", "text": "secret"}]}}], minutes)
+
+    def timer(self, name, given, result, minutes=10, **block):
+        return ({"type": "assistant", "timestamp": ago(minutes), "message": {"content": [{"type": "tool_use", "id": f"t-{name}-{minutes}", "name": name, "input": given}]}},
+                {"type": "user", "timestamp": ago(minutes), "message": {"content": [{"type": "tool_result", "tool_use_id": f"t-{name}-{minutes}", "content": json.dumps(result), **block}]}, "toolUseResult": result})
+
+    def test_claude_transcripts_and_running_sessions(self):
+        for name, minutes, stop in (("ended", 60, "end_turn"), ("open", 2, "tool_use"), ("killed", 300, "tool_use"), ("running", 1, "tool_use"), ("old", 90000, "end_turn")):
+            self.transcript(name, minutes, stop=stop)
+        (self.root / "projects/-w-pier/ended/subagents").mkdir(parents=True); (self.root / "projects/-w-pier/ended/subagents/agent-1.jsonl").write_text("")
+        (self.root / "sessions").mkdir()
+        stat = Path(f"/proc/{os.getpid()}/stat")
+        started = stat.read_text().rpartition(")")[2].split()[19] if stat.exists() else None
+        entry = {"pid": os.getpid(), "procStart": started, "sessionId": "running", "status": "idle", "name": "Pier", "kind": "interactive", "updatedAt": ms(1)}
+        (self.root / "sessions/1.json").write_text(json.dumps(entry))
+        if started:  # the pid of a session that is gone, in use by something else
+            (self.root / "sessions/2.json").write_text(json.dumps({**entry, "procStart": "1", "sessionId": "ended"}))
+        (self.root / "sessions/3.json").write_text(json.dumps({**entry, "pid": 2**22 + 5, "sessionId": "killed", "status": "busy"}))
+        batch, found = self.read(ClaudeFilesAdapter(self.root))
+        self.assertEqual({name: item.status for name, item in found.items()}, {"ended": "unknown", "open": "active", "killed": "unknown", "running": "waiting"})
+        self.assertEqual((found["running"].title, found["running"].attributes["branch"], found["ended"].attributes["subagents"], batch.status), ("Pier", "pear", 1, "ok"))
+        self.assertNotIn("loop", found["ended"].attributes)
+        self.assertNotIn("secret", json.dumps(batch.to_dict()))
+
+    def test_claude_loops_say_when_they_wake_next(self):
+        wake = lambda minutes, at, **given: self.timer("ScheduleWakeup", {"delaySeconds": 1500, "reason": "the build", "prompt": "secret", **given}, {"scheduledFor": ms(at)}, minutes)
+        self.transcript("waits", 5, *wake(30, 6), *wake(6, -20))
+        self.transcript("fired", 5, *wake(30, 6))
+        self.transcript("overdue", 60, *wake(61, 30))
+        self.transcript("stopped", 5, *wake(30, -20), *self.timer("ScheduleWakeup", {"stop": True}, {}, 6))
+        self.transcript("cron", 5, *self.timer("CronCreate", {"cron": "*/5 * * * *"}, {"id": "a"}, 9), *self.timer("CronCreate", {"cron": "0 * * * *"}, {"id": "b"}, 8), *self.timer("CronDelete", {"id": "a"}, {}, 7))
+        self.transcript("cloud", 5, *self.timer("mcp__remote__send_later", {"name": "Resume", "message": "secret"}, {"trigger_id": "x", "fire_at": ago(-90)}, 9),
+                        *self.timer("mcp__remote__create_trigger", {"name": "Nope", "cron_expression": "0 1 * * *"}, "denied", 8, is_error=True))
+        batch, found = self.read(ClaudeFilesAdapter(self.root))
+        loops = {name: item.attributes["loop"] for name, item in found.items()}
+        self.assertEqual({name: (loop["wakeups"], loop["nextWakeupAt"], loop["overdue"], loop["reason"]) for name, loop in loops.items()}, {
+            "waits": (2, ago(-20), False, "the build"), "fired": (1, None, False, None), "overdue": (1, ago(30), True, "the build"),
+            "stopped": (1, None, False, None), "cron": (0, None, False, None), "cloud": (0, ago(-90), False, "Resume")})
+        self.assertEqual((loops["cron"]["schedules"], loops["cloud"]["schedules"]), ([{"cron": "0 * * * *", "recurring": True}], []))
+        self.assertNotIn("secret", json.dumps(batch.to_dict()))
+
+    def test_one_session_two_adapters_know_is_one_record(self):
+        class Inventory(ClaudeFilesAdapter):
+            name = "claude-code"
+        self.transcript("a", 60)
+        first = Inventory(self.root, days=10**5).collect
+        def inventory(now):
+            batch = first(now); batch.observations[0].status, batch.observations[0].project_path = "waiting", None; return batch
+        adapter = Inventory(self.root, days=10**5); adapter.collect = inventory
+        merged = collect([adapter, ClaudeFilesAdapter(self.root, days=10**5)])["nativeSessions"]
+        self.assertEqual([(item["status"], item["extensions"]["projectPath"], item["attribution"]) for item in merged], [("waiting", "/w/pier", "provider-cli")])
+
+
+if __name__ == "__main__":
+    unittest.main()

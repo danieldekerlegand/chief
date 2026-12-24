@@ -27,7 +27,9 @@ def default_config(path: Path) -> dict[str, Any]:
         "trackers": [{"kind": "vibe-trackers", "root": "~/vibe-trackers"}],
         "observers": {
             "claude": True,
+            "claudeHome": "~/.claude",
             "codexHome": "~/.codex",
+            "opencodeHome": "~/.local/share/opencode",
             "chiefRuns": "~/.chief/runs",
             "trackerRoots": ["~/insimul-loops/trackers", "~/vibe-trackers"],
             "gitRoots": [str(development)],

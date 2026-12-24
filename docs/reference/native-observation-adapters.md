@@ -1,9 +1,10 @@
 # Native observation adapters
 
-> **Status:** Current · **Updated:** 2026-10-21 · **Owner:** chief
+> **Status:** Current · **Updated:** 2026-12-24 · **Owner:** chief
 
 Chief observes native coding tools without owning their execution loop. The adapters in
-`collectors/observers/` only run documented read commands or read local state files. They do not
+`collectors/observers/` only run read commands or read local state files, some of them undocumented
+(the operator allowed that on 2026-12-24, strictly read-only). They do not
 launch, resume, stop, queue, merge or edit an agent session.
 
 Every adapter implements `collect(now) -> ObservationBatch`. Its records use the in-process
@@ -13,17 +14,29 @@ replacement for the versioned public contracts in `packages/contracts/`.
 | Adapter | Authority it reads | What it can claim |
 |---|---|---|
 | Claude Code | `claude agents --json --all` | Native session inventory and the status Claude reports at collection time |
-| Codex | `$CODEX_HOME/session_index.jsonl` | Session identity, title and last indexed time |
+| Claude Code files | `sessions/*.json` and `projects/*/*.jsonl` under `~/.claude` | Which sessions have a running process here, when each last wrote, its branch, and its loop: wakeups, the next one, schedules and cloud timers |
+| Codex | `state_*.sqlite`, `goals_*.sqlite`, `sessions/**/rollout-*.jsonl` and `session_index.jsonl` under `$CODEX_HOME` | Session identity, branch, model, how the last turn went, and its goal |
+| OpenCode | `opencode.db` under `~/.local/share/opencode` | Session identity, parent session, model, cost, and how the last message went |
 | Chief legacy | `$CHIEF_RUNS/*.run` and `*.events.jsonl` | Registry process liveness plus Chief's native event history |
 | Tracker files | `state.json`, `ledger.json`, `RUNNING.md` under configured roots | Declared JSON state and file freshness |
 | Git | `git log`, `status` and `worktree list --porcelain` | Repository/worktree topology, branch and dirty-file facts |
 
-The Codex CLI installed when this adapter was written has an interactive `codex agents` browser,
-but no documented non-interactive JSON inventory. Chief therefore does not invoke it or scrape its
-terminal UI. The machine-readable session index is useful for discovery, but it does not prove a
-session is executing. Every Codex record has `status: unknown`; even a matching writer lock is
-reported only as `writerLockObserved`, with liveness left unknown. A future supported app-server
-inventory can strengthen this adapter without changing the normalized output.
+## What an undocumented file can prove
+
+- **Nothing is written.** A database is opened as immutable when it is at rest and through its owner's
+  shared memory when it is live. One left behind by a killed owner is read from a temporary copy.
+- **A turn marked as running may be dead.** Codex, OpenCode and Claude Code all leave the mark behind when
+  they are killed. An open turn counts as `active` only while something was written in the last 15 minutes;
+  after that the session is `unknown`, and `livenessReason` says why.
+- **A shape that changed is an issue, not a guess.** The batch turns `degraded`, names the file, and keeps
+  what the other files say.
+- **Conversations stay where they are.** Prompts, replies, tool output, goal texts and a loop's prompt are
+  never copied into a record. A session's title is, and Codex and OpenCode may take it from the first prompt.
+- **Old sessions are counted, not listed:** 30 days for Codex and OpenCode, 14 for Claude Code.
+
+When two adapters know one session, it is one record: the first adapter's status stands unless it is
+`unknown`, and the second fills in what is missing. Checked against Claude Code 2.1, Codex 0.180 and
+OpenCode 1.19.
 
 ## Status and freshness are separate
 
@@ -54,7 +67,9 @@ Call the module with only the sources the installation has configured:
 ```sh
 python3 -m collectors.observers.collect \
   --claude \
+  --claude-home ~/.claude \
   --codex-home ~/.codex \
+  --opencode-home ~/.local/share/opencode \
   --chief-runs ~/.chief/runs \
   --tracker-root ~/insimul-loops/trackers \
   --tracker-root ~/vibe-trackers \
@@ -73,7 +88,7 @@ A session that fits two lanes stays unlinked and says how many it fitted. Paths,
 and sources are explicit inputs so tests and private installations do not depend on the developer
 account running Chief.
 
-The adapters intentionally avoid provider SQLite databases, undocumented terminal scraping and
+The adapters intentionally avoid terminal scraping and
 process-name heuristics. Tracker Markdown is indexed as a document with unknown status; prose is
 not treated as a state machine. Chief event details remain human text and are never parsed to infer
 new transitions.

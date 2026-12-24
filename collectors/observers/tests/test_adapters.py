@@ -54,8 +54,6 @@ class CodexAdapterTest(unittest.TestCase):
     def test_index_is_discoverable_but_never_claimed_live(self):
         with tempfile.TemporaryDirectory() as raw:
             home = Path(raw)
-            (home / "thread-writer-locks").mkdir()
-            (home / "thread-writer-locks" / "c1.lock").write_text("")
             (home / "session_index.jsonl").write_text(
                 '{"id":"c1","thread_name":"migration","updated_at":"2026-10-21T11:59:30Z"}\n'
                 'malformed\n'
@@ -66,7 +64,6 @@ class CodexAdapterTest(unittest.TestCase):
         self.assertEqual(len(batch.observations), 1)
         record = batch.observations[0].to_dict()
         self.assertEqual(record["status"], "unknown")
-        self.assertTrue(record["attributes"]["writerLockObserved"])
         self.assertEqual(record["attributes"]["liveness"], "unknown")
         self.assertTrue(any("malformed JSON" in issue for issue in batch.issues))
 

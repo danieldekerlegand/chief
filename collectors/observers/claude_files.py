@@ -1,0 +1,175 @@
+"""Claude Code sessions, loops and wakeups from its local files.
+
+`sessions/<pid>.json` names every running session and `projects/*/<session>.jsonl` is each one's
+transcript. Neither is a documented interface. A transcript is read for its times, its directory and
+branch, how its last turn ended, and the timers it set; prompts, replies and tool output are not
+carried into a record.
+"""
+from __future__ import annotations
+
+import json
+import os
+import re
+from datetime import datetime, timedelta
+from pathlib import Path
+from typing import Any
+
+from .base import Observation, ObservationBatch, file_time, freshness, iso, parse_time, turn_status, utc_now
+from .claude import STATUS
+
+WAKEUP, CLOUD_TIMERS = "ScheduleWakeup", ("send_later", "create_trigger")
+TIMERS = re.compile(rb'"name":"(ScheduleWakeup|CronCreate|CronDelete|mcp__[\w-]*__(?:send_later|create_trigger|delete_trigger))"')
+
+
+class ClaudeFilesAdapter:
+    name = "claude-files"
+
+    def __init__(self, claude_home: Path, stale_seconds: int = 86_400, days: int = 14) -> None:
+        self.home = claude_home.expanduser()
+        self.stale_seconds = stale_seconds
+        self.days = days
+
+    def collect(self, now: datetime | None = None) -> ObservationBatch:
+        observed_at = now or utc_now()
+        batch = ObservationBatch(self.name, observed_at, capabilities={"sessionInventory": True, "liveness": True, "events": False, "loopSchedule": True})
+        if not (self.home / "projects").is_dir() and not (self.home / "sessions").is_dir():
+            batch.status = "unavailable"
+            batch.issues.append(f"no Claude Code sessions under {self.home}")
+            return batch
+        live: dict[str, dict[str, Any]] = {}
+        for path in sorted((self.home / "sessions").glob("*.json")):
+            try:
+                entry = json.loads(path.read_text(encoding="utf-8"))
+                pid = int(entry["pid"])
+                stat = Path(f"/proc/{pid}/stat")
+                if stat.exists():
+                    # The pid may belong to another process by now; its start time tells.
+                    running = str(entry.get("procStart")) in (stat.read_text().rpartition(")")[2].split()[19], "None")
+                else:
+                    os.kill(pid, 0)
+                    running = True
+                if running:
+                    live[str(entry["sessionId"])] = entry
+            except ProcessLookupError:
+                continue
+            except PermissionError:
+                live[str(entry["sessionId"])] = entry
+            except (OSError, ValueError, KeyError, TypeError) as exc:
+                batch.issues.append(f"cannot read {path}: {exc}")
+        older = 0
+        seen = set()
+        for path in sorted((self.home / "projects").glob("*/*.jsonl")):
+            wrote = file_time(path)
+            if path.stem not in live and wrote and observed_at - wrote > timedelta(days=self.days):
+                older += 1
+                continue
+            try:
+                facts = self._transcript(path)
+            except OSError as exc:
+                batch.issues.append(f"cannot read {path}: {exc}")
+                continue
+            seen.add(path.stem)
+            batch.observations.append(self._session(path.stem, live.get(path.stem), facts, str(path), observed_at))
+        for session_id in live.keys() - seen:
+            batch.observations.append(self._session(session_id, live[session_id], {}, str(self.home / "sessions"), observed_at))
+        if batch.issues:
+            batch.status = "degraded"
+        if older:
+            batch.issues.append(f"{older} sessions older than {self.days} days are not listed")
+        return batch
+
+    def _session(self, session_id: str, entry: dict[str, Any] | None, facts: dict[str, Any], source: str, now: datetime) -> Observation:
+        updated = max(filter(None, (facts.get("last"), parse_time((entry or {}).get("updatedAt")))), default=None)
+        if entry:
+            status, reason = STATUS.get(str(entry.get("status")).lower(), "unknown"), "its process is running and reports this status"
+        elif facts.get("open") is None:
+            status, reason = "unknown", "its transcript does not say how the last turn went"
+        else:
+            # Its process may run on another machine that shares these files, so absence proves nothing.
+            status, reason = turn_status(facts["open"], "waiting", updated, now)
+            if status == "waiting":
+                status, reason = "unknown", "its last turn ended, and no process here is running it"
+        entry = entry or {}
+        native = {
+            "liveness": "process" if entry else "inferred" if status == "active" else "unknown", "livenessReason": reason, "nativeStatus": entry.get("status"),
+            "pid": entry.get("pid"), "sessionKind": entry.get("kind"), "model": facts.get("model"), "branch": facts.get("branch"),
+            "subagents": facts.get("subagents"), "loop": self._loop(facts, now),
+        }
+        return Observation(
+            id=f"claude:{session_id}", kind="native-session", provider=self.name, status=status, source=source, observed_at=now,
+            title=str(entry.get("name") or facts.get("title") or session_id)[:200], project_path=facts.get("cwd") or entry.get("cwd"),
+            started_at=facts.get("first") or parse_time(entry.get("startedAt")), updated_at=updated,
+            freshness_data=freshness(now, updated, self.stale_seconds, reason="the last line of its transcript"),
+            attributes={key: value for key, value in native.items() if value is not None},
+        )
+
+    @staticmethod
+    def _loop(facts: dict[str, Any], now: datetime) -> dict[str, Any] | None:
+        """The timers a session set that still stand, and how often it has paced itself."""
+        if not facts.get("calls"):
+            return None
+        wakeup, wakeups, crons, cloud = None, 0, {}, {}
+        for name, given, result in facts["calls"]:
+            if name == WAKEUP:
+                wakeup = None if given.get("stop") else {"at": parse_time(result.get("scheduledFor")), "reason": str(given.get("reason") or "")[:300]}
+                wakeups += 0 if given.get("stop") else 1
+            elif name == "CronCreate":
+                crons[str(result.get("id"))] = {"cron": given.get("cron"), "recurring": given.get("recurring", True)}
+            elif name == "CronDelete":
+                crons.pop(str(given.get("id")), None)
+            elif name in CLOUD_TIMERS:
+                cloud[str(result.get("trigger_id"))] = {"at": parse_time(result.get("fire_at") or given.get("run_once_at")), "cron": given.get("cron_expression"), "name": given.get("name")}
+            else:
+                cloud.pop(str(given.get("trigger_id")), None)
+        # A timer whose time came before the last thing the session wrote has fired.
+        pending = [item for item in [wakeup, *cloud.values()] if item and item["at"] and not (facts.get("last") and item["at"] <= facts["last"])]
+        coming = min(pending, key=lambda item: item["at"], default=None)
+        return {
+            "wakeups": wakeups, "nextWakeupAt": iso(coming["at"]) if coming else None, "overdue": coming["at"] < now if coming else False,
+            "reason": coming.get("reason") or coming.get("name") if coming else None,
+            "schedules": [*crons.values(), *({"cron": item["cron"], "name": item["name"]} for item in cloud.values() if item["cron"])],
+        }
+
+    @staticmethod
+    def _transcript(path: Path) -> dict[str, Any]:
+        facts: dict[str, Any] = {"subagents": len(list((path.parent / path.stem / "subagents").glob("agent-*.jsonl"))) or None}
+        calls: dict[str, tuple[str, dict[str, Any]]] = {}
+        done = facts["calls"] = []
+        final = None
+        with path.open("rb") as handle:
+            for line in handle:
+                # A transcript runs to many megabytes, so a line is parsed only when it can matter.
+                turn = b'"type":"assistant"' in line or b'"type":"user"' in line
+                timer = TIMERS.search(line) or any(key.encode() in line for key in calls)
+                if turn and b'"isSidechain":true' not in line:
+                    final = line
+                if not timer and "first" in facts and b'-title"' not in line:
+                    continue
+                try:
+                    row = json.loads(line)
+                    if "first" not in facts and row.get("cwd"):
+                        facts["first"] = parse_time(row.get("timestamp"))
+                    if row.get("type") in ("custom-title", "ai-title"):
+                        facts["title"] = row.get("customTitle") or row.get("aiTitle") or facts.get("title")
+                    content = (row.get("message") or {}).get("content")
+                    for block in content if timer and isinstance(content, list) else []:
+                        if block.get("type") == "tool_use" and TIMERS.fullmatch(f'"name":"{block["name"]}"'.encode()):
+                            calls[block["id"]] = (block["name"].rpartition("__")[2], block["input"])
+                        elif block.get("type") == "tool_result" and block.get("tool_use_id") in calls:
+                            name, given = calls.pop(block["tool_use_id"])
+                            said = block.get("content")
+                            text = said if isinstance(said, str) else "".join(part.get("text", "") for part in said or [])
+                            result = row.get("toolUseResult") if isinstance(row.get("toolUseResult"), dict) else json.loads(text) if text.startswith("{") else {}
+                            if not block.get("is_error"):  # a refused timer was never set
+                                done.append((name, given, result.get("trigger", result)))
+                except (ValueError, KeyError, TypeError, AttributeError):
+                    continue  # a line still being written, or a shape this reader does not know
+        try:
+            row = json.loads(final or b"{}")
+            message = row.get("message") or {}
+            facts.update(cwd=row.get("cwd"), branch=row.get("gitBranch") or None, last=parse_time(row.get("timestamp")), model=message.get("model"))
+            if row:
+                facts["open"] = message.get("stop_reason") not in ("end_turn", "stop_sequence", "max_tokens", "refusal")
+        except (ValueError, AttributeError):
+            pass
+        return facts

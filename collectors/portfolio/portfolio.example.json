@@ -19,7 +19,9 @@
   ],
   "observers": {
     "claude": true,
+    "claudeHome": "~/.claude",
     "codexHome": "~/.codex",
+    "opencodeHome": "~/.local/share/opencode",
     "chiefRuns": "~/.chief/runs",
     "trackerRoots": ["~/insimul-loops/trackers", "~/vibe-trackers"],
     "gitRoots": ["~/Development"]

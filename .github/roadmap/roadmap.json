@@ -3,7 +3,7 @@
   "project": "chief",
   "title": "chief — roadmap and loop tracker",
   "lede": "chief started as a Ralph-loop tasklist runner and is now an observer-first observatory: contracts, collectors, chiefd and a portfolio app. The direction from here: make chief the easy way to follow many long-running gauntlet loops across repos, machines, harnesses (Claude Code, Codex, Antigravity, Devin, OpenCode) and companies — by owning the README tracker this page is drawn with, reading each harness's own state read-only, and using Git and GitHub as the transport and the second display.",
-  "updated": "2026-12-24T10:47:26+00:00",
+  "updated": "2026-12-24T10:52:47+00:00",
   "nextUp": "the three operator decisions in wave 1, then green CI with the Python suites in the gate.",
   "waves": [
     {
@@ -141,10 +141,11 @@
       "wave": 1,
       "id": "decide-adapter-sources",
       "title": "Adapter source policy: documented sources only, or best-effort reads of SQLite/undocumented files",
-      "status": "decision",
+      "status": "done",
       "category": "unblock",
       "source": "native-harness-observer-first ADR",
-      "note": "Codex, OpenCode and Antigravity keep their state in SQLite"
+      "note": "Operator, 2026-12-24: adapters may read tools' undocumented local files, SQLite included, strictly read-only.",
+      "doneAt": "2026-12-24T10:47:52+00:00"
     },
     {
       "wave": 1,
@@ -633,49 +634,55 @@
       "wave": 4,
       "id": "claude-transcript-adapter",
       "title": "Read ~/.claude/projects JSONL, sessions and todos read-only",
-      "status": "todo",
+      "status": "in-progress",
       "category": "feature",
-      "source": "gap analysis"
+      "source": "gap analysis",
+      "note": "Built, checked against a real session. Done when: every recent session is listed with its branch and last activity, a dead one never reads as running, and no conversation text is copied."
     },
     {
       "wave": 4,
       "id": "claude-loop-schedule",
       "title": "Observe /loop iterations, wakeups, scheduled tasks and cloud sessions",
-      "status": "todo",
+      "status": "in-progress",
       "category": "feature",
-      "source": "gap analysis"
+      "source": "gap analysis",
+      "note": "Built with the transcript adapter. Done when: a session's wakeups, next wakeup, schedules and cloud timers are in the snapshot, and one that fired or was cancelled is not."
     },
     {
       "wave": 4,
       "id": "codex-rollout-adapter",
       "title": "Codex: read session rollouts and goals for status, turns and liveness",
-      "status": "todo",
+      "status": "in-progress",
       "category": "feature",
-      "source": "native-observation-adapters.md"
+      "source": "native-observation-adapters.md",
+      "note": "Built, checked against files Codex 0.180 wrote. Done when: each thread shows its branch, goal and how its last turn went, and a killed one never reads as running."
     },
     {
       "wave": 4,
       "id": "opencode-adapter",
       "title": "OpenCode native-session adapter (already in the contract enum)",
-      "status": "todo",
+      "status": "in-progress",
       "category": "feature",
-      "source": "portable-gauntlet-observation.md"
+      "source": "portable-gauntlet-observation.md",
+      "note": "Built, checked against files OpenCode 1.19 wrote. Done when: each session shows its state from its last message, read without writing to its database."
     },
     {
       "wave": 4,
       "id": "devin-adapter",
       "title": "Devin native-session adapter (already in the contract enum)",
-      "status": "todo",
+      "status": "blocked",
       "category": "feature",
-      "source": "portable-gauntlet-observation.md"
+      "source": "portable-gauntlet-observation.md",
+      "note": "Devin keeps its sessions in its cloud, so this needs an API key from the operator and a real account to check against."
     },
     {
       "wave": 4,
       "id": "antigravity-adapter",
       "title": "Add antigravity to the provider enum and read ~/.gemini/antigravity",
-      "status": "todo",
+      "status": "blocked",
       "category": "feature",
-      "source": "gap analysis"
+      "source": "gap analysis",
+      "note": "Needs sample files: Antigravity is a desktop app that cannot run in the loop's container. A look at ~/.gemini/antigravity on the operator's machine would unblock it."
     },
     {
       "wave": 4,
