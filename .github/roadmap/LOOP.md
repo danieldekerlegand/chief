@@ -10,7 +10,7 @@ the operator and then follows what is here.
 ## The loop
 
 1. **Sync and orient.** `git pull --rebase`. Read `CLAUDE.md` (authoritative for gates and conventions),
-   `ROADMAP.md`, and `.github/roadmap/roadmap.json`.
+   `ROADMAP.md` where the repository has them, and `.github/roadmap/roadmap.json`.
 2. **Announce the lane.** `node scripts/roadmap-tracker.mjs loop <lane> --status active --title "<what this
    lane works on>" --harness <claude-code|codex|antigravity|devin|opencode> --machine "<where>"`.
 3. **Pick the next item.** One loop works **two tracks**: the backlog (every wave except the UI wave) and the
@@ -60,7 +60,7 @@ or a minor, and what to report: [code](rubrics/code.md), [UI](rubrics/ui.md), [r
 ## UI items: until the judge is wowed
 
 UI items (those with a target in the tracker) are judged by a **blind design judge** on screenshots, not on
-the code: capture every affected screen at the sizes below, in light and dark, with realistic data (never an
+the code: capture every affected screen at the sizes named under *This repo*, in light and dark, with realistic data (never an
 empty state unless the empty state is the subject). Give the judge before and after shots in random order
 without saying which is which. The judge scores each screen 1–10 against the benchmarks, then the item.
 

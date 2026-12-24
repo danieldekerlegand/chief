@@ -8,10 +8,12 @@ which one was guessed.
 from __future__ import annotations
 
 import os
+from datetime import datetime, timezone
 from typing import Any
 
 from collectors.observers.base import parse_time
 
+FOREVER = datetime.max.replace(tzinfo=timezone.utc)
 ENDED = {"complete", "incomplete", "cancelled"}
 
 def _real(path: str | None) -> str | None:
@@ -22,6 +24,14 @@ def correlate(sessions: list[dict[str, Any]], projects: list[dict[str, Any]], lo
     """Add `extensions.correlation` to every session, and `links` where they are proven."""
     checkouts = [(_real(checkout["path"]).rstrip(os.sep) + os.sep, project["id"], checkout["branch"] or None, index == 0)
                  for project in projects for index, checkout in enumerate(project["activity"].get("checkouts", []))]
+    # When each lane was open. One that is over, with no finished round to say when, has no known end
+    # and so claims nothing: when it was last looked at is not when it stopped.
+    spans = {}
+    for run in loop_runs:
+        for lane in run["lanes"]:
+            done = [at for stage in lane.get("stages", []) for item in stage.get("rounds", []) if (at := parse_time(item.get("completedAt")))]
+            over = run["status"] in ENDED or lane["status"] in ENDED
+            spans[run["id"], lane["id"]] = (parse_time(run["startedAt"]), max(done, default=None) if over else FOREVER)
     recorded = [(run, record) for run in loop_runs for record in run["nativeSessions"]]
     for session in sessions:
         extensions = session.setdefault("extensions", {})
@@ -30,16 +40,15 @@ def correlate(sessions: list[dict[str, Any]], projects: list[dict[str, Any]], lo
         top, project, branch, shared = max((found for found in checkouts if f"{directory}{os.sep}".startswith(found[0])), key=lambda found: len(found[0]), default=("", None, None, True))
         branch = session.get("branch") or branch
         began, last = (parse_time(extensions.get(key) or extensions.get("updatedAt")) for key in ("startedAt", "endedAt"))
-        # Everything ever run in a repository shares its main checkout, and a worktree is used again for
-        # later work, so the place has to be the lane's own and the times have to meet.
-        opened = {run["id"]: parse_time(run["startedAt"]) for run in loop_runs}
-        overlaps = {run["id"] for run in loop_runs if not shared and None not in (began, last, opened[run["id"]])
-                    and last >= opened[run["id"]] and (run["status"] not in ENDED or began <= (parse_time(run["observedAt"]) or opened[run["id"]]))}
         # Strongest first. A weaker fact is consulted only when no stronger one matched anything.
         tests = {
             "session": lambda run, record: record["id"] == session["id"] or (
                 bool(record.get("externalId")) and record["externalId"] == session.get("externalId") and record["provider"] == session["provider"]),
-            "worktree": lambda run, record: run["id"] in overlaps and bool(record.get("worktree")) and _real(record["worktree"]) + os.sep == top,
+            # Everything ever run in a repository shares its main checkout, and a worktree is used again for
+            # later work, so the place has to be the lane's own and the times have to meet.
+            "worktree": lambda run, record: not shared and bool(record.get("worktree")) and _real(record["worktree"]) + os.sep == top and any(
+                None not in (began, last, *span) and last >= span[0] and began <= span[1]
+                for link in record["links"] if (span := spans.get((run["id"], link["laneId"])))),
         }
         basis, matches = next(((name, found) for name, test in tests.items() if (found := [pair for pair in recorded if test(*pair)])), (None, []))
         lanes = {(run["id"], link["laneId"]) for run, record in matches for link in record["links"]}

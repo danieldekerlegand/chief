@@ -11,9 +11,9 @@ without taking control of those native harnesses.
 
 chief started as a Ralph-loop tasklist runner and is now an observer-first observatory: contracts, collectors, chiefd and a portfolio app. The direction from here: make chief the easy way to follow many long-running gauntlet loops across repos, machines, harnesses (Claude Code, Codex, Antigravity, Devin, OpenCode) and companies — by owning the README tracker this page is drawn with, reading each harness's own state read-only, and using Git and GitHub as the transport and the second display.
 
-**14 of 56 items done** — 17 todo · 15 in-progress · 5 decision owed · 4 blocked · 1 parked · 14 done. *Updated 2026-12-24 10:31.*
+**16 of 56 items done** — 17 todo · 12 in-progress · 1 review · 5 decision owed · 4 blocked · 1 parked · 16 done. *Updated 2026-12-24 10:43.*
 
-<img src=".github/roadmap/overall.svg" width="640" alt="14 of 56 items done">
+<img src=".github/roadmap/overall.svg" width="640" alt="16 of 56 items done">
 
 *One segment per item: green done · striped blue in progress · purple in review · amber decision owed · red blocked · light grey parked · grey not started.*
 
@@ -21,19 +21,19 @@ chief started as a Ralph-loop tasklist runner and is now an observer-first obser
 
 | Loop lane | Status | Working on | Round | Harness · machine | Updated | Latest |
 |---|---|---|---|---|---|---|
-| Backlog and observatory UI | ▶ active | `shots-pipeline` · critic | 5 | claude-code · claude.ai cloud session | 2026-12-24 10:29 | Round 4: seven items passed twice in a row and are done. Five majors in the rest are fixed. CI is green on Ubuntu; macOS has had no free machine. |
+| Backlog and observatory UI | ▶ active | `shots-pipeline` · critic | 6 | claude-code · claude.ai cloud session | 2026-12-24 10:43 | Round 5: no blockers and one major, fixed. Two more items done. gate-python-packages used its five rounds and waits for the operator; macOS CI has had no free machine. |
 
 **Waiting on the operator:** `decide-option0` Approve Option 0: per-run chief.loop-run/v1 sidecars, Git as transport, opt-in read-only collection · `decide-chief-cloud-future` chief-cloud: a read-only multi-machine sync and hosted view, or archive · `decide-option-ab-separate` Keep Option A/B (moving tracker data or loop management) a separate quiet-time decision · `decide-active-seconds` Unmeasured runtime.activeSeconds: change the contract or keep a generic observation · `decide-adapter-sources` Adapter source policy: documented sources only, or best-effort reads of SQLite/undocumented files
 
-**Recently done:** `roadmap-truth-refresh` (2026-12-24) · `claude-md-refresh` (2026-12-24) · `observatory-followups` (2026-12-24) · `tracker-contract` (2026-12-24) · `reap-proc-noise` (2026-12-24)
+**Recently done:** `gauntlet-scores` (2026-12-24) · `teardown-local-sampler` (2026-12-24) · `roadmap-truth-refresh` (2026-12-24) · `claude-md-refresh` (2026-12-24) · `observatory-followups` (2026-12-24)
 
 | Wave | Theme | Focus | Progress |
 |---|---|---|---|
 | 0 | Shipped | Observer-first: contracts, collectors, chiefd, portfolio | <img src=".github/roadmap/wave-0.svg" width="220" alt="6 of 6"> 6 / 6 |
 | 1 | Decisions owed | The rosetta survey's questions and the adapter source policy | <img src=".github/roadmap/wave-1.svg" width="220" alt="1 of 6"> 1 / 6 |
-| 2 | Truth and green | Red CI, the Python suites outside the gate, stale records | <img src=".github/roadmap/wave-2.svg" width="220" alt="6 of 12"> 6 / 12 |
+| 2 | Truth and green | Red CI, the Python suites outside the gate, stale records | <img src=".github/roadmap/wave-2.svg" width="220" alt="7 of 12"> 7 / 12 |
 | 3 | README trackers as a chief capability | The renderer, contract and portfolio board behind every repo's tracker | <img src=".github/roadmap/wave-3.svg" width="220" alt="1 of 7"> 1 / 7 |
-| 4 | Harness adapters | Each harness's own state, read-only, into chief.* records | <img src=".github/roadmap/wave-4.svg" width="220" alt="0 of 9"> 0 / 9 |
+| 4 | Harness adapters | Each harness's own state, read-only, into chief.* records | <img src=".github/roadmap/wave-4.svg" width="220" alt="1 of 9"> 1 / 9 |
 | 5 | Loop kit | What a /loop or workflow needs to report itself | <img src=".github/roadmap/wave-5.svg" width="220" alt="0 of 4"> 0 / 4 |
 | 6 | GitHub as the second display | Checks, PR comments, issues and Projects | <img src=".github/roadmap/wave-6.svg" width="220" alt="0 of 3"> 0 / 3 |
 | 7 | UI gauntlet | The observatory and desktop app, until the judge is wowed | <img src=".github/roadmap/wave-7.svg" width="220" alt="0 of 2"> 0 / 2 |
@@ -55,8 +55,8 @@ chief started as a Ralph-loop tasklist runner and is now an observer-first obser
 | 1 | `decide-active-seconds` | Unmeasured runtime.activeSeconds: change the contract or keep a generic observation | decision | unblock | portable-gauntlet-observation Q2 |
 | 1 | `decide-adapter-sources` | Adapter source policy: documented sources only, or best-effort reads of SQLite/undocumented files<br>*Codex, OpenCode and Antigravity keep their state in SQLite* | decision | unblock | native-harness-observer-first ADR |
 | 1 | `decide-tracker-contract` | Adopt chief.readme-tracker as a contract (the roadmap.json this page renders)<br>*The operator's launch prompt for this lane asks for the contract by name.* | done | unblock | backlog scan 2026-12-23 |
-| 2 | `ci-green-timing-tests` | Fix red CI: activity-line (ubuntu) and verify-stream (macOS) timing tests<br>*Done when: a full CI run is green on ubuntu and macOS; each red test is fixed at its cause (no widened timeouts, no skips), with a control showing it still discriminates.* · rounds 8 → 9 → 9 | in-progress | fix | CI run 40150582644 |
-| 2 | `gate-python-packages` | Run the portfolio/observers/chiefd/gauntlet Python suites in verify.sh and CI<br>*Done when: verify.sh runs every Python suite, the app syntax checks and an example collection when those paths change; CI runs them on both OSes; suites are discovered, so a new one cannot be left out; a zero-test suite fails.* · rounds 8 → 7 → 8 → 9 | in-progress | fix | .chief/verify.sh vs CLAUDE.md gate table |
+| 2 | `ci-green-timing-tests` | Fix red CI: activity-line (ubuntu) and verify-stream (macOS) timing tests<br>*Done when: a full CI run is green on ubuntu and macOS; each red test is fixed at its cause (no widened timeouts, no skips), with a control showing it still discriminates.* · rounds 8 → 9 → 9 → 9 | in-progress | fix | CI run 40150582644 |
+| 2 | `gate-python-packages` | Run the portfolio/observers/chiefd/gauntlet Python suites in verify.sh and CI<br>*Done when: verify.sh runs every Python suite, the app syntax checks and an example collection when those paths change; CI runs them on both OSes; suites are discovered, so a new one cannot be left out; a zero-test suite fails.* · rounds 8 → 7 → 8 → 9 → 8 | review | fix | .chief/verify.sh vs CLAUDE.md gate table |
 | 2 | `roadmap-truth-refresh` | ROADMAP header, tasklist counts (55 merged, 129 live), the 'CLI-only' thread<br>*Done when: header, counts and the desktop thread match the tree, shipped rows sit under a shipped heading, and doc-sync fails when the merged count drifts.* · rounds 7 → 8 → 9 → 9 | done | fix | ROADMAP.md |
 | 2 | `claude-md-refresh` | CLAUDE.md: observer-first framing, co-author line, apps/collectors/services layout<br>*Done when: CLAUDE.md opens with the observer-first boundary, names no pinned model in the commit trailer, and its layout covers apps, collectors, services and packages.* · rounds 7 → 8 → 9 → 9 | done | fix | CLAUDE.md |
 | 2 | `update-installed-runner` | Installed runner ~/.chief/src is 0.9.22; the repo is 0.9.42<br>*Only the operator can do this: run chief update on the machine that has the runner.* | blocked | fix | ~/.chief/src/VERSION |
@@ -66,14 +66,14 @@ chief started as a Ralph-loop tasklist runner and is now an observer-first obser
 | 2 | `reap-proc-noise` | Linux: reap prints '/proc/N/environ: No such process' for every process that exits mid-scan or is a kernel thread<br>*Fixed in 0.9.43; waiting for the critic. Done when: no reap run prints the shell's own redirect error.* · rounds 8 → 9 → 9 | done | fix | found by chief-main; engine/reap.sh chief_pids_env_marked |
 | 2 | `zombie-holds-driver-lock` | In a container whose PID 1 reaps late, a killed driver's zombie still answers kill -0, so driver.lock refuses the next run<br>*Fixed in 0.9.43 with a staged zombie in test/container.sh. Done when: a lock held by an unreaped driver is cleared.* · rounds 4 → 9 → 9 | done | fix | found by chief-main; test/dirty-checkout.sh part C, engine/driver.sh driver.lock |
 | 2 | `status-json-e2big` | Linux: chief status --json printed nothing once a list passed 128 KiB<br>*Fixed in 0.9.43. Done when: test/status-perf.sh passes on Linux.* · rounds 8 → 9 → 9 | done | fix | found by chief-main |
-| 2 | `teardown-local-sampler` | test/teardown.sh PART 1 fails in the Claude cloud container, passes in CI<br>*Done when: the test passes here and in CI with every assertion intact. Its wedged agent now ignores INT itself instead of relying on what it inherited.* · rounds 9 | in-progress | fix | found by chief-main |
+| 2 | `teardown-local-sampler` | test/teardown.sh PART 1 fails in the Claude cloud container, passes in CI<br>*Done when: the test passes here and in CI with every assertion intact. Its wedged agent now ignores INT itself instead of relying on what it inherited.* · rounds 9 → 9 | done | fix | found by chief-main |
 | 3 | `tracker-contract` | packages/contracts/readme-tracker.schema.json, validated like the others<br>*Schema, fixture and validator landed. Done when: this repo's state validates and a malformed one is refused with its path.* · rounds 8 → 9 → 9 | done | feature | decide-tracker-contract |
-| 3 | `tracker-renderer-home` | chief owns the renderer; repos vendor it under a byte-identical drift gate<br>*Done when: one original, vendored copies compared byte for byte, drift fails --check.* · rounds 7 → 8 → 8 | in-progress | feature | scripts/roadmap-tracker.mjs |
-| 3 | `chief-track-cli` | chief track set\|round\|loop\|shot: one CLI for every repo's tracker<br>*Done when: every subcommand works from any repo and a refused one changes nothing.* · rounds 5 → 8 → 7 | in-progress | feature | backlog scan 2026-12-23 |
-| 3 | `tracker-collector` | The portfolio collector reads every repo's .github/roadmap/roadmap.json<br>*Built. Done when: the snapshot carries every scanned repo's tracker, unreadable ones named, drift reported.* · rounds 9 → 8 | in-progress | feature | collectors/portfolio/collect.py |
-| 3 | `portfolio-board` | A generated cross-repo board (a README like vibe-trackers') with every repo's bars and live loops<br>*Built as npm run portfolio:board, into a Git-ignored directory. Done when: bars, live loops, decisions and shots from every repo on one page.* · rounds 7 → 7 | in-progress | feature | ~/vibe-trackers README |
-| 3 | `vibe-trackers-adapter` | Project vibe-trackers and cuneiform-loops state into the same board, read-only<br>*Read against the real sites, tested on invented ones. Done when: every open row is on the board once, with its own status, and nothing unknown reads as zero or done.* · rounds 8 → 6 | in-progress | feature | rosetta tracking-source-survey |
-| 3 | `shots-pipeline` | Before/after screenshots: resize, commit, caption, show on the board<br>*Built into chief track shot. Done when: a screenshot from anywhere lands in the repo at 1400px or less, captioned, and shows on the README and the board.* · rounds 6 → 7 | in-progress | feature | argos .github/ux-progress |
+| 3 | `tracker-renderer-home` | chief owns the renderer; repos vendor it under a byte-identical drift gate<br>*Done when: one original, vendored copies compared byte for byte, drift fails --check.* · rounds 7 → 8 → 8 → 9 | in-progress | feature | scripts/roadmap-tracker.mjs |
+| 3 | `chief-track-cli` | chief track set\|round\|loop\|shot: one CLI for every repo's tracker<br>*Done when: every subcommand works from any repo and a refused one changes nothing.* · rounds 5 → 8 → 7 → 8 | in-progress | feature | backlog scan 2026-12-23 |
+| 3 | `tracker-collector` | The portfolio collector reads every repo's .github/roadmap/roadmap.json<br>*Built. Done when: the snapshot carries every scanned repo's tracker, unreadable ones named, drift reported.* · rounds 9 → 8 → 8 | in-progress | feature | collectors/portfolio/collect.py |
+| 3 | `portfolio-board` | A generated cross-repo board (a README like vibe-trackers') with every repo's bars and live loops<br>*Built as npm run portfolio:board, into a Git-ignored directory. Done when: bars, live loops, decisions and shots from every repo on one page.* · rounds 7 → 7 → 7 | in-progress | feature | ~/vibe-trackers README |
+| 3 | `vibe-trackers-adapter` | Project vibe-trackers and cuneiform-loops state into the same board, read-only<br>*Read against the real sites, tested on invented ones. Done when: every open row is on the board once, with its own status, and nothing unknown reads as zero or done.* · rounds 8 → 6 → 9 | in-progress | feature | rosetta tracking-source-survey |
+| 3 | `shots-pipeline` | Before/after screenshots: resize, commit, caption, show on the board<br>*Built into chief track shot. Done when: a screenshot from anywhere lands in the repo at 1400px or less, captioned, and shows on the README and the board.* · rounds 6 → 7 → 9 | in-progress | feature | argos .github/ux-progress |
 | 4 | `claude-hooks-sidecar` | Claude Code hooks (Stop, SubagentStop) write loop-run sidecars and tracker rows | todo | feature | gap: attribution 'hook' exists, nothing uses it |
 | 4 | `claude-transcript-adapter` | Read ~/.claude/projects JSONL, sessions and todos read-only | todo | feature | gap analysis |
 | 4 | `claude-loop-schedule` | Observe /loop iterations, wakeups, scheduled tasks and cloud sessions | todo | feature | gap analysis |
@@ -81,10 +81,10 @@ chief started as a Ralph-loop tasklist runner and is now an observer-first obser
 | 4 | `opencode-adapter` | OpenCode native-session adapter (already in the contract enum) | todo | feature | portable-gauntlet-observation.md |
 | 4 | `devin-adapter` | Devin native-session adapter (already in the contract enum) | todo | feature | portable-gauntlet-observation.md |
 | 4 | `antigravity-adapter` | Add antigravity to the provider enum and read ~/.gemini/antigravity | todo | feature | gap analysis |
-| 4 | `session-correlation` | Correlate native sessions to loop lanes by cwd, worktree, branch and sidecar links<br>*Done when: each native session carries its project and branch, and its loop when the session's id, worktree or branch names exactly one lane. A tie stays unlinked and says so.* · rounds 6 | in-progress | feature | ADR stable observation model |
-| 4 | `gauntlet-scores` | Record critic scores (the 1–10 rubric) as chief.round measurements<br>*Done when: score, target, blockers and majors have fixed names in chief.round/v1, a tracker's critic rounds appear in the snapshot in that shape, and a missing number stays unknown.* · rounds 9 | in-progress | feature | owner's gauntlet practice |
+| 4 | `session-correlation` | Correlate native sessions to loop lanes by cwd, worktree, branch and sidecar links<br>*Done when: each native session carries its project and branch, and its loop when the session's id, worktree or branch names exactly one lane. A tie stays unlinked and says so.* · rounds 6 → 8 | in-progress | feature | ADR stable observation model |
+| 4 | `gauntlet-scores` | Record critic scores (the 1–10 rubric) as chief.round measurements<br>*Done when: score, target, blockers and majors have fixed names in chief.round/v1, a tracker's critic rounds appear in the snapshot in that shape, and a missing number stays unknown.* · rounds 9 → 9 | done | feature | owner's gauntlet practice |
 | 5 | `loop-sidecar-kit` | A reusable writer (script + skill) so /loop and workflow scripts emit loop-run/v1 | todo | feature | portable-gauntlet-observation Phase 2 |
-| 5 | `loop-init` | chief loop init: drop LOOP.md, roadmap.json and the renderer into a repo<br>*Built as chief track init. Done when: one command gives a repo a valid state, the loop brief and the renderer, and a second run replaces nothing.* | in-progress | feature | backlog scan 2026-12-23 |
+| 5 | `loop-init` | chief loop init: drop LOOP.md, roadmap.json and the renderer into a repo<br>*Built as chief track init. Done when: one command gives a repo a valid state, the loop brief and the renderer, and a second run replaces nothing.* · rounds 8 | in-progress | feature | backlog scan 2026-12-23 |
 | 5 | `rubric-library` | A rubric library: UI 'wowed' rubric, code-quality rubric, research rubric<br>*Built as .github/roadmap/rubrics, which chief track init copies. Done when: a fresh critic can score a code, UI or research item from one file, with severity defined, and the loop brief hands it out.* | in-progress | feature | cuneiform-loops RUBRIC.md |
 | 5 | `gauntlet-runner-129` | Agent SDK gauntlet runner apps/console-run (US-1…7) | todo | feature | tasks/chief/129-chief-console.json |
 | 6 | `github-checks` | Publish loop status as GitHub check runs / commit statuses | todo | feature | gap analysis |
@@ -487,7 +487,7 @@ tree at once.
 
 ## Status
 
-**v0.9.52** (current version: [`VERSION`](VERSION)) — extracted from a production setup where it drives real multi-tasklist
+**v0.9.53** (current version: [`VERSION`](VERSION)) — extracted from a production setup where it drives real multi-tasklist
 programs, then generalized: self-installing/updating, a cross-repo run monitor,
 hardened merge safety (no-work guard, verify-failure re-engagement, mid-merge
 crash recovery), and offline end-to-end tests. Known limit: parallel drivers rely on the

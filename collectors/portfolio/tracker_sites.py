@@ -38,7 +38,9 @@ def status_word(text: Any) -> str:
     if word != "complete":
         return word
     after = re.match(r"([a-z]*)", opening[2])[1]
-    short = any(int(done) < int(total) for done, total in re.findall(r"(\d+)\s*(?:of|/)\s*(\d+)", opening[2]))
+    # "Done by Friday, still building" is not done yet.
+    unfinished = re.search(r"\b(still|pending|in[ -]progress|not yet|remaining)\b", opening[2])
+    short = unfinished or any(int(done) < int(total) for done, total in re.findall(r"(\d+)\s*(?:of|/)\s*(\d+)", opening[2]))
     return word if not short and (after in FOLLOWS if after else re.match(r"$|[;,.(—–-]", opening[2])) else "unknown"
 
 
@@ -88,7 +90,7 @@ def _page(path: Path, state: dict[str, Any], nav: dict[str, Any], project: str, 
     if nav.get("group") == "finished":
         status = "complete"
     elif rows:
-        status = next((word for word in LIVELIEST if word in rows), "complete" if rows == {"complete"} else "unknown")
+        status = next((word for word in LIVELIEST if word in rows), "unknown" if "unknown" in rows else "complete" if "complete" in rows else "cancelled")
     else:
         status = status_word(prose)
     return {

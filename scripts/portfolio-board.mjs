@@ -12,7 +12,7 @@
 import { copyFileSync, existsSync, mkdirSync, readFileSync, realpathSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { dirname, extname, isAbsolute, join, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { ITEM_STATUSES, LOOP_ICON, bar, cell, fmtDate } from './roadmap-tracker.mjs';
+import { CODE, ITEM_STATUSES, LOOP_ICON, bar, cell, fmtDate } from './roadmap-tracker.mjs';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 const MAX_SHOTS = 6;
@@ -24,7 +24,7 @@ const ORDER = ['active', 'blocked', 'paused', 'incomplete', 'queued'];
 
 function die(msg) { console.error(`portfolio-board: ${msg}`); process.exit(2); }
 // Text from another repository is data: shown as written, never as markup of ours.
-function text(t) { return cell(String(t ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')); }
+function text(t) { return cell(String(t ?? '').replace(new RegExp(`${CODE}|[&<>]`, 'g'), (m) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' })[m] ?? m)); }
 function slug(t) { return String(t).replace(/[^A-Za-z0-9._-]+/g, '-').replace(/^\.+/, ''); }
 
 // "3h ago" beside a status, because a loop that died still says `active` in its last report.
@@ -56,7 +56,7 @@ function loops(snapshot) {
   // A tracker site's page repeats what its own loop rows say, so the rows stand for it.
   const followed = new Set((snapshot.runs || []).map((r) => r.page));
   for (const r of (snapshot.runs || []).filter((x) => !followed.has(x.id))) {
-    rows.push({ project: r.project, title: r.title || r.id, status: r.status, on: [r.stage, r.progressLabel || (typeof r.progress === 'number' ? `${r.progress}%` : '')], round: r.round ?? undefined, where: [r.lane], at: r.updated, summary: r.summary });
+    rows.push({ project: r.project, title: r.title || r.id, status: r.status, said: r.nativeStatus, on: [r.stage, r.progressLabel || (typeof r.progress === 'number' ? `${r.progress}%` : '')], round: r.round ?? undefined, where: [r.lane], at: r.updated, summary: r.summary });
   }
   const rank = (s) => (ORDER.includes(s) ? ORDER.indexOf(s) : ORDER.length);
   return rows.filter((l) => !ENDED.includes(l.status))
@@ -83,14 +83,16 @@ export function board(snapshot, now = Date.now()) {
   const n = (list, status) => list.filter((i) => i.status === status).length;
   const L = [MARK];
   L.push(`# ${text(snapshot.workspace?.name || 'Portfolio')}: roadmaps and loops`, '');
-  L.push(`**${n(items, 'done')} of ${items.length} items done across ${read.length} ${read.length === 1 ? 'repository' : 'repositories'}** — ${ITEM_STATUSES.filter((s) => n(items, s)).map((s) => `${n(items, s)} ${s === 'decision' ? 'decision owed' : s}`).join(' · ') || 'nothing tracked yet'}. *Collected ${fmtDate(snapshot.generatedAt)}.*`, '');
+  const absent = (snapshot.sources || []).some((s) => s.kind === 'git-workspace' && s.status !== 'ok');
+  if (absent) L.push('**The workspace folder could not be read, so no repository is counted here.**', '');
+  else L.push(`**${n(items, 'done')} of ${items.length} items done across ${read.length} ${read.length === 1 ? 'repository' : 'repositories'}** — ${ITEM_STATUSES.filter((s) => n(items, s)).map((s) => `${n(items, s)} ${s === 'decision' ? 'decision owed' : s}`).join(' · ') || 'nothing tracked yet'}. *Collected ${fmtDate(snapshot.generatedAt)}.*`, '');
 
   L.push('## Loops', '');
   const lanes = loops(snapshot);
   if (lanes.length) {
     L.push('| Repository | Loop | Status | Working on | Round | Harness · machine | Reported | Latest |', '|---|---|---|---|---|---|---|---|');
     for (const l of lanes) {
-      L.push(`| ${text(l.project)} | ${text(l.title)} | ${LOOP_ICON[l.status] || '?'} ${text(l.status || 'unknown')} | ${text(l.on.filter(Boolean).join(' · '))} | ${l.round ?? ''} | ${text(l.where.filter(Boolean).join(' · '))} | ${age(l.at, now)} | ${text(String(l.summary ?? '').replace(/^(.{239}).{2,}$/su, '$1…'))} |`);
+      L.push(`| ${text(l.project)} | ${text(l.title)} | ${LOOP_ICON[l.status] || '?'} ${text(l.status || 'unknown')}${!LOOP_ICON[l.status] && l.said ? `: “${text(l.said)}”` : ''} | ${text(l.on.filter(Boolean).join(' · '))} | ${l.round ?? ''} | ${text(l.where.filter(Boolean).join(' · '))} | ${age(l.at, now)} | ${text(String(l.summary ?? '').replace(/^(.{239}).{2,}$/su, '$1…'))} |`);
     }
   }
   // A source that could not be read is not a source with nothing running.
@@ -117,7 +119,7 @@ export function board(snapshot, now = Date.now()) {
     L.push(`| **${text(t.project)}** | <img src="${svg}" width="320" alt="${n(own, 'done')} of ${own.length} done"> | ${n(own, 'done')} / ${own.length} | ${n(own, 'in-progress') + n(own, 'review')} | ${n(own, 'decision')} | ${n(own, 'blocked')} | ${t.state.updated ? age(t.state.updated, now) : 'not recorded'} |`);
   }
   for (const t of all.filter((x) => !x.state)) L.push(`| **${text(t.project)}** | *not read:* ${text(t.issue)} | ? | ? | ? | ? | ? |`);
-  if (!all.length) L.push('*No scanned repository has a `.github/roadmap/roadmap.json`. `chief track init` starts one.*');
+  if (!all.length) L.push(absent ? '*Not read.*' : '*No scanned repository has a `.github/roadmap/roadmap.json`. `chief track init` starts one.*');
   L.push('', '*One segment per item: green done · striped blue in progress · purple in review · amber decision owed · red blocked · light grey parked · grey not started.*', '');
   const drifted = all.filter((t) => t.renderer === 'drifted').map((t) => text(t.project));
   if (drifted.length) L.push(`**Renderer drifted from chief's:** ${drifted.join(', ')}. Run \`chief track vendor\` there.`, '');

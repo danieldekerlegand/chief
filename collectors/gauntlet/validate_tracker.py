@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import re
 import sys
 from datetime import datetime
 from pathlib import Path
@@ -82,8 +83,8 @@ def critic_rounds(item: dict) -> list[dict]:
             status = "passed"
         rounds.append({"schemaVersion": "chief.round/v1", "id": f"{item['id']}-r{number}", "number": number,
                        "status": status, "phase": "critic",
-                       # A bare date has no time to report, and midnight would be an invention.
-                       **({"completedAt": record["at"]} if len(record["at"]) > 10 else {"extensions": {"completedOn": record["at"]}}),
+                       # A date with no time, or a time with no zone, is not an instant, and guessing would invent one.
+                       **({"completedAt": record["at"]} if re.fullmatch(r"\S{10}T\S+(Z|[+-]\d\d:\d\d)", record["at"]) else {"extensions": {"completedOn": record["at"]}}),
                        "measurements": measured, **({"summary": record["note"]} if record.get("note") else {})})
     return rounds
 

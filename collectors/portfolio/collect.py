@@ -100,7 +100,7 @@ def scan_projects(root: Path, exclude: set[str], roadmap_names: list[str]) -> tu
                      for block in run_git(repo, "worktree", "list", "--porcelain").split("\n\n") if block.startswith("worktree ")]
         # A linked worktree beside its main checkout is that repository again, not another one.
         main = Path(checkouts[0]["path"]) if checkouts else repo
-        if main.resolve() != repo.resolve() and main.resolve().parent == root.resolve() and main.name not in exclude:
+        if main.resolve() != repo.resolve() and main.resolve().parent == root.resolve() and (main / ".git").exists() and main.name not in exclude:
             continue
         worktrees = len(checkouts)
         items, roadmap_path = roadmap_items(repo, name, roadmap_names)
@@ -349,7 +349,7 @@ def collect(config_path: Path) -> dict[str, Any]:
     exclude = set(config.get("scan", {}).get("exclude", []))
     names = config.get("scan", {}).get("roadmap_names", ["ROADMAP.md"])
     projects, roadmap = scan_projects(root, exclude, names)
-    sources = [{"id": "workspace", "kind": "git-workspace", "location": str(root), "status": "ok"}]
+    sources = [{"id": "workspace", "kind": "git-workspace", "location": str(root), "status": "ok" if root.is_dir() else "missing"}]
     trackers = readme_trackers(projects)
     if trackers:
         issues = [f"{entry['project']}: {entry['issue']}" for entry in trackers if entry["issue"]]

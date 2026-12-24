@@ -24,8 +24,8 @@
 // `chief track --check` fails when the copy has drifted.
 
 import { spawnSync } from 'node:child_process';
-import { copyFileSync, readFileSync, writeFileSync, mkdirSync, existsSync, linkSync, realpathSync, renameSync, rmSync, statSync } from 'node:fs';
-import { dirname, join, relative, resolve } from 'node:path';
+import { copyFileSync, readdirSync, readFileSync, writeFileSync, mkdirSync, existsSync, linkSync, realpathSync, renameSync, rmSync, statSync } from 'node:fs';
+import { basename, dirname, join, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const ROOT = resolve(process.env.ROADMAP_ROOT || join(dirname(fileURLToPath(import.meta.url)), '..'));
@@ -49,7 +49,7 @@ function load() {
   if (!existsSync(STATE)) die(`no state file at ${STATE}`);
   let s;
   try { s = JSON.parse(readFileSync(STATE, 'utf8')); } catch (e) { die(`${STATE} is not valid JSON: ${e.message}`); }
-  if (!VERSIONS.includes(s?.schemaVersion)) die(`schemaVersion is ${JSON.stringify(s.schemaVersion)}; this renderer reads ${VERSIONS.join(' and ')}`);
+  if (!VERSIONS.includes(s?.schemaVersion)) die(`schemaVersion is ${JSON.stringify(s?.schemaVersion)}; this renderer reads ${VERSIONS.join(' and ')}`);
   for (const k of ['waves', 'items', 'loops']) if (!Array.isArray(s[k] ??= []) || s[k].some((x) => x === null || typeof x !== 'object')) die(`"${k}" must be a list of objects`);
   return s;
 }
@@ -140,8 +140,8 @@ function imageSize(b) {
 function shrink(from, to, width) {
   const tools = [
     ['sips', ['--resampleWidth', String(Math.min(width, MAX_WIDTH)), '-s', 'format', 'jpeg', '-s', 'formatOptions', '85', from, '--out', to]],
-    ['magick', [from, '-resize', `${MAX_WIDTH}x>`, '-quality', '85', to]],
-    ['convert', [from, '-resize', `${MAX_WIDTH}x>`, '-quality', '85', to]],
+    ['magick', [from, '-resize', `${MAX_WIDTH}x>`, '-background', 'white', '-flatten', '-quality', '85', to]],
+    ['convert', [from, '-resize', `${MAX_WIDTH}x>`, '-background', 'white', '-flatten', '-quality', '85', to]],
     ['ffmpeg', ['-y', '-loglevel', 'error', '-i', from, '-vf', `scale=${Math.min(width, MAX_WIDTH)}:-2`, '-q:v', '3', to]],
   ];
   for (const [tool, args] of tools) {
@@ -155,7 +155,9 @@ function shrink(from, to, width) {
 }
 function esc(t) { return String(t ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'); }
 // Text from the state is Markdown, never HTML: a `<` that would open a tag or a comment is shown as typed.
-function prose(t) { return String(t ?? '').replace(/<(?=[a-z/!?])/gi, '&lt;'); }
+// A code span already shows everything as typed, an entity included, so what is in one stays as it is.
+export const CODE = '(?<![`\\\\])(`+)(?!`)[^\\n]*?[^`\\n]\\1(?!`)';
+function prose(t) { return String(t ?? '').replace(new RegExp(`${CODE}|<(?=[a-z/!?])`, 'gi'), (m) => (m === '<' ? '&lt;' : m)); }
 function cell(t) { return prose(t).replace(/\\(?=\|)/g, '\\\\').replace(/\|/g, '\\|').replace(/\r?\n/g, '<br>'); }
 
 // ---------- SVG ----------
@@ -280,14 +282,7 @@ function render(s) {
 }
 
 function spliceReadme(text, section) {
-  // A marker is a line of its own: one quoted in a sentence is prose about this tool.
-  const all = text.split('\n'), linesOf = (mark) => all.flatMap((l, n) => (l.trim() === mark ? [n] : []));
-  const starts = linesOf(START), ends = linesOf(END);
-  if (starts.length === 1 && ends.length === 1 && starts[0] < ends[0]) return [...all.slice(0, starts[0]), section, ...all.slice(ends[0] + 1)].join('\n');
-  if (starts.length || ends.length) die(`README.md needs exactly one ${START} line above one ${END} line; it has ${starts.length} and ${ends.length}. Nothing was changed.`);
-  // First render: insert after the first H1 and the block that follows it (a status banner, a
-  // tagline or the one-paragraph intro), so the title still opens the page. A line in a code fence
-  // is neither a heading nor a place to insert.
+  const all = text.split('\n');
   let fence = '';
   const fenced = all.map((l) => {
     const mark = l.match(/^ {0,3}(`{3,}|~{3,})(.*)$/), was = fence;
@@ -295,11 +290,21 @@ function spliceReadme(text, section) {
     else if (mark && mark[1].startsWith(fence) && !mark[2].trim()) fence = '';
     return Boolean(was || fence);
   });
+  // A marker is a line of its own outside any code block: one quoted in a sentence or an example is
+  // prose about this tool. A value in the section may leave a fence open, which hides the end marker.
+  const linesOf = (mark) => all.flatMap((l, n) => (l.trim() === mark ? [n] : [])), open = (n) => !fenced[n];
+  const starts = linesOf(START).filter(open), after = linesOf(END);
+  const ends = after.some(open) || !starts.length ? after.filter(open) : after.filter((n) => n > starts[0]).slice(0, 1);
+  if (starts.length === 1 && ends.length === 1 && starts[0] < ends[0]) return [...all.slice(0, starts[0]), section, ...all.slice(ends[0] + 1)].join('\n');
+  if (starts.length || ends.length) die(`README.md needs exactly one ${START} line above one ${END} line; it has ${starts.length} and ${ends.length}. Nothing was changed.`);
+  // First render: insert after the first H1 and the block that follows it (a status banner, a
+  // tagline or the one-paragraph intro), so the title still opens the page. HTML may stay open past
+  // a blank line, so nothing is inserted after it.
   let at = all.findIndex((l, n) => !fenced[n] && /^# /.test(l));
   if (at < 0) return section + '\n\n' + text;
   let j = at + 1;
   while (j < all.length && all[j].trim() === '') j++;
-  if (j < all.length && !fenced[j] && !/^#/.test(all[j])) { while (j < all.length && !fenced[j] && all[j].trim() !== '') j++; at = j - 1; }
+  if (j < all.length && !fenced[j] && !/^(#|\s*<)/.test(all[j])) { while (j < all.length && !fenced[j] && all[j].trim() !== '') j++; at = j - 1; }
   return [...all.slice(0, at + 1), '', section, '', ...all.slice(at + 1)].join('\n');
 }
 
@@ -338,8 +343,10 @@ function publish(s, page) {
       const to = existsSync(path) ? realpathSync(path) : path, part = `${to}.${process.pid}.part`;
       if (existsSync(to) && !statSync(to).isFile()) throw new Error(`${to} is not a file`);
       mkdirSync(dirname(to), { recursive: true });
+      // What a killed writer left behind: only the lock's holder writes here, so no other is in use.
+      for (const name of readdirSync(dirname(to))) if (name.startsWith(`${basename(to)}.`) && /\.\d+\.part$/.test(name)) rmSync(join(dirname(to), name), { force: true });
       leftovers.add(part);
-      writeFileSync(part, body);
+      writeFileSync(part, body, { mode: existsSync(to) ? statSync(to).mode : 0o666 });
       moves.push([part, to]);
     }
     for (const [part, to] of moves) renameSync(part, to);

@@ -3,7 +3,7 @@
   "project": "chief",
   "title": "chief — roadmap and loop tracker",
   "lede": "chief started as a Ralph-loop tasklist runner and is now an observer-first observatory: contracts, collectors, chiefd and a portfolio app. The direction from here: make chief the easy way to follow many long-running gauntlet loops across repos, machines, harnesses (Claude Code, Codex, Antigravity, Devin, OpenCode) and companies — by owning the README tracker this page is drawn with, reading each harness's own state read-only, and using Git and GitHub as the transport and the second display.",
-  "updated": "2026-12-24T10:31:59+00:00",
+  "updated": "2026-12-24T10:43:12+00:00",
   "nextUp": "the three operator decisions in wave 1, then green CI with the Python suites in the gate.",
   "waves": [
     {
@@ -185,6 +185,13 @@
           "blockers": 0,
           "majors": 0,
           "note": "Round 4: every fix addresses a cause and nothing was widened. Passed on Ubuntu; still owed: a macOS run, which GitHub has had no machine for."
+        },
+        {
+          "at": "2026-12-24T10:43:12+00:00",
+          "score": 9,
+          "blockers": 0,
+          "majors": 0,
+          "note": "Three 9s in a row and green on Ubuntu. Done when a full run is green on both systems: GitHub has had no macOS machine free."
         }
       ]
     },
@@ -192,7 +199,7 @@
       "wave": 2,
       "id": "gate-python-packages",
       "title": "Run the portfolio/observers/chiefd/gauntlet Python suites in verify.sh and CI",
-      "status": "in-progress",
+      "status": "review",
       "category": "fix",
       "source": ".chief/verify.sh vs CLAUDE.md gate table",
       "note": "Done when: verify.sh runs every Python suite, the app syntax checks and an example collection when those paths change; CI runs them on both OSes; suites are discovered, so a new one cannot be left out; a zero-test suite fails.",
@@ -224,6 +231,13 @@
           "blockers": 0,
           "majors": 0,
           "note": "Round 4: a broken adapter, app, schema or example each blocks the gate."
+        },
+        {
+          "at": "2026-12-24T10:43:12+00:00",
+          "score": 8,
+          "blockers": 0,
+          "majors": 0,
+          "note": "Round 5 of 5 (8, 7, 8, 9, 8). The one gap found, a template the gate did not watch, is fixed. Your call: accept it, or allow another round."
         }
       ]
     },
@@ -429,6 +443,13 @@
           "blockers": 0,
           "majors": 0,
           "note": "Round 4: the analyzer lost a block comment after a URL; fixed. Done when: one original, byte-identical copies, drift fails, chief's gate tests it."
+        },
+        {
+          "at": "2026-12-24T10:43:12+00:00",
+          "score": 9,
+          "blockers": 0,
+          "majors": 0,
+          "note": "Done when: one original, vendored copies compared byte for byte, drift fails --check. One more 9 needed."
         }
       ]
     },
@@ -461,6 +482,13 @@
           "blockers": 0,
           "majors": 1,
           "note": "Round 4: a first render could land inside a code block; fixed. Done when: every subcommand works from any repo and a refused one changes nothing."
+        },
+        {
+          "at": "2026-12-24T10:43:12+00:00",
+          "score": 8,
+          "blockers": 0,
+          "majors": 0,
+          "note": "Done when: every subcommand works from any repo and a refused one changes nothing. Round 4's five minors fixed."
         }
       ]
     },
@@ -486,6 +514,13 @@
           "blockers": 0,
           "majors": 0,
           "note": "Round 4: a worktree beside its repo counted twice; fixed. Done when: the snapshot carries every scanned repo's tracker, unreadable ones named."
+        },
+        {
+          "at": "2026-12-24T10:43:12+00:00",
+          "score": 8,
+          "blockers": 0,
+          "majors": 0,
+          "note": "Done when: the snapshot carries every scanned repo's tracker, unreadable ones named. A checkout with a separate git directory had gone missing; fixed."
         }
       ]
     },
@@ -511,6 +546,13 @@
           "blockers": 0,
           "majors": 1,
           "note": "Round 4: two shots in one second shared one image; fixed. Done when: one page shows every repo, and nothing unread looks quiet."
+        },
+        {
+          "at": "2026-12-24T10:43:12+00:00",
+          "score": 7,
+          "blockers": 0,
+          "majors": 1,
+          "note": "Done when: one page shows every repo, and nothing unread looks quiet. A missing workspace folder looked quiet; fixed."
         }
       ]
     },
@@ -536,6 +578,13 @@
           "blockers": 0,
           "majors": 2,
           "note": "Round 4: same-named pages on two sites hid a loop, and 'Completed 3 of 7' read as done; both fixed. Done when: every open row shows once and nothing unknown reads as zero or done."
+        },
+        {
+          "at": "2026-12-24T10:43:12+00:00",
+          "score": 9,
+          "blockers": 0,
+          "majors": 0,
+          "note": "Done when: every open row shows once and nothing unknown reads as zero or done. One more 9 needed."
         }
       ]
     },
@@ -561,6 +610,13 @@
           "blockers": 0,
           "majors": 1,
           "note": "Round 4: shares the board's shot bug; fixed. Done when: a screenshot from anywhere lands in the repo at 1400px or less, captioned, and none replaces another."
+        },
+        {
+          "at": "2026-12-24T10:43:12+00:00",
+          "score": 9,
+          "blockers": 0,
+          "majors": 0,
+          "note": "Done when: a screenshot from anywhere lands in the repo at 1400px or less, captioned, and none replaces another. One more 9 needed."
         }
       ]
     },
@@ -635,6 +691,13 @@
           "blockers": 0,
           "majors": 1,
           "note": "Round 4: a shared branch name linked unrelated sessions; now only an own id or a dedicated worktree in the loop's time does. Done when: each session shows its project, and its loop only where one is proven."
+        },
+        {
+          "at": "2026-12-24T10:43:12+00:00",
+          "score": 8,
+          "blockers": 0,
+          "majors": 0,
+          "note": "Done when: each session shows its project, and its loop only where one is proven. A finished loop could claim later work; fixed."
         }
       ]
     },
@@ -642,7 +705,7 @@
       "wave": 4,
       "id": "gauntlet-scores",
       "title": "Record critic scores (the 1–10 rubric) as chief.round measurements",
-      "status": "in-progress",
+      "status": "done",
       "category": "feature",
       "source": "owner's gauntlet practice",
       "note": "Done when: score, target, blockers and majors have fixed names in chief.round/v1, a tracker's critic rounds appear in the snapshot in that shape, and a missing number stays unknown.",
@@ -653,8 +716,16 @@
           "blockers": 0,
           "majors": 0,
           "note": "Round 4: missing numbers stay unknown. One more 9 needed."
+        },
+        {
+          "at": "2026-12-24T10:43:12+00:00",
+          "score": 9,
+          "blockers": 0,
+          "majors": 0,
+          "note": "Critic scores have fixed names in chief.round/v1, and a missing number stays unknown."
         }
-      ]
+      ],
+      "doneAt": "2026-12-24T10:43:12+00:00"
     },
     {
       "wave": 5,
@@ -671,7 +742,16 @@
       "status": "in-progress",
       "category": "feature",
       "source": "backlog scan 2026-12-23",
-      "note": "Built as chief track init. Done when: one command gives a repo a valid state, the loop brief and the renderer, and a second run replaces nothing."
+      "note": "Built as chief track init. Done when: one command gives a repo a valid state, the loop brief and the renderer, and a second run replaces nothing.",
+      "rounds": [
+        {
+          "at": "2026-12-24T10:43:12+00:00",
+          "score": 8,
+          "blockers": 0,
+          "majors": 0,
+          "note": "Done when: one command gives a repo a valid state, the loop brief and the renderer, and a second run replaces nothing."
+        }
+      ]
     },
     {
       "wave": 5,
@@ -891,7 +971,7 @@
     },
     {
       "id": "teardown-local-sampler",
-      "status": "in-progress",
+      "status": "done",
       "category": "fix",
       "source": "found by chief-main",
       "wave": 2,
@@ -904,8 +984,16 @@
           "blockers": 0,
           "majors": 0,
           "note": "Round 4: passes in the container and is stricter. One more 9 needed."
+        },
+        {
+          "at": "2026-12-24T10:43:12+00:00",
+          "score": 9,
+          "blockers": 0,
+          "majors": 0,
+          "note": "Passes in the container with every assertion intact."
         }
-      ]
+      ],
+      "doneAt": "2026-12-24T10:43:12+00:00"
     }
   ],
   "loops": [
@@ -915,10 +1003,10 @@
       "item": "shots-pipeline",
       "harness": "claude-code",
       "machine": "claude.ai cloud session",
-      "summary": "Round 4: seven items passed twice in a row and are done. Five majors in the rest are fixed. CI is green on Ubuntu; macOS has had no free machine.",
+      "summary": "Round 5: no blockers and one major, fixed. Two more items done. gate-python-packages used its five rounds and waits for the operator; macOS CI has had no free machine.",
       "title": "Backlog and observatory UI",
-      "round": 5,
-      "updatedAt": "2026-12-24T10:29:01+00:00",
+      "round": 6,
+      "updatedAt": "2026-12-24T10:43:12+00:00",
       "stage": "critic"
     }
   ]

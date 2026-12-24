@@ -97,6 +97,13 @@ for readme in '<h1>Tool</h1>\n\n```bash\n# Install it\nnpm i\n```\n' '# Tool\n``
   sed '/^<!-- roadmap:start/,/^<!-- roadmap:end/d' "$FENCED/README.md" | grep -A9 '^```bash$' | grep -v '^$' | tail -n +2 | grep -q '```' || fail "PART D · no fence left"
   awk '/^```/ { f = !f } /^<!-- roadmap:start/ { exit f }' "$FENCED/README.md" || fail "PART D · the section landed inside a code block"
 done
+# Markers quoted in an example are not the section's own, before the first render or after it.
+rm -rf "$FENCED/.github"; mkdir -p "$FENCED/.github/roadmap"; jq '.items[0].title = "Run `track set <id>` in <b>"' "$STATE" > "$FENCED/.github/roadmap/roadmap.json"
+printf '# Tool\n\nIntro.\n\n```\n<!-- roadmap:start -->\nKEEP ME\n<!-- roadmap:end -->\n```\n' > "$FENCED/README.md"; : > "$FENCED/README.md.999003.part"
+for _ in 1 2; do ( cd "$FENCED" && "$ROOT/bin/chief" track >/dev/null 2>&1 ) || fail "PART D · markers in an example"; done
+grep -qx 'KEEP ME' "$FENCED/README.md" && [ "$(grep -cx '<!-- roadmap:start -->' "$FENCED/README.md")" = 2 ] || fail "PART D · an example was taken for the section"
+grep -qF 'Run `track set <id>` in &lt;b>' "$FENCED/README.md" || fail "PART D · a code span is not shown as typed"
+[ ! -e "$FENCED/README.md.999003.part" ] || fail "PART D · a killed writer's part file was left for good"
 # A bar that cannot be written leaves the state, the README and the directory as they were.
 mv "$REPO/.github/roadmap/overall.svg" "$WORK/overall.svg"; mkdir "$REPO/.github/roadmap/overall.svg"; before="$(cksum < "$STATE")"
 ( refused set one todo ) || exit 1
@@ -162,6 +169,9 @@ head -1 "$NEW/.github/roadmap/LOOP.md" | grep -qx '# Gauntlet loop — peach' ||
 grep -q 'chief-main' "$NEW/.github/roadmap/LOOP.md" && fail "PART G · chief's own section came along"
 [ "$(grep -c '^## This repo$' "$NEW/.github/roadmap/LOOP.md")" = 1 ] || fail "PART G · no section for the repository to fill in"
 if command -v python3 >/dev/null 2>&1; then python3 "$ROOT/collectors/gauntlet/validate_tracker.py" "$NEW/.github/roadmap/roadmap.json" >/dev/null || fail "PART G · the new state breaks its contract"; fi
+git -C "$NEW" add -A; git -C "$NEW" -c user.name=t -c user.email=t@t commit -qm x --no-verify; git -C "$NEW" worktree add -q "$WORK/peach-topic" 2>/dev/null
+rm -rf "$WORK/peach-topic/.github"; ( cd "$WORK/peach-topic" && "$ROOT/bin/chief" track init >/dev/null ) || fail "PART G · init in a worktree"
+[ "$(jq -r .project "$WORK/peach-topic/.github/roadmap/roadmap.json")" = peach ] || fail "PART G · a worktree's name was taken for the repository's"
 echo mine >> "$NEW/.github/roadmap/LOOP.md"
 ( cd "$NEW" && "$ROOT/bin/chief" track add one --wave 1 --title One >/dev/null && "$ROOT/bin/chief" track init >/dev/null ) || fail "PART G · a second init"
 [ "$(tail -1 "$NEW/.github/roadmap/LOOP.md")" = mine ] && [ "$(jq '.items | length' "$NEW/.github/roadmap/roadmap.json")" = 1 ] || fail "PART G · a second init replaced what was there"

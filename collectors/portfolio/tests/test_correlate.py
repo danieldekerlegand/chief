@@ -69,8 +69,14 @@ class CorrelateTests(unittest.TestCase):
         self.assertIsNone(self.result(self.used("b", "/elsewhere/pear", "2026-01-01T00:00:00Z", "2026-01-02T00:00:00Z"))["loopRunId"])
         self.assertIsNone(self.result(session("c", cwd="/elsewhere/pear"))["loopRunId"])
         # A finished loop does not claim what used its worktree afterwards.
-        self.runs[0]["status"] = "complete"
-        self.assertIsNone(self.result(self.used("d", "/elsewhere/pear", "2026-12-01T00:00:00Z"))["loopRunId"])
+        lane = next(lane for lane in self.runs[0]["lanes"] if lane["id"] == "assets")
+        lane["status"], self.runs[0]["observedAt"] = "complete", "2026-12-24T00:00:00Z"
+        ends = [item for stage in lane["stages"] for item in stage.get("rounds", [])]
+        for item in ends: item["completedAt"] = None
+        self.assertIsNone(self.result(self.used("d", "/elsewhere/pear"))["loopRunId"])
+        ends[0]["completedAt"] = "2026-10-20T00:00:00Z"
+        self.assertIsNone(self.result(self.used("e", "/elsewhere/pear", "2026-12-01T00:00:00Z"))["loopRunId"])
+        self.assertEqual(self.result(self.used("f", "/elsewhere/pear"))["basis"], "worktree")
 
     def test_neither_a_branch_nor_the_main_checkout_proves_a_lane(self):
         self.assets["worktree"] = "/w/orchard"; self.assets["branch"] = "main"
