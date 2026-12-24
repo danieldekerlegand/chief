@@ -148,13 +148,13 @@ tracker is yours to commit. Other issues are never touched.
 | An open issue with the label `roadmap` that is no item yet | Becomes a `todo` item, `issue-<number>`, in the last wave: a `fix` when it is labelled `bug`, a `feature` otherwise. Its text is not copied |
 | A person moves the card of a linked item, or the issue of a new item has a card already | The item takes that status |
 | The card goes to *Done*, or the issue is closed | Nothing changes: `sync` says so, and you decide. GitHub does both by itself, for one when a pull request that names the issue is merged |
-| The issue is deleted, or transferred to another repository | The item is left alone, and `sync` exits 2, until `chief track link <id> --issue <number>` or `--issue none` settles it |
+| The issue is deleted, was transferred, or belongs to the repository this one was forked or copied from | The item is left alone, and `sync` exits 2, until `chief track link <id> --issue <number>` or `--issue none` settles it |
 
 | In the tracker | On GitHub |
 |---|---|
-| The status, scores or note of a linked item change | The first part of an issue that `link` opened is rewritten. What people write below it stays |
-| An item is `done` | Its issue is closed |
-| An item has another status | Its card moves to that column; an issue without a card gets one. A card that you archive or take off the board comes back only when the item changes |
+| The status, scores or note of a linked item change | The first part of an issue that `link` opened is rewritten. What people write above or below it stays |
+| An item is `done` | Its issue is closed, once: when somebody opens it again, `sync` says so and leaves it |
+| An item has another status | Its card moves to that column; an issue without a card gets one. A card that you take off the board comes back only when the item changes, and an archived one stays archived |
 
 When a card was moved and the item changed as well since the last sync, the tracker decides, and `sync` says so.
 
