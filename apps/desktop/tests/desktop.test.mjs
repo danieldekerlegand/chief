@@ -8,7 +8,7 @@ import { fileURLToPath } from 'node:url';
 
 const at = (path) => fileURLToPath(new URL(path, import.meta.url));
 execFileSync('python3', [at('../scripts/build_web.py')]);
-const { menu, teller } = await import('../dist/news.js');
+const { menu, teller, plain } = await import('../dist/news.js');
 const { build } = await import('../dist/model.js');
 
 const NOW = Date.UTC(2026, 11, 24, 12), stamp = new Date(NOW).toISOString();
@@ -51,6 +51,11 @@ test('a reading that misses a source repeats nothing and hides nothing', () => {
   const run = (minutes) => ({ id: 'r', title: 'R', project: 'pier', status: 'active', observedAt: stamp, runtime: { summary: '' }, nativeSessions: [], lanes: [], operatorDecisions: [{ id: 'q', title: 'Q?', question: '', status: 'pending', options: [], requestedAt: new Date(NOW + minutes * 60e3).toISOString() }] });
   const joins = (minutes) => { const one = teller(); one(read([]), NOW); return titles(one(read([], [], { loopRuns: [run(minutes)] }), NOW + 600e3)); };
   assert.deepEqual([joins(-5), joins(5)], [[], ['pier is waiting on you']], 'a loop first seen now: its old question, then a new one');
+  const later = teller(); later(read([]), NOW);
+  assert.deepEqual(titles(later(read([], [['fee', 'decision']]), NOW)), ['pier is waiting on you'], 'a repository that arrives with a question');
+  assert.equal(plain(`Ship\nthe ${'🚀'.repeat(9)}`, 12), 'Ship the 🚀🚀…', 'one line, and no half of an emoji');
+  assert.equal(plain('a \ud83d b 🚀', 9), 'a \ufffd b 🚀', 'half of one that arrives is replaced');
+  assert.equal(plain(4, 9), '4');
 });
 
 test('what could not be read is said, not shown as no loops', () => {
@@ -58,7 +63,7 @@ test('what could not be read is said, not shown as no loops', () => {
   const some = said([{ id: 'workspace', kind: 'git-workspace', status: 'missing' }, { id: 'readme-trackers', kind: 'readme-tracker', status: 'degraded' }, { id: 'observer-codex', kind: 'native-observer', status: 'failed', message: 'the adapter failed' },
     { id: 'observer-opencode', kind: 'native-observer', status: 'unavailable' }, { id: 'observer-git', kind: 'native-observer', status: 'degraded' }], [{ project: 'pier', path: '/w/pier', source: 's', state: null, rounds: {}, counts: {}, issue: 'invalid: status' }]);
   assert.equal(some.status, '0 loops running, 3 not read');
-  assert.deepEqual(some.unread, [{ label: 'Workspace folder: not found', to: '#/sources' }, { label: 'Codex sessions: the adapter failed', to: '#/sources' }, { label: 'The roadmap of pier', to: '#/project/pier' }]);
+  assert.deepEqual(some.unread, [{ label: 'Workspace folder: not found', to: '#/sources' }, { label: 'Codex sessions: the adapter failed', to: '#/sources' }, { label: 'The roadmap of pier: invalid: status', to: '#/project/pier' }]);
   const none = said([{ id: 'reading', kind: 'reading', status: 'failed', message: 'portfolio.json could not be read' }]);
   assert.deepEqual([none.status, none.unread[0].label], ['The last reading failed', 'The last reading: portfolio.json could not be read']);
 });

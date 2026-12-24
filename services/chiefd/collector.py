@@ -78,19 +78,19 @@ class PortfolioRefresher:
                 try:
                     document.update(json.loads(self.snapshot_path.read_text()))
                 except (OSError, ValueError, TypeError):
-                    pass  # there is none yet
+                    pass  # there is none yet, or it is damaged
                 failed = {"id": "reading", "kind": "reading", "location": str(self.config_path), "status": "failed", "message": self.last_error}
-                document["sources"] = [failed, *(source for source in document["sources"] if source["id"] != "reading")]
+                document["sources"] = [failed, *(source for source in document["sources"] or [] if source.get("id") != "reading")]
                 try:
                     self._write(document)
-                except OSError as unwritten:
+                except Exception as unwritten:  # noqa: BLE001 - the next reading must still come
                     self.last_error += f"; {unwritten}"
                 return False
 
     def _write(self, document: dict[str, Any]) -> None:
         self.snapshot_path.parent.mkdir(parents=True, exist_ok=True)
         body = json.dumps(document, indent=2) + "\n"
-        if self.snapshot_path.is_file() and self.snapshot_path.read_text() == body:
+        if self.snapshot_path.is_file() and self.snapshot_path.read_bytes() == body.encode():
             return
         temporary = self.snapshot_path.with_suffix(self.snapshot_path.suffix + ".tmp")
         temporary.write_text(body)

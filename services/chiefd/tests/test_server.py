@@ -188,6 +188,12 @@ class CollectorBootstrapTest(unittest.TestCase):
             config.write_text(good + ",")
             for _ in range(2):
                 self.assertFalse(refresher.refresh())
+            kept = snapshot.read_bytes()
+            for damaged in (b"\xff", b'{"sources": null}', b'{"sources": [{}]}'):
+                snapshot.write_bytes(damaged)
+                self.assertFalse(refresher.refresh())
+                self.assertIn("reading", [source.get("id") for source in json.loads(snapshot.read_text())["sources"]])
+            snapshot.write_bytes(kept)
             self.assertIn("portfolio.json could not be read", sources()["reading"]["message"])
             self.assertIn("workspace", sources())
             self.assertEqual(read_at, json.loads(snapshot.read_text())["generatedAt"], "its age is the age of what was read")
@@ -232,6 +238,13 @@ class CollectorBootstrapTest(unittest.TestCase):
 
 
 class HistoryStoreTest(unittest.TestCase):
+    def test_half_an_emoji_is_kept(self) -> None:
+        with tempfile.TemporaryDirectory() as temporary:
+            store = HistoryStore(Path(temporary) / "history.sqlite3")
+            native = {"id": "n", "title": "rocket \ud83d"}
+            self.assertTrue(store.record("a", "2026-01-01T00:00:00Z", {"events": [native]}, {"kind": "snapshot.updated"}))
+            self.assertIn(native, store.events())
+
     def test_a_damaged_database_is_set_aside(self) -> None:
         with tempfile.TemporaryDirectory() as temporary:
             path = Path(temporary) / "history.sqlite3"

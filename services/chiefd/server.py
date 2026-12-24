@@ -136,7 +136,7 @@ def keep(history: HistoryStore, snapshot: Snapshot, event: dict[str, Any]) -> No
     """A gap in the history must neither end the readings nor keep one from being answered."""
     try:
         history.record(snapshot.etag, event["observedAt"], snapshot.document, event)
-    except (sqlite3.Error, OSError) as exc:
+    except Exception as exc:  # noqa: BLE001
         print(f"chiefd: this reading was not kept: {exc}", file=sys.stderr, flush=True)
 
 
@@ -192,7 +192,7 @@ class ChiefdHandler(BaseHTTPRequestHandler):
             self.send_header("Content-Length", str(length))
 
     def _json(self, status: HTTPStatus, document: Any, etag: str | None = None) -> None:
-        body = json.dumps(document, separators=(",", ":"), ensure_ascii=False).encode()
+        body = json.dumps(document, separators=(",", ":")).encode()
         self.send_response(status)
         self._headers("application/json; charset=utf-8", len(body))
         if etag:
@@ -330,7 +330,7 @@ class ChiefdHandler(BaseHTTPRequestHandler):
                 snapshot = self.server.store.load()
                 if snapshot and snapshot.etag != last_etag:
                     event = self._snapshot_event(snapshot)
-                    payload = json.dumps(event, separators=(",", ":"), ensure_ascii=False)
+                    payload = json.dumps(event, separators=(",", ":"))
                     self._record_snapshot(snapshot, event)
                     self.wfile.write(
                         f"id: {snapshot.etag}\nevent: snapshot.updated\ndata: {payload}\n\n".encode()

@@ -10,7 +10,7 @@ cannot do by itself:
 - **A notification for each change**: a new decision, or a loop that finished, paused, was blocked, failed or
   was stopped. Each change is told once. Of more than four together, three are told and the rest counted.
   Starting the app tells nothing, and neither does a status nobody can read. Clicking a notification opens
-  nothing: the menu does.
+  nothing: open the app from its menu.
 - **Links.** `chief://loop/ID`, `chief://decision/ID` and the other pages of the observatory open the app
   there. Write a slash inside an ID as `%2F`, as the address of its page does. Links work once the app is
   installed: an AppImage and `npm run dev` do not register them.
