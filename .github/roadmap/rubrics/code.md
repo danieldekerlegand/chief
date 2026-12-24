@@ -26,15 +26,16 @@ Without a gate you can run, 6 is the highest score you may give.
 | Minor | Real, but rare or cosmetic, and nobody is misled | An error message names the wrong option |
 
 A case you can only build by hand, that harms nothing and that nobody would meet, is a minor however neat it is.
+So is a wrong answer that puts itself right within a time the documentation states, or a wrong detail beside
+a right main fact.
 
 A limit the documentation states is part of the behaviour: score whether it is reasonable, and report a
 done-when that promises more. If you ran only part of the gate, score what you saw and name the rest.
 
 A defect older than the change counts when the done-when fails because of it. Otherwise report it apart, unscored.
 
-**Severity and score.** Any blocker means 4 or less. One major means 7, two mean 6, more mean
-5. Minors worth fixing before it
-ships mean 8. A 9 has trivial minors at most.
+**Severity and score.** Any blocker means 4 or less. One major means 7, two mean 6, more
+mean 5. Minors worth fixing before it ships mean 8. A 9 has trivial minors at most.
 
 **Report**, per item: the score, blockers, majors and minors. Each finding has a file and line, what goes
 wrong for whom, and how you confirmed it. Say what you did not check.

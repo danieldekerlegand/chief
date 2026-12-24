@@ -430,7 +430,7 @@ const COMMANDS = {
     const s = load();
     if (!o.wave || !o.title) die('--wave and --title required');
     if (o.target !== undefined) o.target = number('target', o.target, 1, 10, false);
-    const wave = s.waves.find((w) => String(w.id) === o.wave) || die(`no wave ${o.wave}`);
+    const wave = s.waves.find((w) => String(w.id) === o.wave) || die(`no wave ${o.wave}; add it to "waves" in ${relative(ROOT, STATE)}`);
     s.items.push({ id, status: 'todo', category: 'feature', source: '', ...o, wave: wave.id });
     commit(s);
   },

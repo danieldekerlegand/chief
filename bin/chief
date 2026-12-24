@@ -1272,7 +1272,7 @@ cmd_track() {
           NR == 1 { print "# Gauntlet loop — " name; next }
           /^> \*\*Status:\*\*/ { print "> **Status:** Current · **Updated:** " today " · **Owner:** " name; next }
           /^## This repo$/ { exit }
-          { print }' "$SELF/.github/roadmap/LOOP.md"
+          { print }' "$SELF/.github/roadmap/LOOP.md" &&
         cat "$TEMPLATES/loop-this-repo.md"; } > "$dir/LOOP.md" || return 1
       echo "  init  .github/roadmap/LOOP.md — fill in its last section"
     fi

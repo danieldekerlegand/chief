@@ -63,7 +63,7 @@ class CodexAdapter:
         older = 0
         for session_id, row in threads.items():
             rollout = Path(row["rollout_path"]) if row.get("rollout_path") else None
-            meta, turn, turn_at, reach, unread = {}, None, None, 1_000_000, None
+            meta, turn, turn_at, error, reach, unread = {}, None, None, None, 1_000_000, None
             # Only the last turn's event matters, and a long turn writes megabytes after it, so the
             # file is read from its end, eight times as much at each try until one is found.
             while rollout and not turn:
@@ -86,6 +86,8 @@ class CodexAdapter:
                             meta = meta or dict(payload)
                         elif event["type"] == "event_msg" and payload["type"] in ("task_started", "task_complete", "turn_aborted"):
                             turn, turn_at = payload["type"], parse_time(event.get("timestamp"))
+                            # A turn stopped by an error, a usage limit say, is written as complete.
+                            error = payload.get("error")
                     except (ValueError, KeyError, TypeError):
                         continue  # a line still being written, or a shape this reader does not know
                 if start == len(lines[0]):
@@ -98,6 +100,10 @@ class CodexAdapter:
                 continue
             if unread:
                 batch.issues.append(unread)
+            if isinstance(error, dict):
+                error = error.get("codex_error_info") or "error"
+            if isinstance(error, dict):  # a kind that carries details of its own
+                error = next(iter(error))
             goal = goals.get(session_id, {})
             source = row.get("source") or meta.get("source")
             if row.get("archived"):
@@ -106,11 +112,11 @@ class CodexAdapter:
                 status, reason = "unknown", "no rollout says how its last turn went"
             else:
                 # A finished `codex exec` is over; an interactive thread waits for its next prompt.
-                status, reason = turn_status(turn == "task_started", "waiting" if source != "exec" else "gone" if turn == "turn_aborted" else "complete", updated, observed_at)
-                if status == "waiting" and goal.get("status") in GOAL_STATUS and goal["status"] != "active":
+                status, reason = turn_status(turn == "task_started", "failed" if error else "waiting" if source != "exec" else "gone" if turn == "turn_aborted" else "complete", updated, observed_at)
+                if status in ("waiting", "failed") and goal.get("status") in GOAL_STATUS and goal["status"] != "active":
                     status, reason = GOAL_STATUS[goal["status"]], f"its goal is {goal['status'].replace('_', ' ')}"
             git = meta.get("git") if isinstance(meta.get("git"), dict) else {}
-            native = {"liveness": "inferred" if status == "active" else "unknown", "livenessReason": reason, "lastTurnEvent": turn,
+            native = {"liveness": "inferred" if status == "active" else "unknown", "livenessReason": reason, "lastTurnEvent": turn, "error": str(error)[:200] if error else None,
                       "model": row.get("model"), "sessionKind": source if isinstance(source, str) else None, "branch": row.get("git_branch") or git.get("branch"),
                       "tokensUsed": row.get("tokens_used"), "goalStatus": goal.get("status"), "goalTokensUsed": goal.get("tokens_used"), "goalTokenBudget": goal.get("token_budget")}
             batch.observations.append(Observation(

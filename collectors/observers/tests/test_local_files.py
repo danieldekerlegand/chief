@@ -6,10 +6,12 @@ import sqlite3
 import subprocess
 import sys
 import tempfile
+import time
 import unittest
 from contextlib import closing
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
+from unittest import mock
 
 from collectors.gauntlet.validate_observation import validate_schema
 from collectors.observers.base import CommandResult, read_sqlite
@@ -39,6 +41,9 @@ def lines(path, rows, minutes):
 
 class LocalFilesTest(unittest.TestCase):
     def setUp(self):
+        # Claude's own schedules are read in the machine's time zone, and the times expected here are UTC's.
+        zone = mock.patch.dict(os.environ, TZ="UTC"); zone.start(); time.tzset()
+        self.addCleanup(time.tzset); self.addCleanup(zone.stop)
         directory = tempfile.TemporaryDirectory()
         self.addCleanup(directory.cleanup)
         self.root = Path(directory.name)
@@ -62,7 +67,7 @@ class LocalFilesTest(unittest.TestCase):
         owner.stdout.readline()
         for name in ("live.db", "live.db-wal"):  # what a killed owner leaves: a log and no shared memory
             (self.root / name.replace("live", "left")).write_bytes((self.root / name).read_bytes())
-        self.database("rest.db", ["create table t (n)"], ["insert into t values (7)"])
+        self.database("rest.db", ["pragma journal_mode=wal"], ["create table t (n)"], ["insert into t values (7)"])
         look = lambda: {path.name: (path.stat().st_mtime_ns, path.read_bytes()) for path in self.root.iterdir()}
         before = look()
         for name in ("live.db", "left.db", "rest.db"):
@@ -70,11 +75,12 @@ class LocalFilesTest(unittest.TestCase):
         self.assertEqual(look(), before)
 
     def test_codex_says_how_the_last_turn_went_and_never_trusts_an_old_open_one(self):
-        ids = {name: f"00000000-0000-0000-0000-00000000000{n}" for n, name in enumerate(("done", "exec", "open", "killed", "goal", "old", "bare", "cut"))}
-        event = lambda kind, minutes: {"timestamp": ago(minutes), "type": "event_msg", "payload": {"type": kind}}
+        ids = {name: f"00000000-0000-0000-0000-00000000000{n}" for n, name in enumerate(("done", "exec", "open", "killed", "goal", "old", "bare", "cut", "limit"))}
+        event = lambda kind, minutes, **more: {"timestamp": ago(minutes), "type": "event_msg", "payload": {"type": kind, **more}}
         for name, last, minutes in (("done", "task_complete", 60), ("exec", "task_complete", 60), ("cut", "turn_aborted", 30), ("open", "task_started", 2), ("killed", "task_started", 300), ("goal", "turn_aborted", 30), ("old", "task_complete", 90000)):
             meta = {"timestamp": ago(minutes + 5), "type": "session_meta", "payload": {"id": ids[name], "timestamp": ago(minutes + 5), "cwd": "/w/pier", "source": "exec" if name in ("exec", "cut") else "cli", "git": {"branch": "pear"}, "base_instructions": "secret"}}
             lines(self.root / f"sessions/2026/01/09/rollout-2026-01-09T00-00-00-{ids[name]}.jsonl", [meta, event("task_started", minutes + 4), event(last, minutes)], minutes)
+        lines(self.root / f"sessions/2026/01/09/rollout-2026-01-09T00-00-00-{ids['limit']}.jsonl", [event("task_started", 40), event("task_complete", 39, error={"message": "secret", "codex_error_info": "usage_limit_exceeded"})], 39)
         # A long turn writes megabytes after the line that opened it.
         with next(self.root.glob(f"sessions/2026/01/09/*{ids['open']}.jsonl")).open("a") as handle:
             for _ in range(30): handle.write(json.dumps({"type": "response_item", "payload": {"text": 'said "task_started"' + "x" * 100_000}}) + "\n")
@@ -85,7 +91,8 @@ class LocalFilesTest(unittest.TestCase):
         self.database("goals_1.sqlite", ["create table thread_goals (thread_id, status, objective, tokens_used, token_budget)"], ["insert into thread_goals values (?, 'blocked', 'secret', 5, 10)", (ids["goal"],)])
         batch, found = self.read(CodexAdapter(self.root))
         self.assertEqual({name: found[ids[name]].status for name in ids if name != "old"},
-                         {"done": "waiting", "exec": "complete", "open": "active", "killed": "unknown", "goal": "blocked", "bare": "unknown", "cut": "gone"})
+                         {"done": "waiting", "exec": "complete", "open": "active", "killed": "unknown", "goal": "blocked", "bare": "unknown", "cut": "gone", "limit": "failed"})
+        self.assertEqual(found[ids["limit"]].attributes["error"], "usage_limit_exceeded")
         self.assertNotIn(ids["old"], found)
         self.assertIn("1 sessions older", batch.issues[-1])
         done = found[ids["done"]]
@@ -175,7 +182,7 @@ class LocalFilesTest(unittest.TestCase):
         self.assertLess(loops["left"]["nextWakeupAt"], ago(3 * 1440 - 10))
         self.assertTrue(ago(0) < loops["hourly"]["nextWakeupAt"] <= ago(-61) and loops["hourly"]["nextWakeupAt"][14:16] == "07", loops["hourly"])
         self.assertEqual((loops["once"]["schedules"], loops["routines"]["schedules"]), ([{"cron": "nonsense", "recurring": False}], [{"cron": "0 2 * * *", "name": "Kept"}]))
-        self.assertEqual((loops["cron"]["schedules"], loops["cloud"]["schedules"]), ([{"cron": "0 * * * *", "recurring": True}], []))
+        self.assertEqual((loops["cron"]["schedules"], loops["cloud"]["schedules"]), ([{"cron": "0 * * * *", "recurring": True}], [{"at": ago(-90), "name": "Resume"}]))
         self.assertNotIn("secret", json.dumps(batch.to_dict()))
 
     def test_the_next_time_a_schedule_comes_round(self):
@@ -183,9 +190,10 @@ class LocalFilesTest(unittest.TestCase):
         for cron, day, hour, minute in (("*/5 * * * *", 10, 12, 5), ("0 9 * * 1-5", 12, 9, 0), ("30 8,20 * * *", 10, 20, 30), ("0 0 13 * 0", 11, 0, 0), ("15 3 * * 7", 11, 3, 15)):
             found = next_match(cron, at)
             self.assertEqual((found.day, found.hour, found.minute), (day, hour, minute), cron)
+        self.assertEqual((next_match("0 0 1 6 *", at).month, next_match("0 0 1 6 *", at).day), (6, 1))
         self.assertEqual(next_match("CRON_TZ=Asia/Tokyo 0 9 * * *", at).astimezone(timezone.utc).hour, 0)
         self.assertEqual(next_match("0 9 * * *", at, timezone.utc).astimezone(timezone.utc).hour, 9)
-        for cron in ("CRON_TZ=No/Where 0 9 * * *", "0 0 1 6 *", "* * *", "x * * * *"):
+        for cron in ("CRON_TZ=No/Where 0 9 * * *", "0 0 30 2 *", "* * *", "x * * * *"):
             self.assertIsNone(next_match(cron, at))
 
     def test_an_adapter_that_fails_costs_the_others_nothing(self):
@@ -198,16 +206,44 @@ class LocalFilesTest(unittest.TestCase):
 
     def test_words_that_open_no_turn(self):
         for name, content, status in (("esc", [{"type": "text", "text": "[Request interrupted by user]"}], "unknown"), ("exit", "<command-name>/exit</command-name>", "unknown"),
-                                      ("local", "<local-command-stdout>Bye!</local-command-stdout>", "unknown"), ("asked", "<command-name>/loop</command-name>", "active")):
+                                      ("clear", "<command-name>/clear</command-name>\n<command-message>clear</command-message>", "unknown"),
+                                      ("local", "<local-command-stdout>Bye!</local-command-stdout>", "unknown"), ("asked", "<command-message>loop</command-message>\n<command-name>/loop</command-name>", "active"), ("odd", 7, "active")):
             self.transcript(name, 3)
             with (self.root / f"projects/-w-pier/{name}.jsonl").open("a") as handle: handle.write(json.dumps({"type": "user", "timestamp": ago(1), "message": {"content": content}}, separators=(",", ":")) + "\n")
             self.assertEqual(self.read(ClaudeFilesAdapter(self.root))[1][name].status, status, name)
+
+    def test_a_last_line_still_being_written_costs_nothing(self):
+        self.transcript("torn", 2)
+        with (self.root / "projects/-w-pier/torn.jsonl").open("a") as handle: handle.write('{"type":"user","message":{"content":"sec')
+        found = self.read(ClaudeFilesAdapter(self.root))[1]["torn"]
+        self.assertEqual((found.status, found.project_path, found.attributes["branch"], found.updated_at), ("active", "/w/pier", "pear", NOW - timedelta(minutes=2)))
+
+    def test_what_claude_says_of_its_own_timers_wins(self):
+        wake = lambda at: self.timer("ScheduleWakeup", {"reason": "the build"}, {"scheduledFor": ms(-20)}, at)
+        carry = lambda **more: {"type": "attachment", "timestamp": ago(6), "attachment": {"type": "session_cron_carry", "tasks": [], **more}}
+        repeat = {"type": "api-request-blob", "message": wake(9)[0]["message"]}
+        first = next_match("17 * * * *", NOW) + timedelta(minutes=7)
+        for name, rows, expected in (("escaped", [*wake(9), carry()], (1, None, None)), ("kept", [*wake(9), repeat, carry(wakeup={"scheduledFor": ms(-20), "reason": "the build", "prompt": "secret"})], (1, ago(-20), "the build")),
+                                     ("late", self.timer("CronCreate", {"cron": "17 * * * *"}, {"id": "a", "nextFireAt": first.timestamp() * 1000}, 4), (0, ago(-24), None)),
+                                     ("month", self.timer("CronCreate", {"cron": "0 0 1 6 *", "recurring": False}, {"id": "a", "nextFireAt": ms(-9000)}, 4), (0, ago(-9000), None)),
+                                     ("expired", self.timer("CronCreate", {"cron": "17 * * * *"}, {"id": "a"}, 31 * 1440), (0, None, None)), ("month-old", self.timer("CronCreate", {"cron": "17 * * * *"}, {"id": "a"}, 29 * 1440), (0, ago(-17), None))):
+            self.transcript(name, 3, *rows)
+            batch, found = self.read(ClaudeFilesAdapter(self.root))
+            loop = found[name].attributes["loop"]
+            self.assertEqual((loop["wakeups"], loop["nextWakeupAt"], loop["reason"]), expected, name)
+        self.assertNotIn("secret", json.dumps(batch.to_dict()))
+        (self.root / "sessions").mkdir(); (self.root / "sessions/1.json").write_text(json.dumps({"pid": 2**22 + 5, "sessionId": "kept"}))
+        dead = self.read(ClaudeFilesAdapter(self.root, runner=lambda argv: CommandResult(1, "")))[1]["kept"]
+        self.assertEqual((dead.status, dead.attributes["loop"]["nextWakeupAt"]), ("gone", None))  # it died with the session
 
     def test_one_session_two_adapters_know_is_one_record(self):
         self.transcript("a", 3 * 1440)
         rows = json.dumps([{"sessionId": "a", "status": "completed", "name": "Pier"}])
         cli = ClaudeAdapter(lambda argv: CommandResult(0, rows))
         alone, merged = (collect(adapters)["nativeSessions"][0] for adapters in ([cli], [cli, ClaudeFilesAdapter(self.root, days=10**5)]))
+        rows = rows.replace("completed", "novel")
+        (self.root / "sessions").mkdir(); (self.root / "sessions/1.json").write_text(json.dumps({"pid": 2**22 + 5, "sessionId": "a"}))
+        self.assertEqual(collect([cli, ClaudeFilesAdapter(self.root, days=10**5)])["nativeSessions"][0]["status"], "stopped")  # one knows what the other does not
         self.assertIsNone(alone["extensions"]["updatedAt"])  # a listing does not say when a session last did anything
         self.assertEqual((merged["status"], merged["extensions"]["projectPath"], merged["attribution"], merged["extensions"]["title"]), ("complete", "/w/pier", "provider-cli", "Pier"))
         self.assertEqual((merged["extensions"]["updatedAt"], merged["extensions"]["freshness"]["state"]), (ago(3 * 1440), "stale"))

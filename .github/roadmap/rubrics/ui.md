@@ -33,9 +33,10 @@ the repository names. Say which one a screen falls short of, and in what.
 | Major | You notice it unprompted and it lowers your opinion of the product, or it fails AA |
 | Minor | Polish you would mention only when asked |
 
-**Severity and score.** Any blocker means 4 or less. One major means 7, two mean 6, more mean
-5. Minors worth fixing before it
-ships mean 8. A 9 has trivial minors at most.
+**Severity and score.** Any blocker means 4 or less. One major means 7, two mean 6, more
+mean 5. Minors worth fixing before it ships mean 8. A 9 has trivial minors at most.
+
+A screenshot shows neither focus nor the keyboard: try them if you have the page, or say you could not.
 
 **Report**, per screen and then for the item: the score, the findings by severity, and which of the pair you
 prefer. If you are not wowed, name the one change that would do it.

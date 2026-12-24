@@ -14,9 +14,9 @@ replacement for the versioned public contracts in `packages/contracts/`.
 | Adapter | Authority it reads | What it can claim |
 |---|---|---|
 | Claude Code | `claude agents --json --all` | Native session inventory and the status Claude reports at collection time. It gives no last activity, so that comes from the transcript |
-| Claude Code files | `sessions/*.json` and `projects/*/*.jsonl` under `~/.claude` | Which sessions have a running process here, when each last wrote, its branch, and its loop: wakeups, the next one, schedules and cloud timers |
-| Codex | `state_*.sqlite`, `goals_*.sqlite`, `sessions/**/rollout-*.jsonl` and `session_index.jsonl` under `$CODEX_HOME` | Session identity, branch, model, how the last turn went, and its goal |
-| OpenCode | `opencode.db` under `~/.local/share/opencode` | Session identity, parent session, model, cost, and how the last message went |
+| Claude Code files | `sessions/*.json` and `projects/*/*.jsonl` under `~/.claude` | Which sessions have a running process here, when each last wrote, its branch, and its loop: wakeups, the next one, schedules and cloud timers. A repeating job is read in this machine's time zone |
+| Codex | `state_*.sqlite`, `goals_*.sqlite`, `sessions/**/rollout-*.jsonl` and `session_index.jsonl` under `$CODEX_HOME` | Session identity, branch, model, how the last turn went, and its goal. A turn a usage limit or another error stopped is `failed` |
+| OpenCode | `opencode.db` under `~/.local/share/opencode` | Session identity, parent session, model, cost, and how the last message went. It does not tell a finished `opencode run` from a session waiting for its next prompt, so both are `waiting` |
 | Chief legacy | `$CHIEF_RUNS/*.run` and `*.events.jsonl` | Registry process liveness plus Chief's native event history |
 | Tracker files | `state.json`, `ledger.json`, `RUNNING.md` under configured roots | Declared JSON state and file freshness |
 | Git | `git log`, `status` and `worktree list --porcelain` | Repository/worktree topology, branch and dirty-file facts |

@@ -22,7 +22,7 @@ TIMERS = re.compile(rb'"name":"(ScheduleWakeup|CronCreate|CronDelete|mcp__[\w-]*
 
 
 def next_match(cron: str, after: datetime, zone: tzinfo | None = None) -> datetime | None:
-    """When a five-field cron expression next comes round within eight days.
+    """When a five-field cron expression next comes round within a year.
 
     It is read in the time zone it names, else in ``zone``, else in this machine's.
     """
@@ -43,13 +43,18 @@ def next_match(cron: str, after: datetime, zone: tzinfo | None = None) -> dateti
         return None
     minutes, hours, days, months, weekdays = allowed
     moment = after.astimezone(zone).replace(second=0, microsecond=0)
-    for _ in range(8 * 24 * 60):
-        moment += timedelta(minutes=1)
-        if moment.minute not in minutes or moment.hour not in hours or moment.month not in months:
-            continue
+    end = moment + timedelta(days=366)
+    moment += timedelta(minutes=1)
+    while moment < end:
         by_date, by_weekday = moment.day in days, bool({moment.isoweekday() % 7, moment.isoweekday()} & weekdays)
         # When both are given, cron runs on either.
-        if by_date and by_weekday if "*" in (fields[2][0], fields[4][0]) else by_date or by_weekday:
+        if moment.month not in months or not (by_date and by_weekday if "*" in (fields[2][0], fields[4][0]) else by_date or by_weekday):
+            moment = moment.replace(hour=0, minute=0) + timedelta(days=1)
+        elif moment.hour not in hours:
+            moment = moment.replace(minute=0) + timedelta(hours=1)
+        elif moment.minute not in minutes:
+            moment += timedelta(minutes=1)
+        else:
             return moment
     return None
 
@@ -153,11 +158,15 @@ class ClaudeFilesAdapter:
         wakeup, wakeups, crons, cloud = None, 0, {}, {}
         for name, given, result, at in facts["calls"]:
             key = str(result.get("trigger_id") or result.get("id") or given.get("trigger_id") or given.get("id"))
-            if name == "ScheduleWakeup":
+            if name == "session_cron_carry":
+                # Claude's own word on the wakeup that stands: none, once Esc has cancelled it.
+                stands = given.get("wakeup")
+                wakeup = {"at": parse_time(stands.get("scheduledFor")), "name": str(stands.get("reason") or "")[:300]} if isinstance(stands, dict) else None
+            elif name == "ScheduleWakeup":
                 wakeup = None if given.get("stop") else {"at": parse_time(result.get("scheduledFor")), "name": str(given.get("reason") or "")[:300]}
                 wakeups += 0 if given.get("stop") else 1
             elif name == "CronCreate":
-                crons[key] = {"cron": given.get("cron"), "recurring": given.get("recurring", True) is not False, "set": at, "durable": bool(given.get("durable"))}
+                crons[key] = {"cron": given.get("cron"), "recurring": given.get("recurring", True) is not False, "set": at, "durable": bool(given.get("durable")), "first": parse_time(result.get("nextFireAt"))}
             elif name == "CronDelete":
                 crons.pop(key, None)
             elif name == "delete_trigger" or (name == "update_trigger" and given.get("enabled") is False):
@@ -178,7 +187,11 @@ class ClaudeFilesAdapter:
             # A one-time job is over once its time has come; a recurring one comes round again. With no
             # process known to run it, it is due from the last sign of life, so it shows as overdue.
             since = (now if live else last) if item["recurring"] else None
-            item["at"] = next_match(str(item["cron"]), max(filter(None, (item["set"], since)), default=now))
+            given, start = next_match(str(item["cron"]), item["set"] or now), max(filter(None, (item["set"], since)), default=now)
+            # Claude shifts each job by a fixed delay, which the time it named for the first run shows.
+            shift = item["first"] - given if item["first"] and given else timedelta(0)
+            again = next_match(str(item["cron"]), start - shift) if item["recurring"] else None
+            item["at"] = again + shift if again else None if item["recurring"] else item["first"] or given
         crons = {key: item for key, item in crons.items() if (
             # Claude Code drops a recurring job after thirty days.
             not item["set"] or now - item["set"] < timedelta(days=30) if item["recurring"] else not item["at"] or item["at"] > (now if live else last or now))}
@@ -186,14 +199,14 @@ class ClaudeFilesAdapter:
             # The cloud goes on firing whether or not this session writes anything.
             if item["cron"] and not (item["at"] and item["at"] > now):
                 item["at"] = next_match(item["cron"], now, timezone.utc)
-        cloud = {key: item for key, item in cloud.items() if item["cron"] or not item["elsewhere"] or (item["at"] and item["at"] > now)}
+        cloud = {key: item for key, item in cloud.items() if item["cron"] or (item["at"] and item["at"] > (now if item["elsewhere"] else last or now))}
         # One whose time came before the last thing the session wrote has fired.
         pending = [item for item in [wakeup, *crons.values(), *cloud.values()] if item and item["at"] and not (last and item["at"] <= last)]
         coming = min(pending, key=lambda item: item["at"], default=None)
         return {
             "wakeups": wakeups, "nextWakeupAt": iso(coming["at"]) if coming else None, "overdue": coming["at"] < now if coming else False,
             "reason": coming.get("name") if coming else None,
-            "schedules": [*({"cron": item["cron"], "recurring": item["recurring"]} for item in crons.values()), *({"cron": item["cron"], "name": item["name"]} for item in cloud.values() if item["cron"])],
+            "schedules": [*({"cron": item["cron"], "recurring": item["recurring"]} for item in crons.values()), *({"cron": item["cron"], "name": item["name"]} if item["cron"] else {"at": iso(item["at"]), "name": item["name"]} for item in cloud.values())],
         }
 
     @staticmethod
@@ -201,14 +214,16 @@ class ClaudeFilesAdapter:
         facts: dict[str, Any] = {"subagents": len(list((path.parent / path.stem / "subagents").glob("agent-*.jsonl"))) or None}
         calls: dict[str, tuple[str, dict[str, Any]]] = {}
         done = facts["calls"] = []
-        final = None
+        final = whole = None
         with path.open("rb") as handle:
             for line in handle:
                 # A transcript runs to many megabytes, so a line is parsed only when it can matter.
                 turn = b'"type":"assistant"' in line or b'"type":"user"' in line
-                timer = TIMERS.search(line) or any(key.encode() in line for key in calls)
+                # Other rows repeat what a turn said, and a timer counted twice is a timer too many.
+                timer = turn and (TIMERS.search(line) or any(key.encode() in line for key in calls)) or b'"type":"session_cron_carry"' in line
                 if turn and b'"isSidechain":true' not in line:
                     final = line
+                    whole = line if line.endswith(b"\n") else whole  # the last one may still be being written
                 if not timer and "first" in facts and b'-title"' not in line:
                     continue
                 try:
@@ -217,6 +232,10 @@ class ClaudeFilesAdapter:
                         facts["first"] = parse_time(row.get("timestamp"))
                     if row.get("type") in ("custom-title", "ai-title"):
                         facts["title"] = row.get("customTitle") or row.get("aiTitle") or facts.get("title")
+                    if (row.get("attachment") or {}).get("type") == "session_cron_carry":
+                        done.append(("session_cron_carry", row["attachment"], {}, parse_time(row.get("timestamp"))))
+                    if row.get("type") not in ("user", "assistant"):
+                        continue
                     content = (row.get("message") or {}).get("content")
                     for block in content if timer and isinstance(content, list) else []:
                         if block.get("type") == "tool_use" and TIMERS.fullmatch(f'"name":"{block["name"]}"'.encode()):
@@ -231,17 +250,17 @@ class ClaudeFilesAdapter:
                 except (ValueError, KeyError, TypeError, AttributeError):
                     continue  # a line still being written, or a shape this reader does not know
         try:
-            row = json.loads(final or b"{}")
+            row = json.loads(whole or final or b"{}")
             message = row.get("message") or {}
             facts.update(cwd=row.get("cwd"), branch=row.get("gitBranch") if row.get("gitBranch") != "HEAD" else None, last=parse_time(row.get("timestamp")), model=message.get("model"))
             content = message.get("content")
-            text = content if isinstance(content, str) else "".join(str(part.get("text", "")) for part in content or [] if isinstance(part, dict))
-            # Esc and a command Claude Code answers itself, /exit say, are written as the user's words
-            # and open no turn.
-            if text.startswith(("[Request interrupted by user", "<local-command-")) or "<command-name>/exit<" in text:
+            text = content if isinstance(content, str) else "".join(str(part.get("text", "")) for part in (content if isinstance(content, list) else []) if isinstance(part, dict))
+            # Esc and a command Claude Code answers itself, /clear or /exit say, are written as the user's
+            # words and open no turn. A command that prompts the model starts with its message instead.
+            if whole == final and text.startswith(("[Request interrupted by user", "<local-command-", "<command-name>")):
                 facts["open"] = False
             elif row:
-                facts["open"] = message.get("stop_reason") not in ("end_turn", "stop_sequence", "max_tokens", "refusal")
+                facts["open"] = whole != final or message.get("stop_reason") not in ("end_turn", "stop_sequence", "max_tokens", "refusal")
         except (ValueError, AttributeError):
             pass
         return facts
