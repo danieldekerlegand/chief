@@ -343,7 +343,25 @@ ct_env CHIEF_GIT_SAFE_DIRECTORY='*' "$CHIEF" run >"$LOG" 2>&1 \
   || fail "a stale LOCAL driver lock is no longer auto-cleared"
 grep -q "clearing a stale driver lock" "$LOG" || fail "the stale local lock was not reported as cleared"
 LOG=""
-note "driver.lock: foreign is refused, stale-local is still cleared: OK"
+# …and so is one whose owner is dead but UNREAPED. A container's PID 1 is often not an
+# init, so a killed driver stays a zombie, and a zombie answers `kill -0`.
+bash -c '"$1" & echo $! > "$2"; exec sleep 300' _ "$(command -v true)" "$WORK/zombie" & PIDS="$PIDS $!"
+disown $! 2>/dev/null || true
+z=""; st=""
+for _ in $(seq 1 50); do
+  z="$(cat "$WORK/zombie" 2>/dev/null || true)"
+  st="$([ -z "$z" ] || ps -o stat= -p "$z" 2>/dev/null || true)"
+  case "$st" in Z*) break ;; esac
+  sleep 0.1
+done
+case "$st" in Z*) ;; *) fail "the fixture did not produce a zombie (pid ${z:-none}, state '${st:-gone}')" ;; esac
+kill -0 "$z" 2>/dev/null || fail "this host's zombies do not answer kill -0 — the case below would prove nothing"
+mkdir -p "$LOCK"; echo "$z" > "$LOCK/pid"; chief_ns_token > "$LOCK/ns"
+LOG="$WORK/lock3.log"
+ct_env CHIEF_GIT_SAFE_DIRECTORY='*' "$CHIEF" run >"$LOG" 2>&1 \
+  || fail "a driver.lock held by a ZOMBIE refuses every later run"
+LOG=""
+note "driver.lock: foreign is refused, stale-local and zombie-held are cleared: OK"
 
 # ── 3c. the run-id liveness key declines to interpret a foreign pid ──────────
 # A LIVE local process, claimed by a run file written in another namespace: the pid

@@ -1,7 +1,9 @@
 #!/usr/bin/env node
 // roadmap-tracker.mjs — renders a repo's roadmap state into its README as a progress tracker.
 //
-// Source of truth: .github/roadmap/roadmap.json (schemaVersion "chief.readme-tracker/v0").
+// Source of truth: .github/roadmap/roadmap.json (schemaVersion "chief.readme-tracker/v1"; the contract
+// is chief's packages/contracts/readme-tracker.schema.json). A "/v0" file has the same shape and becomes
+// "/v1" the next time a command writes it.
 // Output: .github/roadmap/*.svg (one segmented bar per wave + an overall bar) and the section of
 // README.md between <!-- roadmap:start --> and <!-- roadmap:end -->. Never edit that section by hand:
 // change the state with the commands below and re-render.
@@ -17,9 +19,11 @@
 //
 // Item status: todo | in-progress | review | decision | blocked | parked | done
 // Loop status (chief.lane/v1 words): queued | active | paused | blocked | complete | incomplete | cancelled
-// Zero dependencies; Node 18+. A copy of this file lives in each tracked repo; chief owns the original.
+// Zero dependencies; Node 18+. chief owns this file and other repos vendor it byte for byte: never edit a
+// copy. `chief track <command>` runs chief's own, `chief track vendor` refreshes a repo's copy, and
+// `chief track --check` fails when the copy has drifted.
 
-import { readFileSync, writeFileSync, mkdirSync, existsSync } from 'node:fs';
+import { readFileSync, writeFileSync, mkdirSync, existsSync, realpathSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -30,6 +34,7 @@ const README = join(ROOT, 'README.md');
 const START = '<!-- roadmap:start -->';
 const END = '<!-- roadmap:end -->';
 
+const VERSIONS = ['chief.readme-tracker/v0', 'chief.readme-tracker/v1'];
 const ITEM_STATUSES = ['todo', 'in-progress', 'review', 'decision', 'blocked', 'parked', 'done'];
 const LOOP_STATUSES = ['queued', 'active', 'paused', 'blocked', 'complete', 'incomplete', 'cancelled'];
 const COLOR = {
@@ -41,21 +46,64 @@ const LOOP_ICON = { queued: '⏳', active: '▶', paused: '⏸', blocked: '⛔',
 function die(msg) { console.error(`roadmap-tracker: ${msg}`); process.exit(2); }
 function load() {
   if (!existsSync(STATE)) die(`no state file at ${STATE}`);
-  const s = JSON.parse(readFileSync(STATE, 'utf8'));
+  let s;
+  try { s = JSON.parse(readFileSync(STATE, 'utf8')); } catch (e) { die(`${STATE} is not valid JSON: ${e.message}`); }
+  if (!VERSIONS.includes(s.schemaVersion)) die(`schemaVersion is ${JSON.stringify(s.schemaVersion)}; this renderer reads ${VERSIONS.join(' and ')}`);
   s.waves ??= []; s.items ??= []; s.loops ??= [];
   return s;
 }
-function save(s) { writeFileSync(STATE, JSON.stringify(s, null, 2) + '\n'); }
+// What would make the state unrenderable or contradict itself. Asked before every write as well as
+// every render, so a refused command leaves the file as it was.
+function assertSound(s) {
+  const unique = (kind, ids) => ids.forEach((id, n) => { if (ids.indexOf(id) !== n) die(`duplicate ${kind} id ${id}`); });
+  unique('wave', s.waves.map((w) => String(w.id)));
+  unique('item', s.items.map((i) => i.id));
+  unique('loop', s.loops.map((l) => l.id));
+  for (const i of s.items) {
+    if (!ITEM_STATUSES.includes(i.status)) die(`item ${i.id}: status must be one of ${ITEM_STATUSES.join(', ')}, not "${i.status}"`);
+    if (!s.waves.some((w) => String(w.id) === String(i.wave))) die(`item ${i.id}: unknown wave ${i.wave}`);
+  }
+  for (const l of s.loops) {
+    if (!LOOP_STATUSES.includes(l.status)) die(`loop ${l.id}: --status must be one of ${LOOP_STATUSES.join(', ')}, not "${l.status}"`);
+    if (l.item && !s.items.some((i) => i.id === l.item)) die(`loop ${l.id}: no item ${l.item}`);
+  }
+}
+function commit(s, at = nowIso()) {
+  s.schemaVersion = VERSIONS.at(-1);
+  s.updated = at;
+  assertSound(s);
+  writeFileSync(STATE, JSON.stringify(s, null, 2) + '\n');
+  doRender(false);
+}
 function nowIso() {
   const d = new Date(); const off = -d.getTimezoneOffset();
   const pad = (n) => String(Math.trunc(Math.abs(n))).padStart(2, '0');
   const local = new Date(d.getTime() + off * 60000).toISOString().slice(0, 19);
   return `${local}${off >= 0 ? '+' : '-'}${pad(off / 60)}:${pad(off % 60)}`;
 }
-function flag(args, name, fallback) {
-  const i = args.indexOf(`--${name}`);
-  return i >= 0 ? args[i + 1] : fallback;
+// parse(args, 'id', ['status', 'note']) → [id, {status, note}]. An option the command does not take, or
+// one with no value, is refused: a silently dropped --blocker reads as a round with none.
+function parse(args, positionals, options) {
+  const found = [], flags = {};
+  for (let i = 0; i < args.length; i++) {
+    if (!args[i].startsWith('--')) { found.push(args[i]); continue; }
+    const name = args[i].slice(2);
+    if (!options.includes(name)) die(`unknown option --${name}${options.length ? ` (takes ${options.map((o) => `--${o}`).join(' ')})` : ''}`);
+    if (i + 1 >= args.length) die(`--${name} needs a value`);
+    flags[name] = args[++i];
+  }
+  const names = positionals.split(' ');
+  if (found.length !== names.length) die(`expected ${names.map((n) => `<${n}>`).join(' ')}, got ${found.length ? found.join(' ') : 'nothing'}`);
+  return [...found, flags];
 }
+function number(name, value, min, max = Infinity, whole = true) {
+  const n = Number(value);
+  if (value.trim() === '' || Number.isNaN(n) || n < min || n > max || (whole && !Number.isInteger(n))) {
+    die(`--${name} must be a ${whole ? 'whole ' : ''}number ${max === Infinity ? `of ${min} or more` : `from ${min} to ${max}`}, not "${value}"`);
+  }
+  return n;
+}
+function item(s, id) { return s.items.find((i) => i.id === id) || die(`no item ${id}`); }
 function esc(t) { return String(t ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;'); }
 function cell(t) { return String(t ?? '').replace(/\|/g, '\\|').replace(/\n/g, '<br>'); }
 
@@ -196,12 +244,7 @@ function spliceReadme(text, section) {
 
 function doRender(check) {
   const s = load();
-  for (const i of s.items) {
-    if (!ITEM_STATUSES.includes(i.status)) die(`item ${i.id}: bad status "${i.status}"`);
-    if (!s.waves.some((w) => String(w.id) === String(i.wave))) die(`item ${i.id}: unknown wave ${i.wave}`);
-  }
-  const ids = new Set();
-  for (const i of s.items) { if (ids.has(i.id)) die(`duplicate item id ${i.id}`); ids.add(i.id); }
+  assertSound(s);
   const { files, section } = render(s);
   const readme = existsSync(README) ? readFileSync(README, 'utf8') : '';
   const next = spliceReadme(readme, section);
@@ -217,44 +260,65 @@ function doRender(check) {
   console.log(`roadmap-tracker: ${c.done}/${s.items.length} done; README and ${Object.keys(files).length} SVGs written`);
 }
 
-const [cmd, ...args] = process.argv.slice(2);
-if (!cmd || cmd === '--check' || cmd === 'render') doRender(cmd === '--check' || args.includes('--check'));
-else if (cmd === 'set') {
-  const [id, status] = args; const s = load();
-  const it = s.items.find((i) => i.id === id) || die(`no item ${id}`);
-  if (!ITEM_STATUSES.includes(status)) die(`status must be one of ${ITEM_STATUSES.join(', ')}`);
-  it.status = status; if (status === 'done') it.doneAt ??= nowIso();
-  const note = flag(args, 'note'); if (note) it.note = note;
-  s.updated = nowIso(); save(s); doRender(false);
-} else if (cmd === 'round') {
-  const [id] = args; const s = load();
-  const it = s.items.find((i) => i.id === id) || die(`no item ${id}`);
-  const r = { at: nowIso() };
-  for (const k of ['score', 'blockers', 'majors']) { const v = flag(args, k); if (v !== undefined) r[k] = Number(v); }
-  const note = flag(args, 'note'); if (note) r.note = note;
-  (it.rounds ??= []).push(r);
-  if (it.status === 'todo') it.status = 'in-progress';
-  s.updated = nowIso(); save(s); doRender(false);
-} else if (cmd === 'loop') {
-  const [id] = args; const s = load();
-  let l = s.loops.find((x) => x.id === id);
-  if (!l) { l = { id }; s.loops.push(l); }
-  for (const k of ['status', 'item', 'stage', 'harness', 'machine', 'summary', 'title']) { const v = flag(args, k); if (v !== undefined) l[k] = v; }
-  const rd = flag(args, 'round'); if (rd !== undefined) l.round = Number(rd);
-  if (l.status && !LOOP_STATUSES.includes(l.status)) die(`loop status must be one of ${LOOP_STATUSES.join(', ')}`);
-  l.updatedAt = nowIso(); s.updated = l.updatedAt; save(s); doRender(false);
-} else if (cmd === 'shot') {
-  // Paths are repo-relative (commit the JPEG/PNG under .github/roadmap/shots/<id>/, ≤1400 px wide).
-  const [id] = args; const s = load();
-  const it = s.items.find((i) => i.id === id) || die(`no item ${id}`);
-  const sh = { before: flag(args, 'before'), after: flag(args, 'after'), caption: flag(args, 'caption', ''), at: nowIso() };
-  if (!sh.before && !sh.after) die('--before and/or --after required');
-  (it.shots ??= []).push(sh); s.updated = sh.at; save(s); doRender(false);
-} else if (cmd === 'add') {
-  const [id] = args; const s = load();
-  if (s.items.some((i) => i.id === id)) die(`item ${id} exists`);
-  const it = { wave: flag(args, 'wave') ?? die('--wave required'), id, title: flag(args, 'title') ?? die('--title required'),
-    status: flag(args, 'status', 'todo'), category: flag(args, 'category', 'feature'), source: flag(args, 'source', '') };
-  if (!isNaN(Number(it.wave))) it.wave = Number(it.wave);
-  s.items.push(it); s.updated = nowIso(); save(s); doRender(false);
-} else die(`unknown command ${cmd}`);
+const COMMANDS = {
+  render(args) {
+    if (args.some((a) => a !== '--check')) die(`render takes only --check, not ${args.join(' ')}`);
+    doRender(args.includes('--check'));
+  },
+  set(args) {
+    const [id, status, o] = parse(args, 'id status', ['note']);
+    const s = load(), it = item(s, id);
+    it.status = status;
+    if (status === 'done') it.doneAt ??= nowIso(); else delete it.doneAt;
+    if (o.note) it.note = o.note;
+    commit(s);
+  },
+  round(args) {
+    const [id, o] = parse(args, 'id', ['score', 'blockers', 'majors', 'note']);
+    const s = load(), it = item(s, id), r = { at: nowIso() };
+    if (o.score !== undefined) r.score = number('score', o.score, 1, 10, false);
+    for (const k of ['blockers', 'majors']) if (o[k] !== undefined) r[k] = number(k, o[k], 0);
+    if (o.note) r.note = o.note;
+    (it.rounds ??= []).push(r);
+    if (it.status === 'todo') it.status = 'in-progress';
+    commit(s, r.at);
+  },
+  loop(args) {
+    const [id, o] = parse(args, 'lane', ['status', 'item', 'stage', 'round', 'harness', 'machine', 'summary', 'title']);
+    const s = load();
+    let l = s.loops.find((x) => x.id === id);
+    if (!l) { l = { id }; s.loops.push(l); }
+    if (o.round !== undefined) o.round = number('round', o.round, 0);
+    Object.assign(l, o, { updatedAt: nowIso() });
+    commit(s, l.updatedAt);
+  },
+  shot(args) {
+    // Paths are repo-relative (commit the JPEG/PNG under .github/roadmap/shots/<id>/, ≤1400 px wide).
+    const [id, o] = parse(args, 'id', ['before', 'after', 'caption']);
+    const s = load(), it = item(s, id);
+    if (!o.before && !o.after) die('--before and/or --after required');
+    for (const k of ['before', 'after']) if (o[k] && !existsSync(join(ROOT, o[k]))) die(`--${k}: no file at ${o[k]} (paths are relative to the repo root)`);
+    const sh = { ...o, at: nowIso() };
+    (it.shots ??= []).push(sh);
+    commit(s, sh.at);
+  },
+  add(args) {
+    const [id, o] = parse(args, 'id', ['wave', 'title', 'status', 'source', 'category', 'note', 'target']);
+    const s = load();
+    if (!o.wave || !o.title) die('--wave and --title required');
+    if (o.target !== undefined) o.target = number('target', o.target, 1, 10, false);
+    const wave = s.waves.find((w) => String(w.id) === o.wave) || die(`no wave ${o.wave}`);
+    s.items.push({ id, status: 'todo', category: 'feature', source: '', ...o, wave: wave.id });
+    commit(s);
+  },
+};
+
+// Imported (chief's portfolio board reuses the bars), this file defines and does nothing.
+if (process.argv[1] && realpathSync(process.argv[1]) === fileURLToPath(import.meta.url)) {
+  let [cmd = 'render', ...args] = process.argv.slice(2);
+  if (cmd === '--check') { cmd = 'render'; args = ['--check', ...args]; }
+  if (!Object.hasOwn(COMMANDS, cmd)) die(`unknown command ${cmd}; one of ${Object.keys(COMMANDS).join(', ')}`);
+  COMMANDS[cmd](args);
+}
+
+export { COLOR, ITEM_STATUSES, LOOP_ICON, bar, cell, counts, fmtDate };

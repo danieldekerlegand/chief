@@ -35,6 +35,11 @@ def _is_type(value: Any, expected: str) -> bool:
 
 def validate_schema(value: Any, schema: dict[str, Any], path: str = "$", schema_path: Path = ROOT_SCHEMA) -> list[str]:
     """Validate the JSON Schema subset used by Chief's dependency-free contracts."""
+    if schema.get("$ref", "").startswith("#/"):
+        target_schema = _load_schema(schema_path)
+        for part in schema["$ref"][2:].split("/"):
+            target_schema = target_schema[part]
+        return validate_schema(value, target_schema, path, schema_path)
     if "$ref" in schema:
         target = (schema_path.parent / schema["$ref"]).resolve()
         return validate_schema(value, _load_schema(target), path, target)

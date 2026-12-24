@@ -282,6 +282,9 @@ jobs:
       - name: Document claims (the 49-minute case reported; holding claims silent; no registry costs nothing)
         run: bash test/doc-claims.sh
 
+      - name: README tracker (chief track in any repo; refusals write nothing; a drifted renderer fails)
+        run: bash test/track.sh
+
       - name: Roadmap -> tasklists generator (contract enforced, conventions correct)
         run: bash test/gen.sh
 

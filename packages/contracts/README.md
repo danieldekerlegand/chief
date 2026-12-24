@@ -19,6 +19,7 @@ an existing value.
 | [`operator-decision.schema.json`](operator-decision.schema.json) | `chief.operator-decision/v1` | A choice reserved for the operator |
 | [`evidence.schema.json`](evidence.schema.json) | `chief.evidence/v1` | Content-addressable or externally referenced proof |
 | [`normalized-event.schema.json`](normalized-event.schema.json) | `chief.normalized-event/v1` | Provider-neutral lifecycle observation |
+| [`readme-tracker.schema.json`](readme-tracker.schema.json) | `chief.readme-tracker/v1` | A repository's roadmap items, waves, loops, critic rounds and shots, as rendered into its README |
 
 The root loop-run contract references the entity contracts rather than copying their definitions.
 Records may also be stored and streamed independently. Provider-specific material belongs under

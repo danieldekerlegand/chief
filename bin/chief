@@ -162,6 +162,12 @@ Usage:
                               recorded — commit first, then verify. Exits with the hook's own
                               status. --no-record runs the gate and writes nothing.
                               See docs/reference/verify-hook.md
+  chief track [subcommand]    this repo's README TRACKER, from .github/roadmap/roadmap.json: with no
+       [--check]              subcommand it renders the README section and its bars; set · round · add ·
+                              loop · shot change the state and render. \`track vendor\` copies chief's
+                              renderer into the repo so its CI needs no chief, and \`track --check\`
+                              fails when the README or that copy has drifted. Needs node.
+                              See docs/reference/readme-tracker.md
   chief cigate [-a] [-v]      DID THE DECLARED CI GATE ACTUALLY RUN? A report, never a block.
        [--head|--sha SHA]     \`--records\` reads it BACKWARDS off completed/: which gates
        [--records] [paths…]   executed for the merges that already happened, offline.
@@ -1217,6 +1223,36 @@ cmd_verify() {
   return $rc
 }
 
+# ── the README tracker (scripts/roadmap-tracker.mjs) ────────────────────────
+# Not gated on load_project: a repo can track its roadmap without running tasklists.
+# Every repo runs THIS copy of the renderer; the one vendored into a repo exists so its
+# CI can check the section without chief, and two copies that differ render the same
+# state differently — so `--check` compares them and a write beside a drifted one says so.
+# Chief's own checkout is the exception: there the file is the original, not a copy, and
+# an older installed chief must neither call it drift nor overwrite it.
+cmd_track() {
+  local repo ours="$SELF/scripts/roadmap-tracker.mjs" copy rc=0
+  repo="$(git rev-parse --show-toplevel 2>/dev/null)" \
+    || { echo "chief track: not inside a git repository" >&2; return 2; }
+  command -v node >/dev/null 2>&1 || { echo "chief track: needs node (18 or later) on PATH" >&2; return 2; }
+  copy="$repo/scripts/roadmap-tracker.mjs"
+  if [ -f "$repo/engine/driver.sh" ] && [ -f "$copy" ]; then ours="$copy"; fi
+  if [ "${1:-}" = vendor ]; then
+    [ "$ours" != "$copy" ] || { echo "chief track: this is chief's own checkout — its renderer is the original" >&2; return 2; }
+    mkdir -p "$repo/scripts" && cp "$ours" "$copy" || return 1
+    echo "vendored scripts/roadmap-tracker.mjs — commit it, and run it with --check in CI"
+    return 0
+  fi
+  ROADMAP_ROOT="$repo" node "$ours" "$@" || rc=$?
+  if [ ! -f "$copy" ]; then
+    [ "${1:-}" != --check ] || echo "note: no vendored renderer in this repo ('chief track vendor' adds one)" >&2
+  elif ! cmp -s "$ours" "$copy"; then
+    echo "chief track: scripts/roadmap-tracker.mjs has drifted from chief $VERSION's — run 'chief track vendor'" >&2
+    [ "${1:-}" != --check ] || return 1
+  fi
+  return "$rc"
+}
+
 # ── the DECLARED CI gate: did it actually run? (engine/cigate.sh) ────────────
 # A REPORT, never a block. Measured 2026-08-25, every private repo in this
 # portfolio had dead CI for an unknown period and nothing anywhere said so: GitHub
@@ -1729,6 +1765,7 @@ case "$cmd" in
   quality)              cmd_quality "$@" ;;
   verify)               cmd_verify "$@" ;;
   cigate)               cmd_cigate "$@" ;;
+  track)                cmd_track "$@" ;;
   retire)               cmd_retire "$@" ;;
   offer)                cmd_offer "$@" ;;
   approve)              cmd_approve "$@" ;;

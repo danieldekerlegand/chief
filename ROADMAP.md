@@ -5,7 +5,7 @@
 > Claude Code, Codex, OpenCode, or their worktree and agent managers.* The stock-Bash tasklist runner
 > remains a supported compatibility engine with its existing merge guarantees.
 
-**Status:** Shipping & self-hosting (**v0.9.42** — [`VERSION`](VERSION) is the source of truth; this
+**Status:** Shipping & self-hosting (**v0.9.43** — [`VERSION`](VERSION) is the source of truth; this
 line is checked against it by `test/doc-sync.sh`) — **55 tasklists merged**
 (`77`–`128`, `900`, `901` and `910`, every record in [`tasks/chief/completed/`](tasks/chief/completed/)
 stamped with a real `mergedToMain` that `git merge-base --is-ancestor` finds on `main`). The one
@@ -72,12 +72,8 @@ may run their explicitly selected legacy tasklists; it does not implement their 
 
 - **Runs on stock bash 3.2+ · git · jq** (`node` optional; `jq` fallback for everything). No build
   step, no daemon, no root. State lives on the filesystem, so an interrupted run just resumes.
-- **Engine** — `engine/driver.sh` (scheduler + per-tasklist worker) · `agent.sh` (one iteration) ·
-  `lib.sh` · `paths.sh` · `deps.sh` · `status.sh` · `live.sh` · `events.sh` · `monitor.sh` ·
-  `reap.sh` · `sweep.sh` · `measure.sh` · `quality.sh` · `research.sh` · `review.sh` · `zones.sh` ·
-  `mergequeue.sh` · `concurrency.sh` · `budget.sh` · `repeat.sh` · `retire.sh` · `decision.sh` ·
-  `criteria.sh` · `crossrepo.sh` · `counterpart.sh` · `gen.sh` · `gitenv.sh` · `preset.sh` ·
-  `terminal.sh` · `cigate.sh` · `claims.sh` · `ledger.sh`.
+- **Engine** — `engine/driver.sh` (scheduler + per-tasklist worker), `agent.sh` (one iteration) and the
+  modules around them; `CLAUDE.md`'s layout describes each one.
 - **CLI** (`bin/chief`) — every subcommand is in the README's command table, which
   `test/doc-sync.sh` checks against the dispatch. *(This line used to repeat the list and a count;
   nothing checked it, and it was wrong at each of its last three readings.)*
@@ -111,7 +107,8 @@ may run their explicitly selected legacy tasklists; it does not implement their 
   (`87`, `f765431`), a local-inference cost-avoidance preset (`82`, `4aeb51f`), and `chief gen` for
   roadmap → tasklist authoring (`83`, `3ca2edf`).
 - **Self-installing/updating** via `install.sh` + `chief update`; CI (shellcheck + `bash -n` + the
-  behavioral suite) runs on Ubuntu and macOS (bash 3.2 is the compatibility floor).
+  behavioral suite, and a separate job for the collectors, chiefd and the apps) runs on Ubuntu and macOS
+  (bash 3.2 is the compatibility floor).
 - **Chief program:** **55 tasklists merged**; `129-chief-console` is live. Every
   `mergedToMain` sha was re-checked on 2026-12-24 and is an ancestor of `main`; the band runs
   `bd030a6` (2026-08-01) through `411ef73` (`128`).
@@ -121,7 +118,7 @@ may run their explicitly selected legacy tasklists; it does not implement their 
 ## Milestones
 
 One list, everything: shipped capability bands, the planned rows that have not merged, the
-ongoing steady-state bars, and the open threads that carry a recorded decision rather than a plan. Chief was extracted from a production multi-tasklist setup, then generalized, so the
+ongoing steady-state bars, and the settled threads that carry a recorded decision rather than a plan. Chief was extracted from a production multi-tasklist setup, then generalized, so the
 shipped rows are **capability bands, not a linear rewrite** — the earliest rows predate self-hosting
 and carry no single tasklist. Status legend: **✅ shipped · 🚧 partial / ongoing · ⬜ planned**. The
 Tasklist column names the Chief tasklist that delivered a row (✅, with its merge sha) or the
@@ -376,7 +373,7 @@ row that names a tasklist is authored and live in [`tasks/chief/`](tasks/chief/)
 |---|---|---|
 | ⬜ | **The gauntlet runner: an opt-in Agent SDK package that Chief observes** — an opt-in package, `apps/console-run`, that runs on its own on the Claude Agent SDK (the promotional API credit covers the SDK, not Claude Code) and drives map → synthesize → plan → gauntlet ⇄ revise → final, and optionally execute (builder ⇄ critic in a worktree, never merging), billed to a Claude Console organization through its own config directory so no key reaches a shell. It is invoked through its own entry point (`uv run --project apps/console-run gauntlet-runner …`) and is **not a `chief` command**: there is no `chief console` subcommand, and installing Chief does not install it (operator ruling U30, 2026-10-23). Agents return documents and the runner writes every phase to a file to read, correct and rerun. Each run emits a validated `chief.loop-run/v1` manifest that Chief's collectors read, so the loop stays the runner's ([observer-first](docs/decisions/native-harness-observer-first.md)). Not the **portfolio console** (`apps/portfolio`), which is Chief's read-only observatory UI and shows these runs. Design `docs/explanation/console-runs.md`, prompts `templates/console/`, first runner `~/insimul-loops/briefs/console_plan_run.py` · `feature` | `129-chief-console` |
 
-### Open threads — ⬜ parked, with conditions
+### Settled threads — ✅ decided, with conditions for re-opening
 
 Not a wishlist: each is a thread with a **recorded decision and a stated condition for re-opening**.
 Chief is a tool and its scope stays deliberately small, so anything else known is either an authored
@@ -404,7 +401,7 @@ it is chief-cloud's, not a chief convenience).
   **maintenance paydown**.
 - **1 live tasklist** — `129-chief-console`, rowed under *Planned* above.
 - The two ongoing bars (provider breadth, bash-3.2 upkeep) are continuous upkeep, not discrete
-  tasklists, and the two **open threads** (conflict-predictor binding, desktop app) are decided, with
+  tasklists, and the two **settled threads** (conflict-predictor binding, desktop app) are decided, with
   their reasoning in [`docs/decisions/`](docs/decisions/) — not unscoped wishes.
 - Chief is self-hosting: new work is written as `tasks/chief/NN-slug.json` and driven with chief
   itself. A `completed/` record means it merged — verify actual engine changes, not just `passes`

@@ -314,7 +314,9 @@ chief_pids_env_marked() {  # $1 = run id prefix ('' = any chief run)
         p="${d#/proc/}"; v=""
         while IFS= read -r -d '' kv; do
           case "$kv" in CHIEF_RUN_ID=*) v="${kv#CHIEF_RUN_ID=}"; break ;; esac
-        done < "$d/environ" 2>/dev/null
+        # stderr FIRST: redirections apply left to right, and a process that exits
+        # between the test above and this open is the shell's own error to print.
+        done 2>/dev/null < "$d/environ"
         [ -n "$v" ] || continue
         [ -n "$self" ] && [ "$v" = "$self" ] && continue
         case "$v" in "$want"*) printf '%s %s\n' "$p" "$v" ;; esac

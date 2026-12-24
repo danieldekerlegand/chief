@@ -51,7 +51,7 @@ This section is for an agent chief launched on a tasklist. A roadmap loop follow
 4. Run the **gate for the area you touched** (see the table) and make it green — locally, before
    committing. A red tree compounds across fresh-context iterations.
 5. Commit `feat: [US-x] - <Story Title>`, body ending with your harness's own `Co-Authored-By:`
-   trailer (this file names no model: the one it used to name was four releases old).
+   trailer.
 6. Flip that story's **`passes:true`** and append a short note to `progress.txt` (what you did +
    any reusable pattern; update the nearest `CLAUDE.md` if the pattern is durable).
 7. **Stop condition:** when every `userStory` has `passes:true`, emit `<promise>COMPLETE</promise>`.
@@ -89,7 +89,9 @@ but stays in CI and the full suite.
 
 ## Stack
 
-Bash (engine + tests) · JSON tasklists. Tooling: `jq`, `shellcheck`.
+- **Runner:** Bash 3.2+ (engine + tests) and JSON tasklists. Tooling: `git`, `jq`, `shellcheck`.
+- **Observatory:** Python 3, standard library only (collectors, chiefd) · static HTML/JS/CSS with no build
+  step (`apps/portfolio`) · Tauri/Rust (`apps/desktop`). Tooling: `python3`, `node`.
 
 ## Layout
 
@@ -106,7 +108,7 @@ services/chiefd/     # local API, SSE updates, SQLite history
 packages/contracts/  # the chief.*/v1 JSON Schemas and their fixtures
 scripts/             # repo checks and generators; roadmap-tracker.mjs is the ORIGINAL other repos vendor
 .github/roadmap/     # the tracker's state, rendered bars, shots, and LOOP.md
-bin/chief            # CLI: init · gen <roadmap.json> · lint · run [-p N] [-n] [--no-merge] [--merge-batch[=N]] [--headless] [--parked] [names…] · list · status [--blocked] [--all] [--json] [--enforce-order] · ps · monitor · logs · events · usage · models · reap · quality · verify · cigate · retire · offer [--parked] · approve · decide · pause · resume · version · update
+bin/chief            # CLI: init · gen <roadmap.json> · lint · run [-p N] [-n] [--no-merge] [--merge-batch[=N]] [--headless] [--parked] [names…] · list · status [--blocked] [--all] [--json] [--enforce-order] · ps · monitor · logs · events · usage · models · reap · quality · verify · cigate · track · retire · offer [--parked] · approve · decide · pause · resume · version · update
                      #   (2026-09-04: the seven arms this line had never grown — events · usage ·
                      #   quality · cigate · retire · approve · decide. test/doc-sync.sh gates the
                      #   README's command table against this dispatch and nothing gates THIS line,
@@ -811,7 +813,8 @@ VERSION              # engine version — bump on any engine/bin/install change
   link that blocks the merge. Reference the module, not the doc that doesn't exist yet.
 - **A new `test/*.sh` is a gate only when it is in THREE lists**: `.chief/verify.sh`'s
   `CHIEF_BYSTANDER_TESTS` (the merge gate), `test/all.sh`'s `BASH_SUITE`, and
-  `.github/workflows/ci.yml`. Nothing derives one from another. **And adding it to the
+  `.github/workflows/ci.yml`. Nothing derives one from another. (`test/python-suites.sh` is the
+  exception: it gates Python and app changes, so `verify.sh` runs it from a block of its own.) **And adding it to the
   first list does not make it run in THAT BRANCH'S OWN gate**: `chief verify` resolves
   the hook at `$CHIEF_PROJECT` — the project checkout — not inside the worktree, so a
   worktree's edit to `.chief/verify.sh` only takes effect once it has merged. The
