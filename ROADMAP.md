@@ -6,12 +6,12 @@
 > remains a supported compatibility engine with its existing merge guarantees.
 
 **Status:** Shipping & self-hosting (**v0.9.42** — [`VERSION`](VERSION) is the source of truth; this
-line is checked against it by `test/doc-sync.sh`) — the built program is **48/48 tasklists merged**
-(`77`–`122` plus the `900`/`901` paydown, every record in [`tasks/chief/completed/`](tasks/chief/completed/)
-stamped with a real `mergedToMain` that `git merge-base --is-ancestor` finds on `main`); **one
-tasklist is live** — `123`, a `fix` authored 2026-09-11 (a conflict resolution can erase merged
-work) — and the merge-policy approval-flow rework is still a planned row with no tasklist ·
-**Last updated:** 2026-09-11
+line is checked against it by `test/doc-sync.sh`) — **55 tasklists merged**
+(`77`–`128`, `900`, `901` and `910`, every record in [`tasks/chief/completed/`](tasks/chief/completed/)
+stamped with a real `mergedToMain` that `git merge-base --is-ancestor` finds on `main`). The one
+live tasklist is `129-chief-console`, the opt-in gauntlet runner. The observatory work that is not a
+tasklist is tracked item by item in the [README's roadmap tracker](README.md) ·
+**Last updated:** 2026-12-24
 
 This is the single canonical roadmap. Chief is a development-operations tool and is **self-hosting** — its
 own work is driven by chief against tasklists in [`tasks/chief/`](tasks/chief/); this file tracks
@@ -80,12 +80,9 @@ may run their explicitly selected legacy tasklists; it does not implement their 
   `mergequeue.sh` · `concurrency.sh` · `budget.sh` · `repeat.sh` · `retire.sh` · `decision.sh` ·
   `criteria.sh` · `crossrepo.sh` · `counterpart.sh` · `gen.sh` · `gitenv.sh` · `preset.sh` ·
   `terminal.sh` · `cigate.sh` · `claims.sh` · `ledger.sh`.
-- **CLI** (`bin/chief`) — the dispatch table is 24 subcommands: `init · run · list · status · lint ·
-  gen · ps · monitor · logs · events · usage · models · reap · quality · verify · cigate · retire ·
-  approve · decide · pause · resume · version · update · help`. `test/doc-sync.sh` asserts README's
-  command table covers every one of them. *(Recounted 2026-09-11 from the `case "$cmd"` dispatch:
-  this line said 22 and omitted `verify` and `cigate`, and nothing gates this line — only the
-  README table.)*
+- **CLI** (`bin/chief`) — every subcommand is in the README's command table, which
+  `test/doc-sync.sh` checks against the dispatch. *(This line used to repeat the list and a count;
+  nothing checked it, and it was wrong at each of its last three readings.)*
 - **Multi-provider:** Claude Code (default), Devin, OpenCode, Amp and Codex via `--provider`/`--model`
   (or `CHIEF_PROVIDER`/`CHIEF_MODEL` in `.chief/config`, or the `--claude`/`--devin`/`--opencode`/
   `--amp`/`--codex` shortcuts); legacy `CHIEF_TOOL`/`--tool` still accepted. **All five are
@@ -117,12 +114,9 @@ may run their explicitly selected legacy tasklists; it does not implement their 
   roadmap → tasklist authoring (`83`, `3ca2edf`).
 - **Self-installing/updating** via `install.sh` + `chief update`; CI (shellcheck + `bash -n` + the
   behavioral suite) runs on Ubuntu and macOS (bash 3.2 is the compatibility floor).
-- **Chief program:** **48/48 authored tasklists merged** (`77`–`122`, `900`, `901`). Every record
-  in [`tasks/chief/completed/`](tasks/chief/completed/) was re-checked on 2026-09-11 and carries a
-  `mergedToMain` sha that is an ancestor of `main`; the band ran `bd030a6` (2026-08-01) through
-  `6bd1f28` (2026-09-11). No tasklist is live. *(The 2026-08-26 count read 37/37 with `114`, `115`
-  and `116` live; all three merged that day, and `117`–`122` and `900`/`901` were authored and
-  merged after it.)*
+- **Chief program:** **55 tasklists merged**; `129-chief-console` is live. Every
+  `mergedToMain` sha was re-checked on 2026-12-24 and is an ancestor of `main`; the band runs
+  `bd030a6` (2026-08-01) through `411ef73` (`128`).
 
 ---
 
@@ -360,11 +354,9 @@ reports must be an outcome chief checked.**
 | ✅ | **A long verify is not a hang** — `_agent_verify_final` ran the project's gate inside a **command substitution** and under the wrong phase, so nothing reached the log until the gate returned and the liveliness record stopped advancing. The gate now **streams**, and it publishes `phase=verifying` — whose `STALE_PHASE_SECONDS` threshold of 3060s already existed for exactly this and had exactly one publisher, so the verify was being timed as a 900s agent turn. The quiet is not bought by exempting the phase: a gate that emits nothing is **still** flagged once `verifying`'s own threshold passes (`test/verify-stream.sh` PART F). Measured on talos: a healthy 4/4 branch — 7 commits, 2,752 insertions — read `⚠ stalled in agent-turn` for 1h06m while its gate was doing its job | `chief/119-a-long-verify-is-not-a-hang` · `e394a7f` |
 | ✅ | **An orphan that left the worktree is invisible to reap on macOS** — `chief reap`'s three keys search the process table (cwd · argv · inherited `$CHIEF_RUN_ID`), and the third exists for exactly one shape: a descendant that chdir'd OUT of the worktree AND exec'd a boring argv. That key reads another process's ENVIRONMENT, which macOS refuses under SIP — so on the platform this fleet runs on the shape had no key at all, and `test/reapenv.sh` SKIPPED its end-to-end half there. Found in the field 2026-09-11: `UnrealEditor-Cmd -unattended` on a temp `.uproject` from a downstream tasklist's run, PPID 1, 78 minutes old, 199% CPU, ignoring SIGTERM. A PPID walk cannot reach it — re-parented to launchd, there is no edge back to chief — so the tree is now RECORDED while it is still connected: a per-poll descendant ledger beside the run file, and a still-live pid in a DEAD run's ledger is an orphan whatever its cwd, argv and environment now say. PID reuse is refused on a recorded start time, and reported LEFT ALONE — reaping's fourth key, `engine/ledger.sh` | `chief/122-an-orphan-that-left-the-worktree` · `6bd1f28` |
 
-### Planned — ⬜ not yet merged
+### The run tells the truth — ✅ shipped (`123`–`128`, `910`)
 
-Harness work the operator has asked for that has not merged. A row whose Tasklist column says
-*proposed* is a request, not queued work: it becomes one when `tasks/chief/NN-slug.json` exists. A
-row that names a tasklist is authored and live in [`tasks/chief/`](tasks/chief/).
+What a run erased, bought, waited on or was doing, reported as it happened.
 
 | Status | Milestone | Tasklist |
 |---|---|---|
@@ -375,6 +367,15 @@ row that names a tasklist is authored and live in [`tasks/chief/`](tasks/chief/)
 | ✅ | **A row could not say what the agent was doing** — measured on a live run: a tasklist sat at `provider-waiting for 16m · iter 1` with its per-iteration log untouched for seventeen minutes, and an operator could not tell work from a hang. It was working — the provider's own session transcript showed a tool call 8 seconds earlier — but `claude --print --output-format json` emits ONE object when the whole turn finishes, so during a turn there was genuinely nothing to display. The silence was an absence of data, not a rendering choice. A streaming provider now publishes what it is doing through the observer that already existed, and the row renders it in `chief ps` and `chief monitor` alike — tool names, counts and timings, never the model's prose, and never from another tool's private files. Checked rather than assumed: a provider with no streaming mode, or an operator who turns it off, keeps exactly the old behaviour, and cost and usage-limit accounting go on reading the captured output so money never depends on a display feature | `chief/126-a-row-says-what-the-agent-is-doing` · `ff1969f` |
 | ✅ | **A run's work set was frozen at launch** — reported by an operator: a run was working through seven tasklists, four more were authored while it ran, and the only way to add them was to kill the live run and discard an in-flight agent turn, because `driver.lock` allows one driver per repo. `chief offer` hands a tasklist to a live run and answers yes or names why not; an admitted tasklist is scheduled exactly like one named at launch; and every refusal is proven, including the ones that protect the run (`docs/reference/mid-run-admission.md`) | `chief/127-a-live-run-accepts-new-work` · `723d37c` |
 | ✅ | **The behavioural suite reads the host it runs on** — measured on an operator host with three other runs live: one verify's tests 1–33 took twelve minutes and `test/suspectlimit.sh` then took six hours, because its fixture `chief run` held for the HOST's load average (`machine budget hold`). The same fixture's startup sweep listed the operator's real worktrees, and 92 of 96 test scripts clean up on a normal exit only, so an interrupted verify strands its temp trees (385 found in one `$TMPDIR`). Fixture runs get the load limit off and a private worktree root, cleanup traps INT/TERM/HUP, and one unexplained live-record observation is run down | `chief/128-the-suite-leaves-the-host-alone` *(merged `411ef73`)* |
+
+### Planned — ⬜ not yet merged
+
+Harness work the operator has asked for that has not merged. A row whose Tasklist column says
+*proposed* is a request, not queued work: it becomes one when `tasks/chief/NN-slug.json` exists. A
+row that names a tasklist is authored and live in [`tasks/chief/`](tasks/chief/).
+
+| Status | Milestone | Tasklist |
+|---|---|---|
 | ⬜ | **The gauntlet runner: an opt-in Agent SDK package that Chief observes** — an opt-in package, `apps/console-run`, that runs on its own on the Claude Agent SDK (the promotional API credit covers the SDK, not Claude Code) and drives map → synthesize → plan → gauntlet ⇄ revise → final, and optionally execute (builder ⇄ critic in a worktree, never merging), billed to a Claude Console organization through its own config directory so no key reaches a shell. It is invoked through its own entry point (`uv run --project apps/console-run gauntlet-runner …`) and is **not a `chief` command**: there is no `chief console` subcommand, and installing Chief does not install it (operator ruling U30, 2026-10-23). Agents return documents and the runner writes every phase to a file to read, correct and rerun. Each run emits a validated `chief.loop-run/v1` manifest that Chief's collectors read, so the loop stays the runner's ([observer-first](docs/decisions/native-harness-observer-first.md)). Not the **portfolio console** (`apps/portfolio`), which is Chief's read-only observatory UI and shows these runs. Design `docs/explanation/console-runs.md`, prompts `templates/console/`, first runner `~/insimul-loops/briefs/console_plan_run.py` · `feature` | `129-chief-console` |
 
 ### Open threads — ⬜ parked, with conditions
@@ -387,31 +388,26 @@ it is chief-cloud's, not a chief convenience).
 | Status | Thread | Disposition |
 |---|---|---|
 | ✅ | **Binding a cross-worktree conflict predictor** behind the `touches` seam (Clash, Grove; ccswarm checked and excluded) | **Declined 2026-08-17, seam left open.** `touches` is consumed at *admission*, when the candidate branch has no worktree and no diff — a predictor derives its verdict from diffs between live worktrees and has nothing to read at that instant. Chief built the registry itself (`91`); a predictor could later supply *additional* zone matches at the merge-time seam as an optional input whose absence changes nothing, behind a config flag and an installed binary. Reversal conditions are recorded in [`docs/decisions/conflict-predictor-adoption-decision.md`](docs/decisions/conflict-predictor-adoption-decision.md) |
-| ✅ | **Desktop monitor app** | **Decided CLI-only** — see the `79` row above; the GUI surface is chief-cloud's ([`docs/decisions/desktop-gui-decision.md`](docs/decisions/desktop-gui-decision.md)) |
+| ✅ | **Desktop monitor app** | **Settled, in two parts.** The Bash runner stays CLI-only ([`docs/decisions/desktop-gui-decision.md`](docs/decisions/desktop-gui-decision.md)); the desktop surface is this monorepo's Tauri observatory over `chiefd` ([`apps/desktop`](apps/desktop/README.md)), permitted by [`docs/decisions/native-harness-observer-first.md`](docs/decisions/native-harness-observer-first.md). See the `79` row above |
 
 ---
 
 ## Chief Tasklist Status
 
-- **51/51 authored tasklists merged** (`77`–`124`, `900`, `901`, `910`). Records live in
-  [`tasks/chief/completed/`](tasks/chief/completed/), each stamped with a `mergedToMain` sha; the 48
-  on record then were re-checked against git on 2026-09-11 (`git merge-base --is-ancestor <sha> main`)
-  and none was missing one or unreachable, and `123` (`0dade62`), `910` (`f1e5685`) and `124`
-  (`24885e6`) merged after that count, each checked the same way. **0 retired or superseded.** The
-  band runs `bd030a6` (2026-08-01) → 2026-09-13.
-- The merged program reads as **seven bands**, and the last five are named phases above rather than
+- **55 tasklists merged** (`77`–`128`, `900`, `901`, `910`). Records live in
+  [`tasks/chief/completed/`](tasks/chief/completed/), each stamped with a `mergedToMain` sha that was
+  re-checked against `main` on 2026-12-24. **0 retired or superseded.** `test/doc-sync.sh` checks this
+  count, wherever this file states it, against the records on disk.
+- The merged program reads as **eight bands**, and the last six are named phases above rather than
   runs of numbers: `77`–`87` hardening & the embeddable engine · `88`–`92` agent-output quality then
   merge throughput · `93`–`103` operating the fleet (merge safety, durability, the evidence rule) ·
   `104`–`109` **operator ergonomics** · `110`–`113` + `117`/`118`/`120`/`121` **iteration-outcome
-  honesty** · `114`–`116` + `119` + `122` **checked outcomes** · `900`/`901` **maintenance paydown**.
-- **0 live tasklists** — [`tasks/chief/`](tasks/chief/) holds no active JSON. `910`, named live by
-  the 2026-09-11 count, merged 2026-09-13 and is rowed under *Planned* above beside `123` (merged
-  2026-09-12) and `124` (merged 2026-09-13). The three the 2026-08-26 count named as live (`114`,
-  `115`, `116`) merged that day and are rowed under *Checked outcomes* above, with `119` and `122`.
-  **No planned row is now without a tasklist.**
+  honesty** · `114`–`116` + `119` + `122` **checked outcomes** · `123`–`128` + `910` **the run tells the truth** · `900`/`901`
+  **maintenance paydown**.
+- **1 live tasklist** — `129-chief-console`, rowed under *Planned* above.
 - The two ongoing bars (provider breadth, bash-3.2 upkeep) are continuous upkeep, not discrete
-  tasklists, and the two **open threads** (conflict-predictor binding, desktop GUI) are decided-and-
-  parked with reversal conditions in [`docs/decisions/`](docs/decisions/) — not unscoped wishes.
+  tasklists, and the two **open threads** (conflict-predictor binding, desktop app) are decided, with
+  their reasoning in [`docs/decisions/`](docs/decisions/) — not unscoped wishes.
 - Chief is self-hosting: new work is written as `tasks/chief/NN-slug.json` and driven with chief
   itself. A `completed/` record means it merged — verify actual engine changes, not just `passes`
   flags.
