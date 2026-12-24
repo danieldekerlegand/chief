@@ -229,6 +229,7 @@ GHB="$WORK/ghb"; HUB="$WORK/hub"; mkdir -p "$GHB" "$HUB/.github/roadmap"; git -C
 cat > "$GHB/gh" <<'SH'
 #!/usr/bin/env bash
 cat > "$GH_LOG.body"
+case "$4" in */statuses/*) jq -e '[.context, .description | explode[] | select(. > 65535)] == []' "$GH_LOG.body" >/dev/null || { echo "gh: Description doesn't accept 4-byte Unicode (HTTP 422)" >&2; exit 1; } ;; esac
 grep -q "\"${GH_FAILS:-none}\"" "$GH_LOG.body" && { echo 'gh: No commit found for SHA (HTTP 422)' >&2; exit 1; }
 jq -c --arg to "$3/$4" '{to: $to, body: .}' "$GH_LOG.body" >> "$GH_LOG"
 SH
@@ -240,9 +241,9 @@ chmod +x "$GHB/gh" "$GHB/ssh"
 now="$(date -u +%Y-%m-%dT%H:%M:%SZ)"; old=2019-12-31T16:00:00-08:00
 jq -n --arg now "$now" --arg old "$old" --arg long "$(printf 'x%.0s' $(seq 200))" '{schemaVersion: "chief.readme-tracker/v1", waves: [{id: 1}],
   items: [{id: "one", wave: 1, title: "A | B", status: "in-progress", rounds: ([range(1; 12) | {score: 6, blockers: 0, majors: 2, note: "gap \(.)"}] + [{score: 8}, {note: "unscored"}])},
-          {id: $long, wave: 1, title: "Long", status: "todo", rounds: [{note: ($long * 400)}]}],
+          {id: "zero", wave: 1, title: "Zero", status: "todo", rounds: [{score: 0}]}, {id: $long, wave: 1, title: "Long", status: "todo", rounds: [{note: ("🚢" * 20000)}]}],
   loops: [{id: "main", status: "active", item: "one", stage: "build", round: 14, summary: "Going <b>on</b>", harness: "codex", updatedAt: $old}, {id: "stuck", status: "blocked", item: $long, stage: ("🚢" * 150)}, {id: "ended", status: "complete", updatedAt: $now},
-          {id: "undated", status: "complete"}, {id: "old", status: "complete", updatedAt: $old}, {id: "gone", status: "cancelled", updatedAt: $old}]}' > "$HUB/.github/roadmap/roadmap.json"
+          {id: "undated", status: "complete", item: "zero"}, {id: "off", status: "cancelled", machine: "laptop"}, {id: "old", status: "complete", updatedAt: $old}, {id: "gone", status: "cancelled", updatedAt: $old}]}' > "$HUB/.github/roadmap/roadmap.json"
 hub() { git -C "$HUB" -c user.name=t -c user.email=t@t "$@"; }
 echo '# hub' > "$HUB/README.md"; hub add -A; hub commit -qm one; SHA="$(hub rev-parse HEAD)"
 checks() { ( cd "$HUB" && export PATH="$GHB:$PATH" GH_LOG="$WORK/gh.log" && : > "$GH_LOG" && env -u GITHUB_ACTIONS -u GITHUB_REPOSITORY -u GH_REPO "$@" ); }
@@ -255,11 +256,11 @@ for remote in base origin; do hub update-ref "refs/remotes/$remote/main" "$SHA";
 echo broken > "$HUB/.github/roadmap/roadmap.json"        # not committed, so not what is published
 track_checks >"$WORK/out" 2>/dev/null || fail "PART I · statuses"
 grep -q 'on github.com/me/r@' "$WORK/out" || fail "PART I · it does not say where it published: $(cat "$WORK/out")"
-[ "$(logged '[.[].body | .context + "=" + .state] | join(" ")')" = 'loop/main=pending loop/stuck=pending loop/ended=success loop/undated=success' ] || fail "PART I · the statuses: $(cat "$WORK/gh.log")"
+[ "$(logged '[.[].body | .context + "=" + .state] | join(" ")')" = 'loop/main=pending loop/stuck=pending loop/ended=success loop/undated=success loop/off=pending' ] || fail "PART I · the statuses: $(cat "$WORK/gh.log")"
 [ "$(logged '.[0] | .to + " " + .body.description + " " + .body.target_url')" = "github.com/repos/me/r/statuses/$SHA ▶ active · one · round 14 · last score 8 · build · reported 2020-01-01 00:00 UTC https://github.com/me/r/blob/$SHA/README.md" ] || fail "PART I · a status reads $(logged '.[0]')"
 [ "$(logged '.[1].body.description | length')" = 140 ] && ! logged '.[1].body.description' | grep -q $'\xef\xbf\xbd' && logged '.[1].body.description' | grep -q 'reported at an unknown time$' || fail "PART I · a long description: $(logged '.[1].body.description')"
-checks GITHUB_ACTIONS=true GITHUB_REPOSITORY=team/app GITHUB_SERVER_URL=https://ghe.test "$ROOT/bin/chief" track checks >/dev/null 2>&1 || fail "PART I · check runs"
-[ "$(logged '[.[].body | .name + "=" + .status + "/" + .conclusion] | join(" ")')" = 'loop/main=completed/neutral loop/stuck=completed/neutral loop/ended=completed/success loop/undated=completed/success' ] || fail "PART I · the check runs: $(cat "$WORK/gh.log")"
+checks GH_REPO=other/r GITHUB_ACTIONS=true GITHUB_REPOSITORY=team/app GITHUB_SERVER_URL=https://ghe.test "$ROOT/bin/chief" track checks >/dev/null 2>&1 || fail "PART I · check runs"
+[ "$(logged '[.[].body | .name + "=" + .status + "/" + .conclusion] | join(" ")')" = 'loop/main=completed/neutral loop/stuck=completed/neutral loop/ended=completed/success loop/undated=completed/success loop/off=completed/neutral' ] || fail "PART I · the check runs: $(cat "$WORK/gh.log")"
 [ "$(logged '.[0] | .to + " " + .body.head_sha + " " + .body.output.title')" = "ghe.test/repos/team/app/check-runs $SHA ▶ active · one · round 14 · last score 8 · build · reported 2020-01-01 00:00 UTC" ] || fail "PART I · the check run: $(logged '.[0]')"
 logged '.[0].body.output.summary' > "$WORK/summary"
 for said in 'Going &lt;b>on' 'Working on `one`: A \| B' 'Last reported 2020-01-01 00:00 UTC by codex' 'does not show that it still runs' '| 11 | 6 | 0 | 2 | gap 11 |' '| 12 | 8 | – | – |' "(https://ghe.test/team/app/blob/$SHA/README.md)"; do
@@ -267,7 +268,9 @@ for said in 'Going &lt;b>on' 'Working on `one`: A \| B' 'Last reported 2020-01-0
 done
 grep '^| 1' "$WORK/summary" | head -1 | grep -q '^| 13 ' || fail "PART I · the newest round is not first"
 grep -q '^| 3 ' "$WORK/summary" && fail "PART I · more than the last ten rounds"
-[ "$(logged '.[1].body.output.summary | length')" -lt 65000 ] || fail "PART I · a summary longer than GitHub takes"
+logged '.[3].body.output.title' | grep -qF 'complete · zero · last score 0 ·' || fail "PART I · a score of 0: $(logged '.[3].body.output.title')"
+logged '.[4].body.output.summary' | grep -q ' by laptop\.' || fail "PART I · a machine alone"
+[ "$(logged '.[1].body.output.summary | utf8bytelength')" -lt 65000 ] || fail "PART I · a summary longer than GitHub takes"
 # Where it goes, for each way a remote is written; a repository name decides over all of them.
 while read -r url to; do
   hub remote set-url origin "$url"; track_checks >/dev/null 2>&1 || fail "PART I · $url"
@@ -306,7 +309,7 @@ for where in x=x GITHUB_ACTIONS=true; do
 done
 checks GH_FAILS=loop/stuck "$ROOT/bin/chief" track checks >"$WORK/out" 2>&1 && fail "PART I · GitHub's refusal read as published"
 grep -q 'loop/stuck was not published on github.com/parent/r@.*No commit found' "$WORK/out" || fail "PART I · GitHub's reason was not passed on"
-[ "$(logged '[.[].body.context] | join(" ")')" = 'loop/main loop/ended loop/undated' ] || fail "PART I · one refusal stopped the rest"
+[ "$(logged '[.[].body.context] | join(" ")')" = 'loop/main loop/ended loop/undated loop/off' ] || fail "PART I · one refusal stopped the rest"
 for bad in "--sha nothing" "--sha --output=x" "--when now" "main"; do
   # shellcheck disable=SC2086
   track_checks $bad >/dev/null 2>&1 && fail "PART I · accepted: checks $bad"

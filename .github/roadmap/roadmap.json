@@ -3,7 +3,7 @@
   "project": "chief",
   "title": "chief — roadmap and loop tracker",
   "lede": "chief started as a Ralph-loop tasklist runner and is now an observer-first observatory: contracts, collectors, chiefd and a portfolio app. The direction from here: make chief the easy way to follow many long-running gauntlet loops across repos, machines, harnesses (Claude Code, Codex, Antigravity, Devin, OpenCode) and companies — by owning the README tracker this page is drawn with, reading each harness's own state read-only, and using Git and GitHub as the transport and the second display.",
-  "updated": "2026-12-24T20:15:54+00:00",
+  "updated": "2026-12-24T20:21:41+00:00",
   "nextUp": "the three operator decisions in wave 1, then green CI with the Python suites in the gate.",
   "waves": [
     {
@@ -1108,10 +1108,10 @@
       "wave": 6,
       "id": "github-checks",
       "title": "Publish loop status as GitHub check runs / commit statuses",
-      "status": "in-progress",
+      "status": "review",
       "category": "feature",
       "source": "gap analysis",
-      "note": "Done when: `chief track checks` publishes each unfinished loop of a pushed commit's own tracker state, as a check run inside GitHub Actions and as a commit status from anywhere else, with the item, round and score in it; nothing is called running that only reported; no loop state turns a build red; --dry-run sends nothing; the vendored copy does the same; tested against a stand-in gh and seen once on GitHub.",
+      "note": "Five rounds: 6, 7, 7, 8, 8. The last two found no blocker or major, and the done-when is met: check runs are live on GitHub. The last round's four minors were closed afterwards and not judged again. Not checked: a real commit status (only against a stand-in gh), and a GitHub Enterprise server.",
       "rounds": [
         {
           "at": "2026-12-24T18:41:44+00:00",
@@ -1140,6 +1140,13 @@
           "blockers": 0,
           "majors": 0,
           "note": "A long stage pushed the round and score off the line; the docs said GH_REPO decides inside Actions too; chief cigate skipped a loops.yml that also ran tests. Five behaviours had no test."
+        },
+        {
+          "at": "2026-12-24T20:21:34+00:00",
+          "score": 8,
+          "blockers": 0,
+          "majors": 0,
+          "note": "Done-when met. GitHub is reported to refuse emoji beyond the basic plane in a commit status, and the test certified sending them; three small gaps."
         }
       ]
     },
@@ -1147,9 +1154,10 @@
       "wave": 6,
       "id": "github-pr-comment",
       "title": "A sticky PR comment with the item's rounds, scores and shots",
-      "status": "todo",
+      "status": "in-progress",
       "category": "feature",
-      "source": "gap analysis"
+      "source": "gap analysis",
+      "note": "Done when: `chief track comment` keeps one comment on a pull request, naming each item the pull request changes with its status, rounds, scores and newest shots; run again it edits that comment; it reads the pushed head, not the working tree; nobody is mentioned and no issue is linked by a note's text; --dry-run prints it and sends nothing; tested against a stand-in gh."
     },
     {
       "wave": 6,
@@ -1518,13 +1526,13 @@
     {
       "id": "chief-main",
       "status": "active",
-      "item": "github-checks",
+      "item": "github-pr-comment",
       "harness": "claude-code",
       "machine": "claude.ai cloud session",
-      "summary": "Publishing loop status on GitHub: fifth and last critic next. The gauntlet runner, the observatory, the desktop app and the first-start screen wait for the operator.",
+      "summary": "GitHub checks ended at 8 with nothing major and waits for the operator, as do the gauntlet runner, the observatory, the desktop app and the first-start screen. Now: a comment on the pull request.",
       "title": "Backlog and observatory UI",
-      "round": 5,
-      "updatedAt": "2026-12-24T20:15:54+00:00",
+      "round": 1,
+      "updatedAt": "2026-12-24T20:21:41+00:00",
       "stage": "build"
     }
   ]

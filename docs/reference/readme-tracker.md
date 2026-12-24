@@ -68,7 +68,8 @@ its own repository. Every line it prints says which it was.
 | In GitHub Actions | A check run `loop/<lane>`, with the summary and the last ten rounds, newest first | success | neutral |
 | Anywhere else | A commit status `loop/<lane>`, one line | success | pending |
 
-No loop makes a commit red, a blocked one included. A pending status leaves the commit's dot yellow. A
+No loop makes a commit red, a blocked one included; the workflow below fails only when the state in the
+commit is one that `chief track` would refuse. A pending status leaves the commit's dot yellow. A
 loop that is `complete` or `cancelled` is shown for a day after its last report, then left out.
 
 To publish on every report, commit this as `.github/workflows/loops.yml`. It needs the vendored renderer,

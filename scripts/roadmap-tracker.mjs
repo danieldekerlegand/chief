@@ -398,6 +398,10 @@ function gh({ host, repo }, path, body) {
   return run.status === 0 ? '' : (run.stderr || run.stdout).trim() || `gh ended with ${run.status ?? run.signal}`;
 }
 const DAY = 86400000;
+// GitHub takes 65535 in a summary, and does not say of what: whole characters, so many bytes at most.
+const cut = (text) => Buffer.from(text).subarray(0, 60000).toString().replace(/\uFFFD+$/, '');
+// A commit status refuses characters of four bytes, which most emoji are.
+const plain = (text) => text.replace(/[\u{10000}-\u{10FFFF}]/gu, '□');
 // The state holds local times, and whoever reads this may be elsewhere.
 function utc(iso) {
   const at = Date.parse(iso);
@@ -419,7 +423,7 @@ function reports(s, committed) {
         it && `Working on \`${it.id}\`: ${cell(it.title)}`,
         `Last reported ${utc(l.updatedAt)}${l.harness || l.machine ? ` by ${cell([l.harness, l.machine].filter(Boolean).join(' · '))}` : ''}. This is what the loop said then; it does not show that it still runs.`,
         rows.length && ['| Round | Score | Blockers | Majors | Note |', '|---|---|---|---|---|', ...rows.slice(-10).reverse()].join('\n'),
-      ].filter(Boolean).join('\n\n').slice(0, 60000),
+      ].filter(Boolean).join('\n\n'),
     };
   });
 }
@@ -510,7 +514,7 @@ const COMMANDS = {
     if (!git('ls-tree', '--name-only', sha, '--', path)) return console.log(`no tracker in ${short}`);
     const s = load(git('show', `${sha}:${path}`), `the tracker in ${short}`);
     sound(s);
-    const found = reports(s, Number(git('show', '-s', '--format=%ct', sha)) * 1000);
+    const found = reports(s, Number(git('show', '-s', '--no-show-signature', '--format=%ct', sha)) * 1000);
     if (!found.length) return console.log(`no loop to publish at ${short}`);
     const runs = Boolean(process.env.GITHUB_ACTIONS), kind = runs ? 'check run' : 'commit status', at = home(sha);
     const page = `https://${at.host}/${at.repo}/blob/${sha}/${git('rev-parse', '--show-prefix').split('/').map(encodeURIComponent).join('/')}README.md`;
@@ -518,8 +522,8 @@ const COMMANDS = {
       const age = ` · reported ${when}`, line = [...title].slice(0, 140 - age.length).join('') + age;   // 140 is what a status takes
       let wrong = '';
       // Never a failure: red means that the build is broken, and a loop that waits has not broken it.
-      if (!dry && runs) wrong = gh(at, 'check-runs', { name, head_sha: sha, status: 'completed', conclusion: done ? 'success' : 'neutral', output: { title: line, summary: `${summary}\n\n[The tracker in this commit](${page})` } });
-      else if (!dry) wrong = gh(at, `statuses/${sha}`, { context: name, state: done ? 'success' : 'pending', target_url: page, description: line });
+      if (!dry && runs) wrong = gh(at, 'check-runs', { name, head_sha: sha, status: 'completed', conclusion: done ? 'success' : 'neutral', output: { title: line, summary: `${cut(summary)}\n\n[The tracker in this commit](${page})` } });
+      else if (!dry) wrong = gh(at, `statuses/${sha}`, { context: plain(name), state: done ? 'success' : 'pending', target_url: page, description: plain(line) });
       if (wrong) { console.error(`roadmap-tracker: ${name} was not published on ${at.host}/${at.repo}@${short}: ${wrong}`); process.exitCode = 2; }
       else console.log(`${dry ? 'would publish' : 'published'} ${kind} ${name} on ${at.host}/${at.repo}@${short}: ${line}`);
     }
