@@ -78,13 +78,17 @@ loop that is `complete` or `cancelled` is shown for a day after its last report,
 `chief track comment` keeps one comment on the pull request that holds `HEAD`, or on `--pr <number>`. It compares the
 tracker at the pull request's pushed head with the commit it branched from, and shows:
 
-- each item that changed: its status, its note, its last five rounds, and its newest before/after pair;
+- each item that changed: its status, its note, its last five rounds, and the newest before/after pair added here;
 - what the loops that reported there said last;
 - the items that were added or taken off.
 
-Run again, it edits that comment. A pull request that changes nothing in the tracker gets none. A note never
+Run again, it edits that comment, if you wrote it, a bot did, or somebody who may write to the repository. A pull
+request that changes nothing in the tracker gets none. A note never
 notifies anyone: `@name` and `#12` are shown as text, though a full link stays a link. `--dry-run` reads from
 GitHub, prints the comment and sends nothing.
+
+The workflow below runs only while the pull request changes the state. When a later push undoes all of that, the
+comment stays as it was: run the command once, or delete it.
 
 ### On every report
 

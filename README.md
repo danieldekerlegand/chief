@@ -11,7 +11,7 @@ without taking control of those native harnesses.
 
 chief started as a Ralph-loop tasklist runner and is now an observer-first observatory: contracts, collectors, chiefd and a portfolio app. The direction from here: make chief the easy way to follow many long-running gauntlet loops across repos, machines, harnesses (Claude Code, Codex, Antigravity, Devin, OpenCode) and companies — by owning the README tracker this page is drawn with, reading each harness's own state read-only, and using Git and GitHub as the transport and the second display.
 
-**23 of 59 items done** — 8 todo · 3 in-progress · 14 review · 4 decision owed · 6 blocked · 1 parked · 23 done. *Updated 2026-12-24 20:21.*
+**23 of 59 items done** — 8 todo · 3 in-progress · 14 review · 4 decision owed · 6 blocked · 1 parked · 23 done. *Updated 2026-12-24 20:30.*
 
 <img src=".github/roadmap/overall.svg" width="640" alt="23 of 59 items done">
 
@@ -21,7 +21,7 @@ chief started as a Ralph-loop tasklist runner and is now an observer-first obser
 
 | Loop lane | Status | Working on | Round | Harness · machine | Updated | Latest |
 |---|---|---|---|---|---|---|
-| Backlog and observatory UI | ▶ active | `github-pr-comment` · build | 1 | claude-code · claude.ai cloud session | 2026-12-24 20:21 | GitHub checks ended at 8 with nothing major and waits for the operator, as do the gauntlet runner, the observatory, the desktop app and the first-start screen. Now: a comment on the pull request. |
+| Backlog and observatory UI | ▶ active | `github-pr-comment` · build | 2 | claude-code · claude.ai cloud session | 2026-12-24 20:30 | The comment on the pull request: second critic next. GitHub checks, the gauntlet runner, the observatory, the desktop app and the first-start screen wait for the operator. |
 
 **Waiting on the operator:** `decide-option0` Approve Option 0: per-run chief.loop-run/v1 sidecars, Git as transport, opt-in read-only collection · `decide-chief-cloud-future` chief-cloud: a read-only multi-machine sync and hosted view, or archive · `decide-option-ab-separate` Keep Option A/B (moving tracker data or loop management) a separate quiet-time decision · `decide-active-seconds` Unmeasured runtime.activeSeconds: change the contract or keep a generic observation
 
@@ -102,7 +102,7 @@ chief started as a Ralph-loop tasklist runner and is now an observer-first obser
 | 5 | `rubric-library` | A rubric library: UI 'wowed' rubric, code-quality rubric, research rubric<br>*Built as .github/roadmap/rubrics, which chief track init copies. Done when: a fresh critic can score a code, UI or research item from one file, with severity defined, and the loop brief hands it out.* · rounds 8 → 8 → 9 → 9 | done | feature | cuneiform-loops RUBRIC.md |
 | 5 | `gauntlet-runner-129` | Agent SDK gauntlet runner apps/console-run (US-1…7)<br>*Five rounds: 4, 5, 6, 6, 8. The last found no blocker or major, and every acceptance criterion held against a stub of the Agent SDK. Its eight minors were closed afterwards and not judged again. Not checked: a paid run, the real CLI's permission matching, the macOS Keychain.* · rounds 4 → 5 → 6 → 6 → 8 | review | feature | tasks/chief/129-chief-console.json |
 | 6 | `github-checks` | Publish loop status as GitHub check runs / commit statuses<br>*Five rounds: 6, 7, 7, 8, 8. The last two found no blocker or major, and the done-when is met: check runs are live on GitHub. The last round's four minors were closed afterwards and not judged again. Not checked: a real commit status (only against a stand-in gh), and a GitHub Enterprise server.* · rounds 6 → 7 → 7 → 8 → 8 | review | feature | gap analysis |
-| 6 | `github-pr-comment` | A sticky PR comment with the item's rounds, scores and shots<br>*Done when: `chief track comment` keeps one comment on a pull request, naming each item the pull request changes with its status, rounds, scores and newest shots; run again it edits that comment; it reads the pushed head, not the working tree; nobody is mentioned and no issue is linked by a note's text; --dry-run prints it and sends nothing; tested against a stand-in gh.* | in-progress | feature | gap analysis |
+| 6 | `github-pr-comment` | A sticky PR comment with the item's rounds, scores and shots<br>*Done when: `chief track comment` keeps one comment on a pull request, naming each item the pull request changes with its status, rounds, scores and newest shots; run again it edits that comment; it reads the pushed head, not the working tree; nobody is mentioned and no issue is linked by a note's text; --dry-run prints it and sends nothing; tested against a stand-in gh.* · rounds 6 | in-progress | feature | gap analysis |
 | 6 | `github-issues-projects` | Map tracker items to issues and a Projects board, both ways | todo | feature | gap analysis |
 | 7 | `observatory-ui-wow` | Observatory redesign: bars, loop drill-down, timelines, shots, until the judge is wowed<br>*Five rounds: 6, 6, 7, 6, 6 (each the lower of two blind judges; the old page scored 3 every time). Both majors of round 5 are fixed since and not judged again: the sidebar now stays, and the loop timeline fits a phone. Left, all minor: seven days of rounds still crowd, proposed loops and decision options give nothing to copy, Activity has no filter.* · rounds 6 → 6 → 7 → 6 → 6 (target 9) | review | feature | owner request 2026-12-23 |
 | 7 | `desktop-native-shell` | Desktop app: a native tray summary, deep links, per-loop notifications instead of an iframe<br>*Five rounds: 5, 7, 6, 6, 7, never a blocker. Every major found is fixed and was seen fixed in the running app on Linux, the last one after the last critic. Not checked: anything on a real Mac, an installed package opening chief:// links, a real desktop's tray and notifications.* · rounds 5 → 7 → 6 → 6 → 7 (target 9) | review | feature | apps/desktop |
@@ -504,7 +504,7 @@ tree at once.
 
 ## Status
 
-**v0.9.83** (current version: [`VERSION`](VERSION)) — extracted from a production setup where it drives real multi-tasklist
+**v0.9.84** (current version: [`VERSION`](VERSION)) — extracted from a production setup where it drives real multi-tasklist
 programs, then generalized: self-installing/updating, a cross-repo run monitor,
 hardened merge safety (no-work guard, verify-failure re-engagement, mid-merge
 crash recovery), and offline end-to-end tests. Known limit: parallel drivers rely on the

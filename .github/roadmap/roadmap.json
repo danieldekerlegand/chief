@@ -3,7 +3,7 @@
   "project": "chief",
   "title": "chief — roadmap and loop tracker",
   "lede": "chief started as a Ralph-loop tasklist runner and is now an observer-first observatory: contracts, collectors, chiefd and a portfolio app. The direction from here: make chief the easy way to follow many long-running gauntlet loops across repos, machines, harnesses (Claude Code, Codex, Antigravity, Devin, OpenCode) and companies — by owning the README tracker this page is drawn with, reading each harness's own state read-only, and using Git and GitHub as the transport and the second display.",
-  "updated": "2026-12-24T20:21:41+00:00",
+  "updated": "2026-12-24T20:30:30+00:00",
   "nextUp": "the three operator decisions in wave 1, then green CI with the Python suites in the gate.",
   "waves": [
     {
@@ -1157,7 +1157,16 @@
       "status": "in-progress",
       "category": "feature",
       "source": "gap analysis",
-      "note": "Done when: `chief track comment` keeps one comment on a pull request, naming each item the pull request changes with its status, rounds, scores and newest shots; run again it edits that comment; it reads the pushed head, not the working tree; nobody is mentioned and no issue is linked by a note's text; --dry-run prints it and sends nothing; tested against a stand-in gh."
+      "note": "Done when: `chief track comment` keeps one comment on a pull request, naming each item the pull request changes with its status, rounds, scores and newest shots; run again it edits that comment; it reads the pushed head, not the working tree; nobody is mentioned and no issue is linked by a note's text; --dry-run prints it and sends nothing; tested against a stand-in gh.",
+      "rounds": [
+        {
+          "at": "2026-12-24T20:30:09+00:00",
+          "score": 6,
+          "blockers": 0,
+          "majors": 2,
+          "note": "Run by somebody without write access, it wrote a new comment each time; links holding an @ or a #1 were broken. Three behaviours had no test."
+        }
+      ]
     },
     {
       "wave": 6,
@@ -1529,10 +1538,10 @@
       "item": "github-pr-comment",
       "harness": "claude-code",
       "machine": "claude.ai cloud session",
-      "summary": "GitHub checks ended at 8 with nothing major and waits for the operator, as do the gauntlet runner, the observatory, the desktop app and the first-start screen. Now: a comment on the pull request.",
+      "summary": "The comment on the pull request: second critic next. GitHub checks, the gauntlet runner, the observatory, the desktop app and the first-start screen wait for the operator.",
       "title": "Backlog and observatory UI",
-      "round": 1,
-      "updatedAt": "2026-12-24T20:21:41+00:00",
+      "round": 2,
+      "updatedAt": "2026-12-24T20:30:30+00:00",
       "stage": "build"
     }
   ]
