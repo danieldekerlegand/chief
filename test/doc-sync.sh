@@ -119,7 +119,9 @@ for f in "$COMPLETED"/*.json; do
 done
 
 # ── 4) The program count ─────────────────────────────────────────────────────
-counts="$(grep -oE '\*\*[0-9]+ tasklists merged\*\*' "$ROADMAP" | tr -dc '0-9\n' | sort -u)"
+# The older **M/N authored tasklists merged** spelling is read too, by its M: a count that
+# comes back in the form that drifted last time is still a count.
+counts="$(grep -oE '\*\*[0-9]+(/[0-9]+)?( [a-z]+)? tasklists merged\*\*' "$ROADMAP" | sed -E 's/^\*\*([0-9]+).*/\1/' | sort -u)"
 [ -n "$counts" ] || fail "ROADMAP states no program count — expected a bold **$merged tasklists merged**"
 for c in $counts; do
   [ "$c" = "$merged" ] || fail "ROADMAP claims $c tasklists merged but tasks/chief/completed/ holds $merged"
@@ -169,7 +171,7 @@ if [ "$fails" -eq 0 ] && [ -z "${DOC_SYNC_NEGATIVE:-}" ]; then
   fi
 
   # (e) a ROADMAP whose count stopped at an earlier day's program
-  sed -E 's/\*\*[0-9]+ tasklists merged/**48 tasklists merged/' "$ROADMAP" > "$tmp/roadmap-count.md"
+  sed -E 's/\*\*[0-9]+ tasklists merged/**48\/48 authored tasklists merged/' "$ROADMAP" > "$tmp/roadmap-count.md"
   out="$(DOC_SYNC_NEGATIVE=1 DOC_SYNC_ROADMAP="$tmp/roadmap-count.md" bash "$ROOT/test/doc-sync.sh" 2>&1)"
   if [ $? -eq 0 ] || ! grep -q 'ROADMAP claims 48 tasklists merged' <<<"$out"; then
     fail "negative self-check: a ROADMAP claiming 48 merged did not trip the count assertion"

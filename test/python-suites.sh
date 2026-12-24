@@ -8,7 +8,8 @@
 #
 #   PART A  every tracked `test_*.py` directory, DISCOVERED from git rather than listed,
 #           so a suite added next month is in the gate the day it is committed. A suite
-#           that collects ZERO tests fails: before Python 3.12 unittest exits 0 on one.
+#           that runs ZERO tests (none collected, or all skipped) fails, and so does a
+#           test file named so that unittest would never collect it.
 #   PART B  every tracked app script parses (`node --check`).
 #   PART C  the example configuration collects end to end into a valid snapshot, from a
 #           $HOME of this test's own holding one repo, which has to come out the far end:
@@ -25,21 +26,27 @@ export PYTHONDONTWRITEBYTECODE=1
 
 # run_suite DIR — run one suite from $PWD; non-zero when it is red OR collected nothing.
 run_suite() {
-  local log="$WORK/suite.log" n
+  local log="$WORK/suite.log" n skipped
   python3 -m unittest discover -s "$1" >"$log" 2>&1 || { cat "$log" >&2; return 1; }
   n="$(sed -n 's/^Ran \([0-9]*\) test.*/\1/p' "$log")"
-  [ "${n:-0}" -gt 0 ] || { echo "  $1 collected no tests" >&2; return 1; }
+  skipped="$(sed -n 's/^OK.*skipped=\([0-9]*\).*/\1/p' "$log")"
+  n=$(( ${n:-0} - ${skipped:-0} ))
+  [ "$n" -gt 0 ] || { echo "  $1 ran no tests" >&2; return 1; }
   echo "  ok   $1 ($n tests)"
 }
 
 # ── PART A · the suites ──────────────────────────────────────────────────────
-# The control first: a directory with nothing to run, and one red test, are both refused.
-mkdir -p "$WORK/none" "$WORK/red"
+# The control first: a directory with nothing to run, one red test, and one that is all skipped, are refused.
+mkdir -p "$WORK/none" "$WORK/red" "$WORK/skipped"
 printf 'import unittest\nclass T(unittest.TestCase):\n    def test_red(self): self.fail("control")\n' > "$WORK/red/test_red.py"
+printf 'import unittest\n@unittest.skip("control")\nclass T(unittest.TestCase):\n    def test_x(self): pass\n' > "$WORK/skipped/test_skipped.py"
+run_suite "$WORK/skipped" 2>/dev/null && fail "PART A · an ALL-SKIPPED suite was accepted"
 run_suite "$WORK/none" 2>/dev/null && fail "PART A · an EMPTY suite was accepted"
 run_suite "$WORK/red" 2>/dev/null && fail "PART A · a RED suite was accepted"
 
-suites="$(git ls-files '*/test_*.py' | sed 's#/[^/]*$##' | sort -u)"
+stray="$(git ls-files '*_test.py' '*_tests.py' 'tests.py' '*/tests.py')"
+[ -z "$stray" ] || fail "PART A · unittest collects only test_*.py, so this never runs: $stray"
+suites="$(git ls-files 'test_*.py' '*/test_*.py' | sed -e 's#^[^/]*$#./&#' -e 's#/[^/]*$##' | sort -u)"
 [ -n "$suites" ] || fail "PART A · no Python suites found — the discovery is broken, not the tree"
 for d in $suites; do run_suite "$d" || fail "PART A · $d"; done
 
