@@ -33,6 +33,15 @@ const ORDER = ['passed', 'capped', 'skipped', 'running', 'waiting', 'blocked', '
 export const tally = (stages) => ORDER.map((status) => [status, stages.filter((s) => s.status === status).length]).filter(([, n]) => n);
 const spell = (stages) => tally(stages).map(([status, n]) => `${n} ${WORDS[status].toLowerCase()}`).join('\n');
 
+/** A loop on a shared roadmap is as far as its own item is: the last score, against the score it needs. */
+export function reach(stage, roadmap) {
+  const last = stage?.rounds.filter((r) => r.score !== null).at(-1), bar = last?.bar ?? stage?.target ?? null;
+  const tip = `${stage ? stage.title : 'No item named'}${last ? `\n${plural(stage.rounds.length, 'round')}: ${stage.rounds.map((r) => r.score ?? '?').join(', ')}` : ''}${roadmap}`;
+  if (!last) return html`<div class="meter" data-tip="${tip}"><div class="bar"></div><small>${stage?.seen ? 'Unscored' : 'No rounds yet'}</small></div>`;
+  return html`<div class="meter" data-tip="${tip}"><div class="bar scored ${hit(last) ? 'is-passed' : 'is-running'}"><i style="width:${last.score * 10}%"></i>${bar ? html`<b style="left:${bar * 10}%"></b>` : ''}</div>
+    <small class="num"><b>Scored ${last.score}</b>${bar ? `, needs ${bar}` : ''}</small></div>`;
+}
+
 /** How far along: one block a stage while they can be told apart, one bar when there are too many. */
 export function meter(progress, stages, unit) {
   if (!progress) return html`<div class="meter" data-tip="Its source does not say how far along it is"><small class="faint">Not reported</small></div>`;
@@ -53,15 +62,21 @@ export function axis(now, range) {
   const ahead = range / 5, from = now - range, whole = range + ahead;
   return { from, to: now + ahead, now, at: (t) => ((t - from) * 100) / whole, has: (t) => t !== null && t >= from && t <= now + ahead, range };
 }
+// Rounds too close to tell apart share one mark, which says how many they are.
+export function dots(rounds, scale) {
+  const near = [];
+  for (const r of rounds) (near.length && scale.at(r.at) - scale.at(near.at(-1)[0].at) < 3.6 ? near.at(-1) : near[near.push([]) - 1]).push(r);
+  return near.map((all) => html`<i class="dot ${look(all.at(-1))} ${all.length > 1 ? 'many' : ''}" style="left:${scale.at(all.at(-1).at)}%" data-tip="${all.length > 1 ? all.slice(-6).map((r) => `${when(r.at)}: ${judged(r).toLowerCase()}`).join('\n') : about(all[0])}">${all.length > 1 ? all.length : ''}</i>`);
+}
 export function timeline(loop, scale) {
   const spans = loop.sessions.filter((s) => s.started !== null && s.updated !== null && s.updated >= scale.from);
   const rounds = loop.rounds.filter((r) => scale.has(r.at)), next = loop.next !== null && scale.has(loop.next) ? loop.next : null;
-  const words = [rounds.length ? plural(rounds.length, 'round') : 'No rounds', loop.next !== null ? `${loop.overdue ? 'was due' : 'wakes'} ${when(loop.next)}` : ''].filter(Boolean).join(', ');
+  const words = [rounds.length ? `${plural(rounds.length, 'round')}, the last ${judged(rounds.at(-1)).toLowerCase()}` : 'No rounds', loop.next !== null ? `${loop.overdue ? 'was due' : 'wakes'} ${when(loop.next)}` : ''].filter(Boolean).join(', ');
   return html`<div class="time" role="img" aria-label="${words}">
     ${spans.map((s) => html`<i class="span" style="left:${Math.max(0, scale.at(s.started))}%;right:${100 - scale.at(s.updated)}%" data-tip="Session: ${s.title}\n${when(s.started)} to ${when(s.updated)}"></i>`)}
     <i class="now" style="left:${scale.at(scale.now)}%"></i>
     ${scale.has(loop.updated) ? html`<i class="heard" style="left:${scale.at(loop.updated)}%" data-tip="Last heard from ${when(loop.updated)}"></i>` : ''}
-    ${rounds.map((r) => html`<i class="dot ${look(r)}" style="left:${scale.at(r.at)}%" data-tip="${about(r)}"></i>`)}
+    ${dots(rounds, scale)}
     ${next !== null ? html`<i class="wake ${loop.overdue ? 'late' : ''}" style="left:${scale.at(next)}%" data-tip="${loop.overdue ? 'Was due' : 'Wakes'} ${when(next)}"></i>` : ''}</div>`;
 }
 export function ticks(scale) {

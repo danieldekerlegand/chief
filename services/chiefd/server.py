@@ -78,30 +78,6 @@ def utc_now() -> str:
 IMAGE_BYTES = 10_000_000
 
 
-def named_images(document: dict[str, Any]) -> dict[str, Path]:
-    """Every screenshot the snapshot names, with the directory it has to lie in.
-
-    A tracker's shots lie in its repository, a loop page's beside its site, and a run's
-    evidence beside its manifest. Nothing else on the disk is ever served.
-    """
-    found: dict[str, Path] = {}
-    for tracker in document.get("trackers") or []:
-        for item in (tracker.get("state") or {}).get("items") or []:
-            for shot in item.get("shots") or []:
-                for name in filter(None, (shot.get("before"), shot.get("after"))):
-                    found[str(Path(tracker["path"]) / name)] = Path(tracker["path"])
-    for run in document.get("runs") or []:
-        for media in run.get("media") or []:
-            if run.get("source") and media.get("uri"):
-                found[str(media["uri"])] = Path(run["source"]).parent.parent
-    for run in document.get("loopRuns") or []:
-        manifest = ((run.get("extensions") or {}).get("chief.portfolio") or {}).get("source")
-        for evidence in run.get("evidence") or [] if manifest else []:
-            if evidence.get("kind") == "image":
-                found[str(evidence["uri"])] = Path(manifest).parent
-    return found
-
-
 @dataclass(frozen=True)
 class Snapshot:
     body: bytes
@@ -373,13 +349,23 @@ class ChiefdHandler(BaseHTTPRequestHandler):
     def _image(self) -> None:
         snapshot = self.server.store.load()
         name = (parse_qs(urlsplit(self.path).query).get("path") or [""])[0]
+        data = snapshot.document if snapshot else {}
+        # Only a picture the snapshot names is served, and only from inside what named it: a tracker's
+        # repository, a loop page's site, or the directory of a run's manifest.
+        named = [(str(Path(tracker["path"]) / shot[side]), Path(tracker["path"])) for tracker in data.get("trackers") or []
+                 for item in (tracker.get("state") or {}).get("items") or [] for shot in item.get("shots") or [] for side in ("before", "after") if shot.get(side)]
+        named += [(str(media["uri"]), Path(run["source"]).parent.parent) for run in data.get("runs") or [] if run.get("source")
+                  for media in run.get("media") or [] if media.get("uri")]
+        manifests = [(run, ((run.get("extensions") or {}).get("chief.portfolio") or {}).get("source")) for run in data.get("loopRuns") or []]
+        named += [(str(evidence["uri"]), Path(source).parent) for run, source in manifests if source
+                  for evidence in run.get("evidence") or [] if evidence.get("kind") == "image"]
         try:
-            root = named_images(snapshot.document)[name] if snapshot else None
+            root = dict(named)[name]
             file = (Path(name) if os.path.isabs(name) else root / name).resolve(strict=True)
             file.relative_to(root.resolve())
             with file.open("rb") as handle:
                 body = handle.read(IMAGE_BYTES + 1)
-        except (KeyError, TypeError, AttributeError, OSError, ValueError):
+        except (KeyError, OSError, ValueError):
             body = b""
         # What it is, not what it is called: a tracker could name any file.
         kind = "image/png" if body.startswith(b"\x89PNG\r\n\x1a\n") else "image/jpeg" if body.startswith(b"\xff\xd8\xff") else None

@@ -3,7 +3,7 @@
   "project": "chief",
   "title": "chief — roadmap and loop tracker",
   "lede": "chief started as a Ralph-loop tasklist runner and is now an observer-first observatory: contracts, collectors, chiefd and a portfolio app. The direction from here: make chief the easy way to follow many long-running gauntlet loops across repos, machines, harnesses (Claude Code, Codex, Antigravity, Devin, OpenCode) and companies — by owning the README tracker this page is drawn with, reading each harness's own state read-only, and using Git and GitHub as the transport and the second display.",
-  "updated": "2026-12-24T14:22:16+00:00",
+  "updated": "2026-12-24T14:24:24+00:00",
   "nextUp": "the three operator decisions in wave 1, then green CI with the Python suites in the gate.",
   "waves": [
     {
@@ -1077,7 +1077,16 @@
       "source": "owner request 2026-12-23",
       "note": "Done when: in ten seconds an operator can say which loops run, which wait on them and how far each is; every loop opens to its rounds, stages, timeline and shots; unknown never looks like zero; and each screen scores 9 twice, light and dark, at 1440x900 and 1100x720, on a full snapshot.",
       "target": 9,
-      "wave": 7
+      "wave": 7,
+      "rounds": [
+        {
+          "at": "2026-12-24T14:24:24+00:00",
+          "score": 6,
+          "blockers": 0,
+          "majors": 4,
+          "note": "Blind judge 1 prefers the new page (old: 3). Light blue misses AA, rows show the repository's progress and not the loop's, one decision leads nowhere, slider focus is hidden."
+        }
+      ]
     },
     {
       "id": "desktop-native-shell",

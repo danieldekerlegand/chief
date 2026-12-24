@@ -46,7 +46,7 @@ function fromTracker(tracker) {
     // It holds up the loop that names it. With only one loop at work in the repository, that is the one.
     const loop = open.find((one) => one.item === item.id) || (open.length === 1 ? open[0] : null);
     return { id: `${tracker.project}:${item.id}`, title: item.title, question: item.result, kind: item.said === 'review' ? 'review' : 'choice', options: [], at: item.rounds.at(-1)?.at ?? null,
-      project: tracker.project, loop: loop ? `${tracker.project}/${loop.id}` : null, stage: item.id, answerIn: tracker.source, scores: item.rounds.map((r) => r.score) };
+      project: tracker.project, loop: loop ? `${tracker.project}/${loop.id}` : null, stage: item.id, answerIn: tracker.source, evidence: item };
   });
   const loops = state.loops.map((loop) => {
     const current = items.find((item) => item.id === loop.item) || null;
@@ -55,7 +55,7 @@ function fromTracker(tracker) {
     return {
       id: `${tracker.project}/${loop.id}`, kind: 'tracker', title: loop.title || loop.id, project: tracker.project, said: loop.status, status: loopStatus(loop.status),
       harness: loop.harness || '', machine: loop.machine || '', summary: loop.summary || '', updated: time(loop.updatedAt), stage: current?.id ?? loop.item ?? null, phase: loop.stage || '',
-      step: current?.title || loop.item || '', round: loop.round ?? null, cap: null, lanes, unit: 'items', progress: count(items), scope: 'roadmap',
+      step: current?.title || loop.item || '', round: loop.round ?? null, cap: null, lanes, unit: 'items', progress: count(items), scope: 'roadmap', at: current,
       rounds: own.flatMap((item) => item.rounds.map((r) => ({ ...r, stage: item.id, title: item.title }))), shots: own.flatMap((item) => item.shots),
       decisions: decisions.filter((d) => d.loop === `${tracker.project}/${loop.id}`), sessions: [], next: null, overdue: false, source: tracker.source, url: '', active: null,
     };
@@ -76,7 +76,7 @@ function fromRun(run) {
   const stages = lanes.flatMap((lane) => lane.stages.map((s) => ({ ...s, lane: lane.id })));
   const now = stages.find((s) => s.status === 'running') || stages.find((s) => ['waiting', 'blocked', 'paused'].includes(s.status)) || null;
   const decisions = run.operatorDecisions.filter((d) => d.status === 'pending').map((d) => ({ id: `${run.id}:${d.id}`, title: d.title, question: d.question, kind: 'choice', options: d.options, at: time(d.requestedAt),
-    project: run.project, loop: run.id, stage: d.links?.stageId || null, answerIn: '', scores: [] }));
+    project: run.project, loop: run.id, stage: d.links?.stageId || null, answerIn: '', evidence: stages.find((s) => s.id === d.links?.stageId && (!d.links.laneId || s.lane === d.links.laneId)) || null }));
   const source = run.extensions?.['chief.portfolio']?.source || '';
   return {
     id: run.id, kind: 'run', title: run.title, project: run.project, said: run.status, status: loopStatus(run.status), harness: [...new Set(run.nativeSessions.map((s) => s.provider))].join(', '), machine: '',
@@ -147,7 +147,7 @@ export function build(snapshot, now = Date.now()) {
     return { id: p.id, name: p.name, path: p.path, description: p.description || '', branch: p.activity?.branch || '', commit: p.activity?.lastCommit || '', committed: time(p.activity?.lastCommitAt), dirty: p.activity?.dirtyFiles ?? null,
       worktrees: p.activity?.worktrees ?? null, lanes: tracker?.lanes || [], items: tracker?.items || [], progress, issue: unread.find((t) => t.project === p.id)?.issue || '', loops: theirs,
       open: theirs.filter((l) => l.group !== 'ended').length, decisions: decisions.filter((d) => d.project === p.id || d.project === p.name), roadmap: (snapshot.roadmap || []).filter((r) => r.project === p.id || r.project === p.name) };
-  }).sort((a, b) => b.open - a.open || (b.committed ?? 0) - (a.committed ?? 0));
+  }).sort((a, b) => (b.committed ?? 0) - (a.committed ?? 0));
   const shots = loops.flatMap((l) => l.shots.map((s) => ({ ...s, loop: l.id, title: l.title, project: l.project })))
     .concat(trackers.filter((t) => t.loops.length !== 1).flatMap((t) => t.items.flatMap((i) => i.shots.map((s) => ({ ...s, loop: null, title: i.title, project: t.project })))));
   const seen = new Set();

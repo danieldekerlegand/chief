@@ -11,7 +11,7 @@ without taking control of those native harnesses.
 
 chief started as a Ralph-loop tasklist runner and is now an observer-first observatory: contracts, collectors, chiefd and a portfolio app. The direction from here: make chief the easy way to follow many long-running gauntlet loops across repos, machines, harnesses (Claude Code, Codex, Antigravity, Devin, OpenCode) and companies — by owning the README tracker this page is drawn with, reading each harness's own state read-only, and using Git and GitHub as the transport and the second display.
 
-**23 of 56 items done** — 10 todo · 6 in-progress · 6 review · 4 decision owed · 6 blocked · 1 parked · 23 done. *Updated 2026-12-24 14:22.*
+**23 of 56 items done** — 10 todo · 6 in-progress · 6 review · 4 decision owed · 6 blocked · 1 parked · 23 done. *Updated 2026-12-24 14:24.*
 
 <img src=".github/roadmap/overall.svg" width="640" alt="23 of 56 items done">
 
@@ -90,7 +90,7 @@ chief started as a Ralph-loop tasklist runner and is now an observer-first obser
 | 6 | `github-checks` | Publish loop status as GitHub check runs / commit statuses | todo | feature | gap analysis |
 | 6 | `github-pr-comment` | A sticky PR comment with the item's rounds, scores and shots | todo | feature | gap analysis |
 | 6 | `github-issues-projects` | Map tracker items to issues and a Projects board, both ways | todo | feature | gap analysis |
-| 7 | `observatory-ui-wow` | Observatory redesign: bars, loop drill-down, timelines, shots, until the judge is wowed<br>*Done when: in ten seconds an operator can say which loops run, which wait on them and how far each is; every loop opens to its rounds, stages, timeline and shots; unknown never looks like zero; and each screen scores 9 twice, light and dark, at 1440x900 and 1100x720, on a full snapshot.* | in-progress | feature | owner request 2026-12-23 |
+| 7 | `observatory-ui-wow` | Observatory redesign: bars, loop drill-down, timelines, shots, until the judge is wowed<br>*Done when: in ten seconds an operator can say which loops run, which wait on them and how far each is; every loop opens to its rounds, stages, timeline and shots; unknown never looks like zero; and each screen scores 9 twice, light and dark, at 1440x900 and 1100x720, on a full snapshot.* · rounds 6 (target 9) | in-progress | feature | owner request 2026-12-23 |
 | 7 | `desktop-native-shell` | Desktop app: a native tray summary, deep links, per-loop notifications instead of an iframe | todo | feature | apps/desktop |
 | 8 | `import-chief-cloud` | Import chief-cloud behind event/account seams (migration inventory first)<br>*Waits on decide-chief-cloud-future* | blocked | replace | portfolio-monorepo ADR |
 | 8 | `rosetta-watch-extract` | Extract rosetta's competitor watch into chief; keep strategy private | todo | replace | ROADMAP monorepo row |
@@ -487,7 +487,7 @@ tree at once.
 
 ## Status
 
-**v0.9.60** (current version: [`VERSION`](VERSION)) — extracted from a production setup where it drives real multi-tasklist
+**v0.9.61** (current version: [`VERSION`](VERSION)) — extracted from a production setup where it drives real multi-tasklist
 programs, then generalized: self-installing/updating, a cross-repo run monitor,
 hardened merge safety (no-work guard, verify-failure re-engagement, mid-merge
 crash recovery), and offline end-to-end tests. Known limit: parallel drivers rely on the
