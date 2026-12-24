@@ -3,7 +3,7 @@
   "project": "chief",
   "title": "chief — roadmap and loop tracker",
   "lede": "chief started as a Ralph-loop tasklist runner and is now an observer-first observatory: contracts, collectors, chiefd and a portfolio app. The direction from here: make chief the easy way to follow many long-running gauntlet loops across repos, machines, harnesses (Claude Code, Codex, Antigravity, Devin, OpenCode) and companies — by owning the README tracker this page is drawn with, reading each harness's own state read-only, and using Git and GitHub as the transport and the second display.",
-  "updated": "2026-12-24T16:56:45+00:00",
+  "updated": "2026-12-24T17:02:30+00:00",
   "nextUp": "the three operator decisions in wave 1, then green CI with the Python suites in the gate.",
   "waves": [
     {
@@ -1376,12 +1376,12 @@
     },
     {
       "id": "observatory-first-run",
-      "status": "in-progress",
+      "status": "review",
       "category": "feature",
       "source": "found by chief-main",
       "wave": 7,
       "title": "A first start says what to do, not that nine sources failed",
-      "note": "On a machine with nothing configured, every tool that is not installed counts as a source not fully read. Done when: a tool nobody has is told apart from a source that failed, and the empty first screen names the next step.",
+      "note": "Done when: a tool nobody has is told apart from a source that failed, and the empty first screen names the next step. Both hold. Five rounds: 6, 7, 7, 8, 8, no major fault left, short of the 9 it needs. The commands were made whole after the last round, and not judged again. Left: offer the repositories found in other folders, say what each source would add, and a plainer example.",
       "rounds": [
         {
           "at": "2026-12-24T16:30:15+00:00",
@@ -1410,6 +1410,21 @@
           "blockers": 0,
           "majors": 0,
           "note": "Two blind judges, 8 and 8 against 3 for the old screen. Left: one command for another folder, the broken line between steps, and a plainer example."
+        },
+        {
+          "at": "2026-12-24T17:02:24+00:00",
+          "score": 8,
+          "blockers": 0,
+          "majors": 0,
+          "note": "Two blind judges, 8 and 8 against 4 and 3 for the old screen, no major fault. To a 9: offer the repositories found, say what each source would add, and a plainer example."
+        }
+      ],
+      "shots": [
+        {
+          "before": ".github/roadmap/shots/observatory-first-run/20261224T170224-before.jpg",
+          "after": ".github/roadmap/shots/observatory-first-run/20261224T170224-after.jpg",
+          "caption": "The first start: a condition to work out, and the next step to run",
+          "at": "2026-12-24T17:02:24+00:00"
         }
       ]
     }
@@ -1418,14 +1433,14 @@
     {
       "id": "chief-main",
       "status": "active",
-      "item": "observatory-first-run",
+      "item": "gauntlet-runner-129",
       "harness": "claude-code",
       "machine": "claude.ai cloud session",
-      "summary": "The first-start screen is with two blind judges for its fifth and last round. The observatory and the desktop app wait for the operator.",
+      "summary": "The first-start screen reached 8 and 8 and waits for the operator, as do the observatory and the desktop app. Next: scored rounds as a chief run mode.",
       "title": "Backlog and observatory UI",
-      "round": 5,
-      "updatedAt": "2026-12-24T16:56:45+00:00",
-      "stage": "critic"
+      "round": 1,
+      "updatedAt": "2026-12-24T17:02:30+00:00",
+      "stage": "plan"
     }
   ]
 }
