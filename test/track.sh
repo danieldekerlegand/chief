@@ -409,7 +409,7 @@ echo closed > "$API/is"; comment "$ROOT/bin/chief" track comment --dry-run 2>/de
 echo '{"items": [null], "loops": []}' > "$API/state-fork"; comment "$ROOT/bin/chief" track comment --dry-run 2>/dev/null | has -q 'cannot be read' || fail "PART J · a base with an empty item"
 # An added item that was already judged is told in full, but only so much of it.
 jq '.items = [{id: "judged", wave: 1, title: "J", status: "todo", note: ("n" * 1600), rounds: [range(12) | {score: .}]}] | .loops = []' "$API/kept" > "$API/state-head000000"
-comment "$ROOT/bin/chief" track comment --dry-run 2>/dev/null > "$WORK/out"; grep -q '· rounds 2 → 3 .* → 11<br>n\{1500\}…$' "$WORK/out" || fail "PART J · an added item with rounds: $(cat "$WORK/out")"
+comment "$ROOT/bin/chief" track comment --dry-run 2>/dev/null > "$WORK/out"; grep -q '· rounds 2 → 3 .* → 11<br>n*…$' "$WORK/out" && [ "$(sed -n 's/.* → 11<br>\(n*\)…$/\1/p' "$WORK/out" | tr -d '\n' | wc -c | tr -d ' ')" = 1500 ] || fail "PART J · an added item with rounds: $(cat "$WORK/out")"
 cp "$API/kept-state" "$API/state-fork"; rm "$API/state-head000000"; comment "$ROOT/bin/chief" track comment >/dev/null 2>&1; said | has -q '^\*\*Taken off the board:\*\* `same`' || fail "PART J · the pull request that takes the tracker away: $(said)"
 rm "$API/state-fork"; comment "$ROOT/bin/chief" track comment >/dev/null 2>&1; said | has -q '^\*\*0 of 0 items done\*\*' || fail "PART J · a tracker that came and went"
 echo '[]' > "$API/comments"; comment "$ROOT/bin/chief" track comment >/dev/null 2>&1; [ "$(cat "$API/comments")" = '[]' ] || fail "PART J · a comment without a tracker"
