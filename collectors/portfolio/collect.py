@@ -28,7 +28,7 @@ from collectors.observers.collect import collect as collect_observations
 from collectors.observers.git import GitAdapter
 from collectors.observers.tracker import TrackerAdapter
 from collectors.portfolio.correlate import correlate
-from collectors.portfolio.tracker_sites import read_site, status_word
+from collectors.portfolio.tracker_sites import load_json, read_site, status_word
 from collectors.gauntlet.validate_observation import validate as validate_loop_run
 from collectors.gauntlet.validate_tracker import VERSION as TRACKER_VERSION, critic_rounds, validate as validate_readme_tracker
 
@@ -91,7 +91,8 @@ def active_tasklists(repo: Path) -> list[Path]:
 
 def scan_projects(root: Path, exclude: set[str], roadmap_names: list[str]) -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:
     projects, roadmap, stores = [], [], set()
-    for git_dir in sorted(root.glob("*/.git")):
+    # A link comes after what it points at, so a repository keeps its own name.
+    for git_dir in sorted(root.glob("*/.git"), key=lambda item: (item.parent.is_symlink(), item)):
         repo, name = git_dir.parent, git_dir.parent.name
         if name in exclude:
             continue
@@ -112,6 +113,9 @@ def scan_projects(root: Path, exclude: set[str], roadmap_names: list[str]) -> tu
         if store in stores:
             continue
         stores.add(store)
+        # A folder that only holds a bare repository and its worktrees has no files of its own.
+        if checkouts and run_git(repo, "rev-parse", "--is-inside-work-tree") != "true":
+            repo = Path(checkouts[0]["path"])
         worktrees = len(checkouts)
         items, roadmap_path = roadmap_items(repo, name, roadmap_names)
         roadmap.extend(items)
@@ -200,9 +204,11 @@ def gauntlet_compendium(path: Path) -> list[dict[str, Any]]:
 def external_runs(private_root: Path, pattern: str) -> tuple[list[dict[str, Any]], list[str]]:
     """Every run in the matching files, and every file or entry that could not be used."""
     runs, issues = [], []
+    if not glob.has_magic(pattern) and not (private_root / pattern).is_file():
+        issues.append(f"{pattern}: no such file")
     for path in sorted(private_root.glob(pattern)):
         try:
-            data = json.loads(path.read_text())
+            data = load_json(path)
             entries = data["runs"]
             if not isinstance(entries, list):
                 raise TypeError
@@ -239,12 +245,14 @@ def loop_run_manifests(private_root: Path, patterns: str | list[str]) -> tuple[l
             issues.append(f"loopRuns pattern {pattern!r} is not text")
             continue
         expanded = os.path.join(glob.escape(str(private_root)), os.path.expanduser(pattern))
+        if not glob.has_magic(pattern) and not os.path.exists(expanded.replace(glob.escape(str(private_root)), str(private_root), 1)):
+            issues.append(f"{pattern}: no such file")
         for name in sorted(glob.glob(expanded, recursive=True)):
             paths.setdefault(Path(name).resolve(), Path(name))
     runs = []
     for path in paths.values():
         try:
-            data = json.loads(path.read_text())
+            data = load_json(path)
         except (ValueError, OSError) as exc:
             issues.append(f"{path}: unreadable: {exc}")
             continue
@@ -324,7 +332,7 @@ def readme_trackers(projects: list[dict[str, Any]]) -> list[dict[str, Any]]:
     trackers = []
     for project in projects:
         path = Path(project["path"]) / ".github" / "roadmap" / "roadmap.json"
-        if not path.is_file():
+        if not path.is_file() and not path.is_symlink():
             continue
         entry: dict[str, Any] = {"project": project["id"], "path": project["path"], "source": str(path), "state": None, "counts": None, "rounds": {}, "renderer": "unknown", "issue": None}
         renderer = Path(project["path"]) / RENDERER
@@ -337,7 +345,7 @@ def readme_trackers(projects: list[dict[str, Any]]) -> list[dict[str, Any]]:
         except OSError:
             pass
         try:
-            state = json.loads(path.read_text(encoding="utf-8"))
+            state = load_json(path)
         except (ValueError, OSError) as exc:
             entry["issue"] = f"unreadable: {exc}"
         else:

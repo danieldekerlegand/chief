@@ -28,6 +28,14 @@ OPEN = {"todo", "pending", "planned", "next", "open", "upcoming", "waiting", "st
 ZONES = {"UTC": "+00:00", "GMT": "+00:00", "CST": "-06:00", "CDT": "-05:00", "EST": "-05:00", "EDT": "-04:00", "MST": "-07:00", "MDT": "-06:00", "PST": "-08:00", "PDT": "-07:00"}
 
 
+def load_json(path: Path) -> Any:
+    """A file's JSON. Python also accepts NaN and Infinity, which would make the snapshot unreadable
+    to everything else, so here they are an error like any other."""
+    def refuse(name: str) -> None:
+        raise ValueError(f"{name} is not JSON")
+    return json.loads(path.read_text(encoding="utf-8"), parse_constant=refuse)
+
+
 def status_word(text: Any) -> str:
     """The status a value opens with ("landed (3 rows)"), or unknown. A status named later
     in a sentence is about something else: "Unreal is done; Godot is active". So is an opening
@@ -96,14 +104,14 @@ def read_site(root: Path, project: str, site: str = "vibe") -> tuple[list[dict[s
     nav, issues = {}, []
     if (root / "nav.json").is_file():
         try:
-            data = json.loads((root / "nav.json").read_text(encoding="utf-8"))
+            data = load_json(root / "nav.json")
             nav = {str(entry.get("key") or entry.get("id")): entry for entry in _dicts(data.get("nav")) + _dicts(data.get("archived"))}
         except (ValueError, OSError, AttributeError) as exc:
             issues.append(f"{root / 'nav.json'}: unreadable: {exc}")
     pages, reports = [], {}
     for path in sorted(root.glob("*/state.json")):
         try:
-            state = json.loads(path.read_text(encoding="utf-8"))
+            state = load_json(path)
         except (ValueError, OSError) as exc:
             issues.append(f"{path}: unreadable: {exc}")
             continue

@@ -31,7 +31,15 @@ class OpenCodeAdapter:
             if not self.database.is_file():
                 raise OSError("not found")
             sessions = read_sqlite(self.database, "select * from session")
-            last = {row["session_id"]: json.loads(row["data"]) for row in read_sqlite(self.database, LAST_MESSAGES)}
+            last = {}
+            for row in read_sqlite(self.database, LAST_MESSAGES):
+                try:
+                    message = json.loads(row["data"])
+                    if message["role"] not in ("user", "assistant") or not isinstance(message["time"], dict):
+                        raise ValueError("not a message")
+                    last[row["session_id"]] = message
+                except (ValueError, KeyError, TypeError) as exc:
+                    batch.issues.append(f"cannot read the last message of session {row['session_id']}: {exc}")
             children = {}
             for row in sessions:
                 children[row.get("parent_id")] = children.get(row.get("parent_id"), 0) + 1
@@ -43,19 +51,23 @@ class OpenCodeAdapter:
                 if updated and observed_at - updated > timedelta(days=self.days):
                     older += 1
                     continue
-                error = (message.get("error") or {}).get("name")
+                failure = message.get("error")
+                error = str(failure.get("name") if isinstance(failure, dict) else failure) if failure else None
                 # A prompt with no reply yet, a reply still being written, or one that called tools.
                 running = not error and (message.get("role") == "user" or not times.get("completed") or message.get("finish") == "tool-calls")
                 if row.get("time_archived"):
                     status, reason = "complete", "the session is archived"
                 elif not message:
-                    status, reason = "unknown", "the session has no messages"
+                    status, reason = "unknown", "its last message is missing or could not be read"
                 else:
                     status, reason = turn_status(running, "failed" if error and "Abort" not in error else "waiting", updated, observed_at)
-                model = json.loads(row.get("model") or "null")
+                try:
+                    model = json.loads(row.get("model") or "null")
+                except ValueError:
+                    model = row["model"]
                 native = {"liveness": "inferred" if status == "active" else "unknown", "livenessReason": reason, "agent": row.get("agent"),
                           "model": model.get("id") if isinstance(model, dict) else model, "parentId": row.get("parent_id"), "subagents": children.get(row["id"]), "error": error,
-                          "cost": row.get("cost"), "tokensUsed": sum(row.get(f"tokens_{kind}") or 0 for kind in ("input", "output", "reasoning")) or None}
+                          "cost": row.get("cost"), "tokensUsed": sum(count for kind in ("input", "output", "reasoning") if isinstance(count := row.get(f"tokens_{kind}"), int)) or None}
                 batch.observations.append(Observation(
                     id=f"opencode:{row['id']}", kind="native-session", provider=self.name, status=status, source=str(self.database),
                     observed_at=observed_at, title=str(row.get("title") or row["id"])[:200], project_path=row.get("directory"),
@@ -63,6 +75,8 @@ class OpenCodeAdapter:
                     freshness_data=freshness(observed_at, updated, self.stale_seconds, reason="the last write to the session"),
                     attributes={key: value for key, value in native.items() if value is not None},
                 ))
+            if batch.issues:
+                batch.status = "degraded"
             if older:
                 batch.issues.append(f"{older} sessions older than {self.days} days are not listed")
         except (sqlite3.Error, OSError, ValueError, KeyError, AttributeError) as exc:

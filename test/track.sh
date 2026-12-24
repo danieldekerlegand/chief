@@ -166,6 +166,9 @@ cp "$WORK/readme" "$REPO/README.md"
 mkdir -p "$REPO/.github/roadmap/shots/two"; IN="$REPO/.github/roadmap/shots/two/after.png"
 for c in a b; do cp "$WORK/$c.png" "$IN"; track shot two --after "$IN" --caption "$c" >/dev/null || fail "PART F · a capture inside the repo"; done
 for n in -2:a -1:b; do cmp -s "$REPO/$(state ".items[1].shots[${n%:*}].after")" "$WORK/${n#*:}.png" || fail "PART F · a later capture changed an earlier shot"; done
+track add five --wave 1 --title Five >/dev/null; track add six --wave 1 --title Six >/dev/null; for i in five six; do track shot "$i" --after "$WORK/a.png" >/dev/null; done
+jq '.items[0].shots = [{"at": "2099-01-01T00:00:00Z", "after": "newest.png", "caption": "the newest"}]' "$STATE" > "$WORK/s" && cp "$WORK/s" "$STATE"; track >/dev/null
+grep -qF 'the newest' "$REPO/README.md" || fail "PART F · the README leaves out the newest shot because its item comes first"
 echo "  ok   PART F — a wide screenshot is shrunk, and a failed resize records nothing"
 
 # ── PART G ── starting one ───────────────────────────────────────────────────

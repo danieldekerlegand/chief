@@ -3,7 +3,7 @@
   "project": "chief",
   "title": "chief — roadmap and loop tracker",
   "lede": "chief started as a Ralph-loop tasklist runner and is now an observer-first observatory: contracts, collectors, chiefd and a portfolio app. The direction from here: make chief the easy way to follow many long-running gauntlet loops across repos, machines, harnesses (Claude Code, Codex, Antigravity, Devin, OpenCode) and companies — by owning the README tracker this page is drawn with, reading each harness's own state read-only, and using Git and GitHub as the transport and the second display.",
-  "updated": "2026-12-24T10:56:37+00:00",
+  "updated": "2026-12-24T11:07:30+00:00",
   "nextUp": "the three operator decisions in wave 1, then green CI with the Python suites in the gate.",
   "waves": [
     {
@@ -545,6 +545,13 @@
           "blockers": 0,
           "majors": 0,
           "note": "Done when: the snapshot carries every scanned repo's tracker, unreadable ones named. One more 9 needed."
+        },
+        {
+          "at": "2026-12-24T11:07:29+00:00",
+          "score": 8,
+          "blockers": 0,
+          "majors": 0,
+          "note": "Four minors: a bare-repo folder's tracker was missed, a dangling state went unnamed, NaN broke the snapshot, a link took its target's name. All fixed."
         }
       ]
     },
@@ -552,7 +559,7 @@
       "wave": 3,
       "id": "portfolio-board",
       "title": "A generated cross-repo board (a README like vibe-trackers') with every repo's bars and live loops",
-      "status": "in-progress",
+      "status": "review",
       "category": "feature",
       "source": "~/vibe-trackers README",
       "note": "Built as npm run portfolio:board, into a Git-ignored directory. Done when: bars, live loops, decisions and shots from every repo on one page.",
@@ -584,6 +591,13 @@
           "blockers": 0,
           "majors": 1,
           "note": "Done when: one page shows every repo, and nothing unread looks quiet. A broken run file looked quiet; fixed."
+        },
+        {
+          "at": "2026-12-24T11:07:29+00:00",
+          "score": 7,
+          "blockers": 0,
+          "majors": 1,
+          "note": "Round 5 of 5 (7, 7, 7, 7, 7). A configured file that had moved looked quiet; fixed. Your call: another round, or stop here."
         }
       ]
     },
@@ -631,7 +645,7 @@
       "wave": 3,
       "id": "shots-pipeline",
       "title": "Before/after screenshots: resize, commit, caption, show on the board",
-      "status": "in-progress",
+      "status": "review",
       "category": "feature",
       "source": "argos .github/ux-progress",
       "note": "Built into chief track shot. Done when: a screenshot from anywhere lands in the repo at 1400px or less, captioned, and shows on the README and the board.",
@@ -663,6 +677,13 @@
           "blockers": 0,
           "majors": 1,
           "note": "Done when: a screenshot from anywhere lands in the repo at 1400px or less, captioned, and none replaces another. Following the brief's own example replaced one; fixed."
+        },
+        {
+          "at": "2026-12-24T11:07:29+00:00",
+          "score": 7,
+          "blockers": 0,
+          "majors": 1,
+          "note": "Round 5 of 5 (6, 7, 9, 7, 7). The README showed the last items' shots, not the newest; fixed. Your call: another round, or stop here."
         }
       ]
     },
@@ -681,7 +702,16 @@
       "status": "in-progress",
       "category": "feature",
       "source": "gap analysis",
-      "note": "Built, checked against a real session. Done when: every recent session is listed with its branch and last activity, a dead one never reads as running, and no conversation text is copied."
+      "note": "Built, checked against a real session. Done when: every recent session is listed with its branch and last activity, a dead one never reads as running, and no conversation text is copied.",
+      "rounds": [
+        {
+          "at": "2026-12-24T11:07:29+00:00",
+          "score": 7,
+          "blockers": 0,
+          "majors": 1,
+          "note": "Done when: every recent session is listed with its branch and last activity, one proven dead never reads as running, and no conversation text is copied. A killed session read as active for 15 minutes; fixed."
+        }
+      ]
     },
     {
       "wave": 4,
@@ -690,7 +720,16 @@
       "status": "in-progress",
       "category": "feature",
       "source": "gap analysis",
-      "note": "Built with the transcript adapter. Done when: a session's wakeups, next wakeup, schedules and cloud timers are in the snapshot, and one that fired or was cancelled is not."
+      "note": "Built with the transcript adapter. Done when: a session's wakeups, next wakeup, schedules and cloud timers are in the snapshot, and one that fired or was cancelled is not.",
+      "rounds": [
+        {
+          "at": "2026-12-24T11:07:29+00:00",
+          "score": 7,
+          "blockers": 0,
+          "majors": 2,
+          "note": "Done when: a session's wakeups, next wakeup, schedules and cloud timers are in the snapshot, and one that fired or was cancelled is not. One-time jobs and deleted timers stayed listed; fixed."
+        }
+      ]
     },
     {
       "wave": 4,
@@ -699,7 +738,16 @@
       "status": "in-progress",
       "category": "feature",
       "source": "native-observation-adapters.md",
-      "note": "Built, checked against files Codex 0.180 wrote. Done when: each thread shows its branch, goal and how its last turn went, and a killed one never reads as running."
+      "note": "Built, checked against files Codex 0.180 wrote. Done when: each thread shows its branch, goal and how its last turn went, and a killed one never reads as running.",
+      "rounds": [
+        {
+          "at": "2026-12-24T11:07:29+00:00",
+          "score": 7,
+          "blockers": 0,
+          "majors": 1,
+          "note": "Done when: each thread shows its branch, goal and how its last turn went, and a killed one stops reading as running within 15 minutes. A very long turn read as unknown; fixed."
+        }
+      ]
     },
     {
       "wave": 4,
@@ -708,7 +756,16 @@
       "status": "in-progress",
       "category": "feature",
       "source": "portable-gauntlet-observation.md",
-      "note": "Built, checked against files OpenCode 1.19 wrote. Done when: each session shows its state from its last message, read without writing to its database."
+      "note": "Built, checked against files OpenCode 1.19 wrote. Done when: each session shows its state from its last message, read without writing to its database.",
+      "rounds": [
+        {
+          "at": "2026-12-24T11:07:29+00:00",
+          "score": 8,
+          "blockers": 0,
+          "majors": 0,
+          "note": "Done when: each session shows its state from its last message, read without writing to its database. One bad row cost every session; fixed."
+        }
+      ]
     },
     {
       "wave": 4,
@@ -757,6 +814,13 @@
           "blockers": 0,
           "majors": 1,
           "note": "Done when: each session shows its project, and its loop only where one is proven. A submodule was given its parent's branch; fixed."
+        },
+        {
+          "at": "2026-12-24T11:07:29+00:00",
+          "score": 8,
+          "blockers": 0,
+          "majors": 0,
+          "note": "Done when: each session shows its project, and its loop only where one is proven. A lane still marked active claimed later sessions; fixed."
         }
       ]
     },
@@ -816,6 +880,13 @@
           "blockers": 0,
           "majors": 0,
           "note": "Done when: one command gives a repo a valid state, the loop brief and the renderer, and a second run replaces nothing."
+        },
+        {
+          "at": "2026-12-24T11:07:29+00:00",
+          "score": 9,
+          "blockers": 0,
+          "majors": 0,
+          "note": "Done when: one command gives a repo a valid state, the loop brief and the renderer, and a second run replaces nothing. One more 9 needed."
         }
       ]
     },
@@ -834,6 +905,13 @@
           "blockers": 0,
           "majors": 0,
           "note": "Done when: a fresh critic can score a code, UI or research item from one file, with severity defined, and the loop brief hands it out. Severity is now tied to the score."
+        },
+        {
+          "at": "2026-12-24T11:07:29+00:00",
+          "score": 8,
+          "blockers": 0,
+          "majors": 0,
+          "note": "Done when: a fresh critic can score a code, UI or research item from one file, with severity defined. Blocker and major overlapped on a partly met done-when; now told apart."
         }
       ]
     },
@@ -1078,10 +1156,10 @@
       "item": "shots-pipeline",
       "harness": "claude-code",
       "machine": "claude.ai cloud session",
-      "summary": "Round 6: two more done, three majors fixed. chief-track-cli used its five rounds and waits for the operator. Claude Code, Codex and OpenCode adapters are built and go to the critic now. macOS CI has had no free machine.",
+      "summary": "Round 7: no blockers, five items with majors, all fixed. chief-track-cli, portfolio-board and shots-pipeline used their five rounds and wait for the operator. The main macOS CI job is running at last.",
       "title": "Backlog and observatory UI",
-      "round": 7,
-      "updatedAt": "2026-12-24T10:56:37+00:00",
+      "round": 8,
+      "updatedAt": "2026-12-24T11:07:30+00:00",
       "stage": "critic"
     }
   ]

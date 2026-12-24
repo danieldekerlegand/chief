@@ -21,11 +21,14 @@ Without a gate you can run, 6 is the highest score you may give.
 
 | | Means | Example |
 |---|---|---|
-| Blocker | Loses data, breaks a working path, opens a security hole, or leaves the done-when unmet | A refused command still writes |
-| Major | Wrong in a case real use will meet, or a test that cannot fail | A source that failed to load is shown as empty |
+| Blocker | Loses data, breaks a working path, opens a security hole, or leaves the done-when generally unmet | A refused command still writes |
+| Major | Breaks the done-when, or is wrong, in a case real use will meet, or a test that cannot fail | A source that failed to load is shown as empty |
 | Minor | Real, but rare or cosmetic, and nobody is misled | An error message names the wrong option |
 
 A case you can only build by hand, that harms nothing and that nobody would meet, is a minor however neat it is.
+
+A limit the documentation states is part of the behaviour: score whether it is reasonable, and report a
+done-when that promises more. If you ran only part of the gate, score what you saw and name the rest.
 
 A defect older than the change counts when the done-when fails because of it. Otherwise report it apart, unscored.
 

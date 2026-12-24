@@ -68,6 +68,8 @@ class CorrelateTests(unittest.TestCase):
         # Over before the loop opened, or with no time at all: the same place proves nothing.
         self.assertIsNone(self.result(self.used("b", "/elsewhere/pear", "2026-01-01T00:00:00Z", "2026-01-02T00:00:00Z"))["loopRunId"])
         self.assertIsNone(self.result(session("c", cwd="/elsewhere/pear"))["loopRunId"])
+        # Nor does a loop last seen in October claim what began in December, whatever it still says.
+        self.assertIsNone(self.result(self.used("g", "/elsewhere/pear", "2026-12-01T00:00:00Z"))["loopRunId"])
         # A finished loop does not claim what used its worktree afterwards.
         lane = next(lane for lane in self.runs[0]["lanes"] if lane["id"] == "assets")
         lane["status"], self.runs[0]["observedAt"] = "complete", "2026-12-24T00:00:00Z"
@@ -108,9 +110,13 @@ class CorrelateTests(unittest.TestCase):
             git(root, "clone", "-q", "--separate-git-dir", str(root.parent / "store"), str(seed), "apart")
             (root / "linked").symlink_to(root / "apart")
             git(root / "apart", "clone", "-q", str(seed), "engine")
+            (root / "a-link").symlink_to(root / "apart")
+            folder = root / "folder"; folder.mkdir(); git(folder, "clone", "-q", "--bare", str(seed), ".bare"); (folder / ".git").write_text("gitdir: ./.bare\n"); git(folder, "worktree", "add", "-q", "-b", "inside", "tree")
             projects = scan_projects(root, set(), ["ROADMAP.md"])[0]
-            self.assertEqual([project["name"] for project in projects], ["apart", "away-a", "bare-a"])
-            for cwd, project, branch in ((root / "apart/src", "apart", "main"), (root / "apart/engine/src", "apart", None), (root / "bare-b", "bare-a", "bare-b")):
+            self.assertEqual([project["name"] for project in projects], ["apart", "away-a", "bare-a", "folder"])
+            self.assertEqual(projects[-1]["path"], str(folder / "tree"))
+            (root / "apart/src").mkdir()
+            for cwd, project, branch in ((root / "apart/src", "apart", "main"), (root / "apart/engine/src", "apart", None), (root / "apart/.claude/worktrees/gone", "apart", None), (root / "bare-b", "bare-a", "bare-b")):
                 item = session("a", cwd=str(cwd)); correlate([item], projects, [])
                 self.assertEqual((item["extensions"]["correlation"]["project"], item["extensions"]["correlation"]["branch"]), (project, branch), cwd)
 

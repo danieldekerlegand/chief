@@ -8,7 +8,7 @@ import os
 from pathlib import Path
 from typing import Sequence
 
-from .base import BATCH_SCHEMA, ObserverAdapter, iso, utc_now
+from .base import BATCH_SCHEMA, ObservationBatch, ObserverAdapter, iso, utc_now
 from .chief import ChiefAdapter
 from .claude import ClaudeAdapter
 from .claude_files import ClaudeFilesAdapter
@@ -20,7 +20,12 @@ from .tracker import TrackerAdapter
 
 def collect(adapters: Sequence[ObserverAdapter]) -> dict:
     now = utc_now()
-    batches = [adapter.collect(now) for adapter in adapters]
+    batches = []
+    for adapter in adapters:
+        try:
+            batches.append(adapter.collect(now))
+        except Exception as exc:  # one tool's surprise must not cost the others their sessions
+            batches.append(ObservationBatch(adapter.name, now, "unavailable", issues=[f"the adapter failed: {type(exc).__name__}: {exc}"]))
     observations = [item for batch in batches for item in batch.observations]
     # Two adapters may know one session. The first keeps its say, and the next fills in what is unknown.
     sessions: dict[str, dict] = {}

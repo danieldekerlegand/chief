@@ -27,11 +27,13 @@ replacement for the versioned public contracts in `packages/contracts/`.
   shared memory when it is live. One left behind by a killed owner is read from a temporary copy.
 - **A turn marked as running may be dead.** Codex, OpenCode and Claude Code all leave the mark behind when
   they are killed. An open turn counts as `active` only while something was written in the last 15 minutes;
-  after that the session is `unknown`, and `livenessReason` says why.
-- **A shape that changed is an issue, not a guess.** The batch turns `degraded`, names the file, and keeps
-  what the other files say.
+  after that the session is `unknown`, and `livenessReason` says why. Only Claude Code records its process, so
+  only there can a death on this machine be proven at once, and the session is `gone`.
+- **A file or database that cannot be read is an issue, not a guess.** The batch turns `degraded`, names it,
+  and keeps what the others say. A line of a log this reader does not know is skipped, as most are; when that
+  leaves nothing to say how the last turn went, the session is `unknown`.
 - **Conversations stay where they are.** Prompts, replies, tool output, goal texts and a loop's prompt are
-  never copied into a record. A session's title is, and Codex and OpenCode may take it from the first prompt.
+  never copied into a record. A session's title is, and so is the one-line reason Claude gives for a wakeup. Codex and OpenCode may take a title from the first prompt.
 - **Old sessions are counted, not listed:** 30 days for Codex and OpenCode, 14 for Claude Code.
 
 When two adapters know one session, it is one record: the first adapter's status stands unless it is

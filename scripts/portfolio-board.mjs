@@ -92,11 +92,11 @@ export function board(snapshot, now = Date.now()) {
   if (lanes.length) {
     L.push('| Repository | Loop | Status | Working on | Round | Harness · machine | Reported | Latest |', '|---|---|---|---|---|---|---|---|');
     for (const l of lanes) {
-      L.push(`| ${text(l.project)} | ${text(l.title)} | ${LOOP_ICON[l.status] || '?'} ${text(l.status || 'unknown')}${!LOOP_ICON[l.status] && l.said ? `: “${text(l.said)}”` : ''} | ${text(l.on.filter(Boolean).join(' · '))} | ${l.round ?? ''} | ${text(l.where.filter(Boolean).join(' · '))} | ${age(l.at, now)} | ${text(String(l.summary ?? '').replace(/^(.{239}).{2,}$/su, '$1…'))} |`);
+      L.push(`| ${text(l.project)} | ${text(l.title)} | ${LOOP_ICON[l.status] || '?'} ${text(l.status || 'unknown')}${!LOOP_ICON[l.status] && l.said ? `: “${text(l.said)}”` : ''} | ${text(l.on.filter(Boolean).join(' · '))} | ${text(l.round ?? '')} | ${text(l.where.filter(Boolean).join(' · '))} | ${age(l.at, now)} | ${text(String(l.summary ?? '').replace(/^(.{239}).{2,}$/su, '$1…'))} |`);
     }
   }
   // A source that could not be read is not a source with nothing running.
-  const unread = (snapshot.sources || []).filter((s) => s.status !== 'ok' && s.kind !== 'readme-tracker');
+  const unread = (snapshot.sources || []).filter((s) => s.status !== 'ok' && !['readme-tracker', 'native-observer'].includes(s.kind));
   const dark = all.filter((t) => !t.state);
   if (!lanes.length) L.push(unread.length || dark.length ? '*No loop is open in the sources that could be read.*' : '*No loop is open in any tracked repository.*');
   if (unread.length || dark.length) L.push('', '**Not fully read, so loops may be missing:**', '');

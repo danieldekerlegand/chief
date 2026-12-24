@@ -251,6 +251,7 @@ def read_sqlite(path: Path, query: str) -> list[dict[str, Any]]:
             connection.row_factory = sqlite3.Row
             return [dict(row) for row in connection.execute(query)]
 
+    path = path.resolve()  # the log lies beside the database, not beside a link to it
     wal = Path(f"{path}-wal")
     if not wal.exists() or not wal.stat().st_size:
         return rows(path, "mode=ro&immutable=1")

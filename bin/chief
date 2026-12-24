@@ -1276,8 +1276,11 @@ cmd_track() {
         cat "$TEMPLATES/loop-this-repo.md"; } > "$dir/LOOP.md" || return 1
       echo "  init  .github/roadmap/LOOP.md — fill in its last section"
     fi
-    if [ -e "$dir/rubrics" ]; then echo "  keep  .github/roadmap/rubrics (exists)"
-    else cp -R "$SELF/.github/roadmap/rubrics" "$dir/" || return 1; echo "  init  .github/roadmap/rubrics"; fi
+    mkdir -p "$dir/rubrics" || return 1
+    for name in "$SELF"/.github/roadmap/rubrics/*.md; do
+      if [ -e "$dir/rubrics/${name##*/}" ]; then echo "  keep  .github/roadmap/rubrics/${name##*/} (exists)"
+      else cp "$name" "$dir/rubrics/" || return 1; echo "  init  .github/roadmap/rubrics/${name##*/}"; fi
+    done
     if [ -e "$copy" ]; then echo "  keep  scripts/roadmap-tracker.mjs (exists)"
     else cp "$ours" "$copy" || return 1; echo "  init  scripts/roadmap-tracker.mjs"; fi
     set --

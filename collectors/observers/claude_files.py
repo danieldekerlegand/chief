@@ -14,20 +14,48 @@ from datetime import datetime, timedelta
 from pathlib import Path
 from typing import Any
 
-from .base import Observation, ObservationBatch, file_time, freshness, iso, parse_time, turn_status, utc_now
+from .base import CommandRunner, Observation, ObservationBatch, file_time, freshness, iso, parse_time, subprocess_runner, turn_status, utc_now
 from .claude import STATUS
 
-WAKEUP, CLOUD_TIMERS = "ScheduleWakeup", ("send_later", "create_trigger")
-TIMERS = re.compile(rb'"name":"(ScheduleWakeup|CronCreate|CronDelete|mcp__[\w-]*__(?:send_later|create_trigger|delete_trigger))"')
+TIMERS = re.compile(rb'"name":"(ScheduleWakeup|CronCreate|CronDelete|mcp__[\w-]*__(?:send_later|create_trigger|update_trigger|delete_trigger))"')
+
+
+def next_match(cron: str, after: datetime) -> datetime | None:
+    """When a five-field cron expression next comes round within eight days, in this machine's time."""
+    fields = cron.split()
+    try:
+        allowed = []
+        for field, (low, high) in zip(fields, ((0, 59), (0, 23), (1, 31), (1, 12), (0, 7)), strict=True):
+            values = set()
+            for part in field.split(","):
+                span, _, step = part.partition("/")
+                first, _, end = span.partition("-")
+                start, stop = (low, high) if span == "*" else (int(first), int(end or (high if step else first)))
+                values.update(range(start, stop + 1, int(step or 1)))
+            allowed.append(values)
+    except ValueError:
+        return None
+    minutes, hours, days, months, weekdays = allowed
+    moment = after.astimezone().replace(second=0, microsecond=0)
+    for _ in range(8 * 24 * 60):
+        moment += timedelta(minutes=1)
+        if moment.minute not in minutes or moment.hour not in hours or moment.month not in months:
+            continue
+        by_date, by_weekday = moment.day in days, bool({moment.isoweekday() % 7, moment.isoweekday()} & weekdays)
+        # When both are given, cron runs on either.
+        if by_date and by_weekday if "*" in (fields[2][0], fields[4][0]) else by_date or by_weekday:
+            return moment
+    return None
 
 
 class ClaudeFilesAdapter:
     name = "claude-files"
 
-    def __init__(self, claude_home: Path, stale_seconds: int = 86_400, days: int = 14) -> None:
+    def __init__(self, claude_home: Path, stale_seconds: int = 86_400, days: int = 14, runner: CommandRunner = subprocess_runner) -> None:
         self.home = claude_home.expanduser()
         self.stale_seconds = stale_seconds
         self.days = days
+        self.runner = runner
 
     def collect(self, now: datetime | None = None) -> ObservationBatch:
         observed_at = now or utc_now()
@@ -37,24 +65,28 @@ class ClaudeFilesAdapter:
             batch.issues.append(f"no Claude Code sessions under {self.home}")
             return batch
         live: dict[str, dict[str, Any]] = {}
+        ended: dict[str, dict[str, Any]] = {}
+        try:
+            here = f"linux:{Path('/etc/machine-id').read_text().strip()}:{os.readlink('/proc/self/ns/pid')}"
+        except OSError:
+            here = None
         for path in sorted((self.home / "sessions").glob("*.json")):
             try:
                 entry = json.loads(path.read_text(encoding="utf-8"))
-                pid = int(entry["pid"])
-                stat = Path(f"/proc/{pid}/stat")
+                stat = Path(f"/proc/{int(entry['pid'])}/stat")
+                # A pid means something only on the machine and in the namespace that gave it out.
+                if entry.get("pidDomain") not in (None, here) and (here or str(entry["pidDomain"]).startswith("linux:")):
+                    continue
                 if stat.exists():
                     # The pid may belong to another process by now; its start time tells.
                     running = str(entry.get("procStart")) in (stat.read_text().rpartition(")")[2].split()[19], "None")
+                elif Path("/proc/self").exists():
+                    running = False
                 else:
-                    os.kill(pid, 0)
-                    running = True
-                if running:
-                    live[str(entry["sessionId"])] = entry
-            except ProcessLookupError:
-                continue
-            except PermissionError:
-                live[str(entry["sessionId"])] = entry
-            except (OSError, ValueError, KeyError, TypeError) as exc:
+                    found = self.runner(("ps", "-o", "command=", "-p", str(entry["pid"])))
+                    running = found.returncode == 0 and "claude" in found.stdout.lower()
+                (live if running else ended)[str(entry["sessionId"])] = entry
+            except (OSError, RuntimeError, ValueError, KeyError, TypeError) as exc:
                 batch.issues.append(f"cannot read {path}: {exc}")
         older = 0
         seen = set()
@@ -69,19 +101,23 @@ class ClaudeFilesAdapter:
                 batch.issues.append(f"cannot read {path}: {exc}")
                 continue
             seen.add(path.stem)
-            batch.observations.append(self._session(path.stem, live.get(path.stem), facts, str(path), observed_at))
+            batch.observations.append(self._session(path.stem, live.get(path.stem), path.stem in ended, facts, str(path), observed_at))
         for session_id in live.keys() - seen:
-            batch.observations.append(self._session(session_id, live[session_id], {}, str(self.home / "sessions"), observed_at))
+            batch.observations.append(self._session(session_id, live[session_id], False, {}, str(self.home / "sessions"), observed_at))
+        # A session resumed from another directory has two transcripts, and the newer one speaks for it.
+        batch.observations.sort(key=lambda item: item.updated_at.timestamp() if item.updated_at else 0, reverse=True)
         if batch.issues:
             batch.status = "degraded"
         if older:
             batch.issues.append(f"{older} sessions older than {self.days} days are not listed")
         return batch
 
-    def _session(self, session_id: str, entry: dict[str, Any] | None, facts: dict[str, Any], source: str, now: datetime) -> Observation:
+    def _session(self, session_id: str, entry: dict[str, Any] | None, ended: bool, facts: dict[str, Any], source: str, now: datetime) -> Observation:
         updated = max(filter(None, (facts.get("last"), parse_time((entry or {}).get("updatedAt")))), default=None)
         if entry:
             status, reason = STATUS.get(str(entry.get("status")).lower(), "unknown"), "its process is running and reports this status"
+        elif ended:
+            status, reason = "gone", "its process has ended"
         elif facts.get("open") is None:
             status, reason = "unknown", "its transcript does not say how the last turn went"
         else:
@@ -93,7 +129,7 @@ class ClaudeFilesAdapter:
         native = {
             "liveness": "process" if entry else "inferred" if status == "active" else "unknown", "livenessReason": reason, "nativeStatus": entry.get("status"),
             "pid": entry.get("pid"), "sessionKind": entry.get("kind"), "model": facts.get("model"), "branch": facts.get("branch"),
-            "subagents": facts.get("subagents"), "loop": self._loop(facts, now),
+            "subagents": facts.get("subagents"), "loop": self._loop(facts, bool(entry), ended, now),
         }
         return Observation(
             id=f"claude:{session_id}", kind="native-session", provider=self.name, status=status, source=source, observed_at=now,
@@ -104,30 +140,43 @@ class ClaudeFilesAdapter:
         )
 
     @staticmethod
-    def _loop(facts: dict[str, Any], now: datetime) -> dict[str, Any] | None:
+    def _loop(facts: dict[str, Any], live: bool, ended: bool, now: datetime) -> dict[str, Any] | None:
         """The timers a session set that still stand, and how often it has paced itself."""
         if not facts.get("calls"):
             return None
         wakeup, wakeups, crons, cloud = None, 0, {}, {}
-        for name, given, result in facts["calls"]:
-            if name == WAKEUP:
-                wakeup = None if given.get("stop") else {"at": parse_time(result.get("scheduledFor")), "reason": str(given.get("reason") or "")[:300]}
+        for name, given, result, at in facts["calls"]:
+            key = str(result.get("trigger_id") or result.get("id") or given.get("trigger_id") or given.get("id"))
+            if name == "ScheduleWakeup":
+                wakeup = None if given.get("stop") else {"at": parse_time(result.get("scheduledFor")), "name": str(given.get("reason") or "")[:300]}
                 wakeups += 0 if given.get("stop") else 1
             elif name == "CronCreate":
-                crons[str(result.get("id"))] = {"cron": given.get("cron"), "recurring": given.get("recurring", True)}
+                crons[key] = {"cron": given.get("cron"), "recurring": given.get("recurring", True) is not False, "set": at, "durable": bool(given.get("durable"))}
             elif name == "CronDelete":
-                crons.pop(str(given.get("id")), None)
-            elif name in CLOUD_TIMERS:
-                cloud[str(result.get("trigger_id"))] = {"at": parse_time(result.get("fire_at") or given.get("run_once_at")), "cron": given.get("cron_expression"), "name": given.get("name")}
-            else:
-                cloud.pop(str(given.get("trigger_id")), None)
-        # A timer whose time came before the last thing the session wrote has fired.
-        pending = [item for item in [wakeup, *cloud.values()] if item and item["at"] and not (facts.get("last") and item["at"] <= facts["last"])]
+                crons.pop(key, None)
+            elif name == "delete_trigger" or (name == "update_trigger" and given.get("enabled") is False):
+                cloud.pop(key, None)
+            elif name in ("send_later", "create_trigger", "update_trigger"):
+                known = {} if given.get("run_once_at") else cloud.get(key, {})
+                cloud[key] = {
+                    "at": next(filter(None, (parse_time(value) for value in (result.get("fire_at"), result.get("next_run_at"), result.get("run_once_at"), given.get("run_once_at")))), known.get("at")),
+                    "cron": given.get("cron_expression") or known.get("cron"), "name": given.get("name") or known.get("name"),
+                }
+        # A timer in the session dies with it, except one that was asked to outlive it.
+        if ended:
+            wakeup, crons = None, {key: item for key, item in crons.items() if item["durable"]}
+        last = facts.get("last")
+        for item in crons.values():
+            # A one-time job is over once its time has come; a recurring one comes round again.
+            item["at"] = next_match(str(item["cron"]), max(filter(None, (item["set"], now if item["recurring"] else None)), default=now))
+        crons = {key: item for key, item in crons.items() if item["recurring"] or not item["at"] or item["at"] > (max(last or now, now) if live else last or now)}
+        # One whose time came before the last thing the session wrote has fired.
+        pending = [item for item in [wakeup, *crons.values(), *cloud.values()] if item and item["at"] and not (last and item["at"] <= last)]
         coming = min(pending, key=lambda item: item["at"], default=None)
         return {
             "wakeups": wakeups, "nextWakeupAt": iso(coming["at"]) if coming else None, "overdue": coming["at"] < now if coming else False,
-            "reason": coming.get("reason") or coming.get("name") if coming else None,
-            "schedules": [*crons.values(), *({"cron": item["cron"], "name": item["name"]} for item in cloud.values() if item["cron"])],
+            "reason": coming.get("name") if coming else None,
+            "schedules": [*({"cron": item["cron"], "recurring": item["recurring"]} for item in crons.values()), *({"cron": item["cron"], "name": item["name"]} for item in cloud.values() if item["cron"])],
         }
 
     @staticmethod
@@ -161,13 +210,13 @@ class ClaudeFilesAdapter:
                             text = said if isinstance(said, str) else "".join(part.get("text", "") for part in said or [])
                             result = row.get("toolUseResult") if isinstance(row.get("toolUseResult"), dict) else json.loads(text) if text.startswith("{") else {}
                             if not block.get("is_error"):  # a refused timer was never set
-                                done.append((name, given, result.get("trigger", result)))
+                                done.append((name, given, result["trigger"] if isinstance(result.get("trigger"), dict) else result, parse_time(row.get("timestamp"))))
                 except (ValueError, KeyError, TypeError, AttributeError):
                     continue  # a line still being written, or a shape this reader does not know
         try:
             row = json.loads(final or b"{}")
             message = row.get("message") or {}
-            facts.update(cwd=row.get("cwd"), branch=row.get("gitBranch") or None, last=parse_time(row.get("timestamp")), model=message.get("model"))
+            facts.update(cwd=row.get("cwd"), branch=row.get("gitBranch") if row.get("gitBranch") != "HEAD" else None, last=parse_time(row.get("timestamp")), model=message.get("model"))
             if row:
                 facts["open"] = message.get("stop_reason") not in ("end_turn", "stop_sequence", "max_tokens", "refusal")
         except (ValueError, AttributeError):

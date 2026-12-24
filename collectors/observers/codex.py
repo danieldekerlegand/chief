@@ -14,7 +14,6 @@ from typing import Any
 
 from .base import Observation, ObservationBatch, file_time, freshness, load_json_lines, parse_time, read_sqlite, turn_status, utc_now
 
-TAIL_BYTES = 1_000_000
 GOAL_STATUS = {"active": "active", "paused": "paused", "blocked": "blocked", "usage_limited": "paused", "budget_limited": "paused", "complete": "complete"}
 
 
@@ -64,28 +63,34 @@ class CodexAdapter:
         older = 0
         for session_id, row in threads.items():
             rollout = Path(row["rollout_path"]) if row.get("rollout_path") else None
-            meta, turn, turn_at, lines = {}, None, None, []
-            try:
-                if rollout:
+            meta, turn, turn_at, reach = {}, None, None, 1_000_000
+            # Only the last turn's event matters, and a long turn writes megabytes after it, so the
+            # file is read from its end, eight times as much at each try until one is found.
+            while rollout and not turn:
+                try:
                     with rollout.open("rb") as handle:
                         lines = [handle.readline()]
-                        # Rollouts grow to many megabytes, and only the end says how the last turn went.
-                        handle.seek(max(len(lines[0]), rollout.stat().st_size - TAIL_BYTES))
+                        start = max(len(lines[0]), rollout.stat().st_size - reach)
+                        handle.seek(start)
                         lines += handle.read().splitlines()
-            except OSError as exc:
-                batch.issues.append(f"cannot read {rollout}: {exc}")
-            for line in lines:
-                if not any(mark in line for mark in (b'"session_meta"', b'"task_', b'"turn_aborted"')):
-                    continue
-                try:
-                    event = json.loads(line)
-                    payload = event["payload"]
-                    if event["type"] == "session_meta":
-                        meta = meta or dict(payload)
-                    elif event["type"] == "event_msg" and payload["type"] in ("task_started", "task_complete", "turn_aborted"):
-                        turn, turn_at = payload["type"], parse_time(event.get("timestamp"))
-                except (ValueError, KeyError, TypeError):
-                    continue  # a line still being written, or a shape this reader does not know
+                except OSError as exc:
+                    batch.issues.append(f"cannot read {rollout}: {exc}")
+                    break
+                for line in lines:
+                    if not any(mark in line for mark in (b'"session_meta"', b'"task_', b'"turn_aborted"')):
+                        continue
+                    try:
+                        event = json.loads(line)
+                        payload = event["payload"]
+                        if event["type"] == "session_meta":
+                            meta = meta or dict(payload)
+                        elif event["type"] == "event_msg" and payload["type"] in ("task_started", "task_complete", "turn_aborted"):
+                            turn, turn_at = payload["type"], parse_time(event.get("timestamp"))
+                    except (ValueError, KeyError, TypeError):
+                        continue  # a line still being written, or a shape this reader does not know
+                if start == len(lines[0]):
+                    break
+                reach *= 8
             wrote = file_time(rollout) if rollout else None
             updated = max(filter(None, (wrote, turn_at, parse_time(row.get("updated_at_ms") or row.get("updated_at") or row.get("updatedAt")))), default=None)
             if updated and observed_at - updated > timedelta(days=self.days):

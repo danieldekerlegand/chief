@@ -251,6 +251,7 @@ function render(s) {
 
   // Shots
   const shots = items.flatMap((i) => (i.shots || []).map((sh) => ({ ...sh, id: i.id, title: i.title })));
+  shots.sort((a, b) => (Date.parse(a.at) || 0) - (Date.parse(b.at) || 0));   // the newest three, whichever items they are of
   if (shots.length) {
     L.push('### Before / after');
     L.push('');

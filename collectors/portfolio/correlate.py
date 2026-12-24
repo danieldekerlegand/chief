@@ -8,13 +8,11 @@ which one was guessed.
 from __future__ import annotations
 
 import os
-from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 
 from collectors.observers.base import parse_time
 
-FOREVER = datetime.max.replace(tzinfo=timezone.utc)
 ENDED = {"complete", "incomplete", "cancelled"}
 
 def _real(path: str | None) -> str | None:
@@ -25,14 +23,15 @@ def correlate(sessions: list[dict[str, Any]], projects: list[dict[str, Any]], lo
     """Add `extensions.correlation` to every session, and `links` where they are proven."""
     checkouts = [(_real(checkout["path"]).rstrip(os.sep) + os.sep, project["id"], checkout["branch"] or None, index == 0)
                  for project in projects for index, checkout in enumerate(project["activity"].get("checkouts", []))]
-    # When each lane was open. One that is over, with no finished round to say when, has no known end
+    # When each lane was open. A record is true of the moment it was made: one that still says active
+    # proves nothing about a session that began afterwards. One that is over, with no finished round to say when, has no known end
     # and so claims nothing: when it was last looked at is not when it stopped.
     spans = {}
     for run in loop_runs:
         for lane in run["lanes"]:
             done = [at for stage in lane.get("stages", []) for item in stage.get("rounds", []) if (at := parse_time(item.get("completedAt")))]
             over = run["status"] in ENDED or lane["status"] in ENDED
-            spans[run["id"], lane["id"]] = (parse_time(run["startedAt"]), max(done, default=None) if over else FOREVER)
+            spans[run["id"], lane["id"]] = (parse_time(run["startedAt"]), max(done, default=None) if over else parse_time(run["observedAt"]))
     recorded = [(run, record) for run in loop_runs for record in run["nativeSessions"]]
     for session in sessions:
         extensions = session.setdefault("extensions", {})
@@ -42,7 +41,8 @@ def correlate(sessions: list[dict[str, Any]], projects: list[dict[str, Any]], lo
         # A repository inside this one, a submodule say, has a branch of its own that nobody asked it for.
         inner = Path(directory or os.sep)
         while project and f"{inner}{os.sep}" != top and inner != inner.parent:
-            if (inner / ".git").exists():
+            # Nor does a directory that is gone, as a removed worktree is, say what it held.
+            if (inner / ".git").exists() or (os.path.exists(top) and not inner.exists()):
                 branch = None
             inner = inner.parent
         branch = session.get("branch") or branch
