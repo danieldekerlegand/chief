@@ -11,9 +11,9 @@ without taking control of those native harnesses.
 
 chief started as a Ralph-loop tasklist runner and is now an observer-first observatory: contracts, collectors, chiefd and a portfolio app. The direction from here: make chief the easy way to follow many long-running gauntlet loops across repos, machines, harnesses (Claude Code, Codex, Antigravity, Devin, OpenCode) and companies — by owning the README tracker this page is drawn with, reading each harness's own state read-only, and using Git and GitHub as the transport and the second display.
 
-**23 of 60 items done** — 6 todo · 4 in-progress · 16 review · 4 decision owed · 6 blocked · 1 parked · 23 done. *Updated 2026-12-24 22:52.*
+**27 of 60 items done** — 6 todo · 4 in-progress · 12 review · 4 decision owed · 6 blocked · 1 parked · 27 done. *Updated 2026-12-24 23:00.*
 
-<img src=".github/roadmap/overall.svg" width="640" alt="23 of 60 items done">
+<img src=".github/roadmap/overall.svg" width="640" alt="27 of 60 items done">
 
 *One segment per item: green done · striped blue in progress · purple in review · amber decision owed · red blocked · light grey parked · grey not started.*
 
@@ -21,11 +21,11 @@ chief started as a Ralph-loop tasklist runner and is now an observer-first obser
 
 | Loop lane | Status | Working on | Round | Harness · machine | Updated | Latest |
 |---|---|---|---|---|---|---|
-| Backlog and observatory UI | ▶ active | `cigate-run-window` · build | 1 | claude-code · claude.ai cloud session | 2026-12-24 22:52 | chief cigate asks about each workflow by its own runs: first critic next, beside the last one for chief gen's dependency check. The issues and board sync (8), the comment on the pull request (9), GitHub checks, the gauntlet runner, the observatory, the desktop app and the first-start screen wait for the operator. |
+| Backlog and observatory UI | ▶ active | `cigate-run-window` · build | 1 | claude-code · claude.ai cloud session | 2026-12-24 23:00 | Critics on chief gen's dependency check (the last) and chief cigate's own runs (the first). The operator accepted the runner, GitHub checks, the comment and the issues sync; the observatory, the desktop app and the first-start screen wait for the operator. |
 
 **Waiting on the operator:** `decide-option0` Approve Option 0: per-run chief.loop-run/v1 sidecars, Git as transport, opt-in read-only collection · `decide-chief-cloud-future` chief-cloud: a read-only multi-machine sync and hosted view, or archive · `decide-option-ab-separate` Keep Option A/B (moving tracker data or loop management) a separate quiet-time decision · `decide-active-seconds` Unmeasured runtime.activeSeconds: change the contract or keep a generic observation
 
-**Recently done:** `ci-green-timing-tests` (2026-12-24) · `opencode-adapter` (2026-12-24) · `rubric-library` (2026-12-24) · `tracker-renderer-home` (2026-12-24) · `vibe-trackers-adapter` (2026-12-24)
+**Recently done:** `gauntlet-runner-129` (2026-12-24) · `github-checks` (2026-12-24) · `github-pr-comment` (2026-12-24) · `github-issues-projects` (2026-12-24) · `ci-green-timing-tests` (2026-12-24)
 
 | Wave | Theme | Focus | Progress |
 |---|---|---|---|
@@ -34,8 +34,8 @@ chief started as a Ralph-loop tasklist runner and is now an observer-first obser
 | 2 | Truth and green | Red CI, the Python suites outside the gate, stale records | <img src=".github/roadmap/wave-2.svg" width="220" alt="9 of 12"> 9 / 12 |
 | 3 | README trackers as a chief capability | The renderer, contract and portfolio board behind every repo's tracker | <img src=".github/roadmap/wave-3.svg" width="220" alt="3 of 7"> 3 / 7 |
 | 4 | Harness adapters | Each harness's own state, read-only, into chief.* records | <img src=".github/roadmap/wave-4.svg" width="220" alt="2 of 9"> 2 / 9 |
-| 5 | Loop kit | What a /loop or workflow needs to report itself | <img src=".github/roadmap/wave-5.svg" width="220" alt="1 of 4"> 1 / 4 |
-| 6 | GitHub as the second display | Checks, PR comments, issues and Projects | <img src=".github/roadmap/wave-6.svg" width="220" alt="0 of 3"> 0 / 3 |
+| 5 | Loop kit | What a /loop or workflow needs to report itself | <img src=".github/roadmap/wave-5.svg" width="220" alt="2 of 4"> 2 / 4 |
+| 6 | GitHub as the second display | Checks, PR comments, issues and Projects | <img src=".github/roadmap/wave-6.svg" width="220" alt="3 of 3"> 3 / 3 |
 | 7 | UI gauntlet | The observatory and desktop app, until the judge is wowed | <img src=".github/roadmap/wave-7.svg" width="220" alt="0 of 3"> 0 / 3 |
 | 8 | Later | Imports, extraction and upkeep | <img src=".github/roadmap/wave-8.svg" width="220" alt="0 of 10"> 0 / 10 |
 
@@ -100,10 +100,10 @@ chief started as a Ralph-loop tasklist runner and is now an observer-first obser
 | 5 | `loop-sidecar-kit` | A reusable writer (script + skill) so /loop and workflow scripts emit loop-run/v1 | todo | feature | portable-gauntlet-observation Phase 2 |
 | 5 | `loop-init` | chief loop init: drop LOOP.md, roadmap.json and the renderer into a repo<br>*Built as chief track init. Done when: one command gives a repo a valid state, the loop brief and the renderer, and a second run replaces nothing.* · rounds 8 → 8 → 9 → 7 → 9 | review | feature | backlog scan 2026-12-23 |
 | 5 | `rubric-library` | A rubric library: UI 'wowed' rubric, code-quality rubric, research rubric<br>*Built as .github/roadmap/rubrics, which chief track init copies. Done when: a fresh critic can score a code, UI or research item from one file, with severity defined, and the loop brief hands it out.* · rounds 8 → 8 → 9 → 9 | done | feature | cuneiform-loops RUBRIC.md |
-| 5 | `gauntlet-runner-129` | Agent SDK gauntlet runner apps/console-run (US-1…7)<br>*Five rounds: 4, 5, 6, 6, 8. The last found no blocker or major, and every acceptance criterion held against a stub of the Agent SDK. Its eight minors were closed afterwards and not judged again. Not checked: a paid run, the real CLI's permission matching, the macOS Keychain.* · rounds 4 → 5 → 6 → 6 → 8 | review | feature | tasks/chief/129-chief-console.json |
-| 6 | `github-checks` | Publish loop status as GitHub check runs / commit statuses<br>*Five rounds: 6, 7, 7, 8, 8. The last two found no blocker or major, and the done-when is met: check runs are live on GitHub. The last round's four minors were closed afterwards and not judged again. Not checked: a real commit status (only against a stand-in gh), and a GitHub Enterprise server.* · rounds 6 → 7 → 7 → 8 → 8 | review | feature | gap analysis |
-| 6 | `github-pr-comment` | A sticky PR comment with the item's rounds, scores and shots<br>*Reached 9 in the fifth round (6, 7, 8, 8, 9), with nothing major; the rule asks for two in a row. Left: a link with parentheses and a numbered anchor gets a wrong anchor, a hand-broken shots field gives a stack trace, 1500 items with very long notes are slow. No comment was written on real GitHub yet: this branch has no pull request.* · rounds 6 → 7 → 8 → 8 → 9 | review | feature | gap analysis |
-| 6 | `github-issues-projects` | Map tracker items to issues and a Projects board, both ways<br>*Reached 8 in the fifth round (4, 6, 7, 8, 8), with nothing major; the last critic's findings were closed after it and not judged again. Never run against real issues or a real board: the first run there is the operator's, with --dry-run first. Open: whether GitHub lists archived cards.* · rounds 4 → 6 → 7 → 8 → 8 | review | feature | gap analysis |
+| 5 | `gauntlet-runner-129` | Agent SDK gauntlet runner apps/console-run (US-1…7)<br>*Accepted by the operator (4, 5, 6, 6, 8). Not checked: a paid run, the real CLI's permission matching, the macOS Keychain.* · rounds 4 → 5 → 6 → 6 → 8 | done | feature | tasks/chief/129-chief-console.json |
+| 6 | `github-checks` | Publish loop status as GitHub check runs / commit statuses<br>*Accepted by the operator (6, 7, 7, 8, 8). Check runs are live on GitHub. Not checked: a real commit status, a GitHub Enterprise server.* · rounds 6 → 7 → 7 → 8 → 8 | done | feature | gap analysis |
+| 6 | `github-pr-comment` | A sticky PR comment with the item's rounds, scores and shots<br>*Accepted by the operator (6, 7, 8, 8, 9). No comment was written on real GitHub yet: this branch has no pull request.* · rounds 6 → 7 → 8 → 8 → 9 | done | feature | gap analysis |
+| 6 | `github-issues-projects` | Map tracker items to issues and a Projects board, both ways<br>*Accepted by the operator (4, 6, 7, 8, 8). The first run on real issues or a real board is the operator's: --dry-run first.* · rounds 4 → 6 → 7 → 8 → 8 | done | feature | gap analysis |
 | 7 | `observatory-ui-wow` | Observatory redesign: bars, loop drill-down, timelines, shots, until the judge is wowed<br>*Five rounds: 6, 6, 7, 6, 6 (each the lower of two blind judges; the old page scored 3 every time). Both majors of round 5 are fixed since and not judged again: the sidebar now stays, and the loop timeline fits a phone. Left, all minor: seven days of rounds still crowd, proposed loops and decision options give nothing to copy, Activity has no filter.* · rounds 6 → 6 → 7 → 6 → 6 (target 9) | review | feature | owner request 2026-12-23 |
 | 7 | `desktop-native-shell` | Desktop app: a native tray summary, deep links, per-loop notifications instead of an iframe<br>*Five rounds: 5, 7, 6, 6, 7, never a blocker. Every major found is fixed and was seen fixed in the running app on Linux, the last one after the last critic. Not checked: anything on a real Mac, an installed package opening chief:// links, a real desktop's tray and notifications.* · rounds 5 → 7 → 6 → 6 → 7 (target 9) | review | feature | apps/desktop |
 | 7 | `observatory-first-run` | A first start says what to do, not that nine sources failed<br>*Done when: a tool nobody has is told apart from a source that failed, and the empty first screen names the next step. Both hold. Five rounds: 6, 7, 7, 8, 8, no major fault left, short of the 9 it needs. The commands were made whole after the last round, and not judged again. Left: offer the repositories found in other folders, say what each source would add, and a plainer example.* · rounds 6 → 7 → 7 → 8 → 8 | review | feature | found by chief-main |
