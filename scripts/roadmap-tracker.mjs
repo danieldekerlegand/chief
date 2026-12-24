@@ -46,10 +46,10 @@ const COLOR = {
 const LOOP_ICON = { queued: '⏳', active: '▶', paused: '⏸', blocked: '⛔', complete: '✅', incomplete: '◐', cancelled: '✖' };
 
 function die(msg) { console.error(`roadmap-tracker: ${msg}`); process.exit(2); }
-function load(text) {
+function load(text, name = STATE) {
   if (text === undefined && !existsSync(STATE)) die(`no state file at ${STATE}; 'chief track init' starts one`);
   let s;
-  try { s = JSON.parse(text ?? readFileSync(STATE, 'utf8')); } catch (e) { die(`${STATE} is not valid JSON: ${e.message}`); }
+  try { s = JSON.parse(text ?? readFileSync(STATE, 'utf8')); } catch (e) { die(`${name} is not valid JSON: ${e.message}`); }
   if (!VERSIONS.includes(s?.schemaVersion)) die(`schemaVersion is ${JSON.stringify(s?.schemaVersion)}; this renderer reads ${VERSIONS.join(' and ')}`);
   for (const k of ['waves', 'items', 'loops']) if (!Array.isArray(s[k] ??= []) || s[k].some((x) => x === null || typeof x !== 'object')) die(`"${k}" must be a list of objects`);
   return s;
@@ -381,17 +381,24 @@ function home(sha) {
     if (!holds.length) die(`no remote has ${sha.slice(0, 7)}. Push it first, or fetch if it was pushed elsewhere`);
     url = git('remote', 'get-url', holds.includes('origin') ? 'origin' : holds[0]);
   }
-  const [, host = 'github.com', repo] = url.match(/^(?:\w+:\/\/)?(?:[^@/]+@)?(?:([^/:]+)(?::\d+)?[/:])??([^/:]+\/[^/:]+?)(?:\.git)?\/?$/) ?? die(`cannot tell the GitHub repository from ${url.replace(/\/\/[^@/]*@/, '//')}; name it as GH_REPO=owner/repo`);
-  // A name without a dot is an alias from ~/.ssh/config.
-  return { host: host === 'ssh.github.com' || !host.includes('.') ? 'github.com' : host, repo };
+  const [, scheme, named, repo] = url.match(/^(?:([\w+]+):\/\/)?(?:[^@/]+@)?(?:([^/:]+)(?::\d+)?[/:]\/?)??([^/:]+\/[^/:]+?)(?:\.git)?\/?$/) ?? die(`cannot tell the GitHub repository from ${url.replace(/\/\/[^@/]*@/, '//')}; name it as GH_REPO=owner/repo`);
+  let host = named ?? 'github.com';
+  // Over SSH the name may be an alias, as someone with two accounts or a key per repository has.
+  if (named && !GH_REPO && !/^http/.test(scheme)) host = spawnSync('ssh', ['-G', '--', named], { encoding: 'utf8' }).stdout?.match(/^hostname (\S+)$/m)?.[1] ?? named;
+  return { host: host === 'ssh.github.com' ? 'github.com' : host, repo };
 }
-// gh holds the credential; this file never sees one.
+// What went wrong, or nothing. gh holds the credential; this file never sees one.
 function gh({ host, repo }, path, body) {
   const run = spawnSync('gh', ['api', '--hostname', host, `repos/${repo}/${path}`, '--method', 'POST', '--input', '-'], { cwd: ROOT, input: JSON.stringify(body), encoding: 'utf8' });
   if (run.error) die(`needs the gh CLI, signed in: ${run.error.message}`);
-  if (run.status !== 0) die(`${host}/${repo} did not take ${path}: ${(run.stderr || run.stdout).trim()}`);
+  return run.status === 0 ? '' : (run.stderr || run.stdout).trim() || `gh ended with ${run.status ?? run.signal}`;
 }
 const DAY = 86400000;
+// The state holds local times, and whoever reads this may be elsewhere.
+function utc(iso) {
+  const at = Date.parse(iso);
+  return at ? `${fmtDate(new Date(at).toISOString())} UTC` : 'at an unknown time';
+}
 // What each loop said in one commit. A loop that ended stays for a day after its last report.
 function reports(s, committed) {
   return s.loops.filter((l) => !['complete', 'cancelled'].includes(l.status) || !(committed - Date.parse(l.updatedAt) > DAY)).map((l) => {
@@ -402,11 +409,11 @@ function reports(s, committed) {
       name: `loop/${l.id}`,
       done: l.status === 'complete',
       title: [`${LOOP_ICON[l.status]} ${l.status}`, l.item, l.stage, l.round != null && `round ${l.round}`, scored && `last score ${scored}`].filter(Boolean).join(' · '),
-      when: fmtDate(l.updatedAt) || 'at an unknown time',
+      when: utc(l.updatedAt),
       summary: [
         `**${cell(l.title || l.id)}**${l.summary ? `: ${prose(l.summary)}` : ''}`,
         it && `Working on \`${it.id}\`: ${cell(it.title)}`,
-        `Last reported ${fmtDate(l.updatedAt) || 'at an unknown time'}${l.harness || l.machine ? ` by ${cell([l.harness, l.machine].filter(Boolean).join(' · '))}` : ''}. This is what the loop said then; it does not show that it still runs.`,
+        `Last reported ${utc(l.updatedAt)}${l.harness || l.machine ? ` by ${cell([l.harness, l.machine].filter(Boolean).join(' · '))}` : ''}. This is what the loop said then; it does not show that it still runs.`,
         rows.length && ['| Round | Score | Blockers | Majors | Note |', '|---|---|---|---|---|', ...rows.slice(-10)].join('\n'),
       ].filter(Boolean).join('\n\n').slice(0, 60000),
     };
@@ -497,18 +504,20 @@ const COMMANDS = {
     const sha = git('rev-parse', '--verify', '--end-of-options', `${o.sha ?? 'HEAD'}^{commit}`);
     const short = sha.slice(0, 7), path = `./${relative(ROOT, STATE)}`;
     if (!git('ls-tree', '--name-only', sha, '--', path)) return console.log(`no tracker in ${short}`);
-    const s = load(git('show', `${sha}:${path}`));
+    const s = load(git('show', `${sha}:${path}`), `the tracker in ${short}`);
     sound(s);
     const found = reports(s, Number(git('show', '-s', '--format=%ct', sha)) * 1000);
     if (!found.length) return console.log(`no loop to publish at ${short}`);
     const runs = Boolean(process.env.GITHUB_ACTIONS), kind = runs ? 'check run' : 'commit status', at = home(sha);
-    const page = `https://${at.host}/${at.repo}/blob/${sha}/${git('rev-parse', '--show-prefix')}README.md`;
+    const page = `https://${at.host}/${at.repo}/blob/${sha}/${encodeURI(git('rev-parse', '--show-prefix'))}README.md`;
     for (const { name, done, title, when, summary } of found) {
-      const age = ` · reported ${when}`;
+      const age = ` · reported ${when}`, line = [...title].slice(0, 140 - age.length).join('') + age;   // 140 is what a status takes
+      let wrong = '';
       // Never a failure: red means that the build is broken, and a loop that waits has not broken it.
-      if (!dry && runs) gh(at, 'check-runs', { name, head_sha: sha, status: 'completed', conclusion: done ? 'success' : 'neutral', output: { title, summary: `${summary}\n\n[The tracker in this commit](${page})` } });
-      else if (!dry) gh(at, `statuses/${sha}`, { context: name, state: done ? 'success' : 'pending', target_url: page, description: [...title].slice(0, 140 - age.length).join('') + age });
-      console.log(`${dry ? 'would publish' : 'published'} ${kind} ${name} on ${at.repo}@${short}: ${title}${age}`);
+      if (!dry && runs) wrong = gh(at, 'check-runs', { name, head_sha: sha, status: 'completed', conclusion: done ? 'success' : 'neutral', output: { title: line, summary: `${summary}\n\n[The tracker in this commit](${page})` } });
+      else if (!dry) wrong = gh(at, `statuses/${sha}`, { context: name, state: done ? 'success' : 'pending', target_url: page, description: line });
+      if (wrong) { console.error(`roadmap-tracker: ${name} was not published on ${at.host}/${at.repo}@${short}: ${wrong}`); process.exitCode = 2; }
+      else console.log(`${dry ? 'would publish' : 'published'} ${kind} ${name} on ${at.host}/${at.repo}@${short}: ${line}`);
     }
   },
 };

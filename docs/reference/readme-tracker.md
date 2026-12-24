@@ -54,7 +54,7 @@ in this file, so a reader shows the age beside the status rather than inferring 
 ## On GitHub
 
 `chief track checks` puts one line per loop beside a commit's other checks: its status, item, stage and
-round, and the item's last score. It reads the state **in that commit** (`HEAD` unless `--sha` names another), so what is not
+round, the item's last score, and when the loop last reported. It reads the state **in that commit** (`HEAD` unless `--sha` names another), so what is not
 committed is not shown, and the commit has to be pushed first. It goes through the
 [`gh`](https://cli.github.com) CLI, whose sign-in decides who may do this.
 
@@ -64,7 +64,7 @@ on the fork. `GH_REPO=owner/repo` (or `host/owner/repo`) names another. Every li
 | Run | Makes | A `complete` loop | Every other status |
 |---|---|---|---|
 | In GitHub Actions | A check run `loop/<lane>`, with the summary and the last ten rounds | success | neutral |
-| Anywhere else | A commit status `loop/<lane>`: one line, with when the loop last reported | success | pending |
+| Anywhere else | A commit status `loop/<lane>`, one line | success | pending |
 
 No loop makes a commit red, a blocked one included. A pending status leaves the commit's dot yellow. A
 loop that is `complete` or `cancelled` is shown for a day after its last report, then left out.
