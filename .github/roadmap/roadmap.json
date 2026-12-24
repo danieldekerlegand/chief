@@ -3,7 +3,7 @@
   "project": "chief",
   "title": "chief — roadmap and loop tracker",
   "lede": "chief started as a Ralph-loop tasklist runner and is now an observer-first observatory: contracts, collectors, chiefd and a portfolio app. The direction from here: make chief the easy way to follow many long-running gauntlet loops across repos, machines, harnesses (Claude Code, Codex, Antigravity, Devin, OpenCode) and companies — by owning the README tracker this page is drawn with, reading each harness's own state read-only, and using Git and GitHub as the transport and the second display.",
-  "updated": "2026-12-23T23:30:00-06:00",
+  "updated": "2026-12-24T09:23:34+00:00",
   "nextUp": "the three operator decisions in wave 1, then green CI with the Python suites in the gate.",
   "waves": [
     {
@@ -158,17 +158,19 @@
       "wave": 2,
       "id": "ci-green-timing-tests",
       "title": "Fix red CI: activity-line (ubuntu) and verify-stream (macOS) timing tests",
-      "status": "todo",
+      "status": "in-progress",
       "category": "fix",
-      "source": "CI run 40150582644"
+      "source": "CI run 40150582644",
+      "note": "Done when: a full CI run is green on ubuntu and macOS; each red test is fixed at its cause (no widened timeouts, no skips), with a control showing it still discriminates."
     },
     {
       "wave": 2,
       "id": "gate-python-packages",
       "title": "Run the portfolio/observers/chiefd/gauntlet Python suites in verify.sh and CI",
-      "status": "todo",
+      "status": "in-progress",
       "category": "fix",
-      "source": ".chief/verify.sh vs CLAUDE.md gate table"
+      "source": ".chief/verify.sh vs CLAUDE.md gate table",
+      "note": "Done when: verify.sh runs every Python suite, the app syntax checks and an example collection when those paths change; CI runs them on both OSes; suites are discovered, so a new one cannot be left out; a zero-test suite fails."
     },
     {
       "wave": 2,
@@ -477,7 +479,27 @@
       "status": "parked",
       "category": "feature",
       "source": "ROADMAP open threads"
+    },
+    {
+      "wave": 2,
+      "id": "reap-proc-noise",
+      "title": "Linux: reap prints '/proc/N/environ: No such process' for every process that exits mid-scan or is a kernel thread",
+      "status": "todo",
+      "category": "fix",
+      "source": "found by chief-main; engine/reap.sh chief_pids_env_marked"
     }
   ],
-  "loops": []
+  "loops": [
+    {
+      "id": "chief-main",
+      "status": "active",
+      "item": "ci-green-timing-tests",
+      "harness": "claude-code",
+      "machine": "claude.ai cloud session",
+      "summary": "Wave 2: green CI first, then the Python suites in the gate.",
+      "title": "Backlog and observatory UI",
+      "round": 1,
+      "updatedAt": "2026-12-24T09:23:34+00:00"
+    }
+  ]
 }
