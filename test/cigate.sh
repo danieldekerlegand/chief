@@ -130,6 +130,7 @@ expect() {  # $1 = label, $2 = expected token, $3 = repo, $4 = sha (may be empty
 # The workflow that shows loops on GitHub is no gate, so having only that one is having none.
 mkdir -p "$R_NOCI/.github/workflows"; sed "s/\$/$(printf '\r')/" "$ROOT/.github/workflows/loops.yml" > "$R_NOCI/.github/workflows/loops.yml"
 for more in '      - run: npm test' '      - uses: acme/test@v1'; do
+  sed '$!s/tracker.mjs comment$/& \&\& npm test/' "$ROOT/.github/workflows/loops.yml" | cigate_only_reports && fail "a loops.yml that also runs the tests was not taken for a gate"
   { cat "$ROOT/.github/workflows/loops.yml"; echo "$more"; } | cigate_only_reports && fail "a loops.yml with '$more' in it was not taken for a gate"
 done
 rows_noci="$(expect  'no workflows at all'          "$CIGATE_NONE"    "$R_NOCI")"

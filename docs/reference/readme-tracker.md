@@ -82,10 +82,12 @@ tracker at the pull request's pushed head with the commit it branched from, and 
 - what the loops that reported there said last;
 - the items that were added, still to do, or taken off.
 
-Run again, it edits that comment, if you wrote it, a bot did, or somebody who may write to the repository. A pull
-request that changes nothing in the tracker gets none. A note never
-notifies anyone: `@name` and `#12` are shown as text, though a full link stays a link. `--dry-run` reads from
-GitHub, prints the comment and sends nothing.
+In a very large pull request, items that no longer fit in a comment are only named, and past 200 of a kind counted.
+
+Run again, it edits that comment if you wrote it. If you may write to the repository, it also edits one that a bot
+wrote, or somebody else who may. A pull request that changes nothing in the tracker gets none. A note never notifies
+anyone: `@name` and `#12` are shown as text, though a full link stays a link. `--dry-run` reads from GitHub, prints
+the comment and sends nothing.
 
 The workflow below runs it on every push that changes the state, and when a pull request is opened. It leaves out
 pull requests from forks, and one that has conflicts when it is opened, until the next such push. Run the command by

@@ -157,11 +157,12 @@ function shrink(from, to, width) {
 }
 function esc(t) { return String(t ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'); }
 // Text from the state is Markdown, never HTML: a `<` that would open a tag or a comment is shown as typed.
+// One around a web address makes it a link, and stays.
 // A code span already shows everything as typed, an entity included, so what is in one stays as it is.
 export const CODE = '(?<![`\\\\])(`+)(?!`)[^\\n]*?[^`\\n]\\1(?!`)';
-function prose(t) { return String(t ?? '').replace(new RegExp(`${CODE}|<(?=[a-z/!?])`, 'gi'), (m) => (m === '<' ? '&lt;' : m)); }
+function prose(t) { return String(t ?? '').replace(new RegExp(`${CODE}|<https?://[^\\s<>\`]+>|<(?=[a-z/!?])`, 'gi'), (m) => (m === '<' ? '&lt;' : m)); }
 // A backtick that opens no span is escaped, or it would pair with one in the value beside it.
-function line(t) { return prose(t).replace(new RegExp(`${CODE}|(?<!\\\\)\`+`, 'g'), (m, span) => (span ? m : m.replace(/`/g, '\\`'))).replace(/\r?\n/g, '<br>'); }
+function line(t) { return prose(t).replace(new RegExp(`${CODE}|(?<!\\\\)\`+`, 'g'), (m, span) => (span ? m : m.replace(/`/g, '\\`'))).replace(/\r\n?|\n/g, '<br>'); }
 function cell(t) { return line(t).replace(/\\(?=\|)/g, '\\\\').replace(/\|/g, '\\|'); }
 
 // ---------- SVG ----------
@@ -455,10 +456,11 @@ function digest(was, now, at, sha, home) {
   const fresh = changed.filter((it) => !before(it) && it.status === 'todo' && !it.rounds?.length);
   const gone = was.items.filter((it) => !now.items.some((i) => i.id === it.id));
   const loops = now.loops.filter((l) => !same(l, was.loops.find((x) => x.id === l.id)));
-  const web = `https://${at.host}/${at.repo}`, list = (all) => all.slice(0, 20).map((it) => `\`${it.id}\``).join(', ') + (all.length > 20 ? ` and ${all.length - 20} more` : '');
+  const web = `https://${at.host}/${at.repo}`, list = (all) => all.slice(0, 200).map((it) => `\`${it.id}\``).join(', ') + (all.length > 200 ? ` and ${all.length - 200} more` : '');
   const image = (path) => (path ? `<img src="${esc(/^https?:/.test(path) ? path : `${web}/raw/${sha}/${encoded(home + path)}`)}" width="400">` : '—');
   // A note stands in the middle of a line, where it cannot open a code block and swallow the rest.
-  const parts = changed.filter((it) => !fresh.includes(it)).sort((a, b) => Boolean(b.rounds?.length) - Boolean(a.rounds?.length)).map((it) => {
+  const told = changed.filter((it) => !fresh.includes(it)).sort((a, b) => Boolean(b.rounds?.length) - Boolean(a.rounds?.length));
+  const parts = told.map((it) => {
     const old = before(it), shot = it.shots?.filter((sh) => !old?.shots?.some((x) => same(x, sh))).at(-1);
     return [
       `#### \`${it.id}\` ${line(clip(it.title, 200))}`,
@@ -474,13 +476,14 @@ function digest(was, now, at, sha, home) {
     loops.length && reports({ ...now, loops: loops.slice(0, 10) }, 0).map((l) => `- \`${l.name}\` ${line(clip(l.title, 300))} · reported ${l.when}`).join('\n') + (loops.length > 10 ? `\n- and ${loops.length - 10} more` : ''),
   ];
   const tail = [
-    fresh.length && `**Added to the board, to do:**\n\n${fresh.slice(0, 20).map((it) => `- \`${it.id}\` ${line(clip(it.title, 200))}`).join('\n')}${fresh.length > 20 ? `\n- and ${fresh.length - 20} more` : ''}`,
+    fresh.length && `**Added to the board, to do:**\n\n${fresh.slice(0, 20).map((it) => `- \`${it.id}\` ${line(clip(it.title, 200))}`).join('\n')}${fresh.length > 20 ? `\n- and ${list(fresh.slice(20))}` : ''}`,
     gone.length && `**Taken off the board:** ${list(gone)}`,
     `<sub>From [the tracker](${web}/blob/${sha}/${encoded(home)}README.md) at ${sha.slice(0, 7)}. Edited in place by \`chief track comment\`.</sub>`,
   ];
   // A comment holds 65536 characters. Whole items only: half a table would take what follows with it.
+  // What does not fit is still named.
   let shown = parts.length, body;
-  do body = quiet([...head, ...parts.slice(0, shown), shown < parts.length && `*${parts.length - shown} more changed items are in the tracker.*`, ...tail].filter(Boolean).join('\n\n'));
+  do body = quiet([...head, ...parts.slice(0, shown), shown < parts.length && `**Also changed, too long for here:** ${list(told.slice(shown))}`, ...tail].filter(Boolean).join('\n\n'));
   while (Buffer.byteLength(body) > 60000 && shown-- > 0);
   return { body, empty: !changed.length && !gone.length && !loops.length };
 }
@@ -497,13 +500,15 @@ function remark(at, where, pr, dry) {
   // What was there before may be broken, and this the pull request that repairs it.
   const old = read(fork), text = read(head.sha);
   let was = old ? { ...none, broken: true } : none, now = none;
-  try { const s = JSON.parse(old); if (Array.isArray(s.items) && Array.isArray(s.loops)) was = s; } catch { /* none, or broken */ }
+  try { const s = JSON.parse(old); if ([s.items, s.loops].every((all) => Array.isArray(all) && all.every((x) => x && typeof x === 'object'))) was = s; } catch { /* none, or broken */ }
   if (text) sound(now = load(text, `the tracker in ${head.sha.slice(0, 7)}`));
   const mark = `<!-- chief track comment ${encoded(where)}-->`, { body, empty } = digest(was, now, at, head.sha, where);
   if (dry) return console.log(body);
-  // Anyone may write that line. A person's is taken at it when it is one's own, or when they may write here.
+  // Anyone may write that line. A comment is taken at it when it is one's own; or, by those who may edit what others
+  // wrote, when a bot or another of them wrote it. An app has no user, and is a bot itself.
   const me = process.env.GITHUB_ACTIONS ? '' : gh(at, '/user').out, login = me && JSON.parse(me).login;
-  const trusted = ({ type, login: by }) => type === 'Bot' || by === login || ['admin', 'write'].includes(JSON.parse(gh(at, `collaborators/${by}/permission`).out ?? '{}').permission);
+  const may = (who) => ['admin', 'write'].includes(JSON.parse(gh(at, `collaborators/${who}/permission`).out ?? '{}').permission);
+  const trusted = ({ type, login: by }) => (login && by === login) || ((!login || may(login)) && (type === 'Bot' || may(by)));
   let mine;
   for (let page = 1, some; !mine && (!some || some.length === 100); page++) {
     some = ask(at, `issues/${pr}/comments?per_page=100&page=${page}`);
@@ -624,6 +629,11 @@ const COMMANDS = {
     if (!named) {
       const sha = git('rev-parse', 'HEAD'), none = `no open pull request has ${sha.slice(0, 7)} on ${at.repo}`;
       all = ask(at, `commits/${sha}/pulls`).filter((p) => p.state === 'open').map((p) => [{ ...at, repo: p.base.repo.full_name }, p.number]);
+      // For a commit on the default branch GitHub names only what it merged. One from there is found by its branch.
+      const branch = process.env.GITHUB_ACTIONS ? process.env.GITHUB_REF_NAME : git('branch', '--show-current');
+      if (!all.length && branch) {
+        all = ask(at, `pulls?state=open&head=${encodeURIComponent(`${at.repo.split('/')[0]}:${branch}`)}`).filter((p) => p.head.sha === sha).map((p) => [at, p.number]);
+      }
       // Asked about a fork's commit, GitHub may name the parent's pull request, where the fork's own workflow may not write.
       if (process.env.GITHUB_ACTIONS) all = all.filter(([to]) => to.repo === at.repo);
       // A push to a branch that has none is nothing wrong.
