@@ -11,9 +11,9 @@ without taking control of those native harnesses.
 
 chief started as a Ralph-loop tasklist runner and is now an observer-first observatory: contracts, collectors, chiefd and a portfolio app. The direction from here: make chief the easy way to follow many long-running gauntlet loops across repos, machines, harnesses (Claude Code, Codex, Antigravity, Devin, OpenCode) and companies — by owning the README tracker this page is drawn with, reading each harness's own state read-only, and using Git and GitHub as the transport and the second display.
 
-**16 of 56 items done** — 17 todo · 12 in-progress · 1 review · 5 decision owed · 4 blocked · 1 parked · 16 done. *Updated 2026-12-24 10:43.*
+**17 of 56 items done** — 17 todo · 12 in-progress · 5 decision owed · 4 blocked · 1 parked · 17 done. *Updated 2026-12-24 10:47.*
 
-<img src=".github/roadmap/overall.svg" width="640" alt="16 of 56 items done">
+<img src=".github/roadmap/overall.svg" width="640" alt="17 of 56 items done">
 
 *One segment per item: green done · striped blue in progress · purple in review · amber decision owed · red blocked · light grey parked · grey not started.*
 
@@ -21,17 +21,17 @@ chief started as a Ralph-loop tasklist runner and is now an observer-first obser
 
 | Loop lane | Status | Working on | Round | Harness · machine | Updated | Latest |
 |---|---|---|---|---|---|---|
-| Backlog and observatory UI | ▶ active | `shots-pipeline` · critic | 6 | claude-code · claude.ai cloud session | 2026-12-24 10:43 | Round 5: no blockers and one major, fixed. Two more items done. gate-python-packages used its five rounds and waits for the operator; macOS CI has had no free machine. |
+| Backlog and observatory UI | ▶ active | `shots-pipeline` · critic | 6 | claude-code · claude.ai cloud session | 2026-12-24 10:47 | Round 6 is with the critic. The operator accepted gate-python-packages, so only a green macOS run keeps the UI track closed, and GitHub has had no macOS machine free. |
 
 **Waiting on the operator:** `decide-option0` Approve Option 0: per-run chief.loop-run/v1 sidecars, Git as transport, opt-in read-only collection · `decide-chief-cloud-future` chief-cloud: a read-only multi-machine sync and hosted view, or archive · `decide-option-ab-separate` Keep Option A/B (moving tracker data or loop management) a separate quiet-time decision · `decide-active-seconds` Unmeasured runtime.activeSeconds: change the contract or keep a generic observation · `decide-adapter-sources` Adapter source policy: documented sources only, or best-effort reads of SQLite/undocumented files
 
-**Recently done:** `gauntlet-scores` (2026-12-24) · `teardown-local-sampler` (2026-12-24) · `roadmap-truth-refresh` (2026-12-24) · `claude-md-refresh` (2026-12-24) · `observatory-followups` (2026-12-24)
+**Recently done:** `gate-python-packages` (2026-12-24) · `gauntlet-scores` (2026-12-24) · `teardown-local-sampler` (2026-12-24) · `roadmap-truth-refresh` (2026-12-24) · `claude-md-refresh` (2026-12-24)
 
 | Wave | Theme | Focus | Progress |
 |---|---|---|---|
 | 0 | Shipped | Observer-first: contracts, collectors, chiefd, portfolio | <img src=".github/roadmap/wave-0.svg" width="220" alt="6 of 6"> 6 / 6 |
 | 1 | Decisions owed | The rosetta survey's questions and the adapter source policy | <img src=".github/roadmap/wave-1.svg" width="220" alt="1 of 6"> 1 / 6 |
-| 2 | Truth and green | Red CI, the Python suites outside the gate, stale records | <img src=".github/roadmap/wave-2.svg" width="220" alt="7 of 12"> 7 / 12 |
+| 2 | Truth and green | Red CI, the Python suites outside the gate, stale records | <img src=".github/roadmap/wave-2.svg" width="220" alt="8 of 12"> 8 / 12 |
 | 3 | README trackers as a chief capability | The renderer, contract and portfolio board behind every repo's tracker | <img src=".github/roadmap/wave-3.svg" width="220" alt="1 of 7"> 1 / 7 |
 | 4 | Harness adapters | Each harness's own state, read-only, into chief.* records | <img src=".github/roadmap/wave-4.svg" width="220" alt="1 of 9"> 1 / 9 |
 | 5 | Loop kit | What a /loop or workflow needs to report itself | <img src=".github/roadmap/wave-5.svg" width="220" alt="0 of 4"> 0 / 4 |
@@ -56,7 +56,7 @@ chief started as a Ralph-loop tasklist runner and is now an observer-first obser
 | 1 | `decide-adapter-sources` | Adapter source policy: documented sources only, or best-effort reads of SQLite/undocumented files<br>*Codex, OpenCode and Antigravity keep their state in SQLite* | decision | unblock | native-harness-observer-first ADR |
 | 1 | `decide-tracker-contract` | Adopt chief.readme-tracker as a contract (the roadmap.json this page renders)<br>*The operator's launch prompt for this lane asks for the contract by name.* | done | unblock | backlog scan 2026-12-23 |
 | 2 | `ci-green-timing-tests` | Fix red CI: activity-line (ubuntu) and verify-stream (macOS) timing tests<br>*Done when: a full CI run is green on ubuntu and macOS; each red test is fixed at its cause (no widened timeouts, no skips), with a control showing it still discriminates.* · rounds 8 → 9 → 9 → 9 | in-progress | fix | CI run 40150582644 |
-| 2 | `gate-python-packages` | Run the portfolio/observers/chiefd/gauntlet Python suites in verify.sh and CI<br>*Done when: verify.sh runs every Python suite, the app syntax checks and an example collection when those paths change; CI runs them on both OSes; suites are discovered, so a new one cannot be left out; a zero-test suite fails.* · rounds 8 → 7 → 8 → 9 → 8 | review | fix | .chief/verify.sh vs CLAUDE.md gate table |
+| 2 | `gate-python-packages` | Run the portfolio/observers/chiefd/gauntlet Python suites in verify.sh and CI<br>*Accepted by the operator on 2026-12-24 after five rounds (8, 7, 8, 9, 8). The last gap, a template the gate did not watch, is fixed.* · rounds 8 → 7 → 8 → 9 → 8 | done | fix | .chief/verify.sh vs CLAUDE.md gate table |
 | 2 | `roadmap-truth-refresh` | ROADMAP header, tasklist counts (55 merged, 129 live), the 'CLI-only' thread<br>*Done when: header, counts and the desktop thread match the tree, shipped rows sit under a shipped heading, and doc-sync fails when the merged count drifts.* · rounds 7 → 8 → 9 → 9 | done | fix | ROADMAP.md |
 | 2 | `claude-md-refresh` | CLAUDE.md: observer-first framing, co-author line, apps/collectors/services layout<br>*Done when: CLAUDE.md opens with the observer-first boundary, names no pinned model in the commit trailer, and its layout covers apps, collectors, services and packages.* · rounds 7 → 8 → 9 → 9 | done | fix | CLAUDE.md |
 | 2 | `update-installed-runner` | Installed runner ~/.chief/src is 0.9.22; the repo is 0.9.42<br>*Only the operator can do this: run chief update on the machine that has the runner.* | blocked | fix | ~/.chief/src/VERSION |
