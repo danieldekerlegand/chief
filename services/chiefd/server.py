@@ -469,6 +469,7 @@ class ChiefdServer:
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(description="Serve Chief's local observation API")
     parser.add_argument("--host", default=os.environ.get("CHIEFD_HOST", DEFAULT_HOST))
+    parser.add_argument("--attached", action="store_true", help="stop when standard input closes, as the desktop app's sidecar does")
     parser.add_argument("--port", type=int, default=int(os.environ.get("CHIEFD_PORT", DEFAULT_PORT)))
     parser.add_argument(
         "--snapshot", type=Path, default=Path(os.environ.get("CHIEFD_SNAPSHOT", DEFAULT_SNAPSHOT))
@@ -518,6 +519,10 @@ def main(argv: list[str] | None = None) -> None:
 
     signal.signal(signal.SIGINT, stop)
     signal.signal(signal.SIGTERM, stop)
+    if args.attached:
+        # However the desktop app ends, its end of this pipe closes. A signal would reach only the
+        # launcher that a packaged chiefd runs under, and a crash would send none.
+        threading.Thread(target=lambda: (sys.stdin.buffer.read(), service.shutdown()), daemon=True).start()
     try:
         service.serve_forever()
     finally:

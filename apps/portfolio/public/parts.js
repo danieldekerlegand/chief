@@ -24,7 +24,7 @@ const ICONS = {
 };
 Object.assign(ICONS, { needs: ICONS.waiting, done: ICONS.passed, ended: ICONS.passed, queued: ICONS.todo });
 export const WORDS = { needs: 'Waiting on you', running: 'Running', quiet: 'Gone quiet', blocked: 'Blocked', paused: 'Paused', idle: 'Idle', queued: 'Queued', unknown: 'Unknown', ended: 'Finished', done: 'Complete', stopped: 'Stopped', failed: 'Failed',
-  passed: 'Passed', capped: 'Closed at its cap', waiting: 'Waiting on you', todo: 'Not started', skipped: 'Skipped' };
+  passed: 'Passed', capped: 'Round limit reached', waiting: 'Waiting on you', todo: 'Not started', skipped: 'Skipped' };
 export const icon = (state) => html`<svg class="icon" viewBox="0 0 16 16" aria-hidden="true">${ICONS[state] || ICONS.unknown}</svg>`;
 export const badge = (state, words = WORDS[state] || state) => html`<span class="state is-${state}">${icon(state)}${words}</span>`;
 export const empty = (title, text) => html`<div class="panel empty"><strong>${title}</strong>${text}</div>`;
@@ -52,24 +52,25 @@ export function axis(now, range) {
   const ahead = range / 5, from = now - range, whole = range + ahead;
   return { from, to: now + ahead, now, at: (t) => ((t - from) * 100) / whole, has: (t) => t !== null && t >= from && t <= now + ahead, range };
 }
-// Rounds closer than `apart`, in hundredths of the width, would cover each other. They share one mark, which says how many they are.
-export function dots(rounds, scale, apart) {
-  const near = [];
-  for (const r of rounds) (near.length && scale.at(r.at) - scale.at(near.at(-1).at(-1).at) < apart ? near.at(-1) : near[near.push([]) - 1]).push(r);
-  return near.map((all) => html`<i class="dot ${look(all.at(-1))} ${all.length > 1 ? 'many' : ''}" style="left:${scale.at(all.at(-1).at)}%" data-tip="${all.length > 1 ? all.slice(-6).map((r) => `${when(r.at)}: ${judged(r).toLowerCase()}`).join('\n') : about(all[0])}">${all.length > 1 ? all.length : ''}</i>`);
+/** Every round as a column as tall as its score, against the score it needs. None hides another: where they
+    crowd, the earlier ones move left by `apart`, in hundredths of the width. */
+export function climb(rounds, scale, apart) {
+  const shown = rounds.slice(-24), left = [], need = shown.at(-1)?.bar;
+  for (const r of [...shown].reverse()) left.unshift(Math.min(scale.at(r.at), (left[0] ?? Infinity) - apart));
+  return html`${need ? html`<i class="need" style="bottom:${need * 10}%"></i>` : ''}${shown.map((r, i) => html`<i class="tick ${look(r)}" style="left:${Math.max(0, left[i])}%;height:${(r.score ?? 3) * 10}%" data-tip="${about(r)}"></i>`)}`;
 }
 export function timeline(loop, scale) {
   const spans = loop.sessions.filter((s) => s.started !== null && s.updated !== null && s.updated >= scale.from);
   const rounds = loop.rounds.filter((r) => scale.has(r.at)), next = loop.next !== null && scale.has(loop.next) ? loop.next : null;
   // The wakeup keeps clear of the marks before it. Its exact time is in the tooltip.
-  const clear = loop.overdue ? Math.max(-8, ...rounds.map((r) => scale.at(r.at)).filter((at) => next !== null && at < scale.at(next) + 8)) : scale.at(scale.now);
+  const clear = loop.overdue ? Math.max(-8, ...rounds.map((r) => scale.at(r.at)).filter((at) => next !== null && at < scale.at(next) + 5)) : scale.at(scale.now);
   const words = [rounds.length ? `${plural(rounds.length, 'round')}, the last ${judged(rounds.at(-1)).toLowerCase()}` : 'No rounds', loop.next !== null ? `${loop.overdue ? 'was due' : 'wakes'} ${when(loop.next)}` : ''].filter(Boolean).join(', ');
   return html`<div class="time" role="img" aria-label="${words}">
     ${spans.map((s) => html`<i class="span" style="left:${Math.max(0, scale.at(s.started))}%;right:${100 - scale.at(s.updated)}%" data-tip="Session: ${s.title}\n${when(s.started)} to ${when(s.updated)}"></i>`)}
     <i class="now" style="left:${scale.at(scale.now)}%"></i>
     ${scale.has(loop.updated) ? html`<i class="heard" style="left:${scale.at(loop.updated)}%" data-tip="Last heard from ${when(loop.updated)}"></i>` : ''}
-    ${dots(rounds, scale, 10)}
-    ${next !== null ? html`<i class="wake ${loop.overdue ? 'late' : ''}" style="left:${Math.max(scale.at(next), clear + 8)}%" data-tip="${loop.overdue ? 'Was due' : 'Wakes'} ${when(next)}"></i>` : ''}</div>`;
+    ${climb(rounds, scale, 3.6)}
+    ${next !== null ? html`<i class="wake ${loop.overdue ? 'late' : ''}" style="left:${Math.max(scale.at(next), clear + 5)}%" data-tip="${loop.overdue ? 'Was due' : 'Wakes'} ${when(next)}"></i>` : ''}</div>`;
 }
 export function ticks(scale) {
   const day = scale.range <= DAY;

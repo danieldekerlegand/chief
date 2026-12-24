@@ -2,6 +2,8 @@ from __future__ import annotations
 
 import http.client
 import json
+import sys
+import subprocess
 import tempfile
 import threading
 import unittest
@@ -214,6 +216,19 @@ class HistoryStoreTest(unittest.TestCase):
             events = store.events()
             self.assertEqual(sum(item.get("id") == "provider:event-1" for item in events), 1)
             self.assertEqual(sum(item.get("kind") == "snapshot.updated" for item in events), 1)
+
+
+class AttachedTests(unittest.TestCase):
+    def test_an_attached_service_stops_when_its_owner_goes(self):
+        with tempfile.TemporaryDirectory() as folder:
+            snapshot = Path(folder) / "snapshot.json"
+            snapshot.write_text("{}")
+            argv = [sys.executable, "-m", "services.chiefd", "--snapshot", str(snapshot), "--database", str(Path(folder) / "h.sqlite3"), "--no-collect", "--quiet", "--port", "0", "--attached"]
+            with subprocess.Popen(argv, stdin=subprocess.PIPE, stdout=subprocess.PIPE, cwd=Path(__file__).resolve().parents[3]) as service:
+                self.assertIn(b"http://", service.stdout.readline())
+                self.assertIsNone(service.poll())
+                service.stdin.close()
+                self.assertEqual(service.wait(timeout=20), 0)
 
 
 if __name__ == "__main__":

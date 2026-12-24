@@ -1,26 +1,34 @@
 # Chief Observatory desktop
 
-This Tauri 2 application packages the portfolio dashboard and the read-only `chiefd` sidecar for
-macOS and Linux. It provides a menu-bar/system-tray status item, launch-at-login, manual refresh,
-and local notifications when observed work changes state.
+The [observatory](../portfolio/README.md) as an app for macOS and Linux (Tauri 2), with what a page
+cannot do by itself:
+
+- **A menu in the menu bar or tray.** It leads with the decisions waiting on you, then the running loops
+  and how far each one is. Every line opens its own page. On macOS the number waiting stands beside the mark.
+- **A notification for each change**: a new decision, or a loop that finished, paused, was blocked, failed or
+  was stopped. Each change is told once. Starting the app tells nothing, and neither does a status nobody can read.
+- **Links.** `chief://loop/ID`, `chief://decision/ID` and the other pages of the observatory open the app there.
+- **One copy.** Starting it again brings the running one forward. Closing the window keeps the menu.
+
+The page itself comes with the app: `scripts/build_web.py` copies the observatory's own files beside
+`web/desktop.js`, which tells the native side what the menu says. There is one reading of a snapshot, in
+`apps/portfolio/public/model.js`. `chiefd` runs as a sidecar on `127.0.0.1:4174`. It reads sources and never
+writes to one, and it stops when the app does, even after a crash.
 
 ```sh
 npm install
-npm run check
+npm run check    # compiles and tests the native side
 npm run dev
 npm run build
 ```
 
-`dev` and `build` first invoke `scripts/build_sidecar.py`, which requires PyInstaller in the active
-Python build environment. The packaged service reads its generated snapshot from:
+Linux needs `libwebkit2gtk-4.1-dev`, `libayatana-appindicator3-dev`, `librsvg2-dev` and `libxdo-dev`.
+`dev` and `build` first package `chiefd`, which needs PyInstaller in the active Python environment.
+The packaged service keeps its snapshot at:
 
 - macOS: `~/Library/Application Support/Chief Observatory/snapshot.json`
 - Linux: `${XDG_DATA_HOME:-~/.local/share}/chief-observatory/snapshot.json`
 
-On first launch it creates `portfolio.json` beside that snapshot, using `~/Development` as the
-workspace and the standard local Claude Code, Codex, Chief, Rosetta, and tracker locations. Edit
-that private configuration to add or remove sources. The sidecar collects immediately, every 30
-seconds, and when Refresh is selected.
-
-The dashboard connects only to `127.0.0.1:4174`. Closing its window hides it; Quit from the tray
-terminates both the desktop process and its sidecar.
+On first launch it creates `portfolio.json` beside that snapshot, using `~/Development` as the workspace and the
+standard local Claude Code, Codex, Chief, Rosetta, and tracker locations. Edit that private configuration to
+add or remove sources. The sidecar collects at once, every 30 seconds, and when you choose "Read sources now".

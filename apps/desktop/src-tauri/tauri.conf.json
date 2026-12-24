@@ -4,7 +4,7 @@
   "version": "0.1.0",
   "identifier": "dev.chief.observatory",
   "build": {
-    "frontendDist": "../web"
+    "frontendDist": "../dist"
   },
   "app": {
     "withGlobalTauri": true,
@@ -15,19 +15,31 @@
         "width": 1280,
         "height": 820,
         "minWidth": 760,
-        "minHeight": 560
+        "minHeight": 560,
+        "visible": false
       }
     ],
     "security": {
-      "csp": "default-src 'self'; connect-src http://127.0.0.1:4174; frame-src http://127.0.0.1:4174; img-src 'self' data: http://127.0.0.1:4174; style-src 'self' 'unsafe-inline'; script-src 'self'"
+      "csp": "default-src 'self'; connect-src 'self' ipc: http://ipc.localhost http://127.0.0.1:4174; img-src 'self' data: http://127.0.0.1:4174; style-src 'self' 'unsafe-inline'; script-src 'self'; font-src 'self'; frame-src 'none'; object-src 'none'"
     }
   },
   "bundle": {
     "active": true,
     "targets": "all",
     "icon": [],
-    "externalBin": ["binaries/chiefd"],
+    "externalBin": [
+      "binaries/chiefd"
+    ],
     "category": "DeveloperTool",
     "shortDescription": "Observe coding-agent work across projects"
+  },
+  "plugins": {
+    "deep-link": {
+      "desktop": {
+        "schemes": [
+          "chief"
+        ]
+      }
+    }
   }
 }

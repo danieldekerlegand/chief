@@ -14,9 +14,9 @@ export const loopStatus = (word) => LOOP[word] || 'unknown';
 export const stageStatus = (word) => STAGE[word] || 'unknown';
 export const ENDED = ['done', 'stopped', 'failed'];
 
-// The order an operator wants them in: what waits on them, then what moves, then what does not.
+// The order an operator wants them in: what moves, then what does not. What waits on them leads its group.
 export const GROUPS = [
-  ['needs', 'Waiting on you'], ['running', 'Running'], ['quiet', 'Gone quiet'], ['blocked', 'Blocked'], ['paused', 'Paused'],
+  ['running', 'Running'], ['quiet', 'Gone quiet'], ['blocked', 'Blocked'], ['paused', 'Paused'],
   ['idle', 'Idle'], ['queued', 'Queued'], ['unknown', 'Status unknown'], ['ended', 'Finished'],
 ];
 
@@ -113,7 +113,6 @@ const fromSession = (s) => ({
 
 export function group(loop, now) {
   if (ENDED.includes(loop.status)) return 'ended';
-  if (loop.decisions.length) return 'needs';
   if (loop.status === 'running' && loop.updated !== null && now - loop.updated > QUIET_AFTER) return 'quiet';
   return GROUPS.some(([id]) => id === loop.status) ? loop.status : 'unknown';
 }
@@ -145,7 +144,7 @@ export function build(snapshot, now = Date.now()) {
     loop.rounds.sort((a, b) => (a.at ?? 0) - (b.at ?? 0));
   }
   const order = GROUPS.map(([id]) => id);
-  loops.sort((a, b) => order.indexOf(a.group) - order.indexOf(b.group) || (b.updated ?? 0) - (a.updated ?? 0) || a.title.localeCompare(b.title));
+  loops.sort((a, b) => order.indexOf(a.group) - order.indexOf(b.group) || Boolean(b.decisions.length) - Boolean(a.decisions.length) || (b.updated ?? 0) - (a.updated ?? 0) || a.title.localeCompare(b.title));
   const decisions = [...trackers.flatMap((t) => t.decisions), ...runs.flatMap((r) => r.decisions)].sort((a, b) => (a.at ?? Infinity) - (b.at ?? Infinity));
   const unread = (snapshot.trackers || []).filter((t) => !t.state);
   const projects = (snapshot.projects || []).map((p) => {
