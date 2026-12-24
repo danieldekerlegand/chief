@@ -25,6 +25,7 @@ from collectors.observers.codex import CodexAdapter
 from collectors.observers.collect import collect as collect_observations
 from collectors.observers.git import GitAdapter
 from collectors.observers.tracker import TrackerAdapter
+from collectors.portfolio.tracker_sites import read_site
 from collectors.gauntlet.validate_observation import validate as validate_loop_run
 from collectors.gauntlet.validate_tracker import VERSION as TRACKER_VERSION, validate as validate_readme_tracker
 
@@ -275,41 +276,6 @@ def research_sources(private_root: Path, pattern: str) -> tuple[list[dict[str, A
     return sources, research
 
 
-def tracker_runs(root: Path) -> list[dict[str, Any]]:
-    runs = []
-    if not root.is_dir():
-        return runs
-    nav = {}
-    nav_path = root / "nav.json"
-    if nav_path.is_file():
-        try:
-            nav_data = json.loads(nav_path.read_text())
-            for item in nav_data.get("nav", []) + nav_data.get("archived", []):
-                if isinstance(item, dict):
-                    nav[item.get("key") or item.get("id")] = item.get("url") or item.get("href") or ""
-        except (ValueError, OSError):
-            pass
-    for state_path in sorted(root.glob("*/state.json")):
-        try:
-            state = json.loads(state_path.read_text())
-        except (ValueError, OSError):
-            continue
-        key = state_path.parent.name
-        progress = state.get("progress")
-        if not isinstance(progress, (int, float)):
-            milestones = state.get("milestones", [])
-            if milestones:
-                done = sum(str(x.get("status", "")).lower() in {"done", "pass", "complete", "completed"} for x in milestones if isinstance(x, dict))
-                progress = round(done * 100 / len(milestones))
-            else:
-                progress = None
-        shots = state.get("shots", [])
-        media = [{"kind": "image", "uri": str((state_path.parent / shot.get("file", "")).resolve()), "caption": shot.get("caption", "")} for shot in shots if isinstance(shot, dict) and shot.get("file")]
-        status_text = state.get("status", state.get("summary", ""))
-        runs.append({"id": f"vibe:{key}", "project": state.get("project", "insimul"), "title": state.get("title", key), "status": status_of(str(status_text)), "progress": progress, "updated": str(state.get("updated", "")), "summary": clean(str(status_text))[:1000], "source": str(state_path), "url": nav.get(key, ""), "media": media})
-    return runs
-
-
 RENDERER = Path("scripts/roadmap-tracker.mjs")
 
 
@@ -398,9 +364,10 @@ def collect(config_path: Path) -> dict[str, Any]:
     sources.extend(research_sources_found)
     for index, tracker in enumerate(config.get("trackers", [])):
         tracker_root = Path(tracker["root"]).expanduser()
-        found = tracker_runs(tracker_root)
+        kind = tracker.get("kind", "tracker")
+        found, issues = read_site(tracker_root, tracker.get("project") or ("insimul" if kind == "vibe-trackers" else kind))
         runs.extend(found)
-        sources.append({"id": f"tracker-{index}", "kind": tracker.get("kind", "tracker"), "location": str(tracker_root), "status": "ok" if tracker_root.exists() else "missing", "message": f"{len(found)} runs"})
+        sources.append({"id": f"tracker-{index}", "kind": kind, "location": str(tracker_root), "status": "missing" if not tracker_root.exists() else "degraded" if issues else "ok", "message": "; ".join([f"{len(found)} runs", *issues])})
     link_gauntlet_runs(gauntlets, runs)
     observed = native_observations(config.get("observers", {}))
     for batch in observed["adapters"]:

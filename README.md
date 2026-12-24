@@ -11,7 +11,7 @@ without taking control of those native harnesses.
 
 chief started as a Ralph-loop tasklist runner and is now an observer-first observatory: contracts, collectors, chiefd and a portfolio app. The direction from here: make chief the easy way to follow many long-running gauntlet loops across repos, machines, harnesses (Claude Code, Codex, Antigravity, Devin, OpenCode) and companies — by owning the README tracker this page is drawn with, reading each harness's own state read-only, and using Git and GitHub as the transport and the second display.
 
-**7 of 56 items done** — 27 todo · 15 in-progress · 5 decision owed · 1 blocked · 1 parked · 7 done. *Updated 2026-12-24 09:43.*
+**7 of 56 items done** — 26 todo · 16 in-progress · 5 decision owed · 1 blocked · 1 parked · 7 done. *Updated 2026-12-24 09:47.*
 
 <img src=".github/roadmap/overall.svg" width="640" alt="7 of 56 items done">
 
@@ -72,7 +72,7 @@ chief started as a Ralph-loop tasklist runner and is now an observer-first obser
 | 3 | `chief-track-cli` | chief track set\|round\|loop\|shot: one CLI for every repo's tracker<br>*Done when: every subcommand works from any repo and a refused one changes nothing.* | in-progress | feature | backlog scan 2026-12-23 |
 | 3 | `tracker-collector` | The portfolio collector reads every repo's .github/roadmap/roadmap.json<br>*Built. Done when: the snapshot carries every scanned repo's tracker, unreadable ones named, drift reported.* | in-progress | feature | collectors/portfolio/collect.py |
 | 3 | `portfolio-board` | A generated cross-repo board (a README like vibe-trackers') with every repo's bars and live loops<br>*Built as npm run portfolio:board, into a Git-ignored directory. Done when: bars, live loops, decisions and shots from every repo on one page.* | in-progress | feature | ~/vibe-trackers README |
-| 3 | `vibe-trackers-adapter` | Project vibe-trackers and cuneiform-loops state into the same board, read-only | todo | feature | rosetta tracking-source-survey |
+| 3 | `vibe-trackers-adapter` | Project vibe-trackers and cuneiform-loops state into the same board, read-only<br>*Read against the real sites, tested on invented ones. Done when: every open row is on the board once, with its own status, and nothing unknown reads as zero or done.* | in-progress | feature | rosetta tracking-source-survey |
 | 3 | `shots-pipeline` | Before/after screenshots: resize, commit, caption, show on the board | todo | feature | argos .github/ux-progress |
 | 4 | `claude-hooks-sidecar` | Claude Code hooks (Stop, SubagentStop) write loop-run sidecars and tracker rows | todo | feature | gap: attribution 'hook' exists, nothing uses it |
 | 4 | `claude-transcript-adapter` | Read ~/.claude/projects JSONL, sessions and todos read-only | todo | feature | gap analysis |
@@ -487,7 +487,7 @@ tree at once.
 
 ## Status
 
-**v0.9.44** (current version: [`VERSION`](VERSION)) — extracted from a production setup where it drives real multi-tasklist
+**v0.9.45** (current version: [`VERSION`](VERSION)) — extracted from a production setup where it drives real multi-tasklist
 programs, then generalized: self-installing/updating, a cross-repo run monitor,
 hardened merge safety (no-work guard, verify-failure re-engagement, mid-merge
 crash recovery), and offline end-to-end tests. Known limit: parallel drivers rely on the

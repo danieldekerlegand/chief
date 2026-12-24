@@ -14,7 +14,8 @@
     "research": "portfolio/sources/*.json"
   },
   "trackers": [
-    {"kind": "vibe-trackers", "root": "~/vibe-trackers"}
+    {"kind": "vibe-trackers", "root": "~/vibe-trackers", "project": "insimul"},
+    {"kind": "vibe-trackers", "root": "~/cuneiform-loops/trackers", "project": "cuneiform"}
   ],
   "observers": {
     "claude": true,

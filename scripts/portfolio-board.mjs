@@ -53,8 +53,10 @@ function loops(snapshot) {
       rows.push({ project: r.project, title: `${r.title}: ${lane.title || lane.id}`, status: lane.status, on: [stage?.title, p.total ? `${p.completed} of ${p.total} ${p.metric || 'complete'}` : ''], round: stage?.roundSummary?.current ?? undefined, where: providers, at: r.observedAt, summary: lane.summary });
     }
   }
-  for (const r of snapshot.runs || []) {
-    rows.push({ project: r.project, title: r.title || r.id, status: r.status, on: typeof r.progress === 'number' ? [`${r.progress}%`] : [], where: [], at: r.updated, summary: r.summary });
+  // A tracker site's page repeats what its own loop rows say, so the rows stand for it.
+  const followed = new Set((snapshot.runs || []).map((r) => r.page));
+  for (const r of (snapshot.runs || []).filter((x) => !followed.has(x.id))) {
+    rows.push({ project: r.project, title: r.title || r.id, status: r.status, on: [r.stage, r.progressLabel || (typeof r.progress === 'number' ? `${r.progress}%` : '')], round: r.round ?? undefined, where: [r.lane], at: r.updated, summary: r.summary });
   }
   const rank = (s) => (ORDER.includes(s) ? ORDER.indexOf(s) : ORDER.length);
   return rows.filter((l) => !ENDED.includes(l.status))

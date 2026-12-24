@@ -1,0 +1,141 @@
+"""Read a tracker site: a directory of ``<page>/state.json`` files that loops keep up to date.
+
+Two kinds of entry come out. Each page is one, and so is each row of a page's ``runs``,
+because one page often follows several loops. The rows are what the loops report, so where
+a page has them its own status comes from them and never from its prose.
+"""
+from __future__ import annotations
+
+import json
+import re
+from datetime import datetime
+from pathlib import Path
+from typing import Any
+
+STATUS = {
+    "active": "active", "running": "active", "in progress": "active",
+    "blocked": "blocked", "queued": "queued", "paused": "paused", "failed": "failed",
+    "complete": "complete", "completed": "complete", "done": "complete", "finished": "complete",
+    "landed": "complete", "capped": "complete", "passed": "complete", "pass": "complete",
+    "closed": "complete", "merged": "complete", "retired": "cancelled", "cancelled": "cancelled",
+}
+# The status a page takes from its rows: the first of these any row has.
+LIVELIEST = ("active", "blocked", "paused", "queued", "failed")
+FINISHED = {"done", "pass", "passed", "complete", "completed"}
+ZONES = {"UTC": "+00:00", "GMT": "+00:00", "CST": "-06:00", "CDT": "-05:00", "EST": "-05:00", "EDT": "-04:00", "MST": "-07:00", "MDT": "-06:00", "PST": "-08:00", "PDT": "-07:00"}
+
+
+def status_word(text: Any) -> str:
+    """The status a value opens with ("landed (3 rows)"), or unknown. A status named later
+    in a sentence is about something else: "Unreal is done; Godot is active"."""
+    opening = re.match(r"[a-z]+(?: progress\b)?", str(text or "").strip().lower())
+    return STATUS.get(opening.group(0), "unknown") if opening else "unknown"
+
+
+def when(value: Any) -> str:
+    """An ISO 8601 time where the tracker's own form can be read, else its text unchanged."""
+    text = str(value or "").strip()
+    match = re.fullmatch(r"(\d{4}-\d\d-\d\d) (\d\d:\d\d(?::\d\d)?)(?: ([A-Z]{3}))?", text)
+    if match and (match[3] is None or match[3] in ZONES):
+        return f"{match[1]}T{match[2]}{ZONES.get(match[3] or '', '')}"
+    return text
+
+
+def _instant(value: str) -> float:
+    try:
+        return datetime.fromisoformat(value.replace("Z", "+00:00")).timestamp()
+    except ValueError:
+        return 0.0
+
+
+def _dicts(value: Any) -> list[dict[str, Any]]:
+    return [item for item in value if isinstance(item, dict)] if isinstance(value, list) else []
+
+
+def progress_of(state: dict[str, Any]) -> tuple[float | None, str]:
+    """Percent and how it was counted. A page that counts nothing has no progress, not 0%."""
+    if isinstance(state.get("progress"), (int, float)) and not isinstance(state["progress"], bool):
+        return state["progress"], ""
+    ledger = state.get("ledger")
+    if isinstance(ledger, dict) and all(isinstance(ledger.get(key), int) for key in ("done", "total")) and ledger["total"] > 0:
+        return round(ledger["done"] * 100 / ledger["total"]), f"{ledger['done']} of {ledger['total']} checkpoints"
+    milestones = _dicts(state.get("milestones"))
+    if milestones:
+        done = sum(str(item.get("state") or item.get("status") or "").lower() in FINISHED for item in milestones)
+        return round(done * 100 / len(milestones)), f"{done} of {len(milestones)} milestones"
+    return None, ""
+
+
+def _navigation(root: Path) -> tuple[dict[str, dict[str, Any]], list[str]]:
+    path = root / "nav.json"
+    if not path.is_file():
+        return {}, []
+    try:
+        data = json.loads(path.read_text(encoding="utf-8"))
+        entries = _dicts(data.get("nav")) + _dicts(data.get("archived"))
+    except (ValueError, OSError, AttributeError) as exc:
+        return {}, [f"{path}: unreadable: {exc}"]
+    return {str(entry.get("key") or entry.get("id")): entry for entry in entries}, []
+
+
+def _page(path: Path, state: dict[str, Any], nav: dict[str, Any], project: str) -> dict[str, Any]:
+    key = path.parent.name
+    percent, counted = progress_of(state)
+    prose = state.get("status", state.get("summary", ""))
+    rows = {status_word(row.get("status")) for row in _dicts(state.get("runs"))}
+    if nav.get("group") == "finished":
+        status = "complete"
+    elif rows:
+        status = next((word for word in LIVELIEST if word in rows), "complete" if rows == {"complete"} else "unknown")
+    else:
+        status = status_word(prose)
+    return {
+        "id": f"vibe:{key}", "project": state.get("project", project), "title": state.get("title", key),
+        "status": status, "progress": percent, "progressLabel": counted, "updated": max((when(state.get(key)) for key in ("updatedAt", "updated")), key=_instant),
+        "summary": re.sub(r"\s+", " ", str(prose)).strip()[:1000], "source": str(path),
+        "url": nav.get("url") or nav.get("href") or "",
+        "media": [{"kind": "image", "uri": str((path.parent / str(shot["file"])).resolve()), "caption": str(shot.get("caption", ""))} for shot in _dicts(state.get("shots")) if shot.get("file")],
+    }
+
+
+def _row(page: dict[str, Any], row: dict[str, Any]) -> dict[str, Any]:
+    number = str(row.get("round") or "")
+    return {
+        "id": f"{page['id']}:{row['id']}", "page": page["id"], "project": page["project"], "title": str(row.get("title") or row["id"]),
+        "status": status_word(row.get("status")), "nativeStatus": str(row.get("status") or ""), "progress": None,
+        "lane": str(row.get("lane") or ""), "stage": str(row.get("stage") or ""), "round": int(number) if number.isdecimal() else None,
+        "updated": when(row.get("updatedAt")), "summary": re.sub(r"\s+", " ", str(row.get("summary") or "")).strip()[:1000],
+        "source": page["source"], "url": page["url"], "media": [],
+    }
+
+
+def read_site(root: Path, project: str) -> tuple[list[dict[str, Any]], list[str]]:
+    """Every page and loop row below ``root``, and every file that could not be read.
+
+    Pages repeat each other's rows. The newest report of a row wins, filed under the page
+    that repeats the fewest, which is the loop's own rather than an overview of them all.
+    """
+    if not root.is_dir():
+        return [], []
+    nav, issues = _navigation(root)
+    pages, reports = [], {}
+    for path in sorted(root.glob("*/state.json")):
+        try:
+            state = json.loads(path.read_text(encoding="utf-8"))
+        except (ValueError, OSError) as exc:
+            issues.append(f"{path}: unreadable: {exc}")
+            continue
+        if not isinstance(state, dict):
+            issues.append(f"{path}: not a tracker state: a JSON {type(state).__name__}")
+            continue
+        page = _page(path, state, nav.get(path.parent.name, {}), project)
+        pages.append(page)
+        rows = [row for row in _dicts(state.get("runs")) if row.get("id")]
+        for row in rows:
+            reports.setdefault(str(row["id"]), []).append((len(rows), page, row))
+    runs = []
+    for found in reports.values():
+        home = min(found, key=lambda report: report[0])[1]
+        newest = max(found, key=lambda report: _instant(when(report[2].get("updatedAt"))))[2]
+        runs.append(_row(home, newest))
+    return pages + runs, issues

@@ -5,7 +5,7 @@ from pathlib import Path
 from unittest.mock import patch
 import sys
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from collect import REPO_ROOT, collect, external_runs, gauntlet_compendium, link_gauntlet_runs, loop_run_manifests, roadmap_items, research_sources, readme_trackers, tracker_runs
+from collect import REPO_ROOT, collect, external_runs, gauntlet_compendium, link_gauntlet_runs, loop_run_manifests, roadmap_items, research_sources, readme_trackers
 from collectors.gauntlet.validate_observation import validate, validate_schema
 
 TRACKER=Path(__file__).resolve().parents[3]/'packages/contracts/fixtures/readme-tracker.json'
@@ -19,14 +19,6 @@ class CollectorTests(unittest.TestCase):
             (root / "ROADMAP.md").write_text("| Status | Milestone |\n|---|---|\n| ✅ | Shipped |\n| 🚧 | Building |\n| ⬜ | Later |\n")
             items, _ = roadmap_items(root, "demo", ["ROADMAP.md"])
             self.assertEqual([x["status"] for x in items], ["complete", "active", "planned"])
-
-    def test_tracker_is_optional_and_computes_milestones(self):
-        with tempfile.TemporaryDirectory() as d:
-            root = Path(d); loop = root / "loop"; loop.mkdir()
-            (loop / "state.json").write_text(json.dumps({"title":"Loop","status":"running","milestones":[{"status":"done"},{"status":"queued"}]}))
-            runs = tracker_runs(root)
-            self.assertEqual(runs[0]["progress"], 50)
-            self.assertEqual(runs[0]["status"], "active")
 
     def test_private_run_and_research_manifests(self):
         with tempfile.TemporaryDirectory() as d:
@@ -131,13 +123,5 @@ class CollectorTests(unittest.TestCase):
             self.assertIn("2 read", source["message"])
             self.assertIn("finished", source["message"])
             self.assertIn("drifted: renderer", source["message"])
-
-    def test_nav_links_read_url_or_href(self):
-        with tempfile.TemporaryDirectory() as d:
-            root=Path(d)
-            for key in ("a","b"):
-                (root/key).mkdir(); (root/key/'state.json').write_text('{"status":"running"}')
-            (root/'nav.json').write_text(json.dumps({"nav":[{"key":"a","href":"a/"},{"key":"b","url":"b/","href":"old/"}]}))
-            self.assertEqual({x["id"]:x["url"] for x in tracker_runs(root)},{"vibe:a":"a/","vibe:b":"b/"})
 
 if __name__ == "__main__": unittest.main()

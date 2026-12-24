@@ -21,6 +21,10 @@ ignored by Git; pass `--out` a directory in a private repository to read it on G
 the board by having a [README tracker](../../docs/reference/readme-tracker.md). A tracker that cannot be
 read is listed with the reason and question marks, never as zero.
 
+`trackers` names sites of `<page>/state.json` files. Each page is one entry, and so is every row of a
+page's `runs`; a page takes its status from its rows. `project` says which project a site's loops belong to.
+A status, a count or a file that cannot be read is reported as unknown or named on the Sources page.
+
 `private.loopRuns` is one glob or a list of them, each relative to `private.root` unless it is absolute
 or starts with `~`. A matching file that is not a valid `chief.loop-run/v1` manifest is named, with the
 reason, on the Sources page.

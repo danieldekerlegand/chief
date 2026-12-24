@@ -3,7 +3,7 @@
   "project": "chief",
   "title": "chief — roadmap and loop tracker",
   "lede": "chief started as a Ralph-loop tasklist runner and is now an observer-first observatory: contracts, collectors, chiefd and a portfolio app. The direction from here: make chief the easy way to follow many long-running gauntlet loops across repos, machines, harnesses (Claude Code, Codex, Antigravity, Devin, OpenCode) and companies — by owning the README tracker this page is drawn with, reading each harness's own state read-only, and using Git and GitHub as the transport and the second display.",
-  "updated": "2026-12-24T09:43:19+00:00",
+  "updated": "2026-12-24T09:47:23+00:00",
   "nextUp": "the three operator decisions in wave 1, then green CI with the Python suites in the gate.",
   "waves": [
     {
@@ -301,9 +301,10 @@
       "wave": 3,
       "id": "vibe-trackers-adapter",
       "title": "Project vibe-trackers and cuneiform-loops state into the same board, read-only",
-      "status": "todo",
+      "status": "in-progress",
       "category": "feature",
-      "source": "rosetta tracking-source-survey"
+      "source": "rosetta tracking-source-survey",
+      "note": "Read against the real sites, tested on invented ones. Done when: every open row is on the board once, with its own status, and nothing unknown reads as zero or done."
     },
     {
       "wave": 3,
