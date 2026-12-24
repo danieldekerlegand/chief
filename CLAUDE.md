@@ -1,12 +1,21 @@
-# CLAUDE.md — chief (autonomous tasklist runner)
+# CLAUDE.md — chief (observatory for agentic development, and its tasklist runner)
 
-Chief is the **development-operations monorepo**. Its dependency-free Bash runner is the harness
-every sibling repo is built with; applications and collectors provide monitoring and portfolio
-observability without becoming runner dependencies. A Bash engine
-(`bin/chief` + `engine/*.sh`) drives an agent through **implement → verify → commit → merge**,
-one user story at a time, with git-worktree-isolated parallelism. Chief is **self-hosting** — its own roadmap lives in `tasks/chief/*.json`
-and is run with chief itself. The inter-repo picture is in `../CLAUDE.md`; the tasklist schema and
-the parallel-safety model are in `docs/`.
+Chief is the **development-operations monorepo**, and it is **observer-first**: it shows what native
+coding harnesses (Claude Code, Codex, OpenCode, Devin…) are running, paused, blocked, deciding and
+proving, by reading each one's own state **read-only**
+([decision](docs/decisions/native-harness-observer-first.md)). Two halves, one repository:
+
+- **The observatory**: `collectors/` read sources into the `packages/contracts` records, `services/chiefd`
+  serves them, `apps/` display them. An adapter never writes to a harness, never starts, stops or steers a
+  session, and reports an unknown as unknown rather than inferring it.
+- **The runner**: a dependency-free Bash engine (`bin/chief` + `engine/*.sh`) that drives an agent through
+  **implement → verify → commit → merge**, one user story at a time, with git-worktree-isolated
+  parallelism. It is a supported **compatibility** path; nothing in the observatory may become its
+  dependency. Chief is **self-hosting**: tasklists live in `tasks/chief/*.json`.
+
+The plan is `ROADMAP.md`; the item-by-item tracker is the README section rendered from
+`.github/roadmap/roadmap.json`, and a long-running loop follows `.github/roadmap/LOOP.md`. The inter-repo
+picture is in `../CLAUDE.md`; the tasklist schema and the parallel-safety model are in `docs/`.
 
 ## What belongs here
 
@@ -19,8 +28,8 @@ the parallel-safety model are in `docs/`.
 - The hermetic **test suite** (`test/*.sh`), the `chief init` **templates** (`templates/`), and the
   **docs** (`docs/`).
 - Reusable development-operations applications under `apps/`, portable schemas under `packages/`,
-  and read-only source adapters under `collectors/`. The first application is
-  `apps/portfolio`; its generated workspace snapshot is private local data and never committed.
+  read-only source adapters under `collectors/`, and the local API under `services/`. The generated
+  workspace snapshot is private local data and never committed.
 
 ## What does NOT belong here
 
@@ -29,7 +38,10 @@ the parallel-safety model are in `docs/`.
 - Workspace-specific strategy, private repository metadata, transcripts, screenshots, or commercial
   findings. Those are configured data sources, not monorepo source.
 
-## Your task (per iteration)
+## Your task (per runner iteration)
+
+This section is for an agent chief launched on a tasklist. A roadmap loop follows
+`.github/roadmap/LOOP.md` instead; the gates below bind both.
 
 1. Read the target **tasklist** JSON in `tasks/chief/` and the worktree's `progress.txt` / prior
    notes for established patterns.
@@ -38,8 +50,8 @@ the parallel-safety model are in `docs/`.
 3. Pick the **highest-priority `userStory` where `passes:false`**. Implement **exactly one**.
 4. Run the **gate for the area you touched** (see the table) and make it green — locally, before
    committing. A red tree compounds across fresh-context iterations.
-5. Commit `feat: [US-x] - <Story Title>`, body ending
-   `Co-Authored-By: Claude Opus 4.8 <noreply@anthropic.com>`.
+5. Commit `feat: [US-x] - <Story Title>`, body ending with your harness's own `Co-Authored-By:`
+   trailer (this file names no model: the one it used to name was four releases old).
 6. Flip that story's **`passes:true`** and append a short note to `progress.txt` (what you did +
    any reusable pattern; update the nearest `CLAUDE.md` if the pattern is durable).
 7. **Stop condition:** when every `userStory` has `passes:true`, emit `<promise>COMPLETE</promise>`.
@@ -58,7 +70,7 @@ those two reads are served from. It records for HEAD's tree only, so commit firs
 |---|---|
 | Shell engine (`bin/chief`, `engine/*.sh`, `install.sh`, `test/*.sh`) | `bash -n` clean + `shellcheck -S error` clean; behavioral core `test/{smoke,ratelimit,noworkguard}.sh` green |
 | Engine version discipline | editing `bin/`/`engine/`/`install.sh` **must** bump `VERSION` (`test/version-bump.sh`) |
-| Docs vs engine (`README.md`, `ROADMAP.md`, `VERSION`, `bin/chief`, `tasks/chief/completed/`) | README's **and** ROADMAP's bold `**vX.Y.Z**` == `VERSION`; README's command table covers every `bin/chief` subcommand; ROADMAP names every merged tasklist stem in `completed/` (`test/doc-sync.sh`). The roadmap half was added by `114` because `86` gated the README and stopped there — and the roadmap is the file that then rotted, to `v0.8.0` beside a `VERSION` of `0.8.94` with 21 merged bands invisible, while the gated README stayed correct to the patch. **Retiring a tasklist is now a roadmap edit**: a record in `completed/` that `ROADMAP.md` never names fails CI. |
+| Docs vs engine (`README.md`, `ROADMAP.md`, `VERSION`, `bin/chief`, `tasks/chief/completed/`) | README's **and** ROADMAP's bold `**vX.Y.Z**` == `VERSION`; README's command table covers every `bin/chief` subcommand; ROADMAP names every merged tasklist stem in `completed/`, and its bold `**N tasklists merged**` equals the records there (`test/doc-sync.sh`). The roadmap half was added by `114` because `86` gated the README and stopped there — and the roadmap is the file that then rotted, to `v0.8.0` beside a `VERSION` of `0.8.94` with 21 merged bands invisible, while the gated README stayed correct to the patch. **Retiring a tasklist is now a roadmap edit**: a record in `completed/` that `ROADMAP.md` never names fails CI. |
 | Tasklists (`tasks/chief/*.json`) | valid JSON (`jq -e .`); `branchName == chief/NN-slug`; `mergedToMain:false` until merged; no acceptance criterion naming another repo unless `crossRepo` declares it (`chief lint`) |
 | Collectors, services, contracts and apps (`collectors/`, `services/`, `packages/`, `apps/`) | `test/python-suites.sh`: every tracked `test_*.py` directory (discovered, never listed; a zero-test suite fails), `node --check` on every app script, and the example configuration collected into a valid snapshot |
 
@@ -82,6 +94,18 @@ Bash (engine + tests) · JSON tasklists. Tooling: `jq`, `shellcheck`.
 ## Layout
 
 ```
+apps/
+  portfolio/         #   the observatory web app: static HTML/JS/CSS over chiefd's API or a snapshot
+  desktop/           #   Tauri tray shell; bundles chiefd as a sidecar
+collectors/
+  observers/         #   one read-only adapter per source (chief · claude · codex · git · tracker), each
+                     #   returning records plus an explicit ok/degraded/unavailable status
+  portfolio/         #   merges projects, roadmaps, runs and observations into one snapshot
+  gauntlet/          #   validate_observation.py, the gate for every chief.* record, and format.py
+services/chiefd/     # local API, SSE updates, SQLite history
+packages/contracts/  # the chief.*/v1 JSON Schemas and their fixtures
+scripts/             # repo checks and generators; roadmap-tracker.mjs is the ORIGINAL other repos vendor
+.github/roadmap/     # the tracker's state, rendered bars, shots, and LOOP.md
 bin/chief            # CLI: init · gen <roadmap.json> · lint · run [-p N] [-n] [--no-merge] [--merge-batch[=N]] [--headless] [--parked] [names…] · list · status [--blocked] [--all] [--json] [--enforce-order] · ps · monitor · logs · events · usage · models · reap · quality · verify · cigate · retire · offer [--parked] · approve · decide · pause · resume · version · update
                      #   (2026-09-04: the seven arms this line had never grown — events · usage ·
                      #   quality · cigate · retire · approve · decide. test/doc-sync.sh gates the
