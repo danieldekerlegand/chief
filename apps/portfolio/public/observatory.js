@@ -61,7 +61,18 @@ function feed(all, now, whole) {
   const shown = all.map((e) => ({ e, name: day(e.at) }));
   return html`<div class="panel list feed">${shown.map(({ e, name }, i) => html`${name !== shown[i - 1]?.name ? html`<div class="group"><strong>${name}</strong>${whole ? html`<b class="num">${plural(shown.filter((one) => one.name === name).length, 'event')}</b>` : ''}</div>` : ''}${row(e)}`)}</div>`;
 }
+const tilde = (path) => String(path).replace(/(^|\s)\/(?:Users|home)\/[^/\s]+/g, '$1~');
+/* Nothing has ever run here: the two ways to begin, and what is being watched for them */
+function start(m) {
+  const ways = [['Give a project a roadmap', `Run this in a repository${m.root ? ` under ${tilde(m.root)}` : ' of your workspace'}. Its items, scores and open questions then show here as loops work through them.`, 'chief track init'],
+    ['Let a session repeat a prompt', 'Type this in Claude Code, with your own interval and prompt. Each wakeup and what comes next then show here.', '/loop 30m check the build']];
+  const watched = m.sources.filter((s) => s.id !== 'observer-git').sort((a, b) => b.ok - a.ok);
+  return html`${head('Start your first loop', 'Nothing has run in this workspace yet. There are two ways to begin, and nothing to connect: Chief reads your files and writes to none of them.')}
+    <section class="starts">${ways.map(([name, text, command], i) => html`<div class="panel"><h3>${name}</h3><p>${text}</p><div class="run"><code>${command}</code><button type="button" id="run-${i}" data-copy="${command}">Copy</button></div></div>`)}</section>
+    <section>${title('Watching for them', '', html`<a href="${to('sources')}">All sources</a>`)}<div class="panel watched">${watched.map((s) => html`<div>${badge(s.ok ? 'passed' : 'todo', s.name)}<small>${s.ok ? (s.kind === 'git-workspace' ? tilde(s.location) : 'Found') : 'Nothing yet'}</small></div>`)}</div></section>`;
+}
 show.loops = (m, now) => {
+  if (!m.loops.length && !m.gaps.length && !m.decisions.length && !m.happened.length) return start(m);
   const running = m.loops.filter((l) => l.status === 'running' && l.group !== 'quiet').length, quiet = m.loops.filter((l) => l.group === 'quiet').length, waits = m.decisions.length, unread = m.gaps.length;
   const today = m.happened.filter((e) => e.round && now - e.at < DAY);
   const says = !m.loops.length && m.gaps.length ? 'No loops could be read' : `${running ? `${plural(running, 'loop')} ${stale(m, now) ? 'were running' : 'running'}` : stale(m, now) ? 'Nothing was running' : 'Nothing is running'}${waits ? `, ${plural(waits, 'decision')} waiting on you` : running ? ', nothing waiting on you' : ''}`;
@@ -196,9 +207,10 @@ show.library = (m) => {
   return html`${head('Library', 'Loops you could start next, and what was read along the way.')}${parts.length ? parts : empty('The library is empty', 'Proposed loops and research come from the private workspace named in the configuration.')}`;
 };
 show.sources = (m, now) => {
-  const bad = m.sources.filter((s) => !s.ok), good = m.sources.filter((s) => s.ok);
-  const rows = (all) => list('sources', ['State', 'Source', 'What it said'], all.map((s) => html`<div class="row"><div>${s.ok ? badge('passed', 'Read') : badge(s.status === 'degraded' ? 'waiting' : 'failed', { degraded: 'Partly read', missing: 'Not found', unavailable: 'Not available' }[s.status] || sentence(s.status))}</div><div><h3>${s.name}</h3><small class="clip" title="${s.location}">${s.location.split('/').length > 5 ? `…/${s.location.split('/').slice(-4).join('/')}` : s.location}</small></div><div>${String(s.message).startsWith('invalid:') ? plain(s.message) : html`<small>${s.message || (s.ok ? 'Read in full' : 'No reason given')}</small>`}</div></div>`));
-  return html`${head(bad.length ? `${bad.length} of ${plural(m.sources.length, 'source')} not fully read` : 'Every source was read', `Chief reads these and writes to none of them. Last read ${ago(m.collected, now).toLowerCase()}.`)}${bad.length ? html`<section>${title('Needs a look')}${rows(bad)}</section>` : ''}${good.length ? html`<section>${bad.length ? title('Read in full') : ''}${rows(good)}</section>` : ''}`;
+  // A tool that left nothing on this machine is not a source that failed.
+  const none = m.sources.filter((s) => s.status === 'unavailable'), bad = m.sources.filter((s) => !s.ok && !none.includes(s)), good = m.sources.filter((s) => s.ok);
+  const rows = (all) => list('sources', ['State', 'Source', 'What it said'], all.map((s) => html`<div class="row"><div>${s.ok ? badge('passed', 'Read') : badge({ degraded: 'waiting', unavailable: 'todo' }[s.status] || 'failed', { degraded: 'Partly read', missing: 'Not found', unavailable: 'Nothing here', failed: 'Not read' }[s.status] || sentence(s.status))}</div><div><h3>${s.name}</h3>${s.location.includes('/') ? html`<small class="clip" title="${s.location}">${tilde(s.location).split('/').length > 5 ? `…/${s.location.split('/').slice(-4).join('/')}` : tilde(s.location)}</small>` : ''}</div><div>${String(s.message).startsWith('invalid:') ? plain(s.message) : html`<small>${sentence(tilde(s.message || '')) || (s.ok ? 'Read in full' : 'No reason given')}</small>`}</div></div>`));
+  return html`${head(bad.length ? `${bad.length} of ${plural(m.sources.length, 'source')} not fully read` : none.length ? 'Every source that is here was read' : 'Every source was read', `Chief reads these and writes to none of them. Last read ${ago(m.collected, now).toLowerCase()}.`)}${bad.length ? html`<section>${title('Needs a look')}${rows(bad)}</section>` : ''}${good.length ? html`<section>${bad.length || none.length ? title('Read in full') : ''}${rows(good)}</section>` : ''}${none.length ? html`<section>${title('Nothing on this machine')}${rows(none)}</section>` : ''}`;
 };
 
 /* Everything a word matches, whatever screen it was typed on */
