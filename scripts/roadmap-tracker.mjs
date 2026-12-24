@@ -18,7 +18,7 @@
 //   node scripts/roadmap-tracker.mjs add <id> --wave N --title "..." [--status todo] [--source "..."] [--category feature]
 //   node scripts/roadmap-tracker.mjs checks [--sha <commit>] [--dry-run]     show a pushed commit's loops on GitHub
 //   node scripts/roadmap-tracker.mjs comment [--pr <number>] [--dry-run]     say on a pull request what it changes here
-//   node scripts/roadmap-tracker.mjs link <id> [--issue <number>] [--dry-run]     tie an item to a GitHub issue
+//   node scripts/roadmap-tracker.mjs link <id> [--issue <number|none>] [--dry-run] tie an item to a GitHub issue
 //   node scripts/roadmap-tracker.mjs sync [--dry-run]                             linked issues and the board, both ways
 //
 // Item status: todo | in-progress | review | decision | blocked | parked | done
@@ -491,6 +491,9 @@ function digest(was, now, at, sha, home) {
   return { body, empty: !changed.length && !gone.length && !loops.length };
 }
 
+// Who is signed in: an app has no user, and is a bot itself. And who may write to the repository.
+const me = (at) => { const { out } = process.env.GITHUB_ACTIONS ? {} : gh(at, '/user'); return out && JSON.parse(out).login; };
+const may = (at, { type, login }) => type === 'Bot' || ['admin', 'write'].includes(JSON.parse(gh(at, `collaborators/${login}/permission`).out ?? '{}').permission);
 // Writes or edits the comment on one pull request.
 function remark(at, where, pr, dry) {
   // An open one is compared with its base as it is now: the commit GitHub noted may be from before a merge.
@@ -507,11 +510,10 @@ function remark(at, where, pr, dry) {
   if (text) sound(now = load(text, `the tracker in ${head.sha.slice(0, 7)}`));
   const mark = `<!-- chief track comment ${encoded(where)}-->`, { body, empty } = digest(was, now, at, head.sha, where);
   if (dry) return console.log(body);
+  const login = me(at);
   // Anyone may write that line. A comment is taken at it when it is one's own; or, by those who may edit what others
-  // wrote, when a bot or another of them wrote it. An app has no user, and is a bot itself.
-  const me = process.env.GITHUB_ACTIONS ? '' : gh(at, '/user').out, login = me && JSON.parse(me).login;
-  const may = (who) => ['admin', 'write'].includes(JSON.parse(gh(at, `collaborators/${who}/permission`).out ?? '{}').permission);
-  const trusted = ({ type, login: by }) => (login && by === login) || ((!login || may(login)) && (type === 'Bot' || may(by)));
+  // wrote, when a bot or another of them wrote it.
+  const trusted = (by) => (login && by.login === login) || ((!login || may(at, { login })) && may(at, by));
   let mine;
   for (let page = 1, some; !mine && (!some || some.length === 100); page++) {
     some = ask(at, `issues/${pr}/comments?per_page=100&page=${page}`);
@@ -524,13 +526,33 @@ function remark(at, where, pr, dry) {
 
 // ---------- Issues and a board ----------
 // What is linked is in the state's own room for extras: "extensions": {"github": …}, on the tracker (label, wave,
-// board) and on an item (issue, and the column its card was last seen in).
+// board, branch) and on an item (issue, and the status and column that both sides agreed on last).
 function settings(s) {
-  const { label = 'roadmap', wave = s.waves.at(-1)?.id, board } = s.extensions?.github ?? {};
+  const { label = 'roadmap', wave = s.waves.at(-1)?.id, board, branch } = s.extensions?.github ?? {};
   if (typeof label !== 'string' || !label.trim() || label.includes(',')) die('extensions.github.label must name one label');
   if (!s.waves.some((w) => String(w.id) === String(wave))) die(`extensions.github.wave: unknown wave ${wave}`);
   if (board !== undefined && !/^[\w-]+\/[1-9]\d*$/.test(board)) die(`extensions.github.board must be <owner>/<number>, as in github.com/users/<owner>/projects/<number>, not ${JSON.stringify(board)}`);
-  return { label, wave, board };
+  return { label, wave, board, branch };
+}
+// The repository by the name it has now: a remote may still hold an older one, and GitHub answers to both.
+function present() {
+  const at = home(git('rev-parse', '--verify', 'HEAD')), { full_name: repo, default_branch: main } = ask(at, `/repos/${at.repo}`);
+  return { ...at, repo, main };
+}
+// Two branches hold two states of one item, and would undo each other on GitHub, as would a clone that is behind.
+function current(at, on = at.main) {
+  const here = process.env.GITHUB_ACTIONS ? process.env.GITHUB_REF_NAME : git('branch', '--show-current');
+  if (here !== on) die(`sync runs on ${on}, and this is ${here || 'no branch'}: two branches would undo each other. To use another, name it as extensions.github.branch in ${relative(ROOT, STATE)}`);
+  const { sha } = ask(at, `commits/${encoded(on)}`);
+  if (spawnSync('git', ['-C', ROOT, 'merge-base', '--is-ancestor', sha, 'HEAD']).status !== 0) die(`${on} is at ${sha.slice(0, 7)} on ${at.repo}, which is not here yet; pull first`);
+}
+const web = (at, n) => `https://${at.host}/${at.repo}/issues/${n}`;
+// GitHub answers for an issue that was transferred with the one it became, elsewhere and under another number.
+function fetched(at, n) {
+  const { out, wrong } = gh(at, `issues/${n}`), i = out && JSON.parse(out);
+  if (wrong) return { wrong };
+  if (i.pull_request) return { wrong: 'it is a pull request' };
+  return i.number === n && i.html_url.toLowerCase() === web(at, n).toLowerCase() ? { i } : { wrong: `it is ${i.html_url} now` };
 }
 const issueOf = (it) => it.extensions?.github?.issue;
 const remember = (it, what) => { it.extensions = { ...it.extensions, github: { ...it.extensions?.github, ...what } }; };
@@ -538,9 +560,10 @@ const remember = (it, what) => { it.extensions = { ...it.extensions, github: { .
 const TAG = '<!-- chief track item ', CLOSE = '<!-- /chief track item -->';
 const tag = (where, id) => `${TAG}${encoded(where)}${id} -->`;
 const about = (it, at, where) => [
-  tag(where, it.id), `**${it.status}**${scoreTrail({ ...it, rounds: it.rounds?.slice(-10) })}`, it.note && quiet(prose(clip(it.note)).split(CLOSE).join('')),
+  tag(where, it.id), `**${it.status}**${scoreTrail({ ...it, rounds: it.rounds?.slice(-10) })}${it.note ? `<br>${quiet(line(clip(it.note)).split(CLOSE).join(''))}` : ''}`,
   `<sub>\`${it.id}\` in [the tracker](https://${at.host}/${at.repo}/blob/HEAD/${encoded(where)}README.md). \`chief track sync\` rewrites this part; what is below it stays.</sub>`, CLOSE,
-].filter(Boolean).join('\n\n');
+].join('\n\n');
+const made = (at, where, id, i) => i.body?.startsWith(tag(where, id)) && may(at, i.user);   // anyone can write a tag
 // Every issue that carries the label, by number. A pull request is an issue too, and is not meant.
 function labelled(at, label) {
   const found = new Map();
@@ -550,10 +573,14 @@ function labelled(at, label) {
   }
   return found;
 }
-// A board's columns are the options of its Status field. One that is named after a status stands for it; GitHub's
-// own three have none for the others, so those go to the nearest.
+// A board's columns are the options of its Status field, whatever they are called there. A status goes to the first
+// of these that the board has, and a column stands for the first status that goes to it.
 const word = (name) => String(name ?? '').toLowerCase().replace(/[^a-z]/g, '');
-const NEAREST = { review: 'inprogress', decision: 'inprogress', blocked: 'inprogress', parked: 'todo' };
+const COLUMNS = {
+  todo: ['todo', 'backlog', 'ready'], 'in-progress': ['inprogress', 'doing'], review: ['review', 'inreview', 'inprogress', 'doing'], decision: ['decision', 'inprogress', 'doing'],
+  blocked: ['blocked', 'inprogress', 'doing'], parked: ['parked', 'todo', 'backlog', 'ready'], done: ['done', 'completed'],
+};
+const column = (b, status) => COLUMNS[status].map((w) => b.columns.find((c) => word(c.name) === w)).find(Boolean);
 function board(at, name) {
   const [owner, n] = name.split('/'), wrongs = [];
   for (const kind of ['users', 'orgs']) {
@@ -566,19 +593,18 @@ function board(at, name) {
     if (items.wrong) return items;
     for (const c of items.out.split('\n').filter(Boolean).map((l) => JSON.parse(l))) {
       const value = c.fields?.find((f) => f.id === status.id)?.value;
-      if (c.content_type === 'Issue' && c.content?.html_url) cards.set(c.content.html_url.toLowerCase(), { id: c.id, column: columns.find((o) => o.id === (value?.id ?? value))?.name });
+      if (c.content_type === 'Issue' && c.content?.html_url) cards.set(c.content.html_url.toLowerCase(), { id: c.id, archived: Boolean(c.archived_at), column: columns.find((o) => o.id === (value?.id ?? value))?.name });
     }
     return { path, field: status.id, columns, cards };
   }
   return { wrong: wrongs.join('; ') };
 }
-const column = (b, status) => [word(status), NEAREST[status]].map((w) => b.columns.find((c) => word(c.name) === w)).find(Boolean);
 
 // One sync: what it says, what it sends, and what the state is to take over afterwards.
 function syncing(at, where, s, dry) {
   const later = [], failed = (what, wrong) => { console.error(`roadmap-tracker: ${what}: ${wrong}`); process.exitCode = 2; };
   return {
-    at, where, s, later, failed,
+    at, where, s, later, failed, fresh: new Set(),
     // To the state read here now, and to the one that is there when all is sent.
     take(change) { change(s); later.push(change); },
     say: (text) => console.log(text),
@@ -595,37 +621,45 @@ function bring(run, issues, wave) {
   const { s, at, where } = run;
   for (const i of issues.values()) {
     if (s.items.some((it) => issueOf(it) === i.number)) continue;
-    const id = `issue-${i.number}`, own = s.items.find((it) => i.body?.startsWith(tag(where, it.id)) || it.id === id);
+    const id = `issue-${i.number}`, own = s.items.find((it) => it.id === id || made(at, where, it.id, i));
     if (own && !issueOf(own)) {
       run.take((to) => { const it = to.items.find((x) => x.id === own.id); if (it && !issueOf(it)) remember(it, { issue: i.number }); });
       run.say(`${own.id} is #${i.number}`);
-    } else if (!own && i.state === 'open' && !i.body?.startsWith(TAG)) {
+    } else if (!own && i.state === 'open' && !(i.body?.startsWith(TAG) && may(at, i.user))) {
       const title = clip(i.title.replace(/\s+/g, ' ').trim(), 200) || id, category = i.labels?.some((l) => word(l.name ?? l) === 'bug') ? 'fix' : 'feature';
-      run.take((to) => { if (!to.items.some((x) => x.id === id)) to.items.push({ id, status: 'todo', category, source: `https://${at.host}/${at.repo}/issues/${i.number}`, wave, title, extensions: { github: { issue: i.number } } }); });
+      run.take((to) => { if (!to.items.some((x) => x.id === id)) to.items.push({ id, status: 'todo', category, source: web(at, i.number), wave, title, extensions: { github: { issue: i.number } } }); });
+      run.fresh.add(id);
       run.say(`#${i.number} is new here: ${id}, ${title}`);
     }
   }
 }
-// The card of one item. A person moved it when it is not where it was last seen, and that counts unless the item
-// changed as well. Done is not taken over: a board puts a card there by itself when an issue is closed.
+// The card of one item. A person moved it when it is not where both sides last had it, and that counts unless the
+// item changed as well. Done is not taken over: a board puts a card there by itself when an issue is closed.
 function card(run, b, it) {
-  const { at } = run, n = issueOf(it), want = column(b, it.status), seen = it.extensions.github.column;
-  const known = (name) => run.take((to) => { const x = to.items.find((i) => i.id === it.id); if (x) remember(x, { column: name }); });
-  let c = b.cards.get(`https://${at.host}/${at.repo}/issues/${n}`.toLowerCase());
-  if (!want) return run.failed(`the card of ${it.id}`, `the board has no column for ${it.status}`);
-  if (c?.column === want.name) return seen === want.name || known(want.name);
-  if (c?.column && seen && c.column !== seen) {
-    const to = ITEM_STATUSES.find((x) => word(x) === word(c.column)), was = it.status;
-    if (want.name !== seen) run.say(`${it.id}: its card was moved to ${c.column}, and it is ${was} here since; the tracker decides`);
+  const { at } = run, n = issueOf(it), was = it.status, want = column(b, was), { column: seen, status: agreed } = it.extensions.github;
+  if (!want) return run.failed(`the card of ${it.id}`, `the board has no column for ${was}, such as ${COLUMNS[was][0]}`);
+  const settle = (status, name) => (status === agreed && name === seen) || run.take((to) => {
+    const x = to.items.find((i) => i.id === it.id);
+    if (!x || x.status !== was) return;   // it changed meanwhile, and the next sync sees to that
+    if (status !== was) { x.status = status; delete x.doneAt; }
+    remember(x, { status, column: name });
+  });
+  let c = b.cards.get(web(at, n).toLowerCase());
+  // One that was taken off the board, or archived, comes back when the item changes.
+  if (c?.archived || (!c && seen)) { if (was === agreed || c) return; }
+  if (c?.column === want.name) return settle(was, want.name);
+  if (c?.column && word(c.column) !== word(seen)) {
+    const to = ITEM_STATUSES.find((x) => column(b, x)?.name === c.column);
+    if (!run.fresh.has(it.id) && was !== agreed) run.say(`${it.id}: its card is in ${c.column}, and it is ${was} here since; the tracker decides`);
     else if (!to || to === 'done') return run.say(`${it.id}: its card is in ${c.column}, and it stays ${was} here${to ? `; if you accept it, run: chief track set ${it.id} done` : ''}`);
     else {
-      run.take((s) => { const x = s.items.find((i) => i.id === it.id); if (x?.status === was) { x.status = to; delete x.doneAt; remember(x, { column: c.column }); } });
-      return run.say(`${it.id}: its card was moved to ${c.column}, so it is ${to} (was ${was})`);
+      settle(to, c.column);
+      return run.say(`${it.id}: its card is in ${c.column}, so it is ${to} (was ${was})`);
     }
   }
   const [owner, repo] = at.repo.split('/');
   c ??= run.send(`#${n} goes on the board`, `${b.path}/items`, { type: 'Issue', owner, repo, number: n });
-  if (c && run.send(`#${n} goes to ${want.name}`, `${b.path}/items/${c.id}`, { fields: [{ id: b.field, value: want.id }] }, 'PATCH')) known(want.name);
+  if (c && run.send(`#${n} goes to ${want.name}`, `${b.path}/items/${c.id}`, { fields: [{ id: b.field, value: want.id }] }, 'PATCH')) settle(was, want.name);
 }
 // The issue of one item. Only the part it was made with is rewritten, and only a done item closes one.
 function issue(run, it, i) {
@@ -766,34 +800,46 @@ const COMMANDS = {
     }
     for (const [to, pr] of all) remark(to, where, pr, dry);
   },
-  // Ties an item to an issue: a new one, or the one named.
+  // Ties an item to an issue: a new one, or the one named; or lets go of it.
   link(args) {
-    const [dry, rest] = command(args), [id, o] = parse(rest, 'id', ['issue']);
-    const s = load(), it = item(s, id), at = home(git('rev-parse', '--verify', 'HEAD')), where = prefix(), { label } = settings(s);
+    const [dry, rest] = command(args), [id, o] = parse(rest, 'id', ['issue']), s = load(), it = item(s, id), { label } = settings(s);
     sound(s);
-    if (o.issue === undefined && issueOf(it)) return console.log(`${id} is https://${at.host}/${at.repo}/issues/${issueOf(it)} already`);
-    let n = o.issue === undefined ? [...labelled(at, label).values()].find((i) => i.body?.startsWith(tag(where, id)))?.number : number('issue', o.issue, 1);
+    const tie = (n) => keep([(to) => {
+      const x = item(to, id), { github, ...others } = x.extensions ?? {};
+      if (n || Object.keys(others).length) x.extensions = { ...others, ...(n && { github: { issue: n } }) }; else delete x.extensions;
+    }]);
+    if (o.issue === 'none') {
+      if (!dry) tie();
+      return console.log(`${dry ? 'would untie ' : ''}${id}${dry ? '' : ' is tied to no issue'}${issueOf(it) ? `. Take the label ${label} off #${issueOf(it)}, or the next sync ties it again` : ''}`);
+    }
+    const at = present(), where = prefix();
+    if (o.issue === undefined && issueOf(it)) return console.log(`${id} is ${web(at, issueOf(it))} already`);
+    let n = o.issue === undefined ? [...labelled(at, label).values()].find((i) => made(at, where, id, i))?.number : number('issue', o.issue, 1);
     const other = n && s.items.find((x) => x !== it && issueOf(x) === n);
     if (other) die(`#${n} is ${other.id} already`);
-    if (o.issue !== undefined && ask(at, `issues/${n}`).pull_request) die(`#${n} is a pull request`);
-    if (dry) return console.log(n ? `would link ${id} to #${n}` : `would open an issue on ${at.host}/${at.repo}, labelled ${label}: ${it.title}`);
+    const wrong = o.issue !== undefined && fetched(at, n).wrong;
+    if (wrong) die(`cannot use #${n}: ${wrong}`);
+    if (dry) return console.log(n ? `would tie ${id} to #${n}` : `would open an issue on ${at.host}/${at.repo}, labelled ${label}: ${it.title}`);
     n ??= ask(at, 'issues', { title: clip(it.title, 250), body: about(it, at, where), labels: [label] }).number;
-    keep([(to) => { const x = item(to, id); remember(x, { issue: n }); delete x.extensions.github.column; }]);
-    console.log(`${id} is https://${at.host}/${at.repo}/issues/${n}`);
+    tie(n);
+    console.log(`${id} is ${web(at, n)}`);
   },
   // Both ways, for linked items and for labelled issues that are not items yet. Nothing else is touched.
   sync(args) {
     const [dry, rest] = command(args); parse(rest, '', []);
-    const s = load(), { label, wave, board: name } = settings(s);
+    const s = load(), { label, wave, board: name, branch } = settings(s);
     sound(s);
-    const at = home(git('rev-parse', '--verify', 'HEAD')), run = syncing(at, prefix(), s, dry), issues = labelled(at, label);
+    const at = present();
+    current(at, branch);
+    const run = syncing(at, prefix(), s, dry), issues = labelled(at, label);
     bring(run, issues, wave);
     const linked = s.items.filter(issueOf), b = name && linked.length ? board(at, name) : undefined;
     if (b?.wrong) run.failed(`the board ${name} was left out`, b.wrong);
     for (const it of linked) {
+      const n = issueOf(it), { i, wrong } = issues.has(n) ? { i: issues.get(n) } : fetched(at, n);
+      if (wrong) { run.failed(`${it.id} is left as it is, for #${n} is not its issue any more`, `${wrong}. To tie it to another, or to none: chief track link ${it.id} --issue <number|none>`); continue; }
       if (b && !b.wrong) card(run, b, it);
-      const n = issueOf(it), { out, wrong } = issues.has(n) ? {} : gh(at, `issues/${n}`);
-      if (wrong) run.failed(`${it.id}: #${n}`, wrong); else issue(run, it, issues.get(n) ?? JSON.parse(out));
+      issue(run, it, i);
     }
     if (run.later.length && !dry) keep(run.later);
     if (!linked.length) console.log(`no item is linked to an issue, and none is labelled ${label} on ${at.host}/${at.repo}`);
