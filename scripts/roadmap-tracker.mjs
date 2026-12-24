@@ -370,24 +370,39 @@ function git(...args) {
   if (run.status !== 0) die(`git ${args[0]}: ${(run.stderr || run.error?.message || '').trim()}`);
   return run.stdout.trim();
 }
-// gh knows the repository, the host and the credential; this file never sees a token.
-function gh(path, body) {
-  const run = spawnSync('gh', ['api', path, ...(body ? ['--method', 'POST', '--input', '-'] : [])], { cwd: ROOT, input: body && JSON.stringify(body), encoding: 'utf8' });
+// Where the commit is: Actions' own repository, the one GH_REPO names, or that of a remote that holds the
+// commit, origin before others. gh by itself would take a fork's parent.
+function home(sha) {
+  const { GITHUB_ACTIONS, GITHUB_REPOSITORY, GITHUB_SERVER_URL, GH_REPO } = process.env;
+  let url = GITHUB_ACTIONS && GITHUB_REPOSITORY ? `${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}` : GH_REPO;
+  if (!url) {
+    const refs = git('for-each-ref', '--contains', sha, '--format=%(refname)', 'refs/remotes').split('\n');
+    const holds = git('remote').split('\n').filter((name) => name && refs.some((ref) => ref.startsWith(`refs/remotes/${name}/`)));
+    if (!holds.length) die(`no remote has ${sha.slice(0, 7)}. Push it first, or fetch if it was pushed elsewhere`);
+    url = git('remote', 'get-url', holds.includes('origin') ? 'origin' : holds[0]);
+  }
+  const [, host = 'github.com', repo] = url.match(/^(?:\w+:\/\/)?(?:[^@/]+@)?(?:([^/:]+)(?::\d+)?[/:])??([^/:]+\/[^/:]+?)(?:\.git)?\/?$/) ?? die(`cannot tell the GitHub repository from ${url.replace(/\/\/[^@/]*@/, '//')}; name it as GH_REPO=owner/repo`);
+  // A name without a dot is an alias from ~/.ssh/config.
+  return { host: host === 'ssh.github.com' || !host.includes('.') ? 'github.com' : host, repo };
+}
+// gh holds the credential; this file never sees one.
+function gh({ host, repo }, path, body) {
+  const run = spawnSync('gh', ['api', '--hostname', host, `repos/${repo}/${path}`, '--method', 'POST', '--input', '-'], { cwd: ROOT, input: JSON.stringify(body), encoding: 'utf8' });
   if (run.error) die(`needs the gh CLI, signed in: ${run.error.message}`);
-  if (run.status !== 0) die(`GitHub did not take ${path}: ${(run.stderr || run.stdout).trim()}`);
-  return JSON.parse(run.stdout);
+  if (run.status !== 0) die(`${host}/${repo} did not take ${path}: ${(run.stderr || run.stdout).trim()}`);
 }
 const DAY = 86400000;
 // What each loop said in one commit. A loop that ended stays for a day after its last report.
 function reports(s, committed) {
   return s.loops.filter((l) => !['complete', 'cancelled'].includes(l.status) || !(committed - Date.parse(l.updatedAt) > DAY)).map((l) => {
-    const it = s.items.find((i) => i.id === l.item), rounds = it?.rounds ?? [], last = rounds.at(-1);
-    const scored = last?.score === undefined ? '' : `round ${rounds.length} scored ${last.score}`;
+    const it = s.items.find((i) => i.id === l.item), rounds = it?.rounds ?? [];
+    const scored = rounds.filter((r) => r.score != null).at(-1)?.score;
     const rows = rounds.map((r, n) => `| ${n + 1} | ${r.score ?? '–'} | ${r.blockers ?? '–'} | ${r.majors ?? '–'} | ${cell(r.note)} |`);
     return {
       name: `loop/${l.id}`,
       done: l.status === 'complete',
-      title: [`${LOOP_ICON[l.status]} ${l.status}`, l.item, scored].filter(Boolean).join(' · '),
+      title: [`${LOOP_ICON[l.status]} ${l.status}`, l.item, l.stage, l.round != null && `round ${l.round}`, scored && `last score ${scored}`].filter(Boolean).join(' · '),
+      when: fmtDate(l.updatedAt) || 'at an unknown time',
       summary: [
         `**${cell(l.title || l.id)}**${l.summary ? `: ${prose(l.summary)}` : ''}`,
         it && `Working on \`${it.id}\`: ${cell(it.title)}`,
@@ -480,18 +495,21 @@ const COMMANDS = {
     const dry = args.includes('--dry-run');
     const [o] = parse(args.filter((a) => a !== '--dry-run'), '', ['sha']);
     const sha = git('rev-parse', '--verify', '--end-of-options', `${o.sha ?? 'HEAD'}^{commit}`);
-    const s = load(git('show', `${sha}:./${relative(ROOT, STATE)}`));
+    const short = sha.slice(0, 7), path = `./${relative(ROOT, STATE)}`;
+    if (!git('ls-tree', '--name-only', sha, '--', path)) return console.log(`no tracker in ${short}`);
+    const s = load(git('show', `${sha}:${path}`));
     sound(s);
     const found = reports(s, Number(git('show', '-s', '--format=%ct', sha)) * 1000);
-    const runs = Boolean(process.env.GITHUB_ACTIONS), kind = runs ? 'check run' : 'commit status';
-    const page = !dry && found.length ? `${gh('repos/{owner}/{repo}').html_url}/blob/${sha}/README.md` : '';
-    for (const { name, done, title, summary } of found) {
+    if (!found.length) return console.log(`no loop to publish at ${short}`);
+    const runs = Boolean(process.env.GITHUB_ACTIONS), kind = runs ? 'check run' : 'commit status', at = home(sha);
+    const page = `https://${at.host}/${at.repo}/blob/${sha}/${git('rev-parse', '--show-prefix')}README.md`;
+    for (const { name, done, title, when, summary } of found) {
+      const age = ` · reported ${when}`;
       // Never a failure: red means that the build is broken, and a loop that waits has not broken it.
-      if (!dry && runs) gh('repos/{owner}/{repo}/check-runs', { name, head_sha: sha, status: 'completed', conclusion: done ? 'success' : 'neutral', details_url: page, output: { title, summary } });
-      else if (!dry) gh(`repos/{owner}/{repo}/statuses/${sha}`, { context: name, state: done ? 'success' : 'pending', target_url: page, description: [...title].slice(0, 140).join('') });
-      console.log(`${dry ? 'would publish' : 'published'} ${kind} ${name}: ${title}`);
+      if (!dry && runs) gh(at, 'check-runs', { name, head_sha: sha, status: 'completed', conclusion: done ? 'success' : 'neutral', output: { title, summary: `${summary}\n\n[The tracker in this commit](${page})` } });
+      else if (!dry) gh(at, `statuses/${sha}`, { context: name, state: done ? 'success' : 'pending', target_url: page, description: [...title].slice(0, 140 - age.length).join('') + age });
+      console.log(`${dry ? 'would publish' : 'published'} ${kind} ${name} on ${at.repo}@${short}: ${title}${age}`);
     }
-    if (!found.length) console.log(`no loop to publish at ${sha.slice(0, 7)}`);
   },
 };
 

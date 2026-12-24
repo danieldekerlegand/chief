@@ -73,10 +73,13 @@ cigate_label() {
 
 # cigate_workflows REPO — the workflow files this repo declares, one per line.
 # Empty output = no CI declared, which is a legitimate state and never a finding.
+# loops.yml as docs/reference/readme-tracker.md gives it only shows loops on GitHub: it gates nothing.
 cigate_workflows() {
   local f
   for f in "$1/$CIGATE_WORKFLOW_DIR"/*.yml "$1/$CIGATE_WORKFLOW_DIR"/*.yaml; do
-    [ -f "$f" ] && printf '%s\n' "$f"
+    [ -f "$f" ] || continue
+    case "$f" in */loops.y*ml) grep -q 'roadmap-tracker.mjs checks$' "$f" && continue ;; esac
+    printf '%s\n' "$f"
   done
   return 0
 }

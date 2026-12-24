@@ -11,7 +11,7 @@ without taking control of those native harnesses.
 
 chief started as a Ralph-loop tasklist runner and is now an observer-first observatory: contracts, collectors, chiefd and a portfolio app. The direction from here: make chief the easy way to follow many long-running gauntlet loops across repos, machines, harnesses (Claude Code, Codex, Antigravity, Devin, OpenCode) and companies — by owning the README tracker this page is drawn with, reading each harness's own state read-only, and using Git and GitHub as the transport and the second display.
 
-**23 of 58 items done** — 8 todo · 3 in-progress · 13 review · 4 decision owed · 6 blocked · 1 parked · 23 done. *Updated 2026-12-24 18:36.*
+**23 of 58 items done** — 8 todo · 3 in-progress · 13 review · 4 decision owed · 6 blocked · 1 parked · 23 done. *Updated 2026-12-24 18:42.*
 
 <img src=".github/roadmap/overall.svg" width="640" alt="23 of 58 items done">
 
@@ -21,7 +21,7 @@ chief started as a Ralph-loop tasklist runner and is now an observer-first obser
 
 | Loop lane | Status | Working on | Round | Harness · machine | Updated | Latest |
 |---|---|---|---|---|---|---|
-| Backlog and observatory UI | ▶ active | `github-checks` · build | 1 | claude-code · claude.ai cloud session | 2026-12-24 18:36 | Publishing loop status on GitHub. The gauntlet runner, the observatory, the desktop app and the first-start screen wait for the operator. |
+| Backlog and observatory UI | ▶ active | `github-checks` · build | 2 | claude-code · claude.ai cloud session | 2026-12-24 18:42 | Publishing loop status on GitHub: works, second critic next. The gauntlet runner, the observatory, the desktop app and the first-start screen wait for the operator. |
 
 **Waiting on the operator:** `decide-option0` Approve Option 0: per-run chief.loop-run/v1 sidecars, Git as transport, opt-in read-only collection · `decide-chief-cloud-future` chief-cloud: a read-only multi-machine sync and hosted view, or archive · `decide-option-ab-separate` Keep Option A/B (moving tracker data or loop management) a separate quiet-time decision · `decide-active-seconds` Unmeasured runtime.activeSeconds: change the contract or keep a generic observation
 
@@ -101,7 +101,7 @@ chief started as a Ralph-loop tasklist runner and is now an observer-first obser
 | 5 | `loop-init` | chief loop init: drop LOOP.md, roadmap.json and the renderer into a repo<br>*Built as chief track init. Done when: one command gives a repo a valid state, the loop brief and the renderer, and a second run replaces nothing.* · rounds 8 → 8 → 9 → 7 → 9 | review | feature | backlog scan 2026-12-23 |
 | 5 | `rubric-library` | A rubric library: UI 'wowed' rubric, code-quality rubric, research rubric<br>*Built as .github/roadmap/rubrics, which chief track init copies. Done when: a fresh critic can score a code, UI or research item from one file, with severity defined, and the loop brief hands it out.* · rounds 8 → 8 → 9 → 9 | done | feature | cuneiform-loops RUBRIC.md |
 | 5 | `gauntlet-runner-129` | Agent SDK gauntlet runner apps/console-run (US-1…7)<br>*Five rounds: 4, 5, 6, 6, 8. The last found no blocker or major, and every acceptance criterion held against a stub of the Agent SDK. Its eight minors were closed afterwards and not judged again. Not checked: a paid run, the real CLI's permission matching, the macOS Keychain.* · rounds 4 → 5 → 6 → 6 → 8 | review | feature | tasks/chief/129-chief-console.json |
-| 6 | `github-checks` | Publish loop status as GitHub check runs / commit statuses<br>*Done when: `chief track checks` publishes each unfinished loop of a pushed commit's own tracker state, as a check run inside GitHub Actions and as a commit status from anywhere else, with the item, round and score in it; nothing is called running that only reported; no loop state turns a build red; --dry-run sends nothing; the vendored copy does the same; tested against a stand-in gh and seen once on GitHub.* | in-progress | feature | gap analysis |
+| 6 | `github-checks` | Publish loop status as GitHub check runs / commit statuses<br>*Done when: `chief track checks` publishes each unfinished loop of a pushed commit's own tracker state, as a check run inside GitHub Actions and as a commit status from anywhere else, with the item, round and score in it; nothing is called running that only reported; no loop state turns a build red; --dry-run sends nothing; the vendored copy does the same; tested against a stand-in gh and seen once on GitHub.* · rounds 6 | in-progress | feature | gap analysis |
 | 6 | `github-pr-comment` | A sticky PR comment with the item's rounds, scores and shots | todo | feature | gap analysis |
 | 6 | `github-issues-projects` | Map tracker items to issues and a Projects board, both ways | todo | feature | gap analysis |
 | 7 | `observatory-ui-wow` | Observatory redesign: bars, loop drill-down, timelines, shots, until the judge is wowed<br>*Five rounds: 6, 6, 7, 6, 6 (each the lower of two blind judges; the old page scored 3 every time). Both majors of round 5 are fixed since and not judged again: the sidebar now stays, and the loop timeline fits a phone. Left, all minor: seven days of rounds still crowd, proposed loops and decision options give nothing to copy, Activity has no filter.* · rounds 6 → 6 → 7 → 6 → 6 (target 9) | review | feature | owner request 2026-12-23 |
@@ -503,7 +503,7 @@ tree at once.
 
 ## Status
 
-**v0.9.77** (current version: [`VERSION`](VERSION)) — extracted from a production setup where it drives real multi-tasklist
+**v0.9.78** (current version: [`VERSION`](VERSION)) — extracted from a production setup where it drives real multi-tasklist
 programs, then generalized: self-installing/updating, a cross-repo run monitor,
 hardened merge safety (no-work guard, verify-failure re-engagement, mid-merge
 crash recovery), and offline end-to-end tests. Known limit: parallel drivers rely on the

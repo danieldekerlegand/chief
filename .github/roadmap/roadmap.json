@@ -3,7 +3,7 @@
   "project": "chief",
   "title": "chief — roadmap and loop tracker",
   "lede": "chief started as a Ralph-loop tasklist runner and is now an observer-first observatory: contracts, collectors, chiefd and a portfolio app. The direction from here: make chief the easy way to follow many long-running gauntlet loops across repos, machines, harnesses (Claude Code, Codex, Antigravity, Devin, OpenCode) and companies — by owning the README tracker this page is drawn with, reading each harness's own state read-only, and using Git and GitHub as the transport and the second display.",
-  "updated": "2026-12-24T18:36:26+00:00",
+  "updated": "2026-12-24T18:42:03+00:00",
   "nextUp": "the three operator decisions in wave 1, then green CI with the Python suites in the gate.",
   "waves": [
     {
@@ -1111,7 +1111,16 @@
       "status": "in-progress",
       "category": "feature",
       "source": "gap analysis",
-      "note": "Done when: `chief track checks` publishes each unfinished loop of a pushed commit's own tracker state, as a check run inside GitHub Actions and as a commit status from anywhere else, with the item, round and score in it; nothing is called running that only reported; no loop state turns a build red; --dry-run sends nothing; the vendored copy does the same; tested against a stand-in gh and seen once on GitHub."
+      "note": "Done when: `chief track checks` publishes each unfinished loop of a pushed commit's own tracker state, as a check run inside GitHub Actions and as a commit status from anywhere else, with the item, round and score in it; nothing is called running that only reported; no loop state turns a build red; --dry-run sends nothing; the vendored copy does the same; tested against a stand-in gh and seen once on GitHub.",
+      "rounds": [
+        {
+          "at": "2026-12-24T18:41:44+00:00",
+          "score": 6,
+          "blockers": 0,
+          "majors": 2,
+          "note": "The loop's own round and stage were not shown; on a fork the parent repository was addressed, unnamed. A status had no age, and three behaviours had no test."
+        }
+      ]
     },
     {
       "wave": 6,
@@ -1483,10 +1492,10 @@
       "item": "github-checks",
       "harness": "claude-code",
       "machine": "claude.ai cloud session",
-      "summary": "Publishing loop status on GitHub. The gauntlet runner, the observatory, the desktop app and the first-start screen wait for the operator.",
+      "summary": "Publishing loop status on GitHub: works, second critic next. The gauntlet runner, the observatory, the desktop app and the first-start screen wait for the operator.",
       "title": "Backlog and observatory UI",
-      "round": 1,
-      "updatedAt": "2026-12-24T18:36:26+00:00",
+      "round": 2,
+      "updatedAt": "2026-12-24T18:42:03+00:00",
       "stage": "build"
     }
   ]

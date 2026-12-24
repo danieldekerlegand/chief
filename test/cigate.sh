@@ -127,6 +127,8 @@ expect() {  # $1 = label, $2 = expected token, $3 = repo, $4 = sha (may be empty
   printf '%s\n' "$rows"
 }
 
+# The workflow that shows loops on GitHub is no gate, so having only that one is having none.
+mkdir -p "$R_NOCI/.github/workflows"; cp "$ROOT/.github/workflows/loops.yml" "$R_NOCI/.github/workflows/"
 rows_noci="$(expect  'no workflows at all'          "$CIGATE_NONE"    "$R_NOCI")"
 rows_green="$(expect 'a recent green run'           "$CIGATE_PASSED"  "$R_GREEN")"
 rows_dead="$(expect  'runs that never started'      "$CIGATE_DEAD"    "$R_DEAD")"

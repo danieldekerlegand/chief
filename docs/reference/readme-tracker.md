@@ -53,15 +53,18 @@ in this file, so a reader shows the age beside the status rather than inferring 
 
 ## On GitHub
 
-`chief track checks` puts one line per loop beside a commit's other checks: its status, its item, and the
-last round's score. It reads the state **in that commit** (`HEAD` unless `--sha` names another), so what is not
+`chief track checks` puts one line per loop beside a commit's other checks: its status, item, stage and
+round, and the item's last score. It reads the state **in that commit** (`HEAD` unless `--sha` names another), so what is not
 committed is not shown, and the commit has to be pushed first. It goes through the
 [`gh`](https://cli.github.com) CLI, whose sign-in decides who may do this.
+
+It publishes to the repository whose remote holds the commit, `origin` before any other, so a fork's loops stay
+on the fork. `GH_REPO=owner/repo` (or `host/owner/repo`) names another. Every line it prints says which it was.
 
 | Run | Makes | A `complete` loop | Every other status |
 |---|---|---|---|
 | In GitHub Actions | A check run `loop/<lane>`, with the summary and the last ten rounds | success | neutral |
-| Anywhere else | A commit status `loop/<lane>`, one line | success | pending |
+| Anywhere else | A commit status `loop/<lane>`: one line, with when the loop last reported | success | pending |
 
 No loop makes a commit red, a blocked one included. A pending status leaves the commit's dot yellow. A
 loop that is `complete` or `cancelled` is shown for a day after its last report, then left out.
@@ -87,6 +90,8 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
 ```
+
+On GitHub Enterprise Server, `gh` reads the token from `GH_ENTERPRISE_TOKEN` instead of `GH_TOKEN`.
 
 ## Keeping copies identical
 
