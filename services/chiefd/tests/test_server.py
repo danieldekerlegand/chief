@@ -7,6 +7,7 @@ import threading
 import unittest
 from pathlib import Path
 from urllib.error import HTTPError
+from urllib.parse import quote
 from urllib.request import Request, urlopen
 
 from services.chiefd.server import ChiefdServer
@@ -60,6 +61,31 @@ class ChiefdServerTest(unittest.TestCase):
     def get_json(self, path: str) -> tuple[dict, object]:
         with urlopen(f"{self.base}{path}", timeout=2) as response:
             return json.load(response), response.headers
+
+    def test_images_come_only_from_what_a_source_named_and_from_inside_it(self) -> None:
+        root = Path(self.temp.name)
+        repo = root / "repo"
+        (repo / "shots").mkdir(parents=True)
+        png = b"\x89PNG\r\n\x1a\n rest"
+        for name, body in {"repo/shots/a.png": png, "repo/shots/unnamed.png": png, "repo/shots/notes.png": b"SECRET=1", "outside.png": png}.items():
+            (root / name).write_bytes(body)
+        (repo / "shots/link.png").symlink_to(root / "outside.png")
+        document = json.loads(self.snapshot.read_text())
+        named = ["shots/a.png", "shots/notes.png", "shots/link.png", "../outside.png", str(root / "outside.png"), "shots/gone.png"]
+        document["trackers"] = [{"path": str(repo), "state": {"items": [{"id": "x", "shots": [{"before": None, "after": name} for name in named]}]}}]
+        self.snapshot.write_text(json.dumps(document))
+
+        def status(path: str) -> int:
+            try:
+                with urlopen(f"{self.base}/api/v1/image?path={quote(path)}", timeout=2) as response:
+                    self.assertEqual(response.headers["Content-Type"], "image/png")
+                    return response.status
+            except HTTPError as error:
+                return error.code
+
+        self.assertEqual(status(f"{repo}/shots/a.png"), 200)
+        for refused in [f"{repo}/shots/{name}" for name in ("unnamed.png", "notes.png", "link.png", "gone.png")] + [f"{repo}/../outside.png", f"{root}/outside.png", "/etc/hosts", "", "\0"]:
+            self.assertEqual(status(refused), 404, refused)
 
     def test_health_and_snapshot_are_available(self) -> None:
         health, _ = self.get_json("/health")

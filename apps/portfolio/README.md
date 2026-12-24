@@ -4,9 +4,21 @@ The portfolio console is a read-only projection over repository-owned roadmaps, 
 Git activity, private research records, and external agent-run trackers. It is intentionally not a
 second project manager: it does not edit a project's roadmap or schedule work.
 
-The Gauntlets view projects Rosetta's compendium as run history and proposed backlog. Proposed
-loops remain approval-required; live execution state continues to come from trackers and Chief's
-event stream.
+The first screen answers three questions: which loops run, which wait on you, and how far along each is.
+Every loop opens to its lanes and stages, the score of each round against its bar, a timeline, and its
+before/after pictures. Something a source does not report reads as "Not reported", never as zero, and a
+loop that says it runs but has been silent for a day is listed as gone quiet.
+
+`model.js` turns a snapshot into loops, decisions, sessions and projects; `parts.js` draws the pieces and
+`observatory.js` the screens. There is no build step. Pictures come from chiefd, so a plain static server
+shows everything else. Keys: `/` search, `j` and `k` move, `Enter` opens, `Esc` goes back.
+
+To see it full without any of your own data:
+
+```sh
+node apps/portfolio/demo/demo.mjs /tmp/chief-demo
+python3 -m services.chiefd --snapshot /tmp/chief-demo/snapshot.json --database /tmp/chief-demo/history.sqlite3 --no-collect
+```
 
 ```sh
 cp collectors/portfolio/portfolio.example.json collectors/portfolio/portfolio.json

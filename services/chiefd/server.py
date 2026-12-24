@@ -23,7 +23,7 @@ from http import HTTPStatus
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from typing import Any
-from urllib.parse import unquote, urlsplit
+from urllib.parse import parse_qs, unquote, urlsplit
 
 from .store import HistoryStore
 from .collector import PortfolioRefresher
@@ -73,6 +73,33 @@ ALLOWED_ORIGINS = {
 
 def utc_now() -> str:
     return datetime.now(timezone.utc).isoformat()
+
+
+IMAGE_BYTES = 10_000_000
+
+
+def named_images(document: dict[str, Any]) -> dict[str, Path]:
+    """Every screenshot the snapshot names, with the directory it has to lie in.
+
+    A tracker's shots lie in its repository, a loop page's beside its site, and a run's
+    evidence beside its manifest. Nothing else on the disk is ever served.
+    """
+    found: dict[str, Path] = {}
+    for tracker in document.get("trackers") or []:
+        for item in (tracker.get("state") or {}).get("items") or []:
+            for shot in item.get("shots") or []:
+                for name in filter(None, (shot.get("before"), shot.get("after"))):
+                    found[str(Path(tracker["path"]) / name)] = Path(tracker["path"])
+    for run in document.get("runs") or []:
+        for media in run.get("media") or []:
+            if run.get("source") and media.get("uri"):
+                found[str(media["uri"])] = Path(run["source"]).parent.parent
+    for run in document.get("loopRuns") or []:
+        manifest = ((run.get("extensions") or {}).get("chief.portfolio") or {}).get("source")
+        for evidence in run.get("evidence") or [] if manifest else []:
+            if evidence.get("kind") == "image":
+                found[str(evidence["uri"])] = Path(manifest).parent
+    return found
 
 
 @dataclass(frozen=True)
@@ -213,12 +240,14 @@ class ChiefdHandler(BaseHTTPRequestHandler):
             self._events()
         elif path == "/api/v1/history":
             self._history()
+        elif path == "/api/v1/image":
+            self._image()
         elif path == "/api/v1":
             self._json(
                 HTTPStatus.OK,
                 {
                     "schemaVersion": SERVICE_SCHEMA,
-                    "endpoints": ["/health", "/api/v1/snapshot", "/api/v1/events", "/api/v1/history", "/api/v1/refresh"],
+                    "endpoints": ["/health", "/api/v1/snapshot", "/api/v1/events", "/api/v1/history", "/api/v1/image", "/api/v1/refresh"],
                 },
             )
         else:
@@ -341,6 +370,28 @@ class ChiefdHandler(BaseHTTPRequestHandler):
             {"schemaVersion": SERVICE_SCHEMA, "events": self.server.history.events()},
         )
 
+    def _image(self) -> None:
+        snapshot = self.server.store.load()
+        name = (parse_qs(urlsplit(self.path).query).get("path") or [""])[0]
+        try:
+            root = named_images(snapshot.document)[name] if snapshot else None
+            file = (Path(name) if os.path.isabs(name) else root / name).resolve(strict=True)
+            file.relative_to(root.resolve())
+            with file.open("rb") as handle:
+                body = handle.read(IMAGE_BYTES + 1)
+        except (KeyError, TypeError, AttributeError, OSError, ValueError):
+            body = b""
+        # What it is, not what it is called: a tracker could name any file.
+        kind = "image/png" if body.startswith(b"\x89PNG\r\n\x1a\n") else "image/jpeg" if body.startswith(b"\xff\xd8\xff") else None
+        if kind is None or len(body) > IMAGE_BYTES:
+            self._json(HTTPStatus.NOT_FOUND, {"error": "not_found"})
+            return
+        self.send_response(HTTPStatus.OK)
+        self._headers(kind, len(body))
+        self.end_headers()
+        if self.command != "HEAD":
+            self.wfile.write(body)
+
     def _static(self, request_path: str) -> None:
         root = self.server.static_root
         if root is None:
@@ -444,6 +495,7 @@ def build_parser() -> argparse.ArgumentParser:
     )
     parser.add_argument("--poll-interval", type=float, default=1.0)
     parser.add_argument("--collect-interval", type=float, default=30.0)
+    parser.add_argument("--no-collect", action="store_true", help="serve the snapshot as it is and read no source")
     parser.add_argument("--quiet", action="store_true")
     parser.add_argument(
         "--database", type=Path, default=Path(os.environ.get("CHIEFD_DATABASE", user_database_path())),
@@ -468,7 +520,7 @@ def main(argv: list[str] | None = None) -> None:
         poll_interval=args.poll_interval,
         quiet=args.quiet,
         database=args.database if str(args.database) else None,
-        collector_config=args.collector_config,
+        collector_config=None if args.no_collect else args.collector_config,
         bootstrap_config=getattr(sys, "frozen", False),
         collect_interval=args.collect_interval,
     )

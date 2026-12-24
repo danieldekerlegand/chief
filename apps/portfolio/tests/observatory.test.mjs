@@ -1,0 +1,65 @@
+// The observatory's reading of a snapshot: what it calls running, waiting, done and unknown.
+//   node --test apps/portfolio/tests/observatory.test.mjs
+import assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
+import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import test from 'node:test';
+import { fileURLToPath } from 'node:url';
+import { build, loopStatus, stageStatus } from '../public/model.js';
+import { html, link, meter, shot } from '../public/parts.js';
+
+const NOW = Date.UTC(2026, 11, 24, 12), ago = (hours) => new Date(NOW - hours * 3600e3).toISOString();
+const row = (id, status, more = {}) => ({ id, project: 'p', title: id, status, updated: ago(1), ...more });
+const read = (snapshot) => build({ workspace: { name: 'w' }, ...snapshot }, NOW);
+
+test('an empty snapshot is empty, not broken', () => {
+  const m = build({}, NOW);
+  assert.deepEqual([m.loops, m.decisions, m.sessions, m.projects, m.shots, m.sources], [[], [], [], [], [], []]);
+});
+
+test('a word nobody knows stays unknown', () => {
+  assert.equal(loopStatus('cooking'), 'unknown');
+  assert.equal(stageStatus('cooking'), 'unknown');
+  const [loop] = read({ runs: [row('a', 'cooking', { progress: null })] }).loops;
+  assert.equal(loop.group, 'unknown');
+  assert.equal(loop.progress, null, 'progress nobody reported is not zero');
+  assert.match(meter(loop.progress, [], '').markup, /Not reported/);
+  assert.doesNotMatch(meter(loop.progress, [], '').markup, /0%/);
+});
+
+test('a loop that says it runs but went quiet is told apart from one that runs', () => {
+  const m = read({ runs: [row('live', 'active'), row('quiet', 'active', { updated: ago(30) }), row('done', 'complete')] });
+  assert.deepEqual(Object.fromEntries(m.loops.map((l) => [l.id, l.group])), { live: 'running', quiet: 'quiet', done: 'ended' });
+});
+
+test('a tracker gives its loops, its decisions and its rounds', () => {
+  const state = { project: 'p', title: 'P', updated: ago(1), waves: [{ id: 1, theme: 'One' }], loops: [{ id: 'main', title: 'Main', status: 'active', item: 'b', stage: 'critic', round: 2, updatedAt: ago(1) }],
+    items: [{ id: 'a', wave: 1, title: 'A', status: 'done' }, { id: 'b', wave: 1, title: 'B', status: 'in-progress' }, { id: 'c', wave: 1, title: 'C', status: 'decision', note: 'This or that?' }] };
+  const rounds = { b: [{ number: 1, status: 'failed', completedAt: ago(2), summary: 'close', measurements: { score: 8, scoreBar: 9, blockers: 0, majors: 1 } }] };
+  const m = read({ trackers: [{ project: 'p', path: '/w/p', source: '/w/p/roadmap.json', state, rounds, counts: {}, issue: null }] });
+  const [loop] = m.loops;
+  assert.equal(loop.project, 'p');
+  assert.equal(loop.progress.percent, 33);
+  assert.deepEqual([loop.rounds[0].score, loop.rounds[0].bar, loop.rounds[0].majors], [8, 9, 1]);
+  assert.equal(m.decisions.length, 1);
+  assert.equal(m.decisions[0].question, 'This or that?');
+});
+
+test('what a source wrote is never markup, and only the web is a link', () => {
+  assert.equal(html`<b title="${'"><script>'}">${'<img onerror=x>'}</b>`.markup, '<b title="&quot;&gt;&lt;script&gt;">&lt;img onerror=x&gt;</b>');
+  assert.equal(link('javascript:alert(1)'), null);
+  assert.equal(link('https://example.org/a'), 'https://example.org/a');
+  assert.doesNotMatch(shot({ before: null, after: 'javascript:alert(1)', caption: '<i>', at: null }, NOW, '').markup, /src="javascript:|<i>/);
+});
+
+test('the demo workspace fills every screen', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'chief-demo-'));
+  try {
+    execFileSync(process.execPath, [fileURLToPath(new URL('../demo/demo.mjs', import.meta.url)), dir]);
+    const m = build(JSON.parse(readFileSync(join(dir, 'snapshot.json'), 'utf8')));
+    for (const part of ['loops', 'decisions', 'sessions', 'projects', 'shots', 'proposed', 'research', 'ideas', 'sources']) assert.ok(m[part].length, part);
+    assert.ok(new Set(m.loops.map((l) => l.group)).size >= 6);
+  } finally { rmSync(dir, { recursive: true, force: true }); }
+});

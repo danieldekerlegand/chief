@@ -97,7 +97,8 @@ but stays in CI and the full suite.
 
 ```
 apps/
-  portfolio/         #   the observatory web app: static HTML/JS/CSS over chiefd's API or a snapshot
+  portfolio/         #   the observatory web app: static HTML/JS/CSS over chiefd's API or a snapshot;
+                     #   demo/ makes an invented, full workspace to look at and to test against
   desktop/           #   Tauri tray shell; bundles chiefd as a sidecar
 collectors/
   observers/         #   one read-only adapter per source (chief · claude · codex · git · tracker), each

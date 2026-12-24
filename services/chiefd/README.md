@@ -24,8 +24,11 @@ from other hosts.
 | `GET /api/v1/snapshot` | Current collector output with `ETag` / `If-None-Match` support |
 | `GET /api/v1/events` | Server-sent events; emits `snapshot.updated` when the source changes |
 | `GET /api/v1/history` | Durable recent lifecycle events projected into local SQLite |
+| `GET /api/v1/image?path=` | A PNG or JPEG the snapshot names, and only from inside the repository, site or manifest directory that named it |
 | `POST /api/v1/refresh` | Re-read configured sources without controlling any provider session |
 | `GET /` | Optional static portfolio dashboard |
+
+`--no-collect` serves the snapshot as it is and reads no source, as the demo does.
 
 The service refreshes the configured Git, provider, tracker, and private-workspace sources every 30
 seconds, watches the generated snapshot boundary, and stores changed snapshots plus normalized

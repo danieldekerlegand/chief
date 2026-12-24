@@ -3,7 +3,7 @@
   "project": "chief",
   "title": "chief — roadmap and loop tracker",
   "lede": "chief started as a Ralph-loop tasklist runner and is now an observer-first observatory: contracts, collectors, chiefd and a portfolio app. The direction from here: make chief the easy way to follow many long-running gauntlet loops across repos, machines, harnesses (Claude Code, Codex, Antigravity, Devin, OpenCode) and companies — by owning the README tracker this page is drawn with, reading each harness's own state read-only, and using Git and GitHub as the transport and the second display.",
-  "updated": "2026-12-24T11:30:35+00:00",
+  "updated": "2026-12-24T11:45:03+00:00",
   "nextUp": "the three operator decisions in wave 1, then green CI with the Python suites in the gate.",
   "waves": [
     {
@@ -161,10 +161,10 @@
       "wave": 2,
       "id": "ci-green-timing-tests",
       "title": "Fix red CI: activity-line (ubuntu) and verify-stream (macOS) timing tests",
-      "status": "in-progress",
+      "status": "done",
       "category": "fix",
       "source": "CI run 40150582644",
-      "note": "Done when: a full CI run is green on ubuntu and macOS; each red test is fixed at its cause (no widened timeouts, no skips), with a control showing it still discriminates.",
+      "note": "CI run 51571319935 is green on Ubuntu and macOS. Each red test was fixed at its cause, with a control showing it still fails when it should.",
       "rounds": [
         {
           "at": "2026-12-24T09:52:16+00:00",
@@ -194,7 +194,8 @@
           "majors": 0,
           "note": "Three 9s in a row and green on Ubuntu. Done when a full run is green on both systems: GitHub has had no macOS machine free."
         }
-      ]
+      ],
+      "doneAt": "2026-12-24T11:45:03+00:00"
     },
     {
       "wave": 2,
@@ -1050,10 +1051,10 @@
     {
       "id": "observatory-ui-wow",
       "title": "Observatory redesign: bars, loop drill-down, timelines, shots, until the judge is wowed",
-      "status": "todo",
+      "status": "in-progress",
       "category": "feature",
       "source": "owner request 2026-12-23",
-      "note": "Today: hand-minified vanilla JS, numbers without bars, no drill-down.",
+      "note": "Done when: in ten seconds an operator can say which loops run, which wait on them and how far each is; every loop opens to its rounds, stages, timeline and shots; unknown never looks like zero; and each screen scores 9 twice, light and dark, at 1440x900 and 1100x720, on a full snapshot.",
       "target": 9,
       "wave": 7
     },
@@ -1253,14 +1254,14 @@
     {
       "id": "chief-main",
       "status": "active",
-      "item": "shots-pipeline",
+      "item": "observatory-ui-wow",
       "harness": "claude-code",
       "machine": "claude.ai cloud session",
-      "summary": "Round 9: rubric-library and opencode-adapter are done. The critic ran the real tools and found four majors in the Claude and Codex readers, all fixed. Six items have used their five rounds and wait for the operator. The main macOS CI job is running.",
+      "summary": "CI is green on Ubuntu and macOS, so the UI track is open. Building the observatory redesign while the tenth critic scores the session readers.",
       "title": "Backlog and observatory UI",
       "round": 10,
-      "updatedAt": "2026-12-24T11:30:35+00:00",
-      "stage": "critic"
+      "updatedAt": "2026-12-24T11:45:03+00:00",
+      "stage": "build"
     }
   ]
 }

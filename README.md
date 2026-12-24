@@ -11,9 +11,9 @@ without taking control of those native harnesses.
 
 chief started as a Ralph-loop tasklist runner and is now an observer-first observatory: contracts, collectors, chiefd and a portfolio app. The direction from here: make chief the easy way to follow many long-running gauntlet loops across repos, machines, harnesses (Claude Code, Codex, Antigravity, Devin, OpenCode) and companies — by owning the README tracker this page is drawn with, reading each harness's own state read-only, and using Git and GitHub as the transport and the second display.
 
-**22 of 56 items done** — 11 todo · 6 in-progress · 6 review · 4 decision owed · 6 blocked · 1 parked · 22 done. *Updated 2026-12-24 11:30.*
+**23 of 56 items done** — 10 todo · 6 in-progress · 6 review · 4 decision owed · 6 blocked · 1 parked · 23 done. *Updated 2026-12-24 11:45.*
 
-<img src=".github/roadmap/overall.svg" width="640" alt="22 of 56 items done">
+<img src=".github/roadmap/overall.svg" width="640" alt="23 of 56 items done">
 
 *One segment per item: green done · striped blue in progress · purple in review · amber decision owed · red blocked · light grey parked · grey not started.*
 
@@ -21,17 +21,17 @@ chief started as a Ralph-loop tasklist runner and is now an observer-first obser
 
 | Loop lane | Status | Working on | Round | Harness · machine | Updated | Latest |
 |---|---|---|---|---|---|---|
-| Backlog and observatory UI | ▶ active | `shots-pipeline` · critic | 10 | claude-code · claude.ai cloud session | 2026-12-24 11:30 | Round 9: rubric-library and opencode-adapter are done. The critic ran the real tools and found four majors in the Claude and Codex readers, all fixed. Six items have used their five rounds and wait for the operator. The main macOS CI job is running. |
+| Backlog and observatory UI | ▶ active | `observatory-ui-wow` · build | 10 | claude-code · claude.ai cloud session | 2026-12-24 11:45 | CI is green on Ubuntu and macOS, so the UI track is open. Building the observatory redesign while the tenth critic scores the session readers. |
 
 **Waiting on the operator:** `decide-option0` Approve Option 0: per-run chief.loop-run/v1 sidecars, Git as transport, opt-in read-only collection · `decide-chief-cloud-future` chief-cloud: a read-only multi-machine sync and hosted view, or archive · `decide-option-ab-separate` Keep Option A/B (moving tracker data or loop management) a separate quiet-time decision · `decide-active-seconds` Unmeasured runtime.activeSeconds: change the contract or keep a generic observation
 
-**Recently done:** `opencode-adapter` (2026-12-24) · `rubric-library` (2026-12-24) · `tracker-renderer-home` (2026-12-24) · `vibe-trackers-adapter` (2026-12-24) · `decide-adapter-sources` (2026-12-24)
+**Recently done:** `ci-green-timing-tests` (2026-12-24) · `opencode-adapter` (2026-12-24) · `rubric-library` (2026-12-24) · `tracker-renderer-home` (2026-12-24) · `vibe-trackers-adapter` (2026-12-24)
 
 | Wave | Theme | Focus | Progress |
 |---|---|---|---|
 | 0 | Shipped | Observer-first: contracts, collectors, chiefd, portfolio | <img src=".github/roadmap/wave-0.svg" width="220" alt="6 of 6"> 6 / 6 |
 | 1 | Decisions owed | The rosetta survey's questions and the adapter source policy | <img src=".github/roadmap/wave-1.svg" width="220" alt="2 of 6"> 2 / 6 |
-| 2 | Truth and green | Red CI, the Python suites outside the gate, stale records | <img src=".github/roadmap/wave-2.svg" width="220" alt="8 of 12"> 8 / 12 |
+| 2 | Truth and green | Red CI, the Python suites outside the gate, stale records | <img src=".github/roadmap/wave-2.svg" width="220" alt="9 of 12"> 9 / 12 |
 | 3 | README trackers as a chief capability | The renderer, contract and portfolio board behind every repo's tracker | <img src=".github/roadmap/wave-3.svg" width="220" alt="3 of 7"> 3 / 7 |
 | 4 | Harness adapters | Each harness's own state, read-only, into chief.* records | <img src=".github/roadmap/wave-4.svg" width="220" alt="2 of 9"> 2 / 9 |
 | 5 | Loop kit | What a /loop or workflow needs to report itself | <img src=".github/roadmap/wave-5.svg" width="220" alt="1 of 4"> 1 / 4 |
@@ -55,7 +55,7 @@ chief started as a Ralph-loop tasklist runner and is now an observer-first obser
 | 1 | `decide-active-seconds` | Unmeasured runtime.activeSeconds: change the contract or keep a generic observation | decision | unblock | portable-gauntlet-observation Q2 |
 | 1 | `decide-adapter-sources` | Adapter source policy: documented sources only, or best-effort reads of SQLite/undocumented files<br>*Operator, 2026-12-24: adapters may read tools' undocumented local files, SQLite included, strictly read-only.* | done | unblock | native-harness-observer-first ADR |
 | 1 | `decide-tracker-contract` | Adopt chief.readme-tracker as a contract (the roadmap.json this page renders)<br>*The operator's launch prompt for this lane asks for the contract by name.* | done | unblock | backlog scan 2026-12-23 |
-| 2 | `ci-green-timing-tests` | Fix red CI: activity-line (ubuntu) and verify-stream (macOS) timing tests<br>*Done when: a full CI run is green on ubuntu and macOS; each red test is fixed at its cause (no widened timeouts, no skips), with a control showing it still discriminates.* · rounds 8 → 9 → 9 → 9 | in-progress | fix | CI run 40150582644 |
+| 2 | `ci-green-timing-tests` | Fix red CI: activity-line (ubuntu) and verify-stream (macOS) timing tests<br>*CI run 51571319935 is green on Ubuntu and macOS. Each red test was fixed at its cause, with a control showing it still fails when it should.* · rounds 8 → 9 → 9 → 9 | done | fix | CI run 40150582644 |
 | 2 | `gate-python-packages` | Run the portfolio/observers/chiefd/gauntlet Python suites in verify.sh and CI<br>*Accepted by the operator on 2026-12-24 after five rounds (8, 7, 8, 9, 8). The last gap, a template the gate did not watch, is fixed.* · rounds 8 → 7 → 8 → 9 → 8 | done | fix | .chief/verify.sh vs CLAUDE.md gate table |
 | 2 | `roadmap-truth-refresh` | ROADMAP header, tasklist counts (55 merged, 129 live), the 'CLI-only' thread<br>*Done when: header, counts and the desktop thread match the tree, shipped rows sit under a shipped heading, and doc-sync fails when the merged count drifts.* · rounds 7 → 8 → 9 → 9 | done | fix | ROADMAP.md |
 | 2 | `claude-md-refresh` | CLAUDE.md: observer-first framing, co-author line, apps/collectors/services layout<br>*Done when: CLAUDE.md opens with the observer-first boundary, names no pinned model in the commit trailer, and its layout covers apps, collectors, services and packages.* · rounds 7 → 8 → 9 → 9 | done | fix | CLAUDE.md |
@@ -90,7 +90,7 @@ chief started as a Ralph-loop tasklist runner and is now an observer-first obser
 | 6 | `github-checks` | Publish loop status as GitHub check runs / commit statuses | todo | feature | gap analysis |
 | 6 | `github-pr-comment` | A sticky PR comment with the item's rounds, scores and shots | todo | feature | gap analysis |
 | 6 | `github-issues-projects` | Map tracker items to issues and a Projects board, both ways | todo | feature | gap analysis |
-| 7 | `observatory-ui-wow` | Observatory redesign: bars, loop drill-down, timelines, shots, until the judge is wowed<br>*Today: hand-minified vanilla JS, numbers without bars, no drill-down.* | todo | feature | owner request 2026-12-23 |
+| 7 | `observatory-ui-wow` | Observatory redesign: bars, loop drill-down, timelines, shots, until the judge is wowed<br>*Done when: in ten seconds an operator can say which loops run, which wait on them and how far each is; every loop opens to its rounds, stages, timeline and shots; unknown never looks like zero; and each screen scores 9 twice, light and dark, at 1440x900 and 1100x720, on a full snapshot.* | in-progress | feature | owner request 2026-12-23 |
 | 7 | `desktop-native-shell` | Desktop app: a native tray summary, deep links, per-loop notifications instead of an iframe | todo | feature | apps/desktop |
 | 8 | `import-chief-cloud` | Import chief-cloud behind event/account seams (migration inventory first)<br>*Waits on decide-chief-cloud-future* | blocked | replace | portfolio-monorepo ADR |
 | 8 | `rosetta-watch-extract` | Extract rosetta's competitor watch into chief; keep strategy private | todo | replace | ROADMAP monorepo row |
@@ -487,7 +487,7 @@ tree at once.
 
 ## Status
 
-**v0.9.58** (current version: [`VERSION`](VERSION)) — extracted from a production setup where it drives real multi-tasklist
+**v0.9.59** (current version: [`VERSION`](VERSION)) — extracted from a production setup where it drives real multi-tasklist
 programs, then generalized: self-installing/updating, a cross-repo run monitor,
 hardened merge safety (no-work guard, verify-failure re-engagement, mid-merge
 crash recovery), and offline end-to-end tests. Known limit: parallel drivers rely on the

@@ -10,7 +10,8 @@
 #           so a suite added next month is in the gate the day it is committed. A suite
 #           that runs ZERO tests (none collected, or all skipped) fails, and so does a
 #           test file named so that unittest would never collect it.
-#   PART B  every tracked app script parses (`node --check`).
+#   PART B  every tracked app script parses (`node --check`), every app test passes, and
+#           the invented demo workspace meets the snapshot contract.
 #   PART C  the example configuration collects end to end into a valid snapshot, from a
 #           $HOME of this test's own holding one repo, which has to come out the far end:
 #           a snapshot of nothing is also valid JSON.
@@ -63,6 +64,21 @@ if command -v node >/dev/null 2>&1; then
   scripts="$(git ls-files 'apps/*.js' 'apps/*.mjs')"
   [ -n "$scripts" ] || fail "PART B · no app scripts found — the discovery is broken, not the tree"
   for f in $scripts; do node --check "$f" || fail "PART B · $f does not parse"; echo "  ok   $f parses"; done
+  for f in $(git ls-files 'apps/*.test.mjs'); do
+    node "$f" >"$WORK/app.log" 2>&1 || { cat "$WORK/app.log" >&2; fail "PART B · $f is red"; }
+    grep -Eq '^(# |ℹ )pass [1-9]' "$WORK/app.log" || fail "PART B · $f ran no tests"
+    echo "  ok   $f"
+  done
+  node apps/portfolio/demo/demo.mjs "$WORK/demo" >/dev/null || fail "PART B · the demo workspace is not generated"
+  python3 - "$WORK/demo/snapshot.json" <<'PY' || fail "PART B · the demo workspace breaks the snapshot contract"
+import json, sys
+from pathlib import Path
+from collectors.gauntlet.validate_observation import validate_schema
+schema = Path("packages/contracts/portfolio.schema.json").resolve()
+issues = validate_schema(json.load(open(sys.argv[1], encoding="utf-8")), json.loads(schema.read_text()), schema_path=schema)
+sys.exit("\n".join(map(str, issues[:20])) or None)
+PY
+  echo "  ok   the demo workspace meets the contract"
 else
   echo "  skip PART B — node not installed (CI enforces it)"
 fi

@@ -1,0 +1,160 @@
+// One shape for every loop, whatever reported it. Nothing here touches the page, so it is tested in Node.
+// A value its source did not give stays null, and the page says so: it never becomes a zero.
+
+const HOUR = 3600e3, DAY = 24 * HOUR;
+export const QUIET_AFTER = DAY;   // a loop that says it is running, but has said nothing for this long
+
+export const time = (value) => { const at = value == null || value === '' ? NaN : Date.parse(value); return Number.isNaN(at) ? null : at; };
+
+const LOOP = { active: 'running', running: 'running', 'in-progress': 'running', waiting: 'idle', paused: 'paused', blocked: 'blocked', queued: 'queued',
+  complete: 'done', completed: 'done', done: 'done', incomplete: 'stopped', cancelled: 'stopped', stopped: 'stopped', failed: 'failed' };
+const STAGE = { passed: 'passed', done: 'passed', complete: 'passed', capped: 'capped', running: 'running', judging: 'running', 'in-progress': 'running', active: 'running',
+  decision: 'waiting', review: 'waiting', blocked: 'blocked', failed: 'failed', paused: 'paused', parked: 'paused', queued: 'todo', todo: 'todo', 'not-started': 'todo', skipped: 'skipped' };
+export const loopStatus = (word) => LOOP[word] || 'unknown';
+export const stageStatus = (word) => STAGE[word] || 'unknown';
+export const ENDED = ['done', 'stopped', 'failed'];
+
+// The order an operator wants them in: what waits on them, then what moves, then what does not.
+export const GROUPS = [
+  ['needs', 'Waiting on you'], ['running', 'Running'], ['quiet', 'Gone quiet'], ['blocked', 'Blocked'], ['paused', 'Paused'],
+  ['idle', 'Idle'], ['queued', 'Queued'], ['unknown', 'Status unknown'], ['ended', 'Finished'],
+];
+
+const round = (r, i) => ({ number: r.number ?? i + 1, at: time(r.completedAt) ?? time(r.startedAt), from: time(r.startedAt), status: r.status || 'unknown', phase: r.phase || '',
+  score: r.measurements?.score ?? null, bar: r.measurements?.scoreBar ?? null, blockers: r.measurements?.blockers ?? null, majors: r.measurements?.majors ?? null, summary: r.summary || '' });
+
+const count = (stages) => {
+  const closed = stages.filter((s) => ['passed', 'capped', 'skipped'].includes(s.status)).length;
+  return stages.length ? { done: closed, total: stages.length, percent: Math.round((closed * 100) / stages.length) } : null;
+};
+
+const join = (root, path) => (path.startsWith('/') ? path : `${root.replace(/\/$/, '')}/${path}`);
+
+function fromTracker(tracker) {
+  const { state } = tracker;
+  const items = state.items.map((item) => ({
+    id: item.id, title: item.title, status: stageStatus(item.status), said: item.status, wave: String(item.wave), result: item.note || '', target: item.target ?? null,
+    rounds: (tracker.rounds?.[item.id] || []).map(round), cap: null, doneAt: time(item.doneAt),
+    shots: (item.shots || []).map((s) => ({ at: time(s.at), before: s.before ? join(tracker.path, s.before) : null, after: s.after ? join(tracker.path, s.after) : null, caption: s.caption || item.title, stage: item.id })),
+  }));
+  const lanes = state.waves.map((wave) => {
+    const stages = items.filter((item) => item.wave === String(wave.id));
+    return { id: String(wave.id), title: wave.theme, note: wave.focus || '', status: '', stages, progress: count(stages) };
+  }).filter((lane) => lane.stages.length);
+  const open = state.loops.filter((loop) => !ENDED.includes(loopStatus(loop.status)));
+  const decisions = items.filter((item) => item.status === 'waiting').map((item) => {
+    // It holds up the loop that names it. With only one loop at work in the repository, that is the one.
+    const loop = open.find((one) => one.item === item.id) || (open.length === 1 ? open[0] : null);
+    return { id: `${tracker.project}:${item.id}`, title: item.title, question: item.result, kind: item.said === 'review' ? 'review' : 'choice', options: [], at: item.rounds.at(-1)?.at ?? null,
+      project: tracker.project, loop: loop ? `${tracker.project}/${loop.id}` : null, stage: item.id, answerIn: tracker.source, scores: item.rounds.map((r) => r.score) };
+  });
+  const loops = state.loops.map((loop) => {
+    const current = items.find((item) => item.id === loop.item) || null;
+    // Items do not say which loop judged them, so a round is the loop's own only when no other could have.
+    const own = state.loops.length === 1 ? items : current ? [current] : [];
+    return {
+      id: `${tracker.project}/${loop.id}`, kind: 'tracker', title: loop.title || loop.id, project: tracker.project, said: loop.status, status: loopStatus(loop.status),
+      harness: loop.harness || '', machine: loop.machine || '', summary: loop.summary || '', updated: time(loop.updatedAt), stage: current?.id ?? loop.item ?? null, phase: loop.stage || '',
+      step: current?.title || loop.item || '', round: loop.round ?? null, cap: null, lanes, unit: 'items', progress: count(items), scope: 'roadmap',
+      rounds: own.flatMap((item) => item.rounds.map((r) => ({ ...r, stage: item.id, title: item.title }))), shots: own.flatMap((item) => item.shots),
+      decisions: decisions.filter((d) => d.loop === `${tracker.project}/${loop.id}`), sessions: [], next: null, overdue: false, source: tracker.source, url: '', active: null,
+    };
+  });
+  return { loops, decisions, lanes, items };
+}
+
+function fromRun(run) {
+  const evidence = (run.evidence || []).filter((e) => e.kind === 'image');
+  const lanes = run.lanes.map((lane) => {
+    const stages = lane.stages.map((s) => ({
+      id: s.id, title: s.title, status: stageStatus(s.status), said: s.status, result: s.result?.summary || '', target: s.result?.scoreBar ?? null, rounds: s.rounds.map(round),
+      seen: s.roundSummary.observed, current: s.roundSummary.current, cap: s.roundSummary.cap, score: s.result?.score ?? null, doneAt: null, estimate: s.estimate || '',
+      shots: evidence.filter((e) => e.links?.stageId === s.id && (!e.links.laneId || e.links.laneId === lane.id)).map((e) => ({ at: time(e.capturedAt), before: null, after: e.uri, caption: e.caption || e.title, stage: s.id })),
+    }));
+    return { id: lane.id, title: lane.title, note: lane.summary || '', status: loopStatus(lane.status), stages, progress: count(stages) };
+  });
+  const stages = lanes.flatMap((lane) => lane.stages.map((s) => ({ ...s, lane: lane.id })));
+  const now = stages.find((s) => s.status === 'running') || stages.find((s) => ['waiting', 'blocked', 'paused'].includes(s.status)) || null;
+  const decisions = run.operatorDecisions.filter((d) => d.status === 'pending').map((d) => ({ id: `${run.id}:${d.id}`, title: d.title, question: d.question, kind: 'choice', options: d.options, at: time(d.requestedAt),
+    project: run.project, loop: run.id, stage: d.links?.stageId || null, answerIn: '', scores: [] }));
+  const source = run.extensions?.['chief.portfolio']?.source || '';
+  return {
+    id: run.id, kind: 'run', title: run.title, project: run.project, said: run.status, status: loopStatus(run.status), harness: [...new Set(run.nativeSessions.map((s) => s.provider))].join(', '), machine: '',
+    summary: run.runtime.summary, updated: time(run.observedAt), stage: now?.id ?? null, phase: '', step: now?.title || '', round: now?.current ?? null, cap: now?.cap ?? null, lanes, unit: 'stages', progress: count(stages), scope: 'run',
+    rounds: stages.flatMap((s) => s.rounds.map((r) => ({ ...r, stage: s.id, title: s.title }))), shots: stages.flatMap((s) => s.shots), decisions, sessions: [], next: null, overdue: false, source, url: '',
+    active: run.runtime.activeSeconds ?? null,
+  };
+}
+
+const fromRow = (row) => ({
+  id: row.id, kind: 'page', title: row.title || row.id, project: row.project || '', said: row.nativeStatus || row.status, status: loopStatus(row.status), harness: '', machine: '', summary: row.summary || '',
+  updated: time(row.updated), stage: null, phase: '', step: row.stage || '', round: row.round ?? null, cap: null, lanes: [], unit: '', scope: 'run', lane: row.lane || '',
+  progress: typeof row.progress === 'number' ? { done: null, total: null, percent: row.progress, label: row.progressLabel || '' } : null, rounds: [], decisions: [], sessions: [], next: null, overdue: false,
+  shots: (row.media || []).filter((m) => m.kind === 'image').map((m) => ({ at: null, before: null, after: m.uri, caption: m.caption || '', stage: '' })), source: row.source || '', url: row.url || '', active: null,
+});
+
+function session(record) {
+  const more = record.extensions || {}, native = more.native || {}, link = more.correlation || {};
+  return {
+    id: record.id, title: more.title || record.externalId || record.id, provider: record.provider, status: loopStatus(record.status), said: native.nativeStatus || record.status, why: native.livenessReason || '',
+    project: link.project || null, branch: link.branch || record.branch || null, path: record.worktree || more.projectPath || '', loop: link.loopRunId || null, stage: record.links?.[0]?.stageId || null,
+    started: time(more.startedAt), updated: time(more.updatedAt), model: native.model || '', error: native.error || '', tokens: native.tokensUsed ?? null, subagents: native.subagents ?? null, goal: native.goalStatus || '',
+    next: time(native.loop?.nextWakeupAt), overdue: native.loop?.overdue || false, reason: native.loop?.reason || '', wakeups: native.loop?.wakeups ?? 0, schedules: native.loop?.schedules || [],
+  };
+}
+
+// A session that wakes itself or works towards a goal is a loop too, though no tracker follows it.
+const fromSession = (s) => ({
+  id: `session/${s.id}`, kind: 'session', title: s.title, project: s.project || '', said: s.said, status: s.status, harness: s.provider, machine: '', summary: s.next && s.reason ? `Wakes next for: ${s.reason}` : '', updated: s.updated,
+  stage: null, phase: '', step: s.goal ? `Goal ${s.goal.replace(/_/g, ' ')}` : s.wakeups ? `Woke itself ${s.wakeups} times` : '', round: null, cap: null, lanes: [], unit: '', scope: 'run', progress: null, rounds: [], shots: [], decisions: [],
+  sessions: [s], next: s.next, overdue: s.overdue, source: '', url: '', active: null,
+});
+
+export function group(loop, now) {
+  if (ENDED.includes(loop.status)) return 'ended';
+  if (loop.decisions.length) return 'needs';
+  if (loop.status === 'running' && loop.updated !== null && now - loop.updated > QUIET_AFTER) return 'quiet';
+  return GROUPS.some(([id]) => id === loop.status) ? loop.status : 'unknown';
+}
+
+export function build(snapshot, now = Date.now()) {
+  const trackers = (snapshot.trackers || []).filter((t) => t.state).map((t) => ({ project: t.project, ...fromTracker(t) }));
+  const runs = (snapshot.loopRuns || []).map(fromRun);
+  // A tracker site's page repeats what its own rows say, so the rows stand for it, with the page's shots.
+  const rows = snapshot.runs || [], followed = new Set(rows.map((r) => r.page).filter(Boolean));
+  const pages = rows.filter((r) => !followed.has(r.id)).map(fromRow);
+  const sessions = (snapshot.nativeSessions || []).map(session);
+  const loops = [...trackers.flatMap((t) => t.loops), ...runs, ...pages];
+  for (const s of sessions) {
+    const loop = s.loop && loops.find((one) => one.id === s.loop);
+    if (loop) {
+      loop.sessions.push(s);
+      if (s.next !== null && (loop.next === null || s.next < loop.next)) Object.assign(loop, { next: s.next, overdue: s.overdue });
+    } else if (s.next !== null || s.goal || s.schedules.length) loops.push(fromSession(s));
+  }
+  for (const loop of loops) {
+    loop.group = group(loop, now);
+    loop.rounds.sort((a, b) => (a.at ?? 0) - (b.at ?? 0));
+  }
+  const order = GROUPS.map(([id]) => id);
+  loops.sort((a, b) => order.indexOf(a.group) - order.indexOf(b.group) || (b.updated ?? 0) - (a.updated ?? 0) || a.title.localeCompare(b.title));
+  const decisions = [...trackers.flatMap((t) => t.decisions), ...runs.flatMap((r) => r.decisions)].sort((a, b) => (a.at ?? Infinity) - (b.at ?? Infinity));
+  const unread = (snapshot.trackers || []).filter((t) => !t.state);
+  const projects = (snapshot.projects || []).map((p) => {
+    const tracker = trackers.find((t) => t.project === p.id), theirs = loops.filter((l) => l.project === p.id || l.project === p.name);
+    // Counting nothing is not the same as a roadmap that could not be read.
+    const progress = tracker ? count(tracker.items) : p.roadmap?.total ? { done: p.roadmap.complete, total: p.roadmap.total, percent: Math.round((p.roadmap.complete * 100) / p.roadmap.total) } : null;
+    return { id: p.id, name: p.name, path: p.path, description: p.description || '', branch: p.activity?.branch || '', commit: p.activity?.lastCommit || '', committed: time(p.activity?.lastCommitAt), dirty: p.activity?.dirtyFiles ?? null,
+      worktrees: p.activity?.worktrees ?? null, lanes: tracker?.lanes || [], items: tracker?.items || [], progress, issue: unread.find((t) => t.project === p.id)?.issue || '', loops: theirs,
+      open: theirs.filter((l) => l.group !== 'ended').length, decisions: decisions.filter((d) => d.project === p.id || d.project === p.name), roadmap: (snapshot.roadmap || []).filter((r) => r.project === p.id || r.project === p.name) };
+  }).sort((a, b) => b.open - a.open || (b.committed ?? 0) - (a.committed ?? 0));
+  const shots = loops.flatMap((l) => l.shots.map((s) => ({ ...s, loop: l.id, title: l.title, project: l.project })))
+    .concat(trackers.filter((t) => t.loops.length !== 1).flatMap((t) => t.items.flatMap((i) => i.shots.map((s) => ({ ...s, loop: null, title: i.title, project: t.project })))));
+  const seen = new Set();
+  return {
+    workspace: snapshot.workspace?.name || 'Workspace', collected: time(snapshot.generatedAt), loops, decisions, sessions, projects,
+    shots: shots.filter((s) => { const key = `${s.before}|${s.after}`; return !seen.has(key) && seen.add(key); }).sort((a, b) => (b.at ?? 0) - (a.at ?? 0)),
+    proposed: (snapshot.gauntlets || []).filter((g) => g.kind === 'proposed'), past: (snapshot.gauntlets || []).filter((g) => g.kind !== 'proposed'), research: snapshot.research || [], ideas: snapshot.ideas || [], competitors: snapshot.competitors || [],
+    sources: (snapshot.sources || []).map((s) => ({ ...s, ok: s.status === 'ok' })),
+  };
+}
