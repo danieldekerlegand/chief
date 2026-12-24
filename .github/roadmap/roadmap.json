@@ -1,9 +1,9 @@
 {
-  "schemaVersion": "chief.readme-tracker/v0",
+  "schemaVersion": "chief.readme-tracker/v1",
   "project": "chief",
   "title": "chief — roadmap and loop tracker",
   "lede": "chief started as a Ralph-loop tasklist runner and is now an observer-first observatory: contracts, collectors, chiefd and a portfolio app. The direction from here: make chief the easy way to follow many long-running gauntlet loops across repos, machines, harnesses (Claude Code, Codex, Antigravity, Devin, OpenCode) and companies — by owning the README tracker this page is drawn with, reading each harness's own state read-only, and using Git and GitHub as the transport and the second display.",
-  "updated": "2026-12-24T09:29:37+00:00",
+  "updated": "2026-12-24T09:40:21+00:00",
   "nextUp": "the three operator decisions in wave 1, then green CI with the Python suites in the gate.",
   "waves": [
     {
@@ -150,9 +150,11 @@
       "wave": 1,
       "id": "decide-tracker-contract",
       "title": "Adopt chief.readme-tracker as a contract (the roadmap.json this page renders)",
-      "status": "decision",
+      "status": "done",
       "category": "unblock",
-      "source": "backlog scan 2026-12-23"
+      "source": "backlog scan 2026-12-23",
+      "doneAt": "2026-12-24T09:40:21+00:00",
+      "note": "The operator's launch prompt for this lane asks for the contract by name."
     },
     {
       "wave": 2,
@@ -170,7 +172,16 @@
       "status": "in-progress",
       "category": "fix",
       "source": ".chief/verify.sh vs CLAUDE.md gate table",
-      "note": "Done when: verify.sh runs every Python suite, the app syntax checks and an example collection when those paths change; CI runs them on both OSes; suites are discovered, so a new one cannot be left out; a zero-test suite fails."
+      "note": "Done when: verify.sh runs every Python suite, the app syntax checks and an example collection when those paths change; CI runs them on both OSes; suites are discovered, so a new one cannot be left out; a zero-test suite fails.",
+      "rounds": [
+        {
+          "at": "2026-12-24T09:40:21+00:00",
+          "score": 8,
+          "blockers": 0,
+          "majors": 0,
+          "note": "Minors: root-level and *_test.py files, all-skipped suites. Fixed."
+        }
+      ]
     },
     {
       "wave": 2,
@@ -179,7 +190,16 @@
       "status": "in-progress",
       "category": "fix",
       "source": "ROADMAP.md",
-      "note": "Done when: header, counts and the desktop thread match the tree, shipped rows sit under a shipped heading, and doc-sync fails when the merged count drifts."
+      "note": "Done when: header, counts and the desktop thread match the tree, shipped rows sit under a shipped heading, and doc-sync fails when the merged count drifts.",
+      "rounds": [
+        {
+          "at": "2026-12-24T09:40:21+00:00",
+          "score": 7,
+          "blockers": 0,
+          "majors": 1,
+          "note": "Major: the engine list repeated CLAUDE.md and was already stale. Replaced by a pointer."
+        }
+      ]
     },
     {
       "wave": 2,
@@ -188,7 +208,16 @@
       "status": "in-progress",
       "category": "fix",
       "source": "CLAUDE.md",
-      "note": "Done when: CLAUDE.md opens with the observer-first boundary, names no pinned model in the commit trailer, and its layout covers apps, collectors, services and packages."
+      "note": "Done when: CLAUDE.md opens with the observer-first boundary, names no pinned model in the commit trailer, and its layout covers apps, collectors, services and packages.",
+      "rounds": [
+        {
+          "at": "2026-12-24T09:40:21+00:00",
+          "score": 7,
+          "blockers": 0,
+          "majors": 1,
+          "note": "Major: Stack section still said Bash only. Fixed."
+        }
+      ]
     },
     {
       "wave": 2,
@@ -227,25 +256,28 @@
       "wave": 3,
       "id": "tracker-contract",
       "title": "packages/contracts/readme-tracker.schema.json, validated like the others",
-      "status": "todo",
+      "status": "in-progress",
       "category": "feature",
-      "source": "decide-tracker-contract"
+      "source": "decide-tracker-contract",
+      "note": "Schema, fixture and validator landed. Done when: this repo's state validates and a malformed one is refused with its path."
     },
     {
       "wave": 3,
       "id": "tracker-renderer-home",
       "title": "chief owns the renderer; repos vendor it under a byte-identical drift gate",
-      "status": "todo",
+      "status": "in-progress",
       "category": "feature",
-      "source": "scripts/roadmap-tracker.mjs"
+      "source": "scripts/roadmap-tracker.mjs",
+      "note": "Done when: one original, vendored copies compared byte for byte, drift fails --check."
     },
     {
       "wave": 3,
       "id": "chief-track-cli",
       "title": "chief track set|round|loop|shot: one CLI for every repo's tracker",
-      "status": "todo",
+      "status": "in-progress",
       "category": "feature",
-      "source": "backlog scan 2026-12-23"
+      "source": "backlog scan 2026-12-23",
+      "note": "Done when: every subcommand works from any repo and a refused one changes nothing."
     },
     {
       "wave": 3,
@@ -487,30 +519,51 @@
       "wave": 2,
       "id": "reap-proc-noise",
       "title": "Linux: reap prints '/proc/N/environ: No such process' for every process that exits mid-scan or is a kernel thread",
-      "status": "todo",
+      "status": "in-progress",
       "category": "fix",
-      "source": "found by chief-main; engine/reap.sh chief_pids_env_marked"
+      "source": "found by chief-main; engine/reap.sh chief_pids_env_marked",
+      "note": "Fixed in 0.9.43; waiting for the critic. Done when: no reap run prints the shell's own redirect error."
     },
     {
       "wave": 2,
       "id": "zombie-holds-driver-lock",
       "title": "In a container whose PID 1 reaps late, a killed driver's zombie still answers kill -0, so driver.lock refuses the next run",
+      "status": "in-progress",
+      "category": "fix",
+      "source": "found by chief-main; test/dirty-checkout.sh part C, engine/driver.sh driver.lock",
+      "note": "Fixed in 0.9.43 with a staged zombie in test/container.sh. Done when: a lock held by an unreaped driver is cleared."
+    },
+    {
+      "id": "status-json-e2big",
+      "status": "in-progress",
+      "category": "fix",
+      "source": "found by chief-main",
+      "wave": 2,
+      "title": "Linux: chief status --json printed nothing once a list passed 128 KiB",
+      "note": "Fixed in 0.9.43. Done when: test/status-perf.sh passes on Linux."
+    },
+    {
+      "id": "teardown-local-sampler",
       "status": "todo",
       "category": "fix",
-      "source": "found by chief-main; test/dirty-checkout.sh part C, engine/driver.sh driver.lock"
+      "source": "found by chief-main",
+      "wave": 2,
+      "title": "test/teardown.sh PART 1 fails in the Claude cloud container, passes in CI",
+      "note": "The wedged fake agent dies at the first signal, so the ordering sampler sees one sample."
     }
   ],
   "loops": [
     {
       "id": "chief-main",
       "status": "active",
-      "item": "ci-green-timing-tests",
+      "item": "tracker-contract",
       "harness": "claude-code",
       "machine": "claude.ai cloud session",
-      "summary": "Wave 2: green CI first, then the Python suites in the gate.",
+      "summary": "Wave 2 fixes and chief track pushed; CI running and round 2 out to a fresh critic.",
       "title": "Backlog and observatory UI",
-      "round": 1,
-      "updatedAt": "2026-12-24T09:23:34+00:00"
+      "round": 2,
+      "updatedAt": "2026-12-24T09:40:21+00:00",
+      "stage": "critic"
     }
   ]
 }
