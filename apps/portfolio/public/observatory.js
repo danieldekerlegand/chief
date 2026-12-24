@@ -63,16 +63,21 @@ function feed(all, now, whole) {
   return html`<div class="panel list feed">${shown.map(({ e, name }, i) => html`${name !== shown[i - 1]?.name ? html`<div class="group"><strong>${name}</strong>${whole ? html`<b class="num">${plural(shown.filter((one) => one.name === name).length, 'event')}</b>` : ''}</div>` : ''}${row(e)}`)}</div>`;
 }
 const tilde = (path) => String(path).replace(/(^|\s)\/(?:Users|home)\/[^/\s]+/g, '$1~');
-/* Nothing has ever run here: the next step for this machine, and what will be here after it */
+/* Nothing has ever run here: the way to a first loop, with what is done ticked off as Chief sees it */
 function start(m, now) {
-  const repo = m.projects[0], ready = m.read[0], inside = repo?.path ? `cd ${quote(repo.path)} && ` : '';
-  const roadmap = ready ? ['Start a loop on your roadmap', `${ready} has a roadmap now. Type this in Claude Code there. The loop works through the items and has each one judged.`, m.projects.find((p) => p.id === ready)?.items.length ? '/loop Follow .github/roadmap/LOOP.md. Lane: main' : '/loop Add this project’s next items to .github/roadmap, then follow LOOP.md there. Lane: main']
-    : ['Give a project a roadmap', `${repo ? `Start with ${repo.name}, your latest repository.` : `Run this in a repository${m.root ? ` under ${tilde(m.root)}` : ''}.`} It adds a roadmap and a brief for the loop that works through it.`, 'chief track init', inside];
-  const ways = [roadmap, ['Repeat a prompt', 'For a check that comes round again. Type this in Claude Code, with your own interval and prompt.', '/loop 30m check the build', '']];
-  return html`${head('Start your first loop', 'This page only reads. It picks up a loop by itself, usually within a minute.', '', m.gaps.length ? html` <a class="unread" href="${to('sources')}">${icon('waiting')}${m.gaps.length === 1 ? m.gaps[0].title : plural(m.gaps.length, 'tool')} could not be read, so a loop there would not show</a>` : '')}
-    <section class="starts">${ways.map(([name, text, command, before = ''], i) => html`<div class="panel"><h3>${name}${i ? '' : html`<span class="tag">Start here</span>`}</h3><p>${text}</p><div class="run"><code>${command}</code><button type="button" id="run-${i}" data-copy="${before}${command}" ${before ? html`data-tip="Goes to ${tilde(repo.path)} first"` : ''}>Copy</button></div></div>`)}</section>
-    <section>${title('What you will see here', '', html`<span class="tag">Example</span>`)}<div class="example" inert aria-hidden="true">${table(build(example(now), now).loops, now)}</div></section>
-    <section>${title('Where Chief looks', '', html`<a href="${to('sources')}">All ${m.sources.length} sources →</a>`)}<div class="panel watched">${m.sources.filter((s) => s.id !== 'observer-git').sort((a, b) => b.ok - a.ok).map((s) => html`<div>${badge(s.ok ? 'passed' : s.status === 'unavailable' ? 'todo' : 'failed', s.name)}<small>${s.kind === 'git-workspace' ? tilde(s.location) : s.ok ? 'Found' : s.status === 'unavailable' ? 'Nothing yet' : 'Not read'}</small></div>`)}</div></section>`;
+  const ready = m.projects.find((p) => p.id === m.read[0]), repo = ready || m.projects[0], place = repo ? tilde(repo.path) : '', root = m.root ? tilde(m.root) : 'your workspace';
+  const run = (id, words, copy = words) => html`<div class="run"><code>${words}</code><button type="button" id="${id}" data-copy="${copy}">Copy</button></div>`;
+  const steps = [
+    ['A repository', repo ? html`<b>${repo.name}</b>${m.projects.length > 1 ? `, the latest of ${m.projects.length}` : ''} in ${root}` : html`Create one in ${root}, or clone one there.${run('run-0', `git init ${root}/my-project`)}`],
+    ['A roadmap', ready ? 'Added' : html`The list of what to build, and how each piece is judged. Run this in ${repo ? html`<b>${place}</b>` : 'the repository'}.${run('run-1', 'chief track init', repo ? `cd ${quote(repo.path)} && chief track init` : 'chief track init')}`],
+    ['Your first loop', html`A session that works through the roadmap by itself. Open Claude Code in ${repo ? html`<b>${place}</b>` : 'the repository'} and type this.${run('run-2', ready?.items.length ? '/loop Work through the roadmap as .github/roadmap/LOOP.md says' : '/loop Plan our next items in .github/roadmap, then work as its LOOP.md says')}`]];
+  const at = ready ? 2 : repo ? 1 : 0;
+  return html`${head('Start your first loop', 'This page only reads, and follows along as you go.', '', m.gaps.length ? html` <a class="unread" href="${to('sources')}">${icon('waiting')}${m.gaps.length === 1 ? m.gaps[0].title : plural(m.gaps.length, 'tool')} could not be read. See why →</a>` : '')}
+    <section class="panel path"><ol>${steps.map(([name, what], i) => html`<li class="${i < at ? 'did' : i === at ? 'now' : 'later'}"><i>${i < at ? icon('passed') : i + 1}</i><div><h3>${name}</h3>${i > at ? '' : html`<div class="what">${what}</div>`}</div></li>`)}</ol>
+      <footer><span class="listen"><i></i>${at === 2 ? 'Listening for your first loop' : 'Watching for the next step'}</span><span>Only want a check that repeats? Type <code>/loop 30m check the build</code> in Claude Code.</span></footer></section>
+    <section>${title('What it will look like', '', html`<span class="tag">Example</span>`)}<div class="example" inert aria-hidden="true">${table(build(example(now), now).loops, now)}</div>
+      <div class="legend under">${judgedKey}<span><i class="heard"></i>Last heard from</span><span><i class="wake"></i>When it wakes next</span></div></section>
+    <section>${title('Where Chief looks', '', html`<a href="${to('sources')}">All ${m.sources.length} sources →</a>`)}<div class="panel watched">${m.sources.map((s) => html`<div>${badge(s.ok ? 'passed' : s.status === 'unavailable' ? 'todo' : 'failed', s.name)}<small>${s.id === 'workspace' ? plural(m.projects.length, 'repository', 'repositories') : s.ok ? 'Read' : s.status === 'unavailable' ? 'Nothing yet' : 'Could not be read'}</small></div>`)}</div></section>`;
 }
 show.loops = (m, now) => {
   // One tool that cannot be read hides only its own sessions. A workspace or a roadmap may hide everything.
@@ -211,15 +216,18 @@ show.library = (m) => {
   return html`${head('Library', 'Loops you could start next, and what was read along the way.')}${parts.length ? parts : empty('The library is empty', 'Proposed loops and research come from the private workspace named in the configuration.')}`;
 };
 const said = (s, m) => {
-  const message = tilde(s.message || '').replace(/^the adapter failed: (\w+Error: )?/, 'could not be read: '), place = message.match(/[~/]\S*[^\s:;,.]/)?.[0];
-  if (s.status === 'unavailable' && place && /not found|^no /i.test(message)) return `No ${s.name.replace('sessions', 'sessions yet')}. Looked in ${place}`;
-  return sentence(message) || (s.ok ? (s.kind === 'git-workspace' || s.id === 'observer-git' ? plural(m.projects.length, 'repository', 'repositories') : 'Read in full') : 'No reason given');
+  const message = tilde(s.message || '').replace(/^the adapter failed: /, ''), place = message.match(/[~/]\S*[^\s:;,.']/)?.[0];
+  // Only a path the message puts in quotes is whole for certain, and only a whole one goes into a command.
+  const denied = /permission denied/i.test(message) && String(s.message).match(/'(\/[^']+)'/)?.[1];
+  if (denied) return html`Permission denied on ${tilde(denied)}, so nothing from ${s.name} shows. If the folder is yours, this opens it to you again:<span class="fix"><code>chmod -R u+rX ${quote(denied)}</code><button type="button" id="fix-${s.id}" data-copy="chmod -R u+rX ${quote(denied)}">Copy</button></span>`;
+  if (s.status === 'unavailable' && place && /not found|^no /i.test(message)) return `Looked in ${place}`;
+  return sentence(message) || (s.kind === 'git-workspace' || s.id === 'observer-git' ? plural(m.projects.length, 'repository', 'repositories') : s.ok ? 'Read in full' : 'No reason given');
 };
 show.sources = (m, now) => {
   // A tool that left nothing on this machine is not a source that failed.
   const none = m.sources.filter((s) => s.status === 'unavailable'), bad = m.sources.filter((s) => !s.ok && !none.includes(s)), good = m.sources.filter((s) => s.ok);
   const rows = (all) => list('sources', ['State', 'Source', 'What it said'], all.map((s) => html`<div class="row"><div>${s.ok ? badge('passed', 'Read') : badge({ degraded: 'waiting', unavailable: 'todo' }[s.status] || 'failed', { degraded: 'Partly read', missing: 'Not found', unavailable: 'Nothing yet', failed: 'Not read' }[s.status] || sentence(s.status))}</div><div><h3>${s.name}</h3>${s.location.includes('/') ? html`<small class="clip" title="${s.location}">${tilde(s.location).split('/').length > 5 ? `…/${s.location.split('/').slice(-4).join('/')}` : tilde(s.location)}</small>` : ''}</div><div>${String(s.message).startsWith('invalid:') ? plain(s.message) : html`<small>${said(s, m)}</small>`}</div></div>`));
-  return html`${head(bad.length ? `${bad.length} of ${plural(m.sources.length, 'source')} not fully read` : none.length ? `${plural(good.length, 'source')} read, ${none.length} not used yet` : 'Every source was read', `Chief reads these and writes to none of them. Last read ${ago(m.collected, now).toLowerCase()}.`)}${bad.length ? html`<section>${title('Needs a look')}${rows(bad)}</section>` : ''}${good.length ? html`<section>${bad.length || none.length ? title('Read in full') : ''}${rows(good)}</section>` : ''}${none.length ? html`<section>${title('Not used yet', 'Nothing to do. Each one appears here once you use the tool.')}${rows(none)}</section>` : ''}`;
+  return html`${head(bad.length === 1 && bad[0].status !== 'degraded' ? `${bad[0].name} could not be read` : bad.length ? `${bad.length} of ${plural(m.sources.length, 'source')} not fully read` : none.length ? `${plural(good.length, 'source')} read, ${none.length} not used yet` : 'Every source was read', `Chief reads these and writes to none of them. Last read ${ago(m.collected, now).toLowerCase()}.`)}${bad.length ? html`<section>${title('Needs a look')}${rows(bad)}</section>` : ''}${good.length ? html`<section>${bad.length || none.length ? title('Read in full') : ''}${rows(good)}</section>` : ''}${none.length ? html`<section>${title('Not used yet', 'Nothing to do. Each one is read by itself once you use the tool.')}${rows(none)}</section>` : ''}`;
 };
 
 /* Everything a word matches, whatever screen it was typed on */
@@ -237,13 +245,13 @@ show.find = (m) => {
 };
 
 const VIEWS = [['loops', 'Loops', (m) => m.loops.filter((l) => l.group !== 'ended').length], ['decisions', 'Decisions', (m) => m.decisions.length], ['sessions', 'Sessions', (m) => m.sessions.length], ['projects', 'Projects', (m) => m.projects.length], ['shots', 'Before and after', (m) => m.shots.length], null,
-  ['history', 'Activity', () => 0], ['library', 'Library', (m) => m.proposed.length + m.research.length + m.ideas.length + m.competitors.length], ['sources', 'Sources', (m) => m.sources.length]];
+  ['history', 'Activity', () => 0], ['library', 'Library', (m) => m.proposed.length + m.research.length + m.ideas.length + m.competitors.length], ['sources', 'Sources', (m) => m.gaps.length || m.sources.length]];
 const INSIDE = { loop: 'loops', project: 'projects', decision: 'decisions' };
 
 /* Drawing. Focus, open lists and dividers outlive a refresh, which can come at any moment. */
 function draw(moved) {
   const parts = route(), now = Date.now(), m = page.model, at = INSIDE[parts[0]] || parts[0], chosen = VIEWS.find((v) => v?.[0] === at) || VIEWS[0], view = page.query ? 'find' : INSIDE[parts[0]] ? parts[0] : chosen[0], content = $('#content');
-  $('#nav').innerHTML = VIEWS.map((v) => (v ? html`<a href="${to(v[0])}" ${v === chosen ? html`aria-current="page"` : ''}>${v[1]}${m && v[2](m) ? html`<b class="${v[0] === 'decisions' ? 'hot' : ''}">${v[2](m)}</b>` : ''}</a>` : html`<hr>`).markup).join('');
+  $('#nav').innerHTML = VIEWS.map((v) => (v ? html`<a href="${to(v[0])}" ${v === chosen ? html`aria-current="page"` : ''}>${v[1]}${m && v[2](m) ? html`<b class="${v[0] === 'decisions' || (v[0] === 'sources' && m.gaps.length) ? 'hot' : ''}">${v[2](m)}</b>` : ''}</a>` : html`<hr>`).markup).join('');
   const nav = $('#nav'), here = $('#nav a[aria-current]');
   if (here && page.shown !== here.hash) nav.scrollLeft = here.offsetLeft - nav.offsetLeft - (nav.clientWidth - here.offsetWidth) / 2;
   page.shown = here?.hash;
