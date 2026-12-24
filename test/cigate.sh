@@ -50,24 +50,29 @@ fail() { echo "CIGATE FAIL: $*" >&2; fails=$((fails + 1)); }
 command -v jq >/dev/null || { echo "CIGATE FAIL: jq required" >&2; exit 1; }
 
 # ── the fake `gh`: fixture JSON keyed by --repo slug, and a refusal when absent ──
-# `gh run list` and `gh run view --json jobs` are the only two calls the module makes.
+# `gh run list` (also for one --workflow, and one --commit) and `gh run view --json jobs`
+# are the only calls the module makes. Each list call is noted in calls.
 # A slug with no fixture exits 1, which is exactly what an offline/unauthenticated
 # gh does — the arm that must produce UNKNOWN rather than a pass.
 FIX="$WORK/gh"; mkdir -p "$FIX" "$WORK/bin"
 cat > "$WORK/bin/gh" <<'FAKE'
 #!/usr/bin/env bash
 set -u
-slug=""; mode=""; id=""
+slug=""; mode=""; id=""; one=""; sha=""
 while [ "$#" -gt 0 ]; do
   case "$1" in
     --repo) slug="$2"; shift ;;
     list)   mode=list ;;
+    --workflow) one=".$2"; shift ;;
+    --commit)   sha="$2"; shift ;;
     view)   mode=view; id="$2"; shift ;;
   esac
   shift
 done
 case "$mode" in
-  list) f="$GH_FIX/$slug.runs.json" ;;
+  list) f="$GH_FIX/$slug.runs$one.json"; echo "$slug$one $sha" >> "$GH_FIX/calls"
+        [ ! -f "$f.gone" ] || { echo "HTTP 404: workflow ${one#.} not found on the default branch" >&2; exit 1; }
+        [ -z "$sha" ] || [ ! -f "$f" ] || { jq --arg s "$sha" 'map(select(.headSha == $s))' "$f"; exit; } ;;
   view) f="$GH_FIX/$slug.jobs.$id.json" ;;
   *)    exit 1 ;;
 esac
@@ -181,6 +186,40 @@ stale_rows="$(cigate_scan "$R_GREEN" 0123456789abcdef0123456789abcdef01234567)"
 case "$(detof "$stale_rows")" in *"0123456"*) ;; *) fail "the currency finding never names the commit that has no run" ;; esac
 [ "$(tokof "$(cigate_scan "$R_GREEN" "$GREEN_SHA")")" = "$CIGATE_PASSED" ] \
   || fail "a green run ON the commit asked about did not read as RAN AND PASSED"
+
+# ── a busy repository: the last runs are not all of this workflow's ──────────
+# Three runs are looked at here, all three of them another workflow's.
+R_BUSY="$(mkrepo cg-busy yes)"; mkwf "$R_BUSY" CI; BUSY="$(git -C "$R_BUSY" rev-parse HEAD)"; OTHER=1111111111111111111111111111111111111111
+runs() { jq -n '[$ARGS.positional[] | split(" ") | {workflowName: .[0], databaseId: (.[3] | tonumber), status: "completed", conclusion: .[1], headSha: .[2], createdAt: "2026-08-25T04:00:00Z"}]' --args -- "$@"; }
+busy() {  # $1 = label, $2 = expected token, $3 = sha, $4 = words in the detail, $5 = how often GitHub is asked
+  local rows; : > "$FIX/calls"
+  rows="$(CIGATE_RUN_LIMIT=3 cigate_scan "$R_BUSY" "$3")"
+  [ "$(tokof "$rows")" = "$2" ] || fail "$1: expected '$2', got: $rows"
+  case "$(detof "$rows")" in *"$4"*) ;; *) fail "$1: '$4' is not said: $rows" ;; esac
+  [ "$(grep -c . "$FIX/calls")" = "$5" ] || fail "$1: GitHub was asked $(grep -c . "$FIX/calls") times, not $5"
+}
+runs "Nightly success $OTHER 1" "Nightly success $OTHER 2" "Nightly success $OTHER 3" > "$FIX/acme/cg-busy.runs.json"
+runs "CI success $OTHER 9" "CI success $BUSY 8" > "$FIX/acme/cg-busy.runs.ci.yml.json"
+busy "crowded out, no commit asked about" "$CIGATE_PASSED" "" "passed on 1111111" 2
+busy "crowded out, this commit's own run" "$CIGATE_PASSED" "$BUSY" "passed on ${BUSY:0:7}" 2
+runs "CI success $OTHER 9" > "$FIX/acme/cg-busy.runs.ci.yml.json"
+busy "crowded out, and this commit has none" "$CIGATE_DEAD" "$BUSY" "has no run of its own" 3
+printf '[]\n' > "$FIX/acme/cg-busy.runs.ci.yml.json"
+busy "crowded out by others, and never ran" "$CIGATE_DEAD" "$BUSY" "no run recorded" 3
+rm "$FIX/acme/cg-busy.runs.ci.yml.json"
+busy "a second question that is not answered" "$CIGATE_UNKNOWN" "$BUSY" "GitHub did not answer" 3
+: > "$FIX/acme/cg-busy.runs.ci.yml.json.gone"
+busy "a workflow GitHub does not know" "$CIGATE_DEAD" "" "no run recorded" 3; rm "$FIX/acme/cg-busy.runs.ci.yml.json.gone"
+# A newer run of another branch does not hide this commit's own, and where the list holds the answer nothing more is asked.
+runs "CI failure $OTHER 3" "CI success $BUSY 2" "Nightly success $OTHER 1" > "$FIX/acme/cg-busy.runs.json"
+busy "a newer run on another commit" "$CIGATE_PASSED" "$BUSY" "passed on ${BUSY:0:7}" 1
+runs "CI success $OTHER 3" "Nightly success $OTHER 2" > "$FIX/acme/cg-busy.runs.json"
+busy "a list that is not full holds every run" "$CIGATE_DEAD" "$BUSY" "has no run of its own" 1
+runs "Nightly success $OTHER 2" > "$FIX/acme/cg-busy.runs.json"
+busy "and one without the workflow says it never ran" "$CIGATE_DEAD" "$BUSY" "no run recorded" 1
+
+jq '.[0] |= (.workflowName = "CI" | .status = "in_progress" | .conclusion = "")' "$FIX/acme/cg-busy.runs.json" > "$WORK/j"; mv "$WORK/j" "$FIX/acme/cg-busy.runs.json"
+busy "a run that has not finished" "$CIGATE_UNKNOWN" "" "(in_progress, 2026-08-25)" 1
 
 # ── the CLI: reports, counts, and exits 0 on a finding ───────────────────────
 out="$(bash "$ROOT/bin/chief" cigate "$R_DEAD" "$R_GREEN" "$R_NOCI" 2>&1)"; rc=$?

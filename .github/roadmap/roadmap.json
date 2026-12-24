@@ -3,7 +3,7 @@
   "project": "chief",
   "title": "chief — roadmap and loop tracker",
   "lede": "chief started as a Ralph-loop tasklist runner and is now an observer-first observatory: contracts, collectors, chiefd and a portfolio app. The direction from here: make chief the easy way to follow many long-running gauntlet loops across repos, machines, harnesses (Claude Code, Codex, Antigravity, Devin, OpenCode) and companies — by owning the README tracker this page is drawn with, reading each harness's own state read-only, and using Git and GitHub as the transport and the second display.",
-  "updated": "2026-12-24T22:49:54+00:00",
+  "updated": "2026-12-24T22:52:56+00:00",
   "nextUp": "the three operator decisions in wave 1, then green CI with the Python suites in the gate.",
   "waves": [
     {
@@ -1621,11 +1621,12 @@
     },
     {
       "id": "cigate-run-window",
-      "status": "todo",
+      "status": "in-progress",
       "category": "fix",
       "source": "found by chief-main",
       "wave": 8,
-      "title": "chief cigate looks at the last 100 runs of every workflow, so a busy one can hide the gate's own run"
+      "title": "chief cigate looks at the last 100 runs of every workflow, so a busy one can hide the gate's own run",
+      "note": "Done when: however many runs a repository has had lately, `chief cigate` reports each declared workflow by its own run: the newest one for the commit asked about, otherwise the workflow's newest; it asks GitHub again only where the last 100 runs do not settle it; when that question is not answered the workflow is UNKNOWN, never \"did not run\" and never passed; a workflow without any run still reads DID NOT RUN; nothing else in the report changes; tested."
     },
     {
       "id": "tracker-merge-conflicts",
@@ -1640,13 +1641,13 @@
     {
       "id": "chief-main",
       "status": "active",
-      "item": "gen-dependency-check",
+      "item": "cigate-run-window",
       "harness": "claude-code",
       "machine": "claude.ai cloud session",
-      "summary": "chief gen refuses dependencies that can never be met: fifth and last critic next. The issues and board sync (8), the comment on the pull request (9), GitHub checks, the gauntlet runner, the observatory, the desktop app and the first-start screen wait for the operator.",
+      "summary": "chief cigate asks about each workflow by its own runs: first critic next, beside the last one for chief gen's dependency check. The issues and board sync (8), the comment on the pull request (9), GitHub checks, the gauntlet runner, the observatory, the desktop app and the first-start screen wait for the operator.",
       "title": "Backlog and observatory UI",
-      "round": 5,
-      "updatedAt": "2026-12-24T22:49:54+00:00",
+      "round": 1,
+      "updatedAt": "2026-12-24T22:52:56+00:00",
       "stage": "build"
     }
   ]

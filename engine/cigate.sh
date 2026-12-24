@@ -120,18 +120,63 @@ cigate_slug() {
 
 # --- what actually happened (one network call, off every critical path) -------
 
-# cigate_run_records SLUG — the recent runs as TSV, NEWEST FIRST:
+# cigate_run_records SLUG [FILTER…] — the recent runs as TSV, NEWEST FIRST:
 #   workflowName<TAB>runId<TAB>status<TAB>conclusion<TAB>headSha<TAB>createdAt
 # Non-zero = COULD NOT MEASURE. The caller turns that into UNKNOWN and says so.
 cigate_run_records() {
   local raw
   command -v gh >/dev/null 2>&1 || return 1
-  raw="$(gh run list --repo "$1" --limit "$CIGATE_RUN_LIMIT" \
+  local slug="$1"; shift
+  raw="$(gh run list --repo "$slug" "$@" --limit "$CIGATE_RUN_LIMIT" \
            --json workflowName,databaseId,status,conclusion,headSha,createdAt 2>/dev/null)" || return 1
   [ -n "$raw" ] || return 1
   printf '%s' "$raw" | jq -r '.[] | [.workflowName, (.databaseId|tostring), (.status // "-"),
-                                     (.conclusion // "-"), (.headSha // "-"), (.createdAt // "-")]
+                                     (.conclusion // "" | if . == "" then "-" else . end), (.headSha // "-"), (.createdAt // "-")]
                               | @tsv' 2>/dev/null || return 1
+}
+
+# cigate_own_record RUNS SLUG FILE LABEL SHA — the run that answers for one workflow:
+# the newest one on SHA, or without that its newest. Prints nothing when GitHub has
+# no run of it at all. Non-zero = COULD NOT MEASURE.
+#
+# RUNS is the last CIGATE_RUN_LIMIT of the whole repository, so a busy workflow can
+# push another one's out of it. Only a full list can have lost anything, and only
+# then is GitHub asked about this workflow alone.
+#
+# Match on the declared name OR the file path, because GitHub reports BOTH: a run
+# whose workflow file it could not parse at that ref is reported under
+# ".github/workflows/ci.yml" even when the file says `name: ci` — which is precisely
+# the shape a dead gate has, so matching on the name alone would report the dead
+# workflow as having no runs at all and lose the reason.
+cigate_own_record() {
+  local runs="$1" slug="$2" file="$3" sha="$5" rec own
+  rec="$(printf '%s\n' "$runs" | LC_ALL=C awk -F'\t' -v w="$4" -v p="$CIGATE_WORKFLOW_DIR/$file" -v s="$sha" '
+    $1 != w && $1 != p { next }
+    s != "" && $5 == s { own = $0; exit }
+    first == ""        { first = $0 }
+    END { if (own != "") print own; else if (first != "") print first }')"
+  if [ "$(printf '%s\n' "$runs" | grep -c .)" -ge "$CIGATE_RUN_LIMIT" ]; then
+    case "$rec" in ?*"$sha"*) printf '%s\n' "$rec"; return 0 ;; esac   # settled; so is any run when no SHA is asked about
+    if [ -n "$sha" ]; then
+      own="$(cigate_ask_workflow "$slug" "$file" --commit "$sha")" || return 1
+      [ -z "$own" ] || rec="$own"
+    fi
+    [ -n "$rec" ] || rec="$(cigate_ask_workflow "$slug" "$file")" || return 1
+  fi
+  [ -z "$rec" ] || printf '%s\n' "$rec"
+}
+
+# cigate_ask_workflow SLUG FILE [FILTER…] — the newest run of one workflow, asked for
+# by its file. A workflow GitHub does not know has no run, which is an answer.
+cigate_ask_workflow() {
+  local slug="$1" file="$2" out; shift 2
+  if out="$(cigate_run_records "$slug" --workflow "$file" "$@")"; then
+    printf '%s\n' "$out" | head -1
+  else
+    out="$(gh run list --repo "$slug" --workflow "$file" --limit 1 2>&1 >/dev/null)" && return 1
+    case "$out" in *"HTTP 404"*|*"could not find any workflow"*) return 0 ;; esac
+    return 1
+  fi
 }
 
 # cigate_started SLUG RUN_ID — did this run EXECUTE anything?
@@ -370,8 +415,7 @@ cigate_classify() {
   local slug="$1" rec="$2" sha="$3"
   local _wf id status concl head created
   if [ -z "$rec" ]; then
-    printf '%s\tno run recorded in the last %s runs of this repository\n' \
-      "$CIGATE_DEAD" "$CIGATE_RUN_LIMIT"
+    printf '%s\tno run recorded — GitHub has none for this workflow\n' "$CIGATE_DEAD"
     return 0
   fi
   IFS="$(printf '\t')" read -r _wf id status concl head created <<EOF
@@ -424,7 +468,7 @@ EOF
 # because a workflow chief cannot start is a finding that needs no network — and a
 # repo where nothing else could be measured is exactly where it is worth having.
 cigate_scan() {
-  local repo="$1" sha="${2:-}" name slug runs wfs wf label path rec verdict tab branch
+  local repo="$1" sha="${2:-}" name slug runs wfs wf label rec verdict tab branch
   tab="$(printf '\t')"
   name="$(basename "$repo")"
   branch="$(cigate_base_branch "$repo")"
@@ -449,15 +493,11 @@ cigate_scan() {
   while IFS= read -r wf; do
     [ -n "$wf" ] || continue
     label="$(cigate_workflow_name "$wf")"
-    # Match on the declared name OR the file path, because GitHub reports BOTH:
-    # a run whose workflow file it could not parse at that ref is reported under
-    # ".github/workflows/ci.yml" even when the file says `name: ci` — which is
-    # precisely the shape a dead gate has, so matching on the name alone would
-    # report the dead workflow as having no runs at all and lose the reason.
-    path="$CIGATE_WORKFLOW_DIR/$(basename "$wf")"
-    rec="$(printf '%s\n' "$runs" | LC_ALL=C awk -F'\t' -v w="$label" -v p="$path" \
-             '$1 == w || $1 == p { print; exit }')"
-    verdict="$(cigate_classify "$slug" "$rec" "$sha")"
+    if rec="$(cigate_own_record "$runs" "$slug" "$(basename "$wf")" "$label" "$sha")"; then
+      verdict="$(cigate_classify "$slug" "$rec" "$sha")"
+    else
+      verdict="$CIGATE_UNKNOWN${tab}the last $CIGATE_RUN_LIMIT runs of this repository do not settle it, and GitHub did not answer about this workflow alone"
+    fi
     cigate_row "$name" "$label" "$wf" "$branch" "${verdict%%"$tab"*}" "${verdict#*"$tab"}"
   done <<EOF
 $wfs
