@@ -8,7 +8,7 @@ import { join } from 'node:path';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { build, loopStatus, stageStatus } from '../public/model.js';
-import { html, link, meter, shot } from '../public/parts.js';
+import { axis, climb, html, link, meter, shot } from '../public/parts.js';
 
 const NOW = Date.UTC(2026, 11, 24, 12), ago = (hours) => new Date(NOW - hours * 3600e3).toISOString();
 const row = (id, status, more = {}) => ({ id, project: 'p', title: id, status, updated: ago(1), ...more });
@@ -45,6 +45,23 @@ test('a tracker gives its loops, its decisions and its rounds', () => {
   assert.deepEqual([loop.rounds[0].score, loop.rounds[0].bar, loop.rounds[0].majors], [8, 9, 1]);
   assert.equal(m.decisions.length, 1);
   assert.equal(m.decisions[0].question, 'This or that?');
+});
+
+test('loops that share a roadmap each show their own phase, and what happened is told once', () => {
+  const loop = (id, item) => ({ id, title: id, status: 'active', item, updatedAt: ago(1) });
+  const state = { project: 'p', title: 'P', waves: [{ id: 1, theme: 'One' }, { id: 2, theme: 'Two' }], loops: [loop('x', 'b'), loop('y', 'c')],
+    items: [{ id: 'a', wave: 1, title: 'A', status: 'done', doneAt: ago(5) }, { id: 'b', wave: 1, title: 'B', status: 'in-progress' }, { id: 'c', wave: 2, title: 'C', status: 'in-progress' }] };
+  const rounds = { b: [{ number: 1, status: 'failed', completedAt: ago(2), measurements: { score: 8, scoreBar: 9 } }] };
+  const m = read({ runs: [row('over', 'complete', { updated: ago(3) })], trackers: [{ project: 'p', path: '/w/p', source: 's', state, rounds, counts: {}, issue: null }] });
+  assert.deepEqual(['p/x', 'p/y'].map((id) => m.loops.find((l) => l.id === id)).map((l) => [l.progress.percent, l.part.title]), [[50, 'One'], [0, 'Two']]);
+  assert.deepEqual(m.happened.map((e) => [e.kind, e.title]), [['round', 'B'], ['done', 'over'], ['done', 'A']]);
+});
+
+test('a round is drawn at its own time, however crowded', () => {
+  const scale = axis(NOW, 7 * 24 * 3600e3), at = [30, 29.5, 29].map((hours) => NOW - hours * 3600e3);
+  const drawn = climb(at.map((t, i) => ({ number: i + 1, at: t, score: 7 + i, bar: 9, stage: 'a', title: 'A', status: 'failed' })), scale).markup;
+  assert.deepEqual([...drawn.matchAll(/class="pt [^"]*" style="left:([\d.]+)%/g)].map((m) => Number(m[1])), at.map(scale.at));
+  assert.match(drawn, /3 rounds close together/);
 });
 
 test('a session is matched to a loop as a guess, or not at all', () => {

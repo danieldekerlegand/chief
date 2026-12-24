@@ -52,12 +52,22 @@ export function axis(now, range) {
   const ahead = range / 5, from = now - range, whole = range + ahead;
   return { from, to: now + ahead, now, at: (t) => ((t - from) * 100) / whole, has: (t) => t !== null && t >= from && t <= now + ahead, range };
 }
-/** Every round as a column as tall as its score, against the score it needs. None hides another: where they
-    crowd, the earlier ones move left by `apart`, in hundredths of the width. */
-export function climb(rounds, scale, apart) {
-  const shown = rounds.slice(-24), left = [], need = shown.at(-1)?.bar;
-  for (const r of [...shown].reverse()) left.unshift(Math.min(scale.at(r.at), (left[0] ?? Infinity) - apart));
-  return html`${need ? html`<i class="need" style="bottom:${need * 10}%"></i>` : ''}${shown.map((r, i) => html`<i class="tick ${look(r)}" style="left:${Math.max(0, left[i])}%;height:${(r.score ?? 3) * 10}%" data-tip="${about(r)}"></i>`)}`;
+/** Every round at its own time and as high as its score, joined to the next one of the same item. Rounds too close
+    to tell apart overlap, a blocker on top, and share one tooltip: a mark never leaves its time to make room. */
+const lift = (score) => 14 + (Math.max(score ?? 3, 3) - 3) * 11;
+export function climb(rounds, scale) {
+  const shown = rounds.filter((r) => r.at !== null).slice(-60), need = shown.at(-1)?.bar, items = Map.groupBy ? Map.groupBy(shown, (r) => r.stage) : new Map([[0, shown]]);
+  const near = (r) => shown.filter((one) => Math.abs(scale.at(one.at) - scale.at(r.at)) < 1.2), told = (r) => { const all = near(r); return all.length < 2 ? about(r) : `${all.length} rounds close together\n${all.slice(-6).map((one) => `${short(one.at, scale.now)} ago · ${one.title ? `${one.title}, ` : ''}round ${one.number}: ${judged(one).toLowerCase()}`).join('\n')}${all.length > 6 ? `\nand ${all.length - 6} before them` : ''}`; };
+  return html`${days(scale).map((at) => html`<i class="day" style="left:${scale.at(at)}%"></i>`)}${need ? html`<i class="need" style="bottom:${lift(need)}%"></i>` : ''}
+    <svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">${[...items.values()].filter((all) => all.length > 1).map((all) => html`<polyline vector-effect="non-scaling-stroke" points="${all.map((r) => `${scale.at(r.at)},${100 - lift(r.score)}`).join(' ')}"/>`)}</svg>
+    ${shown.map((r) => html`<i class="pt ${look(r)}" style="left:${scale.at(r.at)}%;bottom:${lift(r.score)}%" data-tip="${told(r)}"></i>`)}`;
+}
+/** Midnights, where days are long enough to matter. */
+function days(scale) {
+  if (scale.range < 2 * DAY) return [];
+  const all = [], first = new Date(scale.from); first.setHours(24, 0, 0, 0);
+  for (let at = first.getTime(); at < scale.now; at = new Date(at).setHours(24, 0, 0, 0)) all.push(at);
+  return all.length > 31 ? [] : all;
 }
 export function timeline(loop, scale) {
   const spans = loop.sessions.filter((s) => s.started !== null && s.updated !== null && s.updated >= scale.from);
@@ -66,22 +76,25 @@ export function timeline(loop, scale) {
   const clear = loop.overdue ? Math.max(-8, ...rounds.map((r) => scale.at(r.at)).filter((at) => next !== null && at < scale.at(next) + 5)) : scale.at(scale.now);
   const words = [rounds.length ? `${plural(rounds.length, 'round')}, the last ${judged(rounds.at(-1)).toLowerCase()}` : 'No rounds', loop.next !== null ? `${loop.overdue ? 'was due' : 'wakes'} ${when(loop.next)}` : ''].filter(Boolean).join(', ');
   return html`<div class="time" role="img" aria-label="${words}">
-    ${spans.map((s) => html`<i class="span" style="left:${Math.max(0, scale.at(s.started))}%;right:${100 - scale.at(s.updated)}%" data-tip="Session: ${s.title}\n${when(s.started)} to ${when(s.updated)}"></i>`)}
+    ${spans.map((s) => html`<i class="span" style="left:${Math.max(0, scale.at(s.started))}%;right:${100 - scale.at(s.updated)}%" data-tip="Session open: ${s.title}\n${when(s.started)} to ${when(s.updated)}"></i>`)}
+    ${(loop.near || []).filter((s) => s.started !== null && s.updated !== null && s.updated >= scale.from).map((s) => html`<i class="span guess" style="left:${Math.max(0, scale.at(s.started))}%;right:${100 - scale.at(s.updated)}%" data-tip="Session open, probably for this loop: ${s.title}\n${when(s.started)} to ${when(s.updated)}"></i>`)}
     <i class="now" style="left:${scale.at(scale.now)}%"></i>
     ${scale.has(loop.updated) ? html`<i class="heard" style="left:${scale.at(loop.updated)}%" data-tip="Last heard from ${when(loop.updated)}"></i>` : ''}
-    ${climb(rounds, scale, 3.6)}
+    ${climb(rounds, scale)}
     ${next !== null ? html`<i class="wake ${loop.overdue ? 'late' : ''}" style="left:${Math.max(scale.at(next), clear + 5)}%" data-tip="${loop.overdue ? 'Was due' : 'Wakes'} ${when(next)}"></i>` : ''}</div>`;
 }
-export function ticks(scale) {
-  const day = scale.range <= DAY;
-  return html`<div class="axis"><span style="left:0">${day ? '24h ago' : `${Math.round(scale.range / DAY)}d ago`}</span><span style="left:${scale.at(scale.now - scale.range / 2)}%">${day ? '12h' : `${(scale.range / 2 / DAY).toFixed(1).replace('.0', '')}d`}</span><span style="left:${scale.at(scale.now)}%">Now</span></div>`;
+export function ticks(scale, room = 4) {
+  const all = days(scale), step = Math.ceil(all.length / room), named = all.filter((at, i) => i % step === 0 && scale.at(scale.now) - scale.at(at) > 9);
+  const name = (at) => new Date(at).toLocaleDateString(undefined, room > 4 || scale.range > 8 * DAY ? { day: 'numeric', month: 'short' } : { weekday: 'short' });
+  const early = scale.range === DAY ? [[scale.from, '24h ago'], [scale.now - DAY / 2, '12h']] : [[scale.from, when(scale.from)]];
+  return html`<div class="axis">${(named.length ? named.map((at) => [at, name(at)]) : early).map(([at, words]) => html`<span class="${scale.at(at) < 4 ? 'first' : ''}" style="left:${scale.at(at)}%">${words}</span>`)}<span style="left:${scale.at(scale.now)}%">Now</span></div>`;
 }
 
-export const marks = (rounds, bar) => html`<span class="marks">${rounds.slice(-5).map((r) => html`<span class="mark ${look(r)}" data-tip="${about(r)}">${r.score ?? (hit(r) ? '✓' : hit(r) === false ? '✕' : '·')}</span>`)}${bar ? html`<small>needs ${bar}</small>` : ''}</span>`;
+export const marks = (rounds, bar, live = '') => html`<span class="marks">${rounds.slice(-5).map((r) => html`<span class="mark ${look(r)}" data-tip="${about(r)}">${r.score ?? (hit(r) ? '✓' : hit(r) === false ? '✕' : '·')}</span>`)}${live ? html`<span class="mark live" data-tip="${live}"><i class="pulse"></i></span>` : ''}${bar ? html`<small>needs ${bar}</small>` : ''}</span>`;
 
 export function chart(stage) {
   const all = stage.rounds.filter((r) => r.score !== null), bar = all.at(-1)?.bar ?? stage.target;
-  if (!all.length) return '';
+  if (all.length < 2) return '';   // the line below says one score better than a chart of one point
   const last = Math.max(stage.cap || 0, all.length, 5), x = (i) => ((i + 0.5) * 100) / last, y = (score) => 100 - ((score - 1) * 100) / 9;
   return html`<div class="chart" role="img" aria-label="Scores by round: ${all.map((r) => r.score).join(', ')}${bar ? `. The bar is ${bar}` : ''}">
     ${[1, 4, 7, 10].map((n) => html`<div class="grid" style="top:${y(n)}%"><span class="num">${n}</span></div>`)}
@@ -95,7 +108,7 @@ export function shot(s, now, where) {
   const both = s.before && s.after, name = s.caption || 'Screenshot';
   return html`<figure class="panel shot"><div class="frame">
       <img src="${image(s.after || s.before)}" alt="${both ? 'After: ' : ''}${name}" loading="lazy">
-      ${both ? html`<img class="before" src="${image(s.before)}" alt="Before: ${name}" loading="lazy"><span class="edge"></span><span class="tag b">Before</span><span class="tag a">After</span><input type="range" min="0" max="100" value="50" aria-label="Slide between before and after: ${name}">` : html`<span class="tag b">${s.after ? 'After' : 'Before'}</span>`}
+      ${both ? html`<img class="before" src="${image(s.before)}" alt="Before: ${name}" loading="lazy"><span class="edge"></span><span class="tag b">Before</span><span class="tag a">After</span><input type="range" min="0" max="100" value="30" aria-label="Slide between before and after: ${name}">` : html`<span class="tag b">${s.after ? 'After' : 'Before'}</span>`}
     </div><figcaption>${sentence(name)}<small>${where}${where && s.at !== null ? ' · ' : ''}${s.at !== null ? ago(s.at, now) : ''}</small><small>${both ? '' : s.after ? 'No “before” was recorded. ' : 'No “after” was recorded. '}Full size: ${[['before', s.before], ['after', s.after]].filter(([, path]) => path).map(([side, path], i) => html`${i ? ' or ' : ''}<a class="link" href="${image(path)}" target="_blank" rel="noreferrer">${side}</a>`)}</small></figcaption></figure>`;
 }
 export { time, HOUR, DAY };

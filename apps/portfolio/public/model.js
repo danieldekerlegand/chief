@@ -52,10 +52,12 @@ function fromTracker(tracker) {
     const current = items.find((item) => item.id === loop.item) || null;
     // Items do not say which loop judged them, so a round is the loop's own only when no other could have.
     const own = state.loops.length === 1 ? items : current ? [current] : [];
+    // Nor is the whole roadmap this loop's progress when others share it: then it is the phase its item is in.
+    const phase = state.loops.length > 1 && current ? lanes.find((lane) => lane.stages.includes(current)) : null;
     return {
       id: `${tracker.project}/${loop.id}`, kind: 'tracker', title: loop.title || loop.id, project: tracker.project, said: loop.status, status: loopStatus(loop.status),
       harness: loop.harness || '', machine: loop.machine || '', summary: loop.summary || '', updated: time(loop.updatedAt), stage: current?.id ?? loop.item ?? null, phase: loop.stage || '',
-      step: current?.title || loop.item || '', round: loop.round ?? null, cap: null, lanes, unit: 'items', progress: count(items), scope: 'roadmap', at: current,
+      step: current?.title || loop.item || '', round: loop.round ?? null, cap: null, lanes, unit: 'items', progress: phase ? phase.progress : count(items), scope: phase ? 'phase' : 'roadmap', part: phase, at: current,
       rounds: own.flatMap((item) => item.rounds.map((r) => ({ ...r, stage: item.id, title: item.title }))), shots: own.flatMap((item) => item.shots),
       decisions: decisions.filter((d) => d.loop === `${tracker.project}/${loop.id}`), sessions: [], next: null, overdue: false, source: tracker.source, url: '', active: null,
     };
@@ -64,14 +66,15 @@ function fromTracker(tracker) {
 }
 
 function fromRun(run) {
+  const asked = run.operatorDecisions.filter((d) => d.status === 'pending' && d.links?.stageId), held = (lane, s) => s.status === 'blocked' && asked.some((d) => d.links.stageId === s.id && (!d.links.laneId || d.links.laneId === lane.id));
   const evidence = (run.evidence || []).filter((e) => e.kind === 'image');
   const lanes = run.lanes.map((lane) => {
     const stages = lane.stages.map((s) => ({
-      id: s.id, title: s.title, status: stageStatus(s.status), said: s.status, result: s.result?.summary || '', target: s.result?.scoreBar ?? null, rounds: s.rounds.map(round),
+      id: s.id, title: s.title, status: held(lane, s) ? 'waiting' : stageStatus(s.status), said: s.status, result: s.result?.summary || '', target: s.result?.scoreBar ?? null, rounds: s.rounds.map(round),
       seen: s.roundSummary.observed, current: s.roundSummary.current, cap: s.roundSummary.cap, score: s.result?.score ?? null, doneAt: null, estimate: s.estimate || '',
       shots: evidence.filter((e) => e.links?.stageId === s.id && (!e.links.laneId || e.links.laneId === lane.id)).map((e) => ({ at: time(e.capturedAt), before: null, after: e.uri, caption: e.caption || e.title, stage: s.id })),
     }));
-    return { id: lane.id, title: lane.title, note: lane.summary || '', status: loopStatus(lane.status), stages, progress: count(stages) };
+    return { id: lane.id, title: lane.title, note: lane.summary || '', status: lane.status === 'blocked' && stages.some((s) => s.status === 'waiting') ? 'needs' : loopStatus(lane.status), stages, progress: count(stages) };
   });
   const stages = lanes.flatMap((lane) => lane.stages.map((s) => ({ ...s, lane: lane.id })));
   const now = stages.find((s) => s.status === 'running') || stages.find((s) => ['waiting', 'blocked', 'paused'].includes(s.status)) || null;
@@ -137,7 +140,9 @@ export function build(snapshot, now = Date.now()) {
   for (const s of sessions.filter((one) => one.project && !one.loop)) {
     const near = loops.filter((l) => l.kind !== 'session' && l.project === s.project && !ENDED.includes(l.status) && (!l.harness || l.harness.toLowerCase().includes(s.provider)));
     const named = near.filter((l) => s.branch && (l.stage === s.branch || l.id.endsWith(s.branch)));
-    s.likely = (near.length === 1 ? near : named.length === 1 ? named : [])[0]?.id ?? null;
+    const guess = (near.length === 1 ? near : named.length === 1 ? named : [])[0];
+    s.likely = guess?.id ?? null;
+    if (guess) (guess.near ||= []).push(s);
   }
   for (const loop of loops) {
     loop.group = group(loop, now);
@@ -157,8 +162,16 @@ export function build(snapshot, now = Date.now()) {
   }).sort((a, b) => (b.committed ?? 0) - (a.committed ?? 0));
   const shots = loops.flatMap((l) => l.shots.map((s) => ({ ...s, loop: l.id, title: l.title, project: l.project })))
     .concat(trackers.filter((t) => t.loops.length !== 1).flatMap((t) => t.items.flatMap((i) => i.shots.map((s) => ({ ...s, loop: null, title: i.title, project: t.project })))));
+  // What happened, latest first: every round that was judged, every item closed without one, every loop that ended.
+  const happened = [
+    ...trackers.flatMap((t) => t.items.flatMap((i) => [...i.rounds.map((r) => ({ kind: 'round', at: r.at, round: r, title: i.title, stage: i.id, project: t.project, loop: t.loops.length === 1 ? t.loops[0] : null })),
+      ...(i.rounds.length || i.doneAt === null ? [] : [{ kind: 'done', at: i.doneAt, title: i.title, stage: i.id, project: t.project, loop: t.loops.length === 1 ? t.loops[0] : null }])])),
+    ...runs.flatMap((l) => l.rounds.map((r) => ({ kind: 'round', at: r.at, round: r, title: r.title, stage: r.stage, project: l.project, loop: l }))),
+    ...loops.filter((l) => l.group === 'ended').map((l) => ({ kind: l.status, at: l.updated, title: l.title, stage: '', project: l.project, loop: l })),
+  ].filter((e) => e.at !== null && e.at <= now).sort((a, b) => b.at - a.at);
   const seen = new Set();
   return {
+    happened,
     workspace: snapshot.workspace?.name || 'Workspace', collected: time(snapshot.generatedAt), loops, decisions, sessions, projects,
     shots: shots.filter((s) => { const key = `${s.before}|${s.after}`; return !seen.has(key) && seen.add(key); }).sort((a, b) => (b.at ?? 0) - (a.at ?? 0)),
     proposed: (snapshot.gauntlets || []).filter((g) => g.kind === 'proposed'), past: (snapshot.gauntlets || []).filter((g) => g.kind !== 'proposed'), research: snapshot.research || [], ideas: snapshot.ideas || [], competitors: snapshot.competitors || [],
