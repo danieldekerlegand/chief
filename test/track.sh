@@ -222,6 +222,46 @@ track vendor >/dev/null 2>&1 && fail "PART C · vendor overwrote the original in
 cmp -s "$ROOT/scripts/roadmap-tracker.mjs" "$COPY" && fail "PART C · the original was replaced"
 echo "  ok   PART C — absent is reported, one byte is drift, vendor repairs it"
 
+# ── PART I ───────────────────────────────────────────────────────────────────
+# A stand-in gh writes down each call and its body, and the clone answers for the pushed repository.
+GHB="$WORK/ghb"; HUB="$WORK/hub"; mkdir -p "$GHB" "$HUB/.github/roadmap"; git -C "$HUB" init -q
+cat > "$GHB/gh" <<'SH'
+#!/usr/bin/env bash
+[ -z "${GH_FAILS:-}" ] || { echo 'gh: No commit found for SHA (HTTP 422)' >&2; exit 1; }
+[ "$2" = 'repos/{owner}/{repo}' ] || { body="$(cat)"; jq -nc --arg path "$2" --argjson body "$body" '{path: $path, body: $body}' >> "$GH_LOG"; }
+echo '{"html_url": "https://github.test/o/r"}'
+SH
+chmod +x "$GHB/gh"
+now="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
+jq -n --arg now "$now" --arg long "$(printf 'x%.0s' $(seq 200))" '{schemaVersion: "chief.readme-tracker/v1", waves: [{id: 1}],
+  items: [{id: "one", wave: 1, title: "A | B", status: "in-progress", rounds: [{score: 6, blockers: 0, majors: 2, note: "gap"}, {score: 8}]}, {id: $long, wave: 1, title: "Long", status: "todo"}],
+  loops: [{id: "main", status: "active", item: "one", summary: "Going <b>on</b>", harness: "codex", updatedAt: "2020-01-01T00:00:00Z"}, {id: "stuck", status: "blocked", item: $long}, {id: "ended", status: "complete", updatedAt: $now},
+          {id: "old", status: "complete", updatedAt: "2020-01-01T00:00:00Z"}, {id: "gone", status: "cancelled", updatedAt: "2020-01-01T00:00:00Z"}]}' > "$HUB/.github/roadmap/roadmap.json"
+echo '# hub' > "$HUB/README.md"; git -C "$HUB" add -A; git -C "$HUB" -c user.name=t -c user.email=t@t commit -qm one; SHA="$(git -C "$HUB" rev-parse HEAD)"
+checks() { ( cd "$HUB" && export PATH="$GHB:$PATH" GH_LOG="$WORK/gh.log" && : > "$GH_LOG" && env -u GITHUB_ACTIONS "$@" ); }
+logged() { jq -rs "$1" "$WORK/gh.log"; }
+echo broken > "$HUB/.github/roadmap/roadmap.json"        # not committed, so not what is published
+checks "$ROOT/bin/chief" track checks >/dev/null 2>&1 || fail "PART I · statuses"
+[ "$(logged '[.[].body | .context + "=" + .state] | join(" ")')" = 'loop/main=pending loop/stuck=pending loop/ended=success' ] || fail "PART I · the statuses: $(cat "$WORK/gh.log")"
+[ "$(logged '.[0].path + " " + .[0].body.description + " " + .[0].body.target_url')" = "repos/{owner}/{repo}/statuses/$SHA ▶ active · one · round 2 scored 8 https://github.test/o/r/blob/$SHA/README.md" ] || fail "PART I · a status reads $(logged '.[0]')"
+[ "$(logged '.[1].body.description | length')" = 140 ] || fail "PART I · a description longer than GitHub takes"
+checks GITHUB_ACTIONS=true "$ROOT/bin/chief" track checks >/dev/null 2>&1 || fail "PART I · check runs"
+[ "$(logged '[.[].body | .name + "=" + .status + "/" + .conclusion] | join(" ")')" = 'loop/main=completed/neutral loop/stuck=completed/neutral loop/ended=completed/success' ] || fail "PART I · the check runs: $(cat "$WORK/gh.log")"
+[ "$(logged '.[0].path + " " + .[0].body.head_sha')" = "repos/{owner}/{repo}/check-runs $SHA" ] || fail "PART I · the check run's commit"
+for said in 'Going &lt;b>on' 'Working on `one`: A \| B' 'Last reported 2020-01-01 00:00 by codex' '| 1 | 6 | 0 | 2 | gap |' '| 2 | 8 | – | – |'; do
+  logged '.[0].body.output.summary' | grep -qF -- "$said" || fail "PART I · the summary lacks '$said': $(logged '.[0].body.output.summary')"
+done
+checks "$ROOT/bin/chief" track checks --dry-run 2>/dev/null | grep -q 'would publish commit status loop/main' || fail "PART I · a rehearsal says nothing"
+[ ! -s "$WORK/gh.log" ] || fail "PART I · a rehearsal was sent"
+checks GH_FAILS=1 "$ROOT/bin/chief" track checks >"$WORK/out" 2>&1 && fail "PART I · GitHub's refusal read as published"
+grep -q 'No commit found' "$WORK/out" || fail "PART I · GitHub's reason was not passed on"
+for bad in "--sha nothing" "--sha --output=x" "--when now" "main"; do
+  # shellcheck disable=SC2086
+  checks "$ROOT/bin/chief" track checks $bad >/dev/null 2>&1 && fail "PART I · accepted: checks $bad"
+done
+sed -n '/^```yaml/,/^```$/p' "$ROOT/docs/reference/readme-tracker.md" | sed '1d;$d' | cmp -s - <(sed 1d "$ROOT/.github/workflows/loops.yml") || fail "PART I · the documented workflow is not the one chief runs"
+echo "  ok   PART I — a commit's loops are published as it states them, never red, and a refusal is said"
+
 # ── PART H ───────────────────────────────────────────────────────────────────
 export HOME="$WORK/home" XDG_DATA_HOME="$WORK/home/.local/share"
 case "$(uname -s)" in Darwin) SET="$HOME/Library/Application Support/Chief Observatory" ;; *) SET="$XDG_DATA_HOME/chief-observatory" ;; esac

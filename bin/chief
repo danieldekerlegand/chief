@@ -168,6 +168,7 @@ Usage:
                               state, the loop brief and the renderer. \`track vendor\` copies chief's
                               renderer into the repo so its CI needs no chief, and \`track --check\`
                               fails when the README or that copy has drifted. Needs node.
+                              \`track checks\` shows a pushed commit's loops beside its GitHub checks.
                               \`track follow <folder>\` has Chief Observatory read the repositories
                               in that folder.
                               See docs/reference/readme-tracker.md

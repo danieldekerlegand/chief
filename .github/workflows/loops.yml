@@ -1,0 +1,17 @@
+# Shows what each loop last reported beside the commit's checks. docs/reference/readme-tracker.md, "On GitHub".
+name: loops
+on:
+  push:
+    branches: ['**']
+    paths: ['.github/roadmap/roadmap.json']
+permissions:
+  contents: read
+  checks: write
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: node scripts/roadmap-tracker.mjs checks
+        env:
+          GH_TOKEN: ${{ github.token }}

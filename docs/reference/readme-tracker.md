@@ -30,6 +30,7 @@ no `.chief/config`. The vendored copy takes the same commands, except `init`, `v
 | `chief track loop <lane> [--status …] [--item <id>] [--round N] [--stage …] [--harness …] [--machine …] [--summary …] [--title …]` | Report what a loop is doing |
 | `chief track shot <id> --before <path> --after <path> [--caption …]` | Show a before/after pair. The images may be anywhere: they are copied in, and shrunk when wider than 1400 px or larger than 2 MB (with `sips`, ImageMagick or ffmpeg) |
 | `chief track add <id> --wave N --title … [--status …] [--category …] [--source …] [--note …] [--target N]` | Add an item |
+| `chief track checks [--sha <commit>] [--dry-run]` | Show a pushed commit's loops [on GitHub](#on-github) |
 
 A command that would leave the state unsound (an unknown status, a wave or item that does not exist, an
 option it does not take) exits 2 and changes nothing.
@@ -49,6 +50,43 @@ section, *This repo*, for you to fill in. It hands each critic one of three rubr
 
 A loop's `updatedAt` is when it last *reported*. An `active` loop that stopped reporting is still `active`
 in this file, so a reader shows the age beside the status rather than inferring that the loop died.
+
+## On GitHub
+
+`chief track checks` puts one line per loop beside a commit's other checks: its status, its item, and the
+last round's score. It reads the state **in that commit** (`HEAD` unless `--sha` names another), so what is not
+committed is not shown, and the commit has to be pushed first. It goes through the
+[`gh`](https://cli.github.com) CLI, whose sign-in decides who may do this.
+
+| Run | Makes | A `complete` loop | Every other status |
+|---|---|---|---|
+| In GitHub Actions | A check run `loop/<lane>`, with the summary and the last ten rounds | success | neutral |
+| Anywhere else | A commit status `loop/<lane>`, one line | success | pending |
+
+No loop makes a commit red, a blocked one included. A pending status leaves the commit's dot yellow. A
+loop that is `complete` or `cancelled` is shown for a day after its last report, then left out.
+
+To publish on every report, commit this as `.github/workflows/loops.yml`. It needs the vendored renderer,
+not chief, and uses a minute of Actions time each time the state changes:
+
+```yaml
+name: loops
+on:
+  push:
+    branches: ['**']
+    paths: ['.github/roadmap/roadmap.json']
+permissions:
+  contents: read
+  checks: write
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: node scripts/roadmap-tracker.mjs checks
+        env:
+          GH_TOKEN: ${{ github.token }}
+```
 
 ## Keeping copies identical
 

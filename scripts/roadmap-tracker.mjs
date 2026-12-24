@@ -16,6 +16,7 @@
 //                                         [--round N] [--harness claude-code] [--machine "..."] [--summary "..."]
 //   node scripts/roadmap-tracker.mjs shot <id> --before /anywhere/a.png --after /anywhere/b.png [--caption "..."]
 //   node scripts/roadmap-tracker.mjs add <id> --wave N --title "..." [--status todo] [--source "..."] [--category feature]
+//   node scripts/roadmap-tracker.mjs checks [--sha <commit>] [--dry-run]     show a pushed commit's loops on GitHub
 //
 // Item status: todo | in-progress | review | decision | blocked | parked | done
 // Loop status (chief.lane/v1 words): queued | active | paused | blocked | complete | incomplete | cancelled
@@ -45,10 +46,10 @@ const COLOR = {
 const LOOP_ICON = { queued: '⏳', active: '▶', paused: '⏸', blocked: '⛔', complete: '✅', incomplete: '◐', cancelled: '✖' };
 
 function die(msg) { console.error(`roadmap-tracker: ${msg}`); process.exit(2); }
-function load() {
-  if (!existsSync(STATE)) die(`no state file at ${STATE}; 'chief track init' starts one`);
+function load(text) {
+  if (text === undefined && !existsSync(STATE)) die(`no state file at ${STATE}; 'chief track init' starts one`);
   let s;
-  try { s = JSON.parse(readFileSync(STATE, 'utf8')); } catch (e) { die(`${STATE} is not valid JSON: ${e.message}`); }
+  try { s = JSON.parse(text ?? readFileSync(STATE, 'utf8')); } catch (e) { die(`${STATE} is not valid JSON: ${e.message}`); }
   if (!VERSIONS.includes(s?.schemaVersion)) die(`schemaVersion is ${JSON.stringify(s?.schemaVersion)}; this renderer reads ${VERSIONS.join(' and ')}`);
   for (const k of ['waves', 'items', 'loops']) if (!Array.isArray(s[k] ??= []) || s[k].some((x) => x === null || typeof x !== 'object')) die(`"${k}" must be a list of objects`);
   return s;
@@ -111,8 +112,8 @@ function parse(args, positionals, options) {
     if (i + 1 >= args.length || options.includes(args[i + 1].replace(/^--/, '')) && args[i + 1].startsWith('--')) die(`--${name} needs a value`);
     flags[name] = args[++i];
   }
-  const names = positionals.split(' ');
-  if (found.length !== names.length) die(`expected ${names.map((n) => `<${n}>`).join(' ')}, got ${found.length ? found.join(' ') : 'nothing'}`);
+  const names = positionals.split(' ').filter(Boolean);
+  if (found.length !== names.length) die(`expected ${names.map((n) => `<${n}>`).join(' ') || 'only options'}, got ${found.length ? found.join(' ') : 'nothing'}`);
   return [...found, flags];
 }
 function number(name, value, min, max = Infinity, whole = true) {
@@ -310,8 +311,8 @@ function spliceReadme(text, section) {
   return [...all.slice(0, at + 1), '', section, '', ...all.slice(at + 1)].join('\n');
 }
 
-// Every file a state renders to, path → text. Everything that can fail fails here, before a write.
-function compose(s) {
+// Refuses a state that contradicts itself.
+function sound(s) {
   const unique = (kind, ids) => ids.forEach((id, n) => { if (ids.indexOf(id) !== n) die(`duplicate ${kind} id ${id}`); });
   unique('wave', s.waves.map((w) => String(w.id)));
   unique('item', s.items.map((i) => i.id));
@@ -329,6 +330,10 @@ function compose(s) {
     if (!LOOP_STATUSES.includes(l.status)) die(`loop ${l.id}: --status must be one of ${LOOP_STATUSES.join(', ')}, not "${l.status}"`);
     if (l.item && !s.items.some((i) => i.id === l.item)) die(`loop ${l.id}: no item ${l.item}`);
   }
+}
+// Every file a state renders to, path → text. Everything that can fail fails here, before a write.
+function compose(s) {
+  sound(s);
   const { files, section } = render(s);
   const page = Object.fromEntries(Object.entries(files).map(([f, body]) => [join(OUT, f), body]));
   const own = existsSync(README) ? readFileSync(README) : Buffer.alloc(0), text = own.toString('utf8');
@@ -358,6 +363,41 @@ function publish(s, page) {
   leftovers.clear();
   console.log(`roadmap-tracker: ${counts(s.items).done}/${s.items.length} done; README and ${Object.keys(page).filter((path) => path.endsWith('.svg')).length} SVGs written`);
 }
+
+// ---------- GitHub ----------
+function git(...args) {
+  const run = spawnSync('git', ['-C', ROOT, ...args], { encoding: 'utf8', maxBuffer: 1 << 28 });
+  if (run.status !== 0) die(`git ${args[0]}: ${(run.stderr || run.error?.message || '').trim()}`);
+  return run.stdout.trim();
+}
+// gh knows the repository, the host and the credential; this file never sees a token.
+function gh(path, body) {
+  const run = spawnSync('gh', ['api', path, ...(body ? ['--method', 'POST', '--input', '-'] : [])], { cwd: ROOT, input: body && JSON.stringify(body), encoding: 'utf8' });
+  if (run.error) die(`needs the gh CLI, signed in: ${run.error.message}`);
+  if (run.status !== 0) die(`GitHub did not take ${path}: ${(run.stderr || run.stdout).trim()}`);
+  return JSON.parse(run.stdout);
+}
+const DAY = 86400000;
+// What each loop said in one commit. A loop that ended stays for a day after its last report.
+function reports(s, committed) {
+  return s.loops.filter((l) => !['complete', 'cancelled'].includes(l.status) || !(committed - Date.parse(l.updatedAt) > DAY)).map((l) => {
+    const it = s.items.find((i) => i.id === l.item), rounds = it?.rounds ?? [], last = rounds.at(-1);
+    const scored = last?.score === undefined ? '' : `round ${rounds.length} scored ${last.score}`;
+    const rows = rounds.map((r, n) => `| ${n + 1} | ${r.score ?? '–'} | ${r.blockers ?? '–'} | ${r.majors ?? '–'} | ${cell(r.note)} |`);
+    return {
+      name: `loop/${l.id}`,
+      done: l.status === 'complete',
+      title: [`${LOOP_ICON[l.status]} ${l.status}`, l.item, scored].filter(Boolean).join(' · '),
+      summary: [
+        `**${cell(l.title || l.id)}**${l.summary ? `: ${prose(l.summary)}` : ''}`,
+        it && `Working on \`${it.id}\`: ${cell(it.title)}`,
+        `Last reported ${fmtDate(l.updatedAt) || 'at an unknown time'}${l.harness || l.machine ? ` by ${cell([l.harness, l.machine].filter(Boolean).join(' · '))}` : ''}. This is what the loop said then; it does not show that it still runs.`,
+        rows.length && ['| Round | Score | Blockers | Majors | Note |', '|---|---|---|---|---|', ...rows.slice(-10)].join('\n'),
+      ].filter(Boolean).join('\n\n').slice(0, 60000),
+    };
+  });
+}
+
 const COMMANDS = {
   render(args) {
     if (args.some((a) => a !== '--check')) die(`render takes only --check, not ${args.join(' ')}`);
@@ -434,6 +474,25 @@ const COMMANDS = {
     s.items.push({ id, status: 'todo', category: 'feature', source: '', ...o, wave: wave.id });
     commit(s);
   },
+  // Writes nothing here, and on GitHub only what the commit already says. Only a GitHub App may make a check
+  // run, and in Actions gh is one; a person's own gh makes commit statuses.
+  checks(args) {
+    const dry = args.includes('--dry-run');
+    const [o] = parse(args.filter((a) => a !== '--dry-run'), '', ['sha']);
+    const sha = git('rev-parse', '--verify', '--end-of-options', `${o.sha ?? 'HEAD'}^{commit}`);
+    const s = load(git('show', `${sha}:./${relative(ROOT, STATE)}`));
+    sound(s);
+    const found = reports(s, Number(git('show', '-s', '--format=%ct', sha)) * 1000);
+    const runs = Boolean(process.env.GITHUB_ACTIONS), kind = runs ? 'check run' : 'commit status';
+    const page = !dry && found.length ? `${gh('repos/{owner}/{repo}').html_url}/blob/${sha}/README.md` : '';
+    for (const { name, done, title, summary } of found) {
+      // Never a failure: red means that the build is broken, and a loop that waits has not broken it.
+      if (!dry && runs) gh('repos/{owner}/{repo}/check-runs', { name, head_sha: sha, status: 'completed', conclusion: done ? 'success' : 'neutral', details_url: page, output: { title, summary } });
+      else if (!dry) gh(`repos/{owner}/{repo}/statuses/${sha}`, { context: name, state: done ? 'success' : 'pending', target_url: page, description: [...title].slice(0, 140).join('') });
+      console.log(`${dry ? 'would publish' : 'published'} ${kind} ${name}: ${title}`);
+    }
+    if (!found.length) console.log(`no loop to publish at ${sha.slice(0, 7)}`);
+  },
 };
 
 // Imported (chief's portfolio board reuses the bars), this file defines and does nothing.
@@ -441,7 +500,7 @@ if (process.argv[1] && realpathSync(process.argv[1]) === fileURLToPath(import.me
   let [cmd = 'render', ...args] = process.argv.slice(2);
   if (cmd === '--check') { cmd = 'render'; args = ['--check', ...args]; }
   if (!Object.hasOwn(COMMANDS, cmd)) die(`unknown command ${cmd}; one of ${Object.keys(COMMANDS).join(', ')}`);
-  if (!args.includes('--check')) lock();
+  if (!args.includes('--check') && cmd !== 'checks') lock();
   COMMANDS[cmd](args);
 }
 
