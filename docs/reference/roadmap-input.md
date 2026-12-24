@@ -1,6 +1,6 @@
 # Roadmap input contract (`chief gen`)
 
-> **Status:** Current · **Updated:** 2026-08-17 · **Owner:** chief
+> **Status:** Current · **Updated:** 2026-12-24 · **Owner:** chief
 
 `chief gen <roadmap.json>` turns a **roadmap document** into one schema-valid tasklist
 per roadmap item — `tasks/chief/NN-slug.json`, numbered in the next free band, with
@@ -102,18 +102,19 @@ the items that have it would never start:
 
 ```
 chief gen: these dependencies can never be met, so the items that have them would never start:
-  - phases[0].items[0].deps[0]: "widget-read-api" — waits for this item in turn: 42-widget-store-schema → 43-widget-read-api → 42-widget-store-schema
-  - phases[0].items[1].deps[0]: "widget-store-schema" — waits for this item in turn: 43-widget-read-api → 42-widget-store-schema → 43-widget-read-api
+  - phases[0].items[0].deps[0]: "widget-read-api" — waits for this item in turn: 42-widget-store-schema → 43-widget-read-api → 42-widget-store-schema; leave out one of the deps between them
+  - phases[0].items[1].deps[0]: "widget-store-schema" — waits for this item in turn: 43-widget-read-api → 42-widget-store-schema → 43-widget-read-api; leave out one of the deps between them
   - phases[0].items[2].deps[0]: "Widget store schema" — names no item of this roadmap and no tasklist of this repository; did you mean "widget-store-schema"?
 ```
 
 | The dep | What happens |
 |---|---|
-| Is the item itself, or waits for it in turn, over any number of items | Refused, and the circle is shown |
+| Is the item itself, or waits for it in turn, over any number of items and pending tasklists | Refused, and the circle is shown |
 | Has no `<repo>:`, and is no item of the roadmap and no tasklist of this repo, pending, merged, or staged in `--out` | Refused |
 | Names a tasklist that was retired without being merged, here or in another repo | Refused: such a record never satisfies a dependency |
+| Names a tasklist whose record is not valid JSON | Refused, and the record is named |
 | Names another repo that is found from here and has no such tasklist | Refused |
-| Names another repo that is not found from here | Kept, with a note on stderr that it was not checked |
+| Names another repo that is not found from here, or by a name that two registered repos have | Kept, with a note on stderr that it was not checked |
 
 ### The seeded user story
 
@@ -200,6 +201,8 @@ $ chief gen roadmap.json --project acme
   gen  tasks/chief/43-widget-read-api.json
 ✓ 2 tasklists generated, band 42..43. Review the seeded stories, then: chief run -n
 ```
+
+(Where no `koine` is found, a note says that `koine:12-widget-contract` was not checked.)
 
 `tasks/chief/42-widget-store-schema.json` — everything optional defaulted:
 

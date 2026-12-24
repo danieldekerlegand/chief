@@ -373,13 +373,24 @@ fi
 # that cannot be found from here is no evidence either way: that is noted, not refused.
 #
 # `to` is what a dep leads to: this repository named by its own `<repo>:` is no other
-# repository, which is how the scheduler reads it too.
+# repository, which is how the scheduler reads it too. In a worktree that name leads to
+# the main checkout, so what counts is the project within the repository.
+project_of() { (cd "$1" 2>/dev/null && pwd -P && cd "$(git rev-parse --git-common-dir 2>/dev/null || echo /nowhere)" 2>/dev/null && pwd -P && cd "$OLDPWD" && git rev-parse --show-prefix); }
+here="$(project_of "$CHIEF_PROJECT")"
 own=""
 while IFS= read -r repo; do
   [ -n "$repo" ] || continue
   at="$(resolve_repo "$repo")"
-  [ -n "$at" ] && [ "$at" -ef "$CHIEF_PROJECT" ] && own="$own$repo
-"
+  [ -n "$at" ] || continue
+  at="$(project_of "$at")"
+  # the first line is the folder, the rest the repository and the place in it
+  if [ "${at%%
+*}" = "${here%%
+*}" ] || { [ "$at" != "${at#*
+}" ] && [ "${at#*
+}" = "${here#*
+}" ]; }; then own="$own$repo
+"; fi
 done <<EOF
 $(jq -r '[.[].tasklist.dependsOn[] | select(test(":")) | sub(":.*$"; "")] | unique[]' <<<"$PLAN")
 EOF
@@ -390,10 +401,15 @@ CHECK="$(jq -c --arg own "$own" '
           | if test(":") and $own[sub(":.*$"; "")] then sub("^.*:"; "") else . end)})))
 ' <<<"$PLAN")" || die "could not check the dependencies"
 
+# What the pending tasklists wait for: a circle may run through one that is there already.
+held="$(for f in "$TASKS_DIR"/*.json; do
+  [ -f "$f" ] && jq -c --arg name "$(basename "$f" .json)" '{($name): [.dependsOn[]? | strings]}' "$f" 2>/dev/null
+done | jq -sc 'add // {}')"
+
 # First the circles. Items that wait for nothing left are taken away until none is;
 # of the rest, a dep is part of a circle when its target leads back to its own item,
 # and the shortest way back is shown.
-stuck="$(jq -r '
+stuck="$(jq -r --argjson held "${held:-{\}}" '
   def way($from; $to; $next):
     {seen: {($from): true}, ends: [[$from]]}
     | until((.ends | length) == 0 or any(.ends[]; .[-1] == $to);
@@ -401,8 +417,8 @@ stuck="$(jq -r '
           if .seen[$e.n] then . else .seen[$e.n] = true | .ends += [$e.p + [$e.n]] end))
     | first(.ends[] | select(.[-1] == $to)) // null;
 
-  (map({key: .name, value: true}) | from_entries) as $made
-  | (map({key: .name, value: [.refs[].to | select($made[.])]}) | from_entries) as $all
+  ($held + (map({key: .name, value: [.refs[].to]}) | from_entries)) as $known
+  | ($known | map_values(map(select($known[.])))) as $all
   | ({left: $all, went: true}
      | until(.went | not;
          .left as $left
@@ -412,9 +428,9 @@ stuck="$(jq -r '
   | ($left | map_values(map(select($left[.])))) as $next
   | .[] | select($next[.name]) | .name as $name
   | .refs[] | select($next[.to]) | . as $ref | .to as $dep
-  | if $dep == $name then "\($ref.at): \"\($ref.dep)\" — is this item itself"
+  | if $dep == $name then "\($ref.at): \"\($ref.dep)\" — is this item itself; leave it out"
     else way($dep; $name; $next)
-      | select(.) | "\($ref.at): \"\($ref.dep)\" — waits for this item in turn: \([$name] + . | join(" → "))"
+      | select(.) | "\($ref.at): \"\($ref.dep)\" — waits for this item in turn: \([$name] + . | join(" → ")); leave out one of the deps between them"
     end
 ' <<<"$CHECK")" || die "could not check the dependencies"
 
@@ -431,7 +447,7 @@ while IFS= read -r dep; do
                *:*) why="$(crossrepo_no_such_tasklist_msg "$(resolve_repo "$(dep_repo "$dep")")" "$dep")" ;;
                *)   why="" ;;
              esac ;;
-    filed*)  if ! jq -e . "${found#filed }" >/dev/null 2>&1; then why="its record cannot be read: ${found#filed }"
+    filed*)  if ! jq -e . "${found#filed }" >/dev/null 2>&1; then why="its record cannot be read, so nothing can tell whether it was merged; mend ${found#filed }"
              else why="was retired without being merged (${found#filed }), so whatever waits for it waits for good. Name what replaced it, or leave the dep out"; fi ;;
     *)       continue ;;
   esac
@@ -449,7 +465,7 @@ while IFS= read -r dep; do
 }$more"
 done <<EOF
 $(jq -r '(map({key: .name, value: true}) | from_entries) as $made
-         | [.[].refs[].to | select($made[.] | not)] | unique[]' <<<"$CHECK")
+         | [.[].refs[].to | select($made[.] | not)] | reduce .[] as $dep ({}; .[$dep] = true) | keys_unsorted[]' <<<"$CHECK")
 EOF
 if [ -n "$stuck" ]; then
   { echo "chief gen: these dependencies can never be met, so the items that have them would never start:"
@@ -457,7 +473,7 @@ if [ -n "$stuck" ]; then
   exit 2
 fi
 if [ -n "$unchecked" ]; then
-  { echo "chief gen: note — not checked, for the repository was not found from here:"
+  { echo "chief gen: note — not checked, for these repositories were not found from here, or their name fits more than one (a path settles it):"
     printf '%s' "$unchecked" ; } >&2
 fi
 

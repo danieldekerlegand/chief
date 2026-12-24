@@ -34,8 +34,14 @@ def validate(data: dict) -> list[str]:
     return errors
 
 
+def slug(title: str) -> str:
+    """The name `chief gen` gives an item (engine/gen.sh, `slugify`): over 48 characters, it is cut back to a whole word."""
+    name = re.sub(r"[^a-z0-9]+", "-", title.lower()).strip("-")
+    return re.sub(r"-[^-]*$", "", name[:48]) if len(name) > 48 else name
+
+
 def render(data: dict) -> dict:
-    items, titles = [], {m["id"]: re.sub(r"^-|-$", "", re.sub(r"[^a-z0-9]+", "-", m["title"].lower()))[:48].rstrip("-") for m in data["modules"]}
+    items, titles = [], {m["id"]: slug(m["title"]) for m in data["modules"]}
     for module in data["modules"]:
         acceptance = module.get("acceptance", [])
         description = module["description"]

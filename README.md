@@ -11,7 +11,7 @@ without taking control of those native harnesses.
 
 chief started as a Ralph-loop tasklist runner and is now an observer-first observatory: contracts, collectors, chiefd and a portfolio app. The direction from here: make chief the easy way to follow many long-running gauntlet loops across repos, machines, harnesses (Claude Code, Codex, Antigravity, Devin, OpenCode) and companies — by owning the README tracker this page is drawn with, reading each harness's own state read-only, and using Git and GitHub as the transport and the second display.
 
-**23 of 60 items done** — 7 todo · 3 in-progress · 16 review · 4 decision owed · 6 blocked · 1 parked · 23 done. *Updated 2026-12-24 22:17.*
+**23 of 60 items done** — 7 todo · 3 in-progress · 16 review · 4 decision owed · 6 blocked · 1 parked · 23 done. *Updated 2026-12-24 22:28.*
 
 <img src=".github/roadmap/overall.svg" width="640" alt="23 of 60 items done">
 
@@ -21,7 +21,7 @@ chief started as a Ralph-loop tasklist runner and is now an observer-first obser
 
 | Loop lane | Status | Working on | Round | Harness · machine | Updated | Latest |
 |---|---|---|---|---|---|---|
-| Backlog and observatory UI | ▶ active | `gen-dependency-check` · build | 2 | claude-code · claude.ai cloud session | 2026-12-24 22:17 | chief gen refuses dependencies that can never be met: second critic next. The issues and board sync (8), the comment on the pull request (9), GitHub checks, the gauntlet runner, the observatory, the desktop app and the first-start screen wait for the operator. |
+| Backlog and observatory UI | ▶ active | `gen-dependency-check` · build | 3 | claude-code · claude.ai cloud session | 2026-12-24 22:28 | chief gen refuses dependencies that can never be met: third critic next. The issues and board sync (8), the comment on the pull request (9), GitHub checks, the gauntlet runner, the observatory, the desktop app and the first-start screen wait for the operator. |
 
 **Waiting on the operator:** `decide-option0` Approve Option 0: per-run chief.loop-run/v1 sidecars, Git as transport, opt-in read-only collection · `decide-chief-cloud-future` chief-cloud: a read-only multi-machine sync and hosted view, or archive · `decide-option-ab-separate` Keep Option A/B (moving tracker data or loop management) a separate quiet-time decision · `decide-active-seconds` Unmeasured runtime.activeSeconds: change the contract or keep a generic observation
 
@@ -114,7 +114,7 @@ chief started as a Ralph-loop tasklist runner and is now an observer-first obser
 | 8 | `provider-breadth` | Keep the provider roster and model lists current | in-progress | feature | ROADMAP |
 | 8 | `bash32-upkeep` | Hold the bash-3.2 and shellcheck bar | in-progress | fix | ROADMAP |
 | 8 | `conflict-predictor` | Conflict-predictor binding behind touches | parked | feature | ROADMAP open threads |
-| 8 | `gen-dependency-check` | chief gen -n accepts circular and unknown dependencies and exits 0<br>*Done when: `chief gen` refuses, with exit 2 and before it writes a file, a roadmap whose items depend on each other in a circle, on themselves, or on a name that is neither in the roadmap nor a tasklist of this repository, and -n says the same; every such dependency is named at once with its address and what to do; a dependency on another repository is refused only when that repository is here and has no such tasklist; valid roadmaps give the same files as before; tested.* · rounds 8 | in-progress | fix | found by chief-main |
+| 8 | `gen-dependency-check` | chief gen -n accepts circular and unknown dependencies and exits 0<br>*Done when: `chief gen` refuses, with exit 2 and before it writes a file, a roadmap whose items depend on each other in a circle, on themselves, or on a name that is neither in the roadmap nor a tasklist of this repository, and -n says the same; every such dependency is named at once with its address and what to do; a dependency on another repository is refused only when that repository is here and has no such tasklist; valid roadmaps give the same files as before; tested.* · rounds 8 → 8 | in-progress | fix | found by chief-main |
 | 8 | `cigate-run-window` | chief cigate looks at the last 100 runs of every workflow, so a busy one can hide the gate's own run | todo | fix | found by chief-main |
 | 8 | `tracker-merge-conflicts` | Two branches that both report to the tracker always conflict: on its updated line, the README section and the bars | todo | fix | found by chief-main |
 
@@ -505,7 +505,7 @@ tree at once.
 
 ## Status
 
-**v0.9.95** (current version: [`VERSION`](VERSION)) — extracted from a production setup where it drives real multi-tasklist
+**v0.9.96** (current version: [`VERSION`](VERSION)) — extracted from a production setup where it drives real multi-tasklist
 programs, then generalized: self-installing/updating, a cross-repo run monitor,
 hardened merge safety (no-work guard, verify-failure re-engagement, mid-merge
 crash recovery), and offline end-to-end tests. Known limit: parallel drivers rely on the
