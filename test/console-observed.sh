@@ -10,7 +10,7 @@ fail() { echo "CONSOLE-OBSERVED FAIL: $*" >&2; exit 1; }
 export PYTHONDONTWRITEBYTECODE=1 STUB="$WORK/stub.json" CLAUDE_CONFIG_DIR="$WORK/sign-in"
 unset ANTHROPIC_API_KEY ANTHROPIC_AUTH_TOKEN CLAUDE_CODE_OAUTH_TOKEN
 
-mkdir -p "$WORK/home" "$WORK/sign-in" "$WORK/space/shop/cart"
+mkdir -p "$WORK/home" "$WORK/sign-in" "$WORK/space/shop/cart"; echo "{}" > "$WORK/sign-in/.claude.json"
 printf '# Pay by card\n' > "$WORK/brief.md"
 echo x > "$WORK/space/shop/cart/a"
 git -C "$WORK/space/shop" init -q

@@ -16,7 +16,7 @@ ROUNDS = 5
 
 
 def git(where: Path, *arguments: str, check: bool = True) -> str:
-    done = subprocess.run(["git", "-C", str(where), *arguments], capture_output=True, text=True)
+    done = subprocess.run(["git", "-C", str(where), *arguments], capture_output=True, text=True, errors="replace")
     if check and done.returncode:
         raise Stop(f"git {arguments[0]}: {done.stderr.strip()[:300]}", stage="execute")
     return done.stdout.strip()
@@ -28,13 +28,13 @@ def gates(settings: dict[str, Any]) -> list[str]:
     return [f"{settings['lock']} {command}" for command in allowed] if settings["lock"] else allowed
 
 
-def requests(run: Run, stem: str, branch: str, number: int, builder: Path, judge: Path) -> tuple[calls.Call, calls.Call]:
+def requests(run: Run, stem: str, branch: str, number: int, base: str, builder: Path, judge: Path) -> tuple[calls.Call, calls.Call]:
     record = run.dir / "build" / stem
     seen = [run.dir, *run.repos]
     note = f"The tasklist is `{record}/tasklist.json`."
     values = {"TASKLIST": stem, "BRANCH": branch, "ROUND": number}
     made = run.call("build", "execute", f"build/{stem}/r{number}", {**values, "WORKTREE": builder}, cwd=builder, dirs=seen, gates=gates(run.settings), extra=note, round=number, branch=branch)
-    note += f" Compare with the base branch `{run.settings['base']}`."
+    note += f" Compare with the base branch `{base}`."
     judged = run.call("build-critic", "execute", f"build-critic/{stem}/r{number}", {**values, "WORKTREE": judge}, cwd=judge, dirs=seen, gates=gates(run.settings), extra=note, round=number, branch=branch)
     return made, judged
 
@@ -45,7 +45,14 @@ def tasklist(run: Run) -> tuple[str, dict[str, Any]]:
     match = lambda name: name == wanted or name.startswith(f"{wanted}-")  # noqa: E731
     config = run.repos[0] / ".chief" / "config"
     place = re.search(r"""^\s*(?:export\s+)?CHIEF_TASKS_DIR=["']?([^"'\s#]+)""", config.read_text() if config.is_file() else "", re.M)
-    found = {path.stem: json.loads(path.read_text()) for path in sorted((run.repos[0] / (place[1] if place else "tasks/chief")).glob("*.json")) if match(path.stem)}
+    found = {}
+    for path in sorted((run.repos[0] / (place[1] if place else "tasks/chief")).glob("*.json")):
+        if match(path.stem):
+            try:
+                found[path.stem] = json.loads(path.read_text())
+                found[path.stem].get("branchName")
+            except (ValueError, AttributeError) as exc:
+                raise Stop(f"{path} is not a tasklist: {exc}", stage="execute") from None
     if not found and run.has("final/roadmap.json"):
         found = {item["name"]: item["tasklist"] for item in run.generate() if match(item["name"])}
     if len(found) != 1:
@@ -54,13 +61,16 @@ def tasklist(run: Run) -> tuple[str, dict[str, Any]]:
 
 
 def clear(run: Run, room: Path, patch: str) -> None:
-    """Take a room's worktrees away. What the builder left uncommitted goes with them, so it is kept as a patch."""
+    """Take a room's worktrees away. What the builder left uncommitted goes with them, so it is kept as a patch, byte for byte."""
     repo, builder = run.repos[0], room / "builder"
     if builder.is_dir():
         git(builder, "add", "-A", check=False)
-        left = git(builder, "diff", "--cached", "--binary", check=False)
-        if left:
-            run.write(patch, left + "\n")
+        left = subprocess.run(["git", "-C", str(builder), "diff", "--cached", "--binary", "--no-ext-diff", "--no-textconv", "--no-color"], capture_output=True)
+        if left.returncode:
+            run.log(f"what the builder left could not be saved, so its worktree stays: {builder}")
+            return
+        if left.stdout:
+            run.write(patch, left.stdout)
     for tree in (builder, room / "critic"):
         git(repo, "worktree", "remove", "--force", str(tree), check=False)
     shutil.rmtree(room, ignore_errors=True)
@@ -69,14 +79,19 @@ def clear(run: Run, room: Path, patch: str) -> None:
 
 async def execute(run: Run) -> None:
     stem, wanted = tasklist(run)
-    repo, base, branch = run.repos[0], run.settings["base"], wanted.get("branchName") or f"chief/{stem}"
+    repo, branch, made = run.repos[0], wanted.get("branchName") or f"chief/{stem}", run.settings["branches"]
+    base = made.get(branch) or run.settings["base"] or git(repo, "branch", "--show-current")
+    if not base:
+        raise Stop("no branch is checked out to build from: name one with --base", stage="execute")
     if branch == base:
         raise Stop(f"{stem} names the base branch {base} as its own", stage="execute")
     git(repo, "rev-parse", "--verify", f"refs/heads/{base}")
     record = f"build/{stem}"
     exists = bool(git(repo, "rev-parse", "--verify", "--quiet", f"refs/heads/{branch}", check=False))
-    if exists and not run.has(f"{record}/tasklist.json"):
+    if exists and branch not in made:
         raise Stop(f"the branch {branch} is there already, and this run did not make it", stage="execute")
+    made[branch] = base
+    run.save()
     run.write(f"{record}/tasklist.json", json.dumps(wanted, indent=2) + "\n")
     # A runner that was killed left its room behind, and its worktree still holds the branch.
     for tree in re.findall(r"^worktree (.+/gauntlet-runner-[^/]+)/builder$(?=\nHEAD .*\nbranch refs/heads/" + re.escape(branch) + "$)", git(repo, "worktree", "list", "--porcelain"), re.M):
@@ -88,7 +103,7 @@ async def execute(run: Run) -> None:
         git(repo, "worktree", "add", *([] if exists else ["-b", branch]), str(builder), *([branch] if exists else [base]))
         for number in range(1, ROUNDS + 1):
             place = f"{record}/round-{number}"
-            build, critic = requests(run, stem, branch, number, builder, judge)
+            build, critic = requests(run, stem, branch, number, base, builder, judge)
             if not run.has(f"{place}/report.md"):
                 await run.document(build, {"REPORT": f"{place}/report.md"})
             if not run.has(f"{place}/verdict.json"):

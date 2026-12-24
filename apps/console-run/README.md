@@ -42,7 +42,10 @@ uv run --project apps/console-run gauntlet-runner --run-dir ~/code/shop/.chief/g
 ```
 
 A phase whose file is there is not run again, so you can correct a file by hand and go on from it. `--from plan`
-runs that phase and the later ones again, and moves what they had written to `earlier/`.
+runs that phase and the later ones again, and moves what they had written to `earlier/`. `--from gauntlet`
+judges the plan as it stands, corrections included. More `--rounds` on a finished run go on judging, and a
+revision brings a new final plan. A correction changes only what runs after it: once you correct `plan.md`
+in a finished run, use `--from gauntlet` or `--from final`.
 
 ## Options
 
@@ -56,8 +59,8 @@ runs that phase and the later ones again, and moves what they had written to `ea
 | `--lenses security,what-breaks` | which lenses judge; otherwise all of `templates/console/lenses/` |
 | `--lens-file money.md` | a lens of your own |
 | `--rounds 3` | the most rounds of judging |
-| `--from`, `--to` | `map`, `synthesize`, `plan`, `gauntlet`, `revise`, `final` |
-| `--base main` | execute: the branch to build from |
+| `--from`, `--to` | `map`, `synthesize`, `plan`, `gauntlet`, `revise`, `final`; `--from execute` builds again on the same branch |
+| `--base main` | execute: the branch to build from; otherwise the one checked out when it builds |
 | `--allow 'npm test:*'` | execute: a command the builder and its critic may run, once per command |
 | `--lock ./heavy.sh` | execute: those commands are allowed only through this wrapper |
 | `--keychain NAME` | an API key from this macOS Keychain item, in place of the sign-in |
@@ -78,7 +81,7 @@ The phases with a budget and a model are `map`, `synthesize`, `plan`, `critic`, 
 - **The builder** edits in a worktree of its own, and runs git, `.chief/verify.sh` and what you `--allow`. Those
   commands run with your rights and are not sandboxed: a test you allow can do whatever a test can do.
 - **Execute mode never merges** and refuses a branch it did not make. The branch stays; the worktree goes, and
-  anything the builder left uncommitted is kept as a patch in the run directory.
+  what the builder left uncommitted, ignored files apart, is kept as a patch in the run directory.
 
 ## Showing runs in the portfolio
 

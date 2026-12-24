@@ -18,8 +18,8 @@ class Credential:
     env: dict[str, str] = field(repr=False)
     secret: str = field(default="", repr=False)
 
-    def hide(self, text: str) -> str:
-        return text.replace(self.secret, "[credential]") if self.secret else text
+    def hide(self, text: bytes) -> bytes:
+        return text.replace(self.secret.encode(), b"[credential]") if self.secret else text
 
 
 def home() -> Path:
@@ -44,6 +44,6 @@ def find(keychain: str | None) -> Credential:
         # Scrubbed, so a test command an agent runs does not inherit the key.
         return Credential(f"the Keychain item {keychain!r}", {**blank, "ANTHROPIC_API_KEY": secret, "CLAUDE_CODE_SUBPROCESS_ENV_SCRUB": "1"}, secret)
     place = home()
-    if not place.is_dir():
+    if not place.is_dir() or not any(place.iterdir()):
         raise Stop(f"no Console sign-in at {place}. Make one with: CLAUDE_CONFIG_DIR={place} claude /login")
     return Credential(f"the Console sign-in in {place}", {**blank, "CLAUDE_CONFIG_DIR": str(place)})

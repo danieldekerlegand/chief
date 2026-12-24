@@ -28,24 +28,26 @@ class Run:
     def __init__(self, folder: Path, settings: dict[str, Any], credential: Any):
         self.dir, self.settings, self.credential = folder, settings, credential
         self.repos = [Path(repo) for repo in settings["repos"]]
-        self.reserved = 0.0
+        self.open: list[float] = []   # the caps of the calls that are out
+        self.stage = ""
         self.ended: Stop | None = None   # the first call that stopped the run: no other starts after it
         self.freed = asyncio.Condition()
         self.slots = asyncio.Semaphore(AT_ONCE)
 
     # ── files ────────────────────────────────────────────────────────────────
-    def write(self, name: str, text: str) -> None:
+    def write(self, name: str, text: str | bytes) -> None:
         path = self.dir / name
         path.parent.mkdir(parents=True, exist_ok=True)
         temporary = path.with_name(path.name + ".part")
-        temporary.write_text(self.credential.hide(text) if self.credential else text)
+        # An agent can answer with half a character, and a patch is whatever bytes the files hold.
+        temporary.write_bytes(self.credential.hide(text if isinstance(text, bytes) else text.encode("utf-8", "replace")))
         os.replace(temporary, path)
 
     def has(self, name: str) -> bool:
         return (self.dir / name).is_file()
 
     def log(self, text: str) -> None:
-        line = self.credential.hide(text) if self.credential else text
+        line = self.credential.hide(text.encode("utf-8", "replace")).decode()
         print(line, flush=True)
         with (self.dir / "log.txt").open("a") as out:
             out.write(f"{now()} {line}\n")
@@ -56,25 +58,35 @@ class Run:
 
     def enter(self, record: dict[str, Any], open_call: str) -> None:
         with (self.dir / "cost.jsonl").open("a") as out:
-            out.write(self.credential.hide(json.dumps(record)) + "\n")
+            out.write(json.dumps(record) + "\n")
         (self.dir / open_call).unlink()
 
     def recover(self) -> None:
         """A call that was open when the runner was killed goes on the ledger, for as much as it may have cost."""
+        ledger = self.dir / "cost.jsonl"
+        if ledger.is_file():   # and a line it was killed in the middle of is not a line
+            ledger.write_bytes(b"".join(line for line in ledger.read_bytes().splitlines(True) if line.endswith(b"\n")))
+        entered = {(cost["label"], cost["started"]) for cost in manifest.costs(self.dir)}
         for path in sorted((self.dir / "open").glob("*.json")):
-            self.enter({**json.loads(path.read_text()), "ended": manifest.stamp(self.dir / "log.txt"), "error": "The runner was killed during this call"}, f"open/{path.name}")
+            record = json.loads(path.read_text())
+            if (record["label"], record["started"]) in entered:
+                path.unlink()
+                continue
+            self.enter({**record, "ended": manifest.stamp(self.dir / "log.txt"), "error": "The runner was killed during this call"}, f"open/{path.name}")
 
     # ── one call ─────────────────────────────────────────────────────────────
     async def ask(self, call: calls.Call) -> str:
         async with self.slots:
-            if self.ended:
-                raise self.ended
             async with self.freed:
-                while self.spent() + self.reserved + call.usd > self.settings["budget"] + 1e-9:
-                    if not self.reserved:
+                while True:
+                    if self.ended:
+                        raise self.ended
+                    if self.spent() + sum(self.open) + call.usd <= self.settings["budget"] + 1e-9:
+                        break
+                    if not self.open:
                         raise Stop(f"{call.label} may cost ${call.usd:g}, and ${self.spent():.2f} of the ${self.settings['budget']:g} budget is spent, so it was not called", "paused", call.stage)
                     await self.freed.wait()   # one that is running may cost less than its cap
-                self.reserved += call.usd
+                self.open.append(call.usd)
             try:
                 return await self.send(call)
             except Stop as stop:
@@ -82,12 +94,13 @@ class Run:
                 raise
             finally:
                 async with self.freed:
-                    self.reserved -= call.usd
+                    self.open.remove(call.usd)
                     self.freed.notify_all()
 
     async def send(self, call: calls.Call) -> str:
         from claude_agent_sdk import ClaudeAgentOptions, query
 
+        self.stage = call.stage
         self.log(f"{call.label}: started")
         clock, result, problem, cut = time.monotonic(), None, "", None
         record = {
@@ -109,6 +122,7 @@ class Run:
             record.update({"session_id": result.session_id, "usd": result.total_cost_usd, "turns": result.num_turns, "tokens": {key: value for key, value in (result.usage or {}).items() if key.endswith("_tokens") and isinstance(value, int)}})
         elif not problem:
             problem = "the SDK gave no result"
+        problem = self.credential.hide(problem.encode("utf-8", "replace")).decode()   # before it is cut short: half a key is no longer found
         self.enter({**record, "seconds": round(time.monotonic() - clock, 1), "ended": now(), "error": problem[:600]}, open_call)
         if cut:
             raise cut
@@ -117,7 +131,7 @@ class Run:
                 raise Stop(f"API credit exhausted {now()[:16].replace('T', ' ')} UTC", "paused", call.stage)
             raise Stop(f"{call.label} failed: {problem[:300]}", stage=call.stage)
         self.log(f"{call.label}: {'no cost given' if result.total_cost_usd is None else '$%.2f' % result.total_cost_usd}")
-        return result.result or ""
+        return self.credential.hide((result.result or "").encode("utf-8", "replace")).decode()
 
     async def document(self, call: calls.Call, names: dict[str, str]) -> None:
         """Ask for documents and write each under its name. An answer that cannot be used is kept beside them."""
@@ -128,7 +142,7 @@ class Run:
                 raise Stop("the answer is empty")
             if "ROADMAP" in names:
                 found["ROADMAP"] = json.dumps(json.loads(re.sub(r"^```\w*\n|\n```\s*$", "", found["ROADMAP"].strip())), indent=2) + "\n"
-        except (Stop, ValueError) as exc:
+        except (Stop, ValueError, RecursionError) as exc:
             self.write(f"unusable/{call.label.replace('/', '-')}.txt", answer)
             raise Stop(f"{call.label}: {exc}. The answer is in unusable/", stage=call.stage) from None
         for name, target in names.items():
@@ -143,7 +157,7 @@ class Run:
 
     # ── the prompts, also printed by --dry-run ───────────────────────────────
     def values(self, **more: Any) -> dict[str, Any]:
-        base = {"REPOS": ", ".join(map(str, self.repos)), "RUN_DIR": self.dir, "BRIEF": self.dir / "brief.md", "RULES": self.settings["rules"] or "none", "LOCK": self.settings["lock"] or ""}
+        base = {"REPOS": ", ".join(map(str, self.repos)), "RUN_DIR": self.dir, "BRIEF": self.dir / "brief.md", "RULES": ", ".join(self.settings["rules"]) or "none", "LOCK": self.settings["lock"] or ""}
         return {**base, **more}
 
     def call(self, phase: str, stage: str, label: str, more: dict[str, Any] | None = None, **rest: Any) -> calls.Call:
@@ -185,6 +199,7 @@ class Run:
                 return
             # The plan this round judged is kept, and its copy is written last: it says the revision is whole.
             if not self.has(f"judged/plan-r{number}.md"):
+                self.away(["final"])   # it was made from the plan this replaces
                 judged, items = (self.dir / "plan.md").read_text(), (self.dir / "roadmap.json").read_text()
                 await self.document(self.call("revise", "revise", f"revise-r{number}", {"ROUND": number}, round=number), {"PLAN": "plan.md", "ROADMAP": "roadmap.json", "DECISIONS": "decisions.md"})
                 self.write(f"judged/roadmap-r{number}.json", items)
@@ -218,11 +233,10 @@ class Run:
             done = subprocess.run(["bash", str(CHIEF / "bin" / "chief"), "gen", "-n", str(roadmap)], cwd=project, capture_output=True, text=True, env={**os.environ, "CHIEF_PROJECT": str(project)})
         report = f"chief gen -n final/roadmap.json: exit {done.returncode}\n{note}\n{done.stdout}{done.stderr}"
         if done.returncode:
-            document = json.loads(roadmap.read_text())
             named = []
             for phase, item in dict.fromkeys(re.findall(r"phases\[(\d+)\]\.items\[(\d+)\]", done.stderr)):
                 try:
-                    named.append(str(document["phases"][int(phase)]["items"][int(item)].get("title") or f"phases[{phase}].items[{item}]"))
+                    named.append(str(json.loads(roadmap.read_text())["phases"][int(phase)]["items"][int(item)].get("title") or f"phases[{phase}].items[{item}]"))
                 except (LookupError, TypeError, AttributeError):
                     named.append(f"phases[{phase}].items[{item}]")
             self.write("final/chief-gen-check.txt", report + "\nItems that fail: " + (", ".join(named) or "none named; the document itself is refused") + "\n")
@@ -230,18 +244,26 @@ class Run:
         self.write("final/chief-gen-check.txt", report)
         return [json.loads(line) for line in done.stdout.splitlines() if line.startswith("{")]
 
+    def away(self, names: list[str]) -> None:
+        """Move what is there to earlier/. Nothing is deleted."""
+        there = [name for name in names if (self.dir / name).exists()]
+        if there:
+            number = 1 + max((int(path.name) for path in (self.dir / "earlier").glob("*") if path.name.isdigit()), default=0)
+            for name in there:
+                (self.dir / "earlier" / str(number)).mkdir(parents=True, exist_ok=True)
+                shutil.move(self.dir / name, self.dir / "earlier" / str(number) / name)
+
     def aside(self, stage: str) -> None:
-        """--from: what this phase and the later ones wrote is moved away, so they run again. Nothing is deleted."""
+        """--from: this phase and the later ones run again. Judging again judges the plan as it stands now."""
         made = {"map": ["map"], "synthesize": ["architecture.md"], "plan": ["plan.md", "roadmap.json"], "gauntlet": ["critic", "judged", "decisions.md"], "revise": [], "final": ["final"], "execute": ["build"]}
-        first = calls.STAGES.index("gauntlet" if stage == "revise" else stage)
-        if first == 3 and self.has("judged/plan-r1.md"):   # the judges start again from the plan the first round read
-            shutil.copy(self.dir / "judged/plan-r1.md", self.dir / "plan.md")
-            shutil.copy(self.dir / "judged/roadmap-r1.json", self.dir / "roadmap.json")
-        away = self.dir / "earlier" / now().replace(":", "")
-        for name in [name for later in calls.STAGES[first:] for name in made[later]]:
-            if (self.dir / name).exists():
-                away.mkdir(parents=True, exist_ok=True)
-                shutil.move(self.dir / name, away / name)
+        again = calls.STAGES[calls.STAGES.index("gauntlet" if stage == "revise" else stage):]
+        self.away([name for later in again for name in made[later]])
+        # The calls made for them so far belong to rounds that are gone.
+        self.settings["again"].update({later: len(manifest.costs(self.dir)) for later in again})
+        self.save()
+
+    def save(self) -> None:
+        self.write("run.json", json.dumps(self.settings, indent=2) + "\n")
 
 
 def verdict(answer: str, lens: str, number: int) -> dict[str, Any]:
@@ -259,5 +281,5 @@ def verdict(answer: str, lens: str, number: int) -> dict[str, Any]:
         if data["verdict"] not in ("pass", "revise"):
             raise ValueError("verdict")
         return {"lens": lens, "round": number, "verdict": data["verdict"], "findings": findings, "checked": [str(item) for item in data.get("checked") or []]}
-    except (ValueError, KeyError, TypeError, AttributeError):
+    except (ValueError, KeyError, TypeError, AttributeError, RecursionError):
         return {"lens": lens, "round": number, "verdict": "revise", "checked": [], "findings": [{"id": "unreadable", "severity": "major", "claim": "The critic's answer could not be read as a verdict", "evidence": answer.strip()[:600] or "The answer was empty", "suggested_change": "Judge this lens again"}]}

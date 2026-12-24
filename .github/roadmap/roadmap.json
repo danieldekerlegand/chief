@@ -3,7 +3,7 @@
   "project": "chief",
   "title": "chief — roadmap and loop tracker",
   "lede": "chief started as a Ralph-loop tasklist runner and is now an observer-first observatory: contracts, collectors, chiefd and a portfolio app. The direction from here: make chief the easy way to follow many long-running gauntlet loops across repos, machines, harnesses (Claude Code, Codex, Antigravity, Devin, OpenCode) and companies — by owning the README tracker this page is drawn with, reading each harness's own state read-only, and using Git and GitHub as the transport and the second display.",
-  "updated": "2026-12-24T17:14:55+00:00",
+  "updated": "2026-12-24T17:23:23+00:00",
   "nextUp": "the three operator decisions in wave 1, then green CI with the Python suites in the gate.",
   "waves": [
     {
@@ -1065,7 +1065,16 @@
       "status": "in-progress",
       "category": "feature",
       "source": "tasks/chief/129-chief-console.json",
-      "note": "Done when: every acceptance criterion of tasklist 129 holds against a stub of the Agent SDK (dry run, credential, plan mode, tasklists, manifest, execute mode, spend), and the package stays opt-in. A real run spends API credit, so it is the operator's to start."
+      "note": "Done when: every acceptance criterion of tasklist 129 holds against a stub of the Agent SDK (dry run, credential, plan mode, tasklists, manifest, execute mode, spend), and the package stays opt-in. A real run spends API credit, so it is the operator's to start.",
+      "rounds": [
+        {
+          "at": "2026-12-24T17:23:23+00:00",
+          "score": 4,
+          "blockers": 1,
+          "majors": 6,
+          "note": "Judging again overwrote a corrected plan; a budget hang from float residue; a stale final after more rounds; unusable patches; tracebacks on bad files; false stage states; --from execute lost its branch."
+        }
+      ]
     },
     {
       "wave": 6,

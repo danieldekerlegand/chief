@@ -58,7 +58,7 @@ class Call:
 
 
 def fill(name: str, values: dict[str, Any]) -> str:
-    text = re.sub(r"\{\{([A-Z_]+)\}\}", lambda m: str(values[m[1]]) if m[1] in values else m[0], (TEMPLATES / name).read_text())
+    text = re.sub(r"\{\{\s*([A-Z_]+)\s*\}\}", lambda m: str(values[m[1]]) if m[1] in values else m[0], (TEMPLATES / name).read_text())
     # Looked for in the template alone: a value may quote a pair of braces of its own.
     missing = sorted({key for key in re.findall(r"\{\{\s*([^}\n]*)", (TEMPLATES / name).read_text()) if key.strip() not in values})
     if missing:
@@ -79,7 +79,7 @@ def make(phase: str, stage: str, label: str, values: dict[str, Any], settings: d
     builds = phase == "build"
     if builds:
         # acceptEdits also accepts an edit in an added directory, so a builder is given none: it may read them by rule.
-        allowed = [rule for rule in allowed if rule not in READ] + [f"Read(/{path}/**)" for path in dirs] + [f"Edit(/{cwd}/**)"]
+        allowed = [rule for rule in allowed if rule not in READ] + [f"Read(/{path}/**)" for path in dirs] + [f"Read(/{path})" for path in settings["rules"]] + [f"Edit(/{cwd}/**)"]
         names += ["Edit", "Write"]
     options = {
         "model": settings["models"].get(phase, kind.model),
@@ -101,7 +101,7 @@ def make(phase: str, stage: str, label: str, values: dict[str, Any], settings: d
 
 def split(answer: str, names: tuple[str, ...]) -> dict[str, str]:
     """The documents of one answer, by the marker line each stands under."""
-    parts = re.split(r"^=== ([A-Z]+) ===[ \t]*$", answer, flags=re.M)
+    parts = re.split(rf"^=== ({'|'.join(names)}) ===[ \t]*$", answer, flags=re.M)
     found = {name: body.strip() + "\n" for name, body in zip(parts[1::2], parts[2::2])}
     missing = [name for name in names if not found.get(name, "").strip()]
     if missing:

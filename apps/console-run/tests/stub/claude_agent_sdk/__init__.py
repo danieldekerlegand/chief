@@ -1,7 +1,7 @@
 """A stand-in for the Agent SDK that answers from a script and calls nothing.
 
 It takes the options claude-agent-sdk 0.2.205 takes, and refuses any other. $STUB is a JSON file:
-`rules`, tried in order, each {match, answer?, usd?, error?, raises?, seconds?, commit?, leave?, times?}, where
+`rules`, tried in order, each {match, answer?, usd?, error?, raises?, seconds?, commit?, leave?, change?, times?}, where
 `match` is searched for in the prompt; `log`, where each call is written down with its environment.
 """
 import asyncio
@@ -66,11 +66,13 @@ async def query(*, prompt, options):
     with open(script["log"], "a") as out:
         out.write(json.dumps({"prompt": prompt, "options": asdict(options), "parent": {key: os.environ.get(key) for key in ("ANTHROPIC_API_KEY", "CLAUDE_CONFIG_DIR")}, "head": subprocess.run(["git", "-C", options.cwd, "status", "--short", "--branch"], capture_output=True, text=True).stdout}) + "\n")
     if "commit" in rule:
-        (Path(options.cwd) / rule["commit"]).write_text(f"{used}\n")
+        (Path(options.cwd) / rule["commit"]).write_text(os.urandom(8).hex())
         subprocess.run(["git", "add", rule["commit"]], cwd=options.cwd, check=True)
         subprocess.run(["git", "-c", "user.name=b", "-c", "user.email=b@example.com", "commit", "-qm", "built"], cwd=options.cwd, check=True)
     if "leave" in rule:
         (Path(options.cwd) / rule["leave"]).write_text("not committed\n")
+    for name, text in rule.get("change", {}).items():
+        (Path(options.cwd) / name).write_bytes(text.encode("latin-1"))
     await asyncio.sleep(rule.get("seconds", 0))
     if "raises" in rule:
         raise RuntimeError(rule["raises"])

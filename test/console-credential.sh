@@ -16,7 +16,7 @@ export PYTHONDONTWRITEBYTECODE=1 STUB="$WORK/stub.json"
 unset ANTHROPIC_API_KEY ANTHROPIC_AUTH_TOKEN CLAUDE_CODE_OAUTH_TOKEN CLAUDE_CONFIG_DIR
 SECRET="sk-ant-fixture-0123456789"
 
-mkdir -p "$WORK/bin" "$WORK/shop/cart" "$WORK/sign-in"
+mkdir -p "$WORK/bin" "$WORK/shop/cart" "$WORK/sign-in"; echo "{}" > "$WORK/sign-in/.claude.json"
 printf '#!/bin/sh\n[ "$3" = console-key ] && echo %s\n' "$SECRET" > "$WORK/bin/security"; chmod +x "$WORK/bin/security"
 printf '# Pay by card\n' > "$WORK/brief.md"
 echo x > "$WORK/shop/cart/a"
@@ -27,7 +27,7 @@ run() { local dir="$1"; shift; runner "$WORK/shop" --brief "$WORK/brief.md" --le
 
 # ── PART A ───────────────────────────────────────────────────────────────────
 jq -n --arg log "$WORK/calls" --arg key "$SECRET" '{log: $log, rules: [
-  {match: "SYNTHESIZER", answer: ("The key is " + $key)}, {match: "the PLANNER", raises: ("refused with " + $key)}]}' > "$STUB"
+  {match: "SYNTHESIZER", answer: ("The key is " + $key)}, {match: "the PLANNER", raises: (("." * 565) + " refused with " + $key)}]}' > "$STUB"
 env | sort > "$WORK/before"
 if run "$WORK/keychain" --keychain console-key > "$WORK/out" 2>&1; then fail "PART A · the failed call did not fail the run"; fi
 env | sort > "$WORK/after"
@@ -36,8 +36,8 @@ cmp -s "$WORK/before" "$WORK/after" || fail "PART A · the shell's environment c
 [ "$(jq -r .options.env.ANTHROPIC_API_KEY "$WORK/calls" | sort -u)" = "$SECRET" ] || fail "PART A · the SDK did not get the key"
 [ "$(jq -r .parent.ANTHROPIC_API_KEY "$WORK/calls" | sort -u)" = null ] || fail "PART A · the runner put the key in its own environment"
 for name in run.json cost.jsonl log.txt loop-run.json; do [ -s "$WORK/keychain/$name" ] || fail "PART A · no $name to look in"; done
-grep -q 'refused with \[credential\]' "$WORK/keychain/cost.jsonl" || fail "PART A · the refusal was not recorded, so nothing was tested"
-if grep -rl "$SECRET" "$WORK/keychain" "$WORK/out"; then fail "PART A · the key was written down"; fi
+grep -q 'refused with \[cred' "$WORK/keychain/cost.jsonl" || fail "PART A · the refusal was not recorded, so nothing was tested"
+if grep -rl "${SECRET%-*}" "$WORK/keychain" "$WORK/out"; then fail "PART A · the key was written down"; fi
 
 # ── PART B ───────────────────────────────────────────────────────────────────
 jq -n --arg log "$WORK/calls" '{log: $log, rules: []}' > "$STUB"; rm "$WORK/calls"

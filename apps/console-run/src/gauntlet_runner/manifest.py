@@ -43,6 +43,7 @@ def stamp(path: Path) -> str:
 def build(folder: Path, observed: str) -> dict[str, Any]:
     settings = json.loads((folder / "run.json").read_text())
     stop = settings["invocations"][-1].get("stopped") or {}
+    ledger = costs(folder)
     asked = [name for name in calls.STAGES if name != "execute" or settings["mode"] != "plan" or (folder / "build").exists()]
     evidence, held = [], {}
     kept = [path for path in folder.rglob("*") if path.is_file() and path.relative_to(folder).parts[0] not in ("earlier", "open", "loop-run.json", "log.txt", "cost.jsonl", "run.json") and path.suffix != ".part"]
@@ -79,9 +80,11 @@ def build(folder: Path, observed: str) -> dict[str, Any]:
 
     # Every call is a session. One that failed is a void round of the stage it was for.
     sessions = []
-    for index, cost in enumerate(costs(folder), 1):
+    for index, cost in enumerate(ledger, 1):
         name, stage = f"call-{index}", cost["stage"]
         key = {"critic": f"gauntlet/{cost['lens']}-r{cost['round']}", "revise": f"revise/r{cost['round']}"}.get(cost["phase"]) or (f"execute/{cost['label'].split('/')[1]}-r{cost['round']}" if stage == "execute" else None)
+        if index <= settings["again"].get(stage, 0):
+            key = None
         item = next((item for item in rounds.get(stage, []) if item["id"] == key), None)
         if cost["error"] and key:
             item = {"schemaVersion": "chief.round/v1", "id": f"{key}/void-{index}", "number": cost["round"], "status": "void", "phase": cost["lens"] or cost["phase"], "startedAt": cost["started"], "completedAt": cost["ended"], "builderSessionIds": [], "criticSessionIds": [], "findingIds": [], "evidenceIds": [], "summary": cost["error"][:300]}
@@ -94,7 +97,8 @@ def build(folder: Path, observed: str) -> dict[str, Any]:
 
     judged_last = [item for item in rounds["gauntlet"] if item["number"] == latest and item["status"] != "void"]
     good = len(judged_last) == len(settings["lenses"]) and all(item["status"] == "passed" for item in judged_last)
-    works = [item for item in rounds["execute"] if item["status"] != "void"]
+    works = list({item["phase"]: item for item in rounds["execute"] if item["status"] != "void"}.values())   # each tasklist's last round
+    done = [item["status"] == "passed" for item in works]
     full = len(judged_last) == len(settings["lenses"]) and latest >= settings["rounds"]
     outcome = {
         "map": "passed" if all(f"map/{name}.md" in held for name in settings["subsystems"]) else "",
@@ -103,15 +107,15 @@ def build(folder: Path, observed: str) -> dict[str, Any]:
         "gauntlet": "passed" if good else "capped" if full else "",
         "revise": ("passed" if rounds["revise"] else "skipped") if good or full else "",
         "final": "passed" if "final/chief-gen-check.txt" in held and (folder / "final/chief-gen-check.txt").read_text().startswith("chief gen -n final/roadmap.json: exit 0") else "",
-        "execute": ("passed" if works[-1]["status"] == "passed" else "capped" if works[-1]["number"] >= 5 else "") if works else "",
+        "execute": "" if not works or any(item["status"] != "passed" and item["number"] < 5 for item in works) else "passed" if all(done) else "capped",
     }
     stages = []
     for name in asked:
         records = rounds.get(name, [])
         numbers = sorted({item["number"] for item in records})
         void = [number for number in numbers if all(item["status"] == "void" for item in records if item["number"] == number)]
-        status = stop["kind"] if stop.get("stage") == name and not (outcome[name] == "passed") else outcome[name] or "not-started"
-        status = "queued" if status == "not-started" and records else status
+        begun = records or any(cost["stage"] == name for cost in ledger[settings["again"].get(name, 0):])
+        status = stop["kind"] if stop.get("stage") == name else outcome[name] or ("queued" if begun else "not-started")
         cap = {"gauntlet": settings["rounds"], "revise": max(settings["rounds"] - 1, 1), "execute": 5}.get(name)
         said = {"passed": "Done", "capped": f"Stopped at {cap} rounds with findings open", "skipped": "Nothing to revise", "queued": "Begun, and not finished"}.get(status) or (stop.get("reason") if status in ("paused", "failed") else "Not begun")
         stages.append({"schemaVersion": "chief.stage/v1", "id": name, "title": TITLES[name], "status": status, "roundSummary": {"observed": len(numbers), "void": len(void), "current": numbers[-1] if numbers else None, "cap": max(cap, numbers[-1]) if cap and numbers else cap}, "rounds": records, "result": {"summary": said}})
@@ -120,14 +124,14 @@ def build(folder: Path, observed: str) -> dict[str, Any]:
             stage.update(status="skipped", result={"summary": "This run only builds"})
     count = {status: sum(stage["status"] == status for stage in stages) for status in ("passed", "capped", "failed", "skipped")}
     closed = sum(count.values())
-    whole = closed == len(stages) and not count["failed"] and not stop
+    whole = closed == len(stages) and not count["failed"] and stop.get("kind", "asked") == "asked"
     status = "complete" if whole else "paused" if stop.get("kind") == "paused" else "incomplete"
     spans = [(moment(one["started"]), moment(one["ended"]), one["ended"] == one.get("guess")) for one in settings["invocations"]]
     active = sum((end - begin).total_seconds() for begin, end, _ in spans)
     paused = sum(max(0.0, (later[0] - earlier[1]).total_seconds()) for earlier, later in zip(spans, spans[1:]))
     reasons = [one["stopped"]["reason"] for one in settings["invocations"] if (one.get("stopped") or {}).get("kind") == "paused"]
-    spent = sum(cost["usd"] or 0 for cost in costs(folder))
-    unknown = sum(cost["usd"] is None for cost in costs(folder))
+    spent = sum(cost["usd"] or 0 for cost in ledger)
+    unknown = sum(cost["usd"] is None for cost in ledger)
     slug = lambda text: re.sub(r"[^a-z0-9]+", "-", text.lower()).strip("-") or "run"  # noqa: E731
     says = f"{len(sessions)} calls, ${spent:.2f} of ${settings['budget']:g}{f', {unknown} without a figure' if unknown else ''}"
     return {

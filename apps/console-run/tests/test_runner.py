@@ -33,6 +33,7 @@ class Case(unittest.TestCase):
         git(self.repo, "add", ".")
         git(self.repo, "commit", "-qm", "first")
         (self.room / "sign-in").mkdir()
+        (self.room / "sign-in/.claude.json").write_text("{}")
         (self.room / "brief.md").write_text("# Checkout on a phone\n\nA body with {{BRACES}}.\n")
 
     def start(self, *arguments, rules=(), code=0, fresh=True, env=None):
@@ -49,16 +50,17 @@ class Case(unittest.TestCase):
         return subprocess.Popen([sys.executable, "-m", "gauntlet_runner", *words, "--run-dir", str(self.run), *arguments], stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, cwd=self.room,
                                 env={**kept, "PYTHONPATH": f"{HERE.parent / 'src'}{os.pathsep}{HERE / 'stub'}", "PYTHONDONTWRITEBYTECODE": "1", "STUB": str(self.room / "stub.json"), "CLAUDE_CONFIG_DIR": str(self.room / "sign-in"), **(env or {})})
 
-    def cut(self, number, *arguments, rules):
-        """Start a run, send it a signal while its last call is open, and return its status."""
+    def cut(self, number, *arguments, rules, count=1):
+        """Start a run, send it a signal once it has made `count` calls, and return its status."""
         with self.launch(*arguments, rules=rules) as process:
-            for _ in range(600):
-                if any("BUILDER" in call["prompt"] or "MAPPER" in call["prompt"] for call in self.calls()):
-                    break
-                time.sleep(0.05)
+            self.wait(process, count)
             process.send_signal(number)
             process.communicate(timeout=60)
         return process.returncode
+
+    def wait(self, process, count=1):
+        while len(self.calls()) < count and process.poll() is None:
+            time.sleep(0.05)
 
     def calls(self):
         path = self.room / "calls"
@@ -110,7 +112,7 @@ class PlanTests(Case):
         self.assertEqual(len([finding for finding in document["findings"] if finding["status"] == "open"]), 4)
 
     def test_an_answer_that_is_no_verdict_is_one_major(self):
-        for answer in ("Looks good to me", "", '{"verdict": "pass"}', '{"verdict": "pass", "findings": [{"severity": "huge", "claim": "x"}]}'):
+        for answer in ("Looks good to me", "", '{"verdict": "pass"}', '{"verdict": "pass", "findings": [{"severity": "huge", "claim": "x"}]}', '{"findings": ' + "[" * 200000 + "]" * 200000 + "}"):
             with self.subTest(answer):
                 self.start("--rounds", "1", "--to", "gauntlet", rules=[{"match": "CRITIC", "answer": answer}])
                 found = json.loads(self.text("critic/security-r1.json"))
@@ -136,11 +138,25 @@ class PlanTests(Case):
         self.assertEqual(self.asked(), ["FINALIZER"])
         self.assertTrue(list(self.run.glob("earlier/*/final/plan.md")))
 
-    def test_from_the_gauntlet_judges_the_plan_the_first_round_read(self):
+    def test_from_the_gauntlet_judges_the_plan_as_it_was_corrected(self):
         self.start(rules=[{"match": "CRITIC", "answer": FAIL, "times": 2}])
-        self.start("--from", "gauntlet", "--to", "gauntlet", fresh=False)
-        self.assertIn("First plan", self.text("plan.md"))
-        self.assertEqual(self.asked(), ["CRITIC", "CRITIC"])
+        (self.run / "plan.md").write_text("Corrected by hand\n")
+        for stage in ("gauntlet", "revise"):
+            self.start("--from", stage, "--to", stage, fresh=False)
+            self.assertEqual(self.text("plan.md"), "Corrected by hand\n")
+            self.assertEqual(self.asked(), ["CRITIC", "CRITIC"])
+        kept = [path.read_text() for path in self.run.glob("earlier/*/final/plan.md")] + [path.read_text() for path in self.run.glob("earlier/*/judged/plan-r1.md")]
+        self.assertTrue(any("Final plan" in text for text in kept) and any("First plan" in text for text in kept))
+        # The rounds that are gone took their calls with them.
+        self.assertEqual({len(item["criticSessionIds"]) for item in self.observed()[1]["gauntlet"]["rounds"]}, {1})
+        self.start("--from", "plan", "--to", "plan", fresh=False)
+        self.assertTrue(any("Corrected by hand" in path.read_text() for path in self.run.glob("earlier/*/plan.md")))
+
+    def test_more_rounds_make_a_new_final(self):
+        self.start("--rounds", "1", rules=[{"match": "CRITIC", "answer": FAIL}])
+        self.start("--rounds", "3", fresh=False)
+        self.assertEqual(self.asked(), ["REVISER", "CRITIC", "CRITIC", "FINALIZER"])
+        self.assertEqual(self.observed()[0]["status"], "complete")
 
     def test_the_brief_brings_its_own_lens(self):
         (self.room / "money.md").write_text("Does it pay?\n")
@@ -156,12 +172,28 @@ class PlanTests(Case):
         self.assertFalse((self.run / "plan.md").exists())
         self.assertEqual(self.observed()[1]["plan"]["status"], "failed")
 
+    def test_other_marker_lines_belong_to_the_document(self):
+        self.start("--to", "plan", rules=[{"match": "the PLANNER", "answer": "=== PLAN ===\nfirst\n=== RISKS ===\nlast \ud83d\n=== ROADMAP ===\n{}"}])
+        self.assertIn("=== RISKS ===\nlast", self.text("plan.md"))
+
+    def test_every_top_folder_is_mapped_whatever_its_name(self):
+        for name in ("my mod", "my-mod", "Größe"):
+            (self.repo / name).mkdir()
+            (self.repo / name / "a").write_text("a\n")
+        git(self.repo, "add", ".")
+        git(self.repo, "commit", "-qm", "folders")
+        self.start("--to", "map")
+        self.assertEqual(sorted(path.stem for path in self.run.glob("map/*.md")), ["Größe", "cart", "my-mod", "my-mod-2", "search"])
+        self.assertTrue(all(Path(call["options"]["cwd"]).is_dir() for call in self.calls()))
+        self.assertEqual(len({call["options"]["cwd"] for call in self.calls()}), 5)
+
     def test_no_phase_that_reads_may_write(self):
         self.start(rules=[{"match": "CRITIC", "answer": FAIL, "times": 1}])
         for call in self.calls():
             self.assertEqual(call["options"]["permission_mode"], "default")
             self.assertFalse({"Write", "Edit"} & set(call["options"]["tools"]))
             self.assertEqual(call["options"]["setting_sources"], [])
+            self.assertLessEqual(call["options"]["max_turns"], 80)
 
 
 class TasklistTests(Case):
@@ -176,6 +208,10 @@ class TasklistTests(Case):
         self.assertIn("Pay by card", said)
         self.assertNotIn("Fine", self.text("final/chief-gen-check.txt").splitlines()[-1])
         self.assertEqual(self.observed()[1]["final"]["status"], "failed")
+        for text in ('{"phases": [', "[]", '{"phases": 3}'):
+            (self.run / "final/roadmap.json").write_text(text)
+            self.assertIn("chief gen refuses", self.start(fresh=False, code=1))
+            self.assertEqual(self.observed()[1]["final"]["status"], "failed")
         del bad["phases"][0]["items"][1]["touched"]
         (self.run / "final/roadmap.json").write_text(json.dumps(bad))
         self.start(fresh=False)
@@ -199,6 +235,20 @@ class SpendTests(Case):
         subprocess.run(["rm", "-r", str(self.run)], check=True)
         self.start("--budget", "9", "--phase-budget", "map=5", "--to", "map", rules=[{"match": "MAPPER", "usd": 1}])
         self.assertEqual(len(self.calls()), 2)
+
+    def test_caps_that_are_not_whole_dollars_still_stop_the_run(self):
+        self.assertIn("may cost", self.start("--budget", "25", "--phase-budget", "critic=2.4,plan=15", rules=[{"match": "CRITIC", "answer": FAIL}, {"match": "PLANNER|SYNTH", "usd": 6}], code=1))
+
+    def test_no_call_starts_after_one_has_stopped_the_run(self):
+        self.start("--to", "map", "--subsystems", "a,b,c,d,e,f", "--budget", "10", "--phase-budget", "map=5", rules=[{"match": "MAPPER", "error": CREDIT, "usd": 0, "seconds": 0.3}], code=1)
+        self.assertEqual(len(self.calls()), 2)
+
+    def test_a_ledger_line_cut_in_half_is_dropped(self):
+        self.start("--to", "map")
+        with (self.run / "cost.jsonl").open("a") as out:
+            out.write('{"label": "map/c')
+        self.start(fresh=False)
+        self.assertEqual(self.observed()[0]["status"], "complete")
 
     def test_a_call_without_a_figure_counts_for_its_cap(self):
         self.start("--budget", "9", "--phase-budget", "map=5", "--to", "map", rules=[{"match": "MAPPER", "raises": "the process died"}], code=1)
@@ -224,12 +274,18 @@ class SpendTests(Case):
         self.assertRegex(document["runtime"]["pauseReasons"][0], r"^API credit exhausted \d{4}-\d\d-\d\d \d\d:\d\d UTC$")
         self.assertEqual([session["status"] for session in document["nativeSessions"]].count("failed"), 1)
         self.assertEqual([item["status"] for item in stages["gauntlet"]["rounds"]].count("void"), 1)
+        self.assertEqual(stages["gauntlet"]["roundSummary"]["void"], 0)   # the other lens did judge
         self.assertFalse((self.run / "critic/security-r1.json").exists())
         self.start(fresh=False)
         self.assertEqual(self.asked(), ["CRITIC", "FINALIZER"])
         document, stages = self.observed()
         self.assertEqual((document["status"], stages["gauntlet"]["status"], len(document["runtime"]["pauseReasons"])), ("complete", "passed", 1))
 
+
+    def test_a_round_no_lens_judged_is_void(self):
+        self.start("--rounds", "2", rules=[{"match": "round 2", "error": CREDIT, "usd": 0}, {"match": "CRITIC", "answer": FAIL}], code=1)
+        summary = self.observed()[1]["gauntlet"]["roundSummary"]
+        self.assertEqual((summary["observed"], summary["void"]), (2, 1))
 
     def test_an_interrupted_or_killed_call_stays_on_the_ledger(self):
         for number, code, said in ((signal.SIGTERM, 1, "Interrupted"), (signal.SIGINT, 1, "Interrupted"), (signal.SIGKILL, -9, "killed")):
@@ -242,10 +298,13 @@ class SpendTests(Case):
                 self.assertEqual(self.observed()[1]["map"]["status"], "passed")
                 subprocess.run(["rm", "-r", str(self.run)], check=True)
 
+    def test_a_phase_that_was_cut_off_is_not_called_unbegun(self):
+        self.cut(signal.SIGHUP, "--to", "map", count=2, rules=[{"match": "MAPPER.*cart", "usd": 1}, {"match": "MAPPER", "seconds": 60}])
+        self.assertEqual(self.observed()[1]["map"]["status"], "paused")
+
     def test_one_runner_at_a_time(self):
         with self.launch("--to", "map", rules=[{"match": "MAPPER", "seconds": 60}]) as process:
-            while not self.calls():
-                time.sleep(0.05)
+            self.wait(process)
             (self.room / "calls").rename(self.room / "first")
             self.assertIn("another runner", self.start(fresh=False, code=2))
             process.terminate()
@@ -289,6 +348,50 @@ class ExecuteTests(Case):
         document, stages = self.observed()
         self.assertEqual((document["status"], list(stages), stages["execute"]["roundSummary"]["observed"]), ("complete", ["map", "synthesize", "plan", "gauntlet", "revise", "final", "execute"], 2))
         self.assertEqual(stages["map"]["status"], "skipped")
+
+    def test_from_execute_builds_again_on_its_own_branch(self):
+        built = [{"match": "the BUILDER", "commit": "pay"}]
+        self.execute(rules=built)
+        self.start("--from", "execute", fresh=False, rules=built)
+        self.assertEqual(self.asked(), ["BUILDER", "CRITIC"])
+        self.assertTrue(list(self.run.glob("earlier/*/build/12-pay/round-1/report.md")))
+        self.left_alone()
+
+    def test_each_tasklist_counts(self):
+        (self.repo / "tasks/chief/13-ship.json").write_text('{"branchName": "chief/13-ship"}')
+        built = {"match": "the BUILDER", "commit": "pay"}
+        self.start("--mode", "execute", "--tasklist", "13", rules=[built])
+        self.execute(fresh=False, rules=[built, {"match": "CRITIC", "error": CREDIT}], code=1)
+        self.assertEqual(self.observed()[1]["execute"]["status"], "paused")
+        self.start(fresh=False, rules=[built, {"match": "CRITIC", "answer": FAIL}])
+        self.assertEqual(self.observed()[1]["execute"]["status"], "capped")
+
+    def test_the_base_is_what_is_checked_out_when_it_builds(self):
+        git(self.repo, "checkout", "-qb", "other")
+        git(self.repo, "commit", "-q", "--allow-empty", "-m", "other work")
+        self.start("--to", "map")
+        git(self.repo, "checkout", "-q", "main")
+        self.execute(fresh=False, rules=[{"match": "the BUILDER", "commit": "pay"}])
+        self.assertEqual(git(self.repo, "log", "--format=%s", "main..chief/12-pay"), "built")
+        self.assertIn("base branch `main`", self.calls()[1]["prompt"])
+
+    def test_what_is_left_can_be_applied(self):
+        for name, before in (("blank", b"a\nb\n\n"), ("crlf", b"a\r\nb\r\n"), ("latin", b"caf\xe9\nb\n"), ("binary", b"\x00\x01")):
+            (self.repo / name).write_bytes(before)
+        git(self.repo, "add", ".")
+        git(self.repo, "commit", "-qm", "files")
+        self.base = git(self.repo, "rev-parse", "main")
+        after = {"blank": "x\nb\n\n", "crlf": "x\r\nb\r\n", "latin": "x\xe9\nb\n", "binary": "\x00\x02\xff"}
+        self.execute(rules=[{"match": "the BUILDER", "change": after}])
+        self.left_alone()
+        git(self.repo, "apply", str(self.run / "build/12-pay/round-5/uncommitted.patch"))
+        for name, text in after.items():
+            self.assertEqual((self.repo / name).read_bytes(), text.encode("latin-1"))
+
+    def test_a_tasklist_that_is_not_json_is_said_and_recorded(self):
+        (self.repo / "tasks/chief/12-pay.json").write_text("{")
+        self.assertIn("is not a tasklist", self.execute(code=1))
+        self.assertEqual(self.observed()[1]["execute"]["status"], "failed")
 
     def test_five_rounds_at_most(self):
         self.execute(rules=[{"match": "the BUILDER", "commit": "pay"}, {"match": "CRITIC", "answer": FAIL}])
@@ -340,7 +443,7 @@ class ExecuteTests(Case):
 
 class RefusalTests(Case):
     def test_what_cannot_start_says_why(self):
-        for arguments, said in ((["--mode", "execute"], "needs --tasklist"), (["--budget", "0"], "above zero"), (["--lens-file", "none.md"], "no such file"), (["--subsystems", "../x"], "cannot name a file")):
+        for arguments, said in ((["--mode", "execute"], "needs --tasklist"), (["--budget", "0"], "amount in dollars"), (["--budget", "nan"], "amount in dollars"), (["--from", "final", "--to", "map"], "comes after"), (["--lens-file", "none.md"], "no such file"), (["--subsystems", "../x"], "cannot name a file")):
             with self.subTest(arguments):
                 self.assertIn(said, self.start(*arguments, code=2))
                 self.assertFalse(self.run.exists())

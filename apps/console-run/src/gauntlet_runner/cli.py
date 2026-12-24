@@ -5,6 +5,7 @@ import argparse
 import asyncio
 import fcntl
 import json
+import os
 import re
 import shutil
 import signal
@@ -56,9 +57,14 @@ def options() -> argparse.ArgumentParser:
 
 def subsystems(text: str | None, repos: list[Path]) -> dict[str, list[str]]:
     if not text:
-        listed = subprocess.run(["git", "-C", str(repos[0]), "ls-tree", "-d", "--name-only", "HEAD"], capture_output=True, text=True).stdout.split("\n")
-        names = [name for name in listed if name and not name.startswith(".")]
-        return {re.sub(r"[^\w.-]+", "-", name): [str(repos[0] / name)] for name in names} or {repos[0].name: [str(repos[0])]}
+        listed = os.fsdecode(subprocess.run(["git", "-C", str(repos[0]), "ls-tree", "-d", "-z", "--name-only", "HEAD"], capture_output=True).stdout).split("\0")
+        found = {}
+        for folder in [name for name in listed if name and not name.startswith(".")] or ["."]:
+            name = re.sub(r"[^\w.-]+", "-", folder if folder != "." else repos[0].name)
+            while name in found:
+                name += "-2"
+            found[name] = [str(repos[0] / folder)]
+        return found
     found = {}
     for part in filter(None, text.split(",")):
         name, _, paths = part.partition("=")
@@ -103,8 +109,8 @@ def settle(args: argparse.Namespace) -> tuple[Path, dict[str, Any]]:
         # A brief may name its own lens files and the rules that bind the plan, a line each.
         named = {key: [(args.brief.parent / value).resolve() for value in re.findall(rf"^{key}:\s*(\S.*?)\s*$", brief, re.M | re.I)] for key in ("lens-file", "rules")}
         heading = re.search(r"^#\s+(.+)$", brief, re.M)
-        settings = {"project": Path(repos[0]).name, "title": heading[1].strip() if heading else args.brief.stem, "brief": str(args.brief.resolve()), "rules": ", ".join(map(str, named["rules"])), "mode": "plan", "tasklist": None, "base": None,
-                    "allow": [], "lock": None, "budget": 50.0, "caps": {}, "models": {}, "rounds": 3, "to": None, "invocations": [],
+        settings = {"project": Path(repos[0]).name, "title": heading[1].strip() if heading else args.brief.stem, "brief": str(args.brief.resolve()), "rules": list(map(str, named["rules"])), "mode": "plan", "tasklist": None, "base": None,
+                    "allow": [], "lock": None, "budget": 50.0, "caps": {}, "models": {}, "rounds": 3, "to": None, "invocations": [], "branches": {}, "again": {},
                     "subsystems": subsystems(args.subsystems, [Path(repo) for repo in repos]), "lenses": lenses(args.lenses, [*(args.lens_file or []), *named["lens-file"]])}
     elif args.subsystems or args.lenses or args.lens_file or args.brief:
         raise Stop("the brief, the subsystems and the lenses belong to a run from its start: begin a new one to change them")
@@ -112,11 +118,12 @@ def settle(args: argparse.Namespace) -> tuple[Path, dict[str, Any]]:
     settings.update({key: value for key in ("mode", "tasklist", "base", "allow", "lock", "budget", "rounds") if (value := getattr(args, key)) is not None})
     settings["caps"].update(args.phase_budget or {})
     settings["models"].update(args.models or {})
-    if settings["budget"] <= 0 or settings["rounds"] < 1:
-        raise Stop("--budget and --rounds are above zero")
+    if not 0 < settings["budget"] < 1e6 or settings["rounds"] < 1:
+        raise Stop("--budget is an amount in dollars, and --rounds at least 1")
     if settings["mode"] != "plan" and not settings["tasklist"]:
         raise Stop(f"--mode {settings['mode']} needs --tasklist NN")
-    settings["base"] = settings["base"] or subprocess.run(["git", "-C", repos[0], "branch", "--show-current"], capture_output=True, text=True).stdout.strip() or "main"
+    if args.start and args.to and calls.STAGES.index(args.start) > calls.STAGES.index(args.to):
+        raise Stop(f"--from {args.start} comes after --to {args.to}")
     return folder, settings
 
 
@@ -127,7 +134,7 @@ def rehearse(run: Run) -> None:
         asked = [run.map_call(name, paths) for name, paths in settings["subsystems"].items()] + [run.call("synthesize", "synthesize", "synthesize"), run.call("plan", "plan", "plan")]
         asked += [run.critic_call(lens, 1) for lens in settings["lenses"]] + [run.call("revise", "revise", "revise-r1", {"ROUND": 1}), run.call("final", "final", "final")]
     if settings["mode"] != "plan":
-        asked += build.requests(run, settings["tasklist"], f"<the branch of {settings['tasklist']}>", 1, Path("<worktree>/builder"), Path("<worktree>/critic"))
+        asked += build.requests(run, settings["tasklist"], f"<the branch of {settings['tasklist']}>", 1, settings["base"] or "<the one checked out>", Path("<worktree>/builder"), Path("<worktree>/critic"))
     last = calls.STAGES.index(settings["to"] or "execute")
     for call in [call for call in asked if calls.STAGES.index(call.stage) <= last]:
         print(f"=== {call.label} · at most ${call.usd:g} ===\noptions {json.dumps(call.options, indent=2)}\nprompt\n{call.prompt}\n")
@@ -146,7 +153,8 @@ def carry(run: Run, start: str | None) -> dict[str, str] | None:
     """Run what is asked, and return why it stopped short, if it did."""
     async def phases() -> None:
         # A signal ends the run like any other stop: the worktree goes and the observation is written.
-        asyncio.get_running_loop().add_signal_handler(signal.SIGTERM, asyncio.current_task().cancel)
+        for number in (signal.SIGTERM, signal.SIGHUP):
+            asyncio.get_running_loop().add_signal_handler(number, asyncio.current_task().cancel)
         if run.settings["mode"] != "execute":
             await run.plan()
         if run.settings["mode"] != "plan" and not run.settings["to"]:
@@ -160,7 +168,9 @@ def carry(run: Run, start: str | None) -> dict[str, str] | None:
     except Stop as stop:
         return {"kind": stop.kind, "stage": stop.stage or "", "reason": str(stop)}
     except (KeyboardInterrupt, asyncio.CancelledError):
-        return {"kind": "paused", "stage": "", "reason": "Interrupted"}
+        return {"kind": "paused", "stage": run.stage, "reason": "Interrupted"}
+    except Exception as exc:  # noqa: BLE001 - whatever it is, the run is over and its record has to say so
+        return {"kind": "failed", "stage": run.stage, "reason": f"{type(exc).__name__}: {exc}"}
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -198,17 +208,18 @@ def main(argv: list[str] | None = None) -> int:
         if "ended" not in one:   # it was killed: the last thing it wrote is as late as it is known to have run
             one["ended"] = one["guess"] = killed
     settings["invocations"].append({"started": now()})
-    run.write("run.json", json.dumps(settings, indent=2) + "\n")
+    run.save()
     run.log(f"run {folder}")
     run.log(f"credential: {run.credential.source}")
     stopped = carry(run, args.start)
     settings["invocations"][-1].update({"ended": now(), **({"stopped": stopped} if stopped else {})})
-    run.write("run.json", json.dumps(settings, indent=2) + "\n")
+    run.save()
     run.log(stopped["reason"] if stopped else "finished")
     run.log(f"${run.spent():.2f} of ${settings['budget']:g} spent")
     try:
         observe(run)
-    except Stop as stop:
-        run.log(str(stop))
+    except Exception as exc:  # noqa: BLE001 - a file corrected into something unreadable, or a record that is not valid
+        run.away(["loop-run.json"])   # what it says is no longer so
+        run.log(f"no observation: {exc}")
         return 1
     return 1 if stopped and stopped["kind"] != "asked" else 0
