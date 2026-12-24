@@ -11,9 +11,9 @@ without taking control of those native harnesses.
 
 chief started as a Ralph-loop tasklist runner and is now an observer-first observatory: contracts, collectors, chiefd and a portfolio app. The direction from here: make chief the easy way to follow many long-running gauntlet loops across repos, machines, harnesses (Claude Code, Codex, Antigravity, Devin, OpenCode) and companies — by owning the README tracker this page is drawn with, reading each harness's own state read-only, and using Git and GitHub as the transport and the second display.
 
-**6 of 53 items done** — 35 todo · 4 in-progress · 6 decision owed · 1 blocked · 1 parked · 6 done. *Updated 2026-12-24 09:23.*
+**6 of 54 items done** — 34 todo · 6 in-progress · 6 decision owed · 1 blocked · 1 parked · 6 done. *Updated 2026-12-24 09:26.*
 
-<img src=".github/roadmap/overall.svg" width="640" alt="6 of 53 items done">
+<img src=".github/roadmap/overall.svg" width="640" alt="6 of 54 items done">
 
 *One segment per item: green done · striped blue in progress · purple in review · amber decision owed · red blocked · light grey parked · grey not started.*
 
@@ -31,7 +31,7 @@ chief started as a Ralph-loop tasklist runner and is now an observer-first obser
 |---|---|---|---|
 | 0 | Shipped | Observer-first: contracts, collectors, chiefd, portfolio | <img src=".github/roadmap/wave-0.svg" width="220" alt="6 of 6"> 6 / 6 |
 | 1 | Decisions owed | The rosetta survey's questions and the adapter source policy | <img src=".github/roadmap/wave-1.svg" width="220" alt="0 of 6"> 0 / 6 |
-| 2 | Truth and green | Red CI, the Python suites outside the gate, stale records | <img src=".github/roadmap/wave-2.svg" width="220" alt="0 of 9"> 0 / 9 |
+| 2 | Truth and green | Red CI, the Python suites outside the gate, stale records | <img src=".github/roadmap/wave-2.svg" width="220" alt="0 of 10"> 0 / 10 |
 | 3 | README trackers as a chief capability | The renderer, contract and portfolio board behind every repo's tracker | <img src=".github/roadmap/wave-3.svg" width="220" alt="0 of 7"> 0 / 7 |
 | 4 | Harness adapters | Each harness's own state, read-only, into chief.* records | <img src=".github/roadmap/wave-4.svg" width="220" alt="0 of 9"> 0 / 9 |
 | 5 | Loop kit | What a /loop or workflow needs to report itself | <img src=".github/roadmap/wave-5.svg" width="220" alt="0 of 4"> 0 / 4 |
@@ -57,13 +57,14 @@ chief started as a Ralph-loop tasklist runner and is now an observer-first obser
 | 1 | `decide-tracker-contract` | Adopt chief.readme-tracker as a contract (the roadmap.json this page renders) | decision | unblock | backlog scan 2026-12-23 |
 | 2 | `ci-green-timing-tests` | Fix red CI: activity-line (ubuntu) and verify-stream (macOS) timing tests<br>*Done when: a full CI run is green on ubuntu and macOS; each red test is fixed at its cause (no widened timeouts, no skips), with a control showing it still discriminates.* | in-progress | fix | CI run 40150582644 |
 | 2 | `gate-python-packages` | Run the portfolio/observers/chiefd/gauntlet Python suites in verify.sh and CI<br>*Done when: verify.sh runs every Python suite, the app syntax checks and an example collection when those paths change; CI runs them on both OSes; suites are discovered, so a new one cannot be left out; a zero-test suite fails.* | in-progress | fix | .chief/verify.sh vs CLAUDE.md gate table |
-| 2 | `roadmap-truth-refresh` | ROADMAP header, tasklist counts (55 merged, 129 live), the 'CLI-only' thread | todo | fix | ROADMAP.md |
-| 2 | `claude-md-refresh` | CLAUDE.md: observer-first framing, co-author line, apps/collectors/services layout | todo | fix | CLAUDE.md |
+| 2 | `roadmap-truth-refresh` | ROADMAP header, tasklist counts (55 merged, 129 live), the 'CLI-only' thread<br>*Done when: header, counts and the desktop thread match the tree, shipped rows sit under a shipped heading, and doc-sync fails when the merged count drifts.* | in-progress | fix | ROADMAP.md |
+| 2 | `claude-md-refresh` | CLAUDE.md: observer-first framing, co-author line, apps/collectors/services layout<br>*Done when: CLAUDE.md opens with the observer-first boundary, names no pinned model in the commit trailer, and its layout covers apps, collectors, services and packages.* | in-progress | fix | CLAUDE.md |
 | 2 | `update-installed-runner` | Installed runner ~/.chief/src is 0.9.22; the repo is 0.9.42 | todo | fix | ~/.chief/src/VERSION |
 | 2 | `observatory-followups` | loopRuns globs; surface invalid manifests; nav.json href; ADR banners; multi-lens rounds | todo | fix | ROADMAP observatory follow-ups |
 | 2 | `prune-stale-branches` | Delete merged wip/phase1-observation-design, docs/console-runs, chief/89 | todo | fix | git branch -a |
 | 2 | `competitor-retriage` | Read sentinel, chipping-orchestrator, zerofactory, Spec Kit, Gastown (untriaged since 2026-08-17) | todo | fix | rosetta COMPETITORS |
 | 2 | `reap-proc-noise` | Linux: reap prints '/proc/N/environ: No such process' for every process that exits mid-scan or is a kernel thread | todo | fix | found by chief-main; engine/reap.sh chief_pids_env_marked |
+| 2 | `zombie-holds-driver-lock` | In a container whose PID 1 reaps late, a killed driver's zombie still answers kill -0, so driver.lock refuses the next run | todo | fix | found by chief-main; test/dirty-checkout.sh part C, engine/driver.sh driver.lock |
 | 3 | `tracker-contract` | packages/contracts/readme-tracker.schema.json, validated like the others | todo | feature | decide-tracker-contract |
 | 3 | `tracker-renderer-home` | chief owns the renderer; repos vendor it under a byte-identical drift gate | todo | feature | scripts/roadmap-tracker.mjs |
 | 3 | `chief-track-cli` | chief track set\|round\|loop\|shot: one CLI for every repo's tracker | todo | feature | backlog scan 2026-12-23 |
@@ -447,8 +448,8 @@ the run will look.
 - [`docs/guides/local-inference-preset.md`](docs/guides/local-inference-preset.md) — the
   cost-avoidance mode: `chief run --local` routes every agent turn through a
   LOCAL/self-hosted endpoint at zero API cost, and what you give up for it.
-- [`docs/decisions/desktop-gui-decision.md`](docs/decisions/desktop-gui-decision.md) — why monitoring is
-  CLI-only here and a desktop GUI belongs to chief-cloud.
+- [`docs/decisions/desktop-gui-decision.md`](docs/decisions/desktop-gui-decision.md) — why the runner's
+  monitoring is CLI-only and the desktop app is a separate application over its data.
 - [`examples/minimal/`](examples/minimal/) — a 3-tasklist demo you can `chief run -n`.
 
 ## Development

@@ -3,7 +3,7 @@
   "project": "chief",
   "title": "chief — roadmap and loop tracker",
   "lede": "chief started as a Ralph-loop tasklist runner and is now an observer-first observatory: contracts, collectors, chiefd and a portfolio app. The direction from here: make chief the easy way to follow many long-running gauntlet loops across repos, machines, harnesses (Claude Code, Codex, Antigravity, Devin, OpenCode) and companies — by owning the README tracker this page is drawn with, reading each harness's own state read-only, and using Git and GitHub as the transport and the second display.",
-  "updated": "2026-12-24T09:23:34+00:00",
+  "updated": "2026-12-24T09:26:21+00:00",
   "nextUp": "the three operator decisions in wave 1, then green CI with the Python suites in the gate.",
   "waves": [
     {
@@ -176,17 +176,19 @@
       "wave": 2,
       "id": "roadmap-truth-refresh",
       "title": "ROADMAP header, tasklist counts (55 merged, 129 live), the 'CLI-only' thread",
-      "status": "todo",
+      "status": "in-progress",
       "category": "fix",
-      "source": "ROADMAP.md"
+      "source": "ROADMAP.md",
+      "note": "Done when: header, counts and the desktop thread match the tree, shipped rows sit under a shipped heading, and doc-sync fails when the merged count drifts."
     },
     {
       "wave": 2,
       "id": "claude-md-refresh",
       "title": "CLAUDE.md: observer-first framing, co-author line, apps/collectors/services layout",
-      "status": "todo",
+      "status": "in-progress",
       "category": "fix",
-      "source": "CLAUDE.md"
+      "source": "CLAUDE.md",
+      "note": "Done when: CLAUDE.md opens with the observer-first boundary, names no pinned model in the commit trailer, and its layout covers apps, collectors, services and packages."
     },
     {
       "wave": 2,
@@ -487,6 +489,14 @@
       "status": "todo",
       "category": "fix",
       "source": "found by chief-main; engine/reap.sh chief_pids_env_marked"
+    },
+    {
+      "wave": 2,
+      "id": "zombie-holds-driver-lock",
+      "title": "In a container whose PID 1 reaps late, a killed driver's zombie still answers kill -0, so driver.lock refuses the next run",
+      "status": "todo",
+      "category": "fix",
+      "source": "found by chief-main; test/dirty-checkout.sh part C, engine/driver.sh driver.lock"
     }
   ],
   "loops": [
