@@ -6,14 +6,17 @@ cannot do by itself:
 - **A menu in the menu bar or tray.** It leads with the decisions waiting on you, then the running loops
   and how far each one is. Every line opens its own page. On macOS the number waiting stands beside the mark.
 - **A notification for each change**: a new decision, or a loop that finished, paused, was blocked, failed or
-  was stopped. Each change is told once. Starting the app tells nothing, and neither does a status nobody can read.
-- **Links.** `chief://loop/ID`, `chief://decision/ID` and the other pages of the observatory open the app there.
+  was stopped. Each change is told once, and more than four together become one. Starting the app tells nothing,
+  and neither does a status nobody can read. Clicking a notification opens nothing: the menu does.
+- **Links.** `chief://loop/ID`, `chief://decision/ID` and the other pages of the observatory open the app there, once it is installed: an AppImage and
+  `npm run dev` do not register the links.
 - **One copy.** Starting it again brings the running one forward. Closing the window keeps the menu.
 
 The page itself comes with the app: `scripts/build_web.py` copies the observatory's own files beside
 `web/desktop.js`, which tells the native side what the menu says. There is one reading of a snapshot, in
 `apps/portfolio/public/model.js`. `chiefd` runs as a sidecar on `127.0.0.1:4174`. It reads sources and never
-writes to one, and it stops when the app does, even after a crash.
+writes to one, and it stops when the app does, even after a crash. If it ends first, the app starts it again.
+Hidden, the window keeps running, which needs macOS 14 or later: an older one pauses it after some minutes.
 
 ```sh
 npm install

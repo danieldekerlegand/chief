@@ -24,6 +24,23 @@ jobs:
       - name: Collectors, chiefd, contracts and the web apps (suites discovered; an empty one fails)
         run: bash test/python-suites.sh
 
+  # Both systems, because the menu bar and the links have macOS-only code that Linux never compiles.
+  desktop:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install the webview libraries
+        if: runner.os == 'Linux'
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq libwebkit2gtk-4.1-dev libayatana-appindicator3-dev librsvg2-dev libxdo-dev
+
+      - name: Compile and test the desktop app
+        run: python3 apps/desktop/scripts/check.py
+
   test:
     strategy:
       fail-fast: false

@@ -28,6 +28,7 @@ const count = (stages) => {
   return stages.length ? { done: closed, total: stages.length, percent: Math.round((closed * 100) / stages.length) } : null;
 };
 
+const only = (all) => (all.length === 1 ? all[0] : null);
 const join = (root, path) => (path.startsWith('/') ? path : `${root.replace(/\/$/, '')}/${path}`);
 
 function fromTracker(tracker) {
@@ -43,8 +44,9 @@ function fromTracker(tracker) {
   }).filter((lane) => lane.stages.length);
   const open = state.loops.filter((loop) => !ENDED.includes(loopStatus(loop.status)));
   const decisions = items.filter((item) => item.status === 'waiting').map((item) => {
-    // It holds up the loop that names it. With only one loop at work in the repository, that is the one.
-    const loop = open.find((one) => one.item === item.id) || (open.length === 1 ? open[0] : null);
+    // It holds up the loop that names it. With only one loop at work in the repository, or in
+    // its phase, that is the one.
+    const loop = open.find((one) => one.item === item.id) || (open.length === 1 ? open[0] : null) || only(open.filter((one) => items.find((i) => i.id === one.item)?.wave === item.wave));
     return { id: `${tracker.project}:${item.id}`, title: item.said === 'review' ? `Accept “${item.title}”?` : item.title, question: item.result, path: tracker.path, kind: item.said === 'review' ? 'review' : 'choice', options: [], at: item.rounds.at(-1)?.at ?? null,
       project: tracker.project, loop: loop ? `${tracker.project}/${loop.id}` : null, stage: item.id, answerIn: tracker.source, evidence: item };
   });
@@ -171,7 +173,7 @@ export function build(snapshot, now = Date.now()) {
   ].filter((e) => e.at !== null && e.at <= now).sort((a, b) => b.at - a.at);
   const seen = new Set();
   return {
-    happened,
+    happened, read: trackers.map((t) => t.project), unread: unread.map((t) => t.project),
     workspace: snapshot.workspace?.name || 'Workspace', collected: time(snapshot.generatedAt), loops, decisions, sessions, projects,
     shots: shots.filter((s) => { const key = `${s.before}|${s.after}`; return !seen.has(key) && seen.add(key); }).sort((a, b) => (b.at ?? 0) - (a.at ?? 0)),
     proposed: (snapshot.gauntlets || []).filter((g) => g.kind === 'proposed'), past: (snapshot.gauntlets || []).filter((g) => g.kind !== 'proposed'), research: snapshot.research || [], ideas: snapshot.ideas || [], competitors: snapshot.competitors || [],

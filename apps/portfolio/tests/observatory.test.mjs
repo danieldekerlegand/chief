@@ -50,10 +50,11 @@ test('a tracker gives its loops, its decisions and its rounds', () => {
 test('loops that share a roadmap each show their own phase, and what happened is told once', () => {
   const loop = (id, item) => ({ id, title: id, status: 'active', item, updatedAt: ago(1) });
   const state = { project: 'p', title: 'P', waves: [{ id: 1, theme: 'One' }, { id: 2, theme: 'Two' }], loops: [loop('x', 'b'), loop('y', 'c')],
-    items: [{ id: 'a', wave: 1, title: 'A', status: 'done', doneAt: ago(5) }, { id: 'b', wave: 1, title: 'B', status: 'in-progress' }, { id: 'c', wave: 2, title: 'C', status: 'in-progress' }] };
+    items: [{ id: 'a', wave: 1, title: 'A', status: 'done', doneAt: ago(5) }, { id: 'b', wave: 1, title: 'B', status: 'in-progress' }, { id: 'c', wave: 2, title: 'C', status: 'in-progress' }, { id: 'd', wave: 2, title: 'D', status: 'decision' }] };
   const rounds = { b: [{ number: 1, status: 'failed', completedAt: ago(2), measurements: { score: 8, scoreBar: 9 } }] };
   const m = read({ runs: [row('over', 'complete', { updated: ago(3) })], trackers: [{ project: 'p', path: '/w/p', source: 's', state, rounds, counts: {}, issue: null }] });
   assert.deepEqual(['p/x', 'p/y'].map((id) => m.loops.find((l) => l.id === id)).map((l) => [l.progress.percent, l.part.title]), [[50, 'One'], [0, 'Two']]);
+  assert.equal(m.decisions[0].loop, 'p/y', 'a question waits on the only loop in its phase');
   assert.deepEqual(m.happened.map((e) => [e.kind, e.title]), [['round', 'B'], ['done', 'over'], ['done', 'A']]);
 });
 

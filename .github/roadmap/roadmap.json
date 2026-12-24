@@ -3,7 +3,7 @@
   "project": "chief",
   "title": "chief — roadmap and loop tracker",
   "lede": "chief started as a Ralph-loop tasklist runner and is now an observer-first observatory: contracts, collectors, chiefd and a portfolio app. The direction from here: make chief the easy way to follow many long-running gauntlet loops across repos, machines, harnesses (Claude Code, Codex, Antigravity, Devin, OpenCode) and companies — by owning the README tracker this page is drawn with, reading each harness's own state read-only, and using Git and GitHub as the transport and the second display.",
-  "updated": "2026-12-24T15:03:00+00:00",
+  "updated": "2026-12-24T15:15:21+00:00",
   "nextUp": "the three operator decisions in wave 1, then green CI with the Python suites in the gate.",
   "waves": [
     {
@@ -1093,10 +1093,10 @@
     {
       "id": "observatory-ui-wow",
       "title": "Observatory redesign: bars, loop drill-down, timelines, shots, until the judge is wowed",
-      "status": "in-progress",
+      "status": "review",
       "category": "feature",
       "source": "owner request 2026-12-23",
-      "note": "Done when: in ten seconds an operator can say which loops run, which wait on them and how far each is; every loop opens to its rounds, stages, timeline and shots; unknown never looks like zero; and each screen scores 9 twice, light and dark, at 1440x900 and 1100x720, on a full snapshot.",
+      "note": "Five rounds: 6, 6, 7, 6, 6 (each the lower of two blind judges; the old page scored 3 every time). Both majors of round 5 are fixed since and not judged again: the sidebar now stays, and the loop timeline fits a phone. Left, all minor: seven days of rounds still crowd, proposed loops and decision options give nothing to copy, Activity has no filter.",
       "target": 9,
       "wave": 7,
       "rounds": [
@@ -1127,6 +1127,21 @@
           "blockers": 0,
           "majors": 3,
           "note": "Round 4, two blind judges, 6 and 7 against 3: crowded rounds were drawn at the wrong time over 7 days; two loops shared one repository's bar as if it were their own; nothing listed what happened lately."
+        },
+        {
+          "at": "2026-12-24T15:12:38+00:00",
+          "score": 6,
+          "blockers": 0,
+          "majors": 2,
+          "note": "Round 5, two blind judges, 6 and 7 against 3, both naming the same two layout bugs: the sidebar scrolls away on a long page, and the loop timeline is squeezed on a phone. One would score 8.5 to 9 with those fixed."
+        }
+      ],
+      "shots": [
+        {
+          "before": ".github/roadmap/shots/observatory-ui-wow/20261224T151521-before.jpg",
+          "after": ".github/roadmap/shots/observatory-ui-wow/20261224T151521-after.jpg",
+          "caption": "The first screen, on the same invented workspace",
+          "at": "2026-12-24T15:15:21+00:00"
         }
       ]
     },
@@ -1138,7 +1153,16 @@
       "source": "apps/desktop",
       "target": 9,
       "wave": 7,
-      "note": "Done when: the app opens the observatory from its own bundle, not in a frame; its menu leads with waiting decisions and running loops, and each opens its page; a new decision and a finished loop each notify once; chief:// links open the running copy; chiefd stops with the app even after a crash; the native side has tests and the README is true."
+      "note": "Done when: the app opens the observatory from its own bundle, not in a frame; its menu leads with waiting decisions and running loops, and each opens its page; a new decision and a finished loop each notify once; chief:// links open the running copy; chiefd stops with the app even after a crash; the native side has tests and the README is true.",
+      "rounds": [
+        {
+          "at": "2026-12-24T15:11:12+00:00",
+          "score": 5,
+          "blockers": 0,
+          "majors": 5,
+          "note": "Round 1: an unreadable reading told old news again and hid real news; a link that starts the app was lost; macOS would suspend the hidden page; the README build fails at the AppImage; a chiefd that dies stays dead under a menu that looks current."
+        }
+      ]
     },
     {
       "wave": 8,
@@ -1327,14 +1351,14 @@
     {
       "id": "chief-main",
       "status": "active",
-      "item": "observatory-ui-wow",
+      "item": "desktop-native-shell",
       "harness": "claude-code",
       "machine": "claude.ai cloud session",
-      "summary": "CI is green on Ubuntu and macOS, so the UI track is open. Building the observatory redesign while the tenth critic scores the session readers.",
+      "summary": "The observatory is in review after five rounds. The desktop app is with its second critic.",
       "title": "Backlog and observatory UI",
-      "round": 10,
-      "updatedAt": "2026-12-24T11:45:03+00:00",
-      "stage": "build"
+      "round": 2,
+      "updatedAt": "2026-12-24T15:15:21+00:00",
+      "stage": "critic"
     }
   ]
 }

@@ -3,7 +3,11 @@
 //! The page decides what to say, from the same model that draws the screens. This side only shows it,
 //! so there is one reading of a snapshot and not two. Nothing here writes to a source or starts a loop.
 use serde::Deserialize;
-use std::sync::Mutex;
+use std::{
+    sync::Mutex,
+    thread::{sleep, spawn},
+    time::{Duration, Instant},
+};
 use tauri::{
     image::Image,
     menu::{CheckMenuItem, IsMenuItem, Menu, MenuItem, PredefinedMenuItem},
@@ -14,10 +18,11 @@ use tauri_plugin_autostart::{MacosLauncher, ManagerExt as AutostartManagerExt};
 use tauri_plugin_deep_link::DeepLinkExt;
 use tauri_plugin_notification::NotificationExt;
 use tauri_plugin_opener::OpenerExt;
-use tauri_plugin_shell::{process::CommandChild, ShellExt};
+use tauri_plugin_shell::{process::CommandEvent, ShellExt};
 
-/// chiefd reads our end of its standard input, and stops when that closes, however this app ends.
-struct Sidecar(#[allow(dead_code)] Mutex<CommandChild>);
+/// The page asked for before the window could show one. The page takes it as soon as it listens.
+#[derive(Default)]
+struct Wanted(Mutex<Option<String>>);
 
 #[derive(Default, Deserialize)]
 struct Line {
@@ -41,7 +46,8 @@ fn show(app: &AppHandle, page: Option<&str>) {
         let _ = window.set_focus();
     }
     if let Some(page) = page {
-        let _ = app.emit("open", page);
+        *app.state::<Wanted>().0.lock().unwrap() = Some(page.into());
+        let _ = app.emit("open", ());
     }
 }
 
@@ -49,8 +55,9 @@ fn show(app: &AppHandle, page: Option<&str>) {
 fn page_of(link: &str) -> Option<String> {
     let path = link.strip_prefix("chief://")?.trim_end_matches('/');
     let known = ["loops", "loop", "decisions", "decision", "sessions", "projects", "project", "shots", "history", "library", "sources"];
-    let plain = path.len() < 500 && path.chars().all(|c| c.is_ascii_alphanumeric() || "/%-_.~:".contains(c));
-    (plain && known.contains(&path.split('/').next()?)).then(|| format!("#/{path}"))
+    let plain = path.len() < 500 && path.chars().all(|c| c.is_ascii_alphanumeric() || "/%-_.~:!*'()".contains(c));
+    let whole = path.split('%').skip(1).all(|rest| rest.len() > 1 && rest.bytes().take(2).all(|b| b.is_ascii_hexdigit()));
+    (plain && whole && known.contains(&path.split('/').next()?)).then(|| format!("#/{path}"))
 }
 
 /// The app's mark, drawn rather than shipped: a ring, with its centre filled while something waits.
@@ -94,6 +101,27 @@ fn build_menu(app: &AppHandle, summary: &Summary) -> tauri::Result<Menu<Wry>> {
     lines.push(Box::new(PredefinedMenuItem::separator(app)?));
     lines.push(Box::new(word("quit", "Quit Chief", true)?));
     Menu::with_items(app, &lines.iter().map(|line| line.as_ref()).collect::<Vec<_>>())
+}
+
+/// Run chiefd for as long as the app runs. It reads our end of its standard input and stops when that
+/// closes, however the app ends. When chiefd itself ends, or another one holds its port, try again.
+fn keep_chiefd(app: AppHandle) {
+    spawn(move || {
+        let mut wait = 1;
+        loop {
+            let started = Instant::now();
+            if let Ok((mut events, _child)) = app.shell().sidecar("chiefd").and_then(|chiefd| chiefd.args(["--attached"]).spawn()) {
+                while events.blocking_recv().is_some_and(|event| !matches!(event, CommandEvent::Terminated(_))) {}
+            }
+            wait = if started.elapsed() > Duration::from_secs(60) { 1 } else { (wait * 2).min(30) };
+            sleep(Duration::from_secs(wait));
+        }
+    });
+}
+
+#[tauri::command]
+fn wanted(app: AppHandle) -> Option<String> {
+    app.state::<Wanted>().0.lock().unwrap().take()
 }
 
 #[tauri::command]
@@ -151,11 +179,11 @@ pub fn run() {
         .plugin(tauri_plugin_opener::init())
         .plugin(tauri_plugin_shell::init())
         .plugin(tauri_plugin_autostart::init(MacosLauncher::LaunchAgent, Some(vec!["--hidden"])))
-        .invoke_handler(tauri::generate_handler![set_menu, notify, open_link])
+        .invoke_handler(tauri::generate_handler![wanted, set_menu, notify, open_link])
         .setup(|app| {
             let handle = app.handle().clone();
-            let (_events, child) = app.shell().sidecar("chiefd")?.args(["--attached"]).spawn()?;
-            app.manage(Sidecar(Mutex::new(child)));
+            app.manage(Wanted::default());
+            keep_chiefd(handle.clone());
             let first = Summary { status: "Reading your workspace…".into(), ..Default::default() };
             TrayIconBuilder::with_id("chief")
                 .icon(mark(false))
@@ -168,8 +196,10 @@ pub fn run() {
             app.deep_link().on_open_url(move |event| {
                 show(&handle, event.urls().iter().find_map(|url| page_of(url.as_str())).as_deref());
             });
-            if !std::env::args().any(|argument| argument == "--hidden") {
-                show(app.handle(), None);
+            // The link that started the app came before anything could listen for it.
+            let first = std::env::args().find_map(|argument| page_of(&argument));
+            if first.is_some() || !std::env::args().any(|argument| argument == "--hidden") {
+                show(app.handle(), first.as_deref());
             }
             Ok(())
         })
@@ -196,8 +226,9 @@ mod tests {
     #[test]
     fn a_link_opens_a_page_of_the_app_and_nothing_else() {
         assert_eq!(page_of("chief://loop/orchard%2Fmain").as_deref(), Some("#/loop/orchard%2Fmain"));
+        assert_eq!(page_of("chief://loop/a%20(b)!").as_deref(), Some("#/loop/a%20(b)!"));
         assert_eq!(page_of("chief://decisions/").as_deref(), Some("#/decisions"));
-        for refused in ["https://example.org/loop/a", "chief://", "chief://settings", "chief://loop/<script>", "chief://loop/a b", "--hidden"] {
+        for refused in ["https://example.org/loop/a", "chief://", "chief://settings", "chief://loop/<script>", "chief://loop/a b", "chief://loop/%", "chief://loop/%2", "chief://loop/%zz", "--hidden"] {
             assert_eq!(page_of(refused), None, "{refused}");
         }
     }

@@ -81,10 +81,10 @@ export function timeline(loop, scale) {
     <i class="now" style="left:${scale.at(scale.now)}%"></i>
     ${scale.has(loop.updated) ? html`<i class="heard" style="left:${scale.at(loop.updated)}%" data-tip="Last heard from ${when(loop.updated)}"></i>` : ''}
     ${climb(rounds, scale)}
-    ${next !== null ? html`<i class="wake ${loop.overdue ? 'late' : ''}" style="left:${Math.max(scale.at(next), clear + 5)}%" data-tip="${loop.overdue ? 'Was due' : 'Wakes'} ${when(next)}"></i>` : ''}</div>`;
+    ${next !== null ? html`<i class="wake ${loop.overdue ? 'late' : ''}" style="left:${Math.max(scale.at(next), clear + 5)}%" data-tip="${loop.overdue ? 'Was due' : 'Wakes'} ${when(next)}"></i>${loop.overdue ? '' : html`<span class="soon num" style="left:${Math.max(scale.at(next), clear + 5)}%">${span(next - scale.now).replace(/ .*/, '')}</span>`}` : ''}</div>`;
 }
 export function ticks(scale, room = 4) {
-  const all = days(scale), step = Math.ceil(all.length / room), named = all.filter((at, i) => i % step === 0 && scale.at(scale.now) - scale.at(at) > 9);
+  const all = days(scale), step = Math.ceil(all.length / room), named = all.filter((at, i) => i % step === 0 && scale.at(scale.now) - scale.at(at) > (room > 4 ? 6 : 9));
   const name = (at) => new Date(at).toLocaleDateString(undefined, room > 4 || scale.range > 8 * DAY ? { day: 'numeric', month: 'short' } : { weekday: 'short' });
   const early = scale.range === DAY ? [[scale.from, '24h ago'], [scale.now - DAY / 2, '12h']] : [[scale.from, when(scale.from)]];
   return html`<div class="axis">${(named.length ? named.map((at) => [at, name(at)]) : early).map(([at, words]) => html`<span class="${scale.at(at) < 4 ? 'first' : ''}" style="left:${scale.at(at)}%">${words}</span>`)}<span style="left:${scale.at(scale.now)}%">Now</span></div>`;
