@@ -3,7 +3,7 @@
   "project": "chief",
   "title": "chief — roadmap and loop tracker",
   "lede": "chief started as a Ralph-loop tasklist runner and is now an observer-first observatory: contracts, collectors, chiefd and a portfolio app. The direction from here: make chief the easy way to follow many long-running gauntlet loops across repos, machines, harnesses (Claude Code, Codex, Antigravity, Devin, OpenCode) and companies — by owning the README tracker this page is drawn with, reading each harness's own state read-only, and using Git and GitHub as the transport and the second display.",
-  "updated": "2026-12-24T16:44:53+00:00",
+  "updated": "2026-12-24T16:51:10+00:00",
   "nextUp": "the three operator decisions in wave 1, then green CI with the Python suites in the gate.",
   "waves": [
     {
@@ -1396,6 +1396,13 @@
           "blockers": 0,
           "majors": 2,
           "note": "Two blind judges, 7 and 7 against 3 and 3 for the old screen. The example table was too faint, and a source that failed did not say why."
+        },
+        {
+          "at": "2026-12-24T16:48:31+00:00",
+          "score": 7,
+          "blockers": 0,
+          "majors": 2,
+          "note": "Two blind judges, 7 and 7 against 3 for the old screen. Repositories outside the one folder had no way in, and on a phone the menu fade washed out the failure count."
         }
       ]
     }
@@ -1407,10 +1414,10 @@
       "item": "observatory-first-run",
       "harness": "claude-code",
       "machine": "claude.ai cloud session",
-      "summary": "The first-start screen is with two blind judges for its third round. The observatory and the desktop app wait for the operator.",
+      "summary": "The first-start screen is with two blind judges for its fourth round. The observatory and the desktop app wait for the operator.",
       "title": "Backlog and observatory UI",
-      "round": 3,
-      "updatedAt": "2026-12-24T16:44:53+00:00",
+      "round": 4,
+      "updatedAt": "2026-12-24T16:51:10+00:00",
       "stage": "critic"
     }
   ]

@@ -7,12 +7,14 @@ import subprocess
 import tempfile
 import threading
 import unittest
+import unittest.mock
 from pathlib import Path
 from urllib.error import HTTPError
 from urllib.parse import quote
 from urllib.request import Request, urlopen
 
-from services.chiefd.collector import PortfolioRefresher
+from collectors.portfolio.collect import collect
+from services.chiefd.collector import PortfolioRefresher, default_config
 from services.chiefd.server import ChiefdServer
 from services.chiefd.store import HistoryStore
 
@@ -266,6 +268,23 @@ class HistoryStoreTest(unittest.TestCase):
             events = store.events()
             self.assertEqual(sum(item.get("id") == "provider:event-1" for item in events), 1)
             self.assertEqual(sum(item.get("kind") == "snapshot.updated" for item in events), 1)
+
+
+class FirstStartTests(unittest.TestCase):
+    def test_a_first_start_follows_the_folder_that_holds_the_repositories(self):
+        with tempfile.TemporaryDirectory() as home:
+            with unittest.mock.patch.object(Path, "home", return_value=Path(home)):
+                self.assertEqual(default_config(Path("x"))["workspace"]["root"], f"{home}/Development")
+                for repo in ("Development/one", "Projects/two", "Projects/three"):
+                    (Path(home) / repo / ".git").mkdir(parents=True)
+                config = default_config(Path("x"))
+            self.assertEqual(config["workspace"], {"name": "Projects", "root": f"{home}/Projects"})
+            # Branches are read from the same folder, so following another one is a single change.
+            path = Path(home) / "portfolio.json"
+            path.write_text(json.dumps({"workspace": config["workspace"], "observers": {"git": True}}))
+            document = collect(path)
+            self.assertEqual(document["workspace"]["config"], str(path))
+            self.assertIn("observer-git", [source["id"] for source in document["sources"]])
 
 
 class AttachedTests(unittest.TestCase):

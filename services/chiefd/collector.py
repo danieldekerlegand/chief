@@ -1,6 +1,7 @@
 """In-process, read-only portfolio refresh used by the desktop sidecar."""
 from __future__ import annotations
 
+import glob
 import json
 import os
 import threading
@@ -11,14 +12,20 @@ from typing import Any
 from collectors.portfolio.collect import collect
 
 
+# Where people keep repositories. Documents and Desktop are left out: a Mac asks before anything looks in them.
+PLACES = ("Development", "Developer", "Projects", "projects", "Code", "code", "src", "dev", "repos", "git", "workspace", "work")
+
+
 def default_config(path: Path) -> dict[str, Any]:
     """What a first start reads. Only places that exist are written in, so one that is missing later is a fault."""
-    home = Path.home()
-    development, sites = home / "Development", home / "vibe-trackers"
+    home, sites = Path.home(), Path.home() / "vibe-trackers"
+    # The place that holds the most repositories, and the first name when none holds any.
+    held = {name: len(glob.glob(f"{glob.escape(str(home / name))}/*/.git")) for name in PLACES}
+    development = home / max(PLACES, key=held.__getitem__)
     rosetta = development / "rosetta"
     trackers = [root for root in (home / "insimul-loops" / "trackers", sites) if root.is_dir()]
     config: dict[str, Any] = {
-        "workspace": {"name": "Development", "root": str(development)},
+        "workspace": {"name": development.name, "root": str(development)},
         "trackers": [{"kind": "vibe-trackers", "root": str(sites)}] if sites in trackers else [],
         "observers": {
             "claude": True,
@@ -27,7 +34,7 @@ def default_config(path: Path) -> dict[str, Any]:
             "opencodeHome": "~/.local/share/opencode",
             "chiefRuns": "~/.chief/runs",
             "trackerRoots": [str(root) for root in trackers],
-            "gitRoots": [str(development)],
+            "git": True,
         },
         "scan": {"exclude": [], "roadmap_names": ["ROADMAP.md", "roadmap.md", "Roadmap.md"]},
     }

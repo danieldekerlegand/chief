@@ -275,7 +275,7 @@ def loop_run_manifests(private_root: Path, patterns: str | list[str]) -> tuple[l
     return runs, issues
 
 
-def native_observations(settings: dict[str, Any]) -> dict[str, Any]:
+def native_observations(settings: dict[str, Any], root: Path | None = None) -> dict[str, Any]:
     adapters = []
     if settings.get("claude"):
         adapters.append(ClaudeAdapter())
@@ -290,7 +290,8 @@ def native_observations(settings: dict[str, Any]) -> dict[str, Any]:
     tracker_roots = [Path(value).expanduser() for value in settings.get("trackerRoots", [])]
     if tracker_roots:
         adapters.append(TrackerAdapter(tracker_roots))
-    git_roots = [Path(value).expanduser() for value in settings.get("gitRoots", [])]
+    # `"git": true` follows the workspace, so moving that is one change.
+    git_roots = [Path(value).expanduser() for value in settings.get("gitRoots", [root] if settings.get("git") else [])]
     if git_roots:
         adapters.append(GitAdapter(git_roots))
     return collect_observations(adapters) if adapters else {
@@ -423,11 +424,11 @@ def collect(config_path: Path) -> dict[str, Any]:
         runs.extend(found)
         sources.append({"id": f"tracker-{index}", "kind": kind, "location": str(tracker_root), "status": "missing" if not tracker_root.exists() else "degraded" if issues else "ok", "message": "; ".join([f"{len(found)} runs", *issues])})
     link_gauntlet_runs(gauntlets, runs)
-    observed = native_observations(config.get("observers", {}))
+    observed = native_observations(config.get("observers", {}), root)
     correlate(observed["nativeSessions"], projects, loop_runs)
     for batch in observed["adapters"]:
         sources.append({"id": f"observer-{batch['adapter']}", "kind": "native-observer", "location": batch["adapter"], "status": batch["status"], "message": "; ".join(batch.get("issues", []))})
-    return {"schemaVersion": "chief.portfolio/v1", "generatedAt": datetime.now(timezone.utc).isoformat(), "workspace": {"name": workspace.get("name", root.name), "root": str(root)}, "projects": projects, "roadmap": roadmap, "trackers": trackers, "competitors": competitors, "ideas": ideas, "runs": runs, "loopRuns": loop_runs, "nativeSessions": observed["nativeSessions"], "observations": observed["observations"], "events": observed["events"], "research": research, "gauntlets": gauntlets, "sources": sources}
+    return {"schemaVersion": "chief.portfolio/v1", "generatedAt": datetime.now(timezone.utc).isoformat(), "workspace": {"name": workspace.get("name", root.name), "root": str(root), "config": str(config_path)}, "projects": projects, "roadmap": roadmap, "trackers": trackers, "competitors": competitors, "ideas": ideas, "runs": runs, "loopRuns": loop_runs, "nativeSessions": observed["nativeSessions"], "observations": observed["observations"], "events": observed["events"], "research": research, "gauntlets": gauntlets, "sources": sources}
 
 
 def main() -> None:

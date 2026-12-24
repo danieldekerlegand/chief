@@ -7,7 +7,7 @@
   "properties": {
     "schemaVersion": {"const": "chief.portfolio/v1"},
     "generatedAt": {"type": "string", "format": "date-time"},
-    "workspace": {"type": "object", "required": ["name", "root"], "properties": {"name": {"type": "string"}, "root": {"type": "string"}}},
+    "workspace": {"type": "object", "required": ["name", "root"], "properties": {"name": {"type": "string"}, "root": {"type": "string"}, "config": {"type": "string", "description": "The file that names the root and every other source"}}},
     "projects": {"type": "array", "items": {"$ref": "#/$defs/project"}},
     "roadmap": {"type": "array", "items": {"$ref": "#/$defs/roadmapItem"}},
     "trackers": {"type": "array", "items": {"$ref": "#/$defs/tracker"}},
