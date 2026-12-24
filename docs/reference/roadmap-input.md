@@ -98,7 +98,8 @@ name. A dep that matches no sibling is passed through verbatim (that is how you 
 existing tasklist like `41-old-thing`).
 
 **A dep that can never be met is refused**, with exit 2 and before anything is written, for
-the items that have it would never start:
+the items that have it would never start (whether a pending tasklist is itself held up by
+others is for `chief status` to say):
 
 ```
 chief gen: these dependencies can never be met, so the items that have them would never start:

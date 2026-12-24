@@ -227,7 +227,7 @@ out="$("$CHIEF" gen "$WORK/good.json" --dry-run 2>"$WORK/warn.log")" || { cat "$
 grep -A1 'not checked' "$WORK/warn.log" | grep -q 'nowhere:1-x' || { cat "$WORK/warn.log"; fail "an unchecked repo was not noted"; }
 # This repository by its own name is this repository, and what the shell exports decides nothing.
 echo "$REPO" > "$WORK/reg"; echo "$WORK/up" >> "$WORK/reg"; echo '{"branchName":' > tasks/chief/completed/39-torn.json
-items 'One|repo:46-two' 'Two|repo:41-old-thing,up:10-there' > "$WORK/good.json"
+items 'One|repo:46-two' 'Two|repo:41-old-thing,up:10-there,41-old-thing' > "$WORK/good.json"
 ( export REPO=org/name TASKS_REL=x COMPLETED=/nowhere CHIEF_REPOS="$WORK/reg"; "$CHIEF" gen "$WORK/good.json" --dry-run ) >"$WORK/out" 2>"$WORK/warn.log" && [ ! -s "$WORK/warn.log" ] || { cat "$WORK/warn.log"; fail "this repository's own name, or an exported REPO"; }
 [ "$(jq -sc 'map(.tasklist.dependsOn[0])' "$WORK/out")" = '["repo:46-two","repo:41-old-thing"]' ] || fail "a dep on this repository by name came out changed"
 CHIEF_REPOS="$WORK/reg" reject "a circle through this repository's own name" "$(items 'One|repo:46-two,up:13-x,up:13-x' 'Two|one,39-torn')" '"repo:46-two" — waits for this item in turn: 45-one → 46-two → 45-one'
@@ -238,13 +238,14 @@ echo '{"branchName":"chief/08-waits","dependsOn":["repo:46-two"]}' > tasks/chief
 CHIEF_REPOS="$WORK/reg" reject "the same, by this repository's own name" "$(items 'One' 'Two|08-waits')" '46-two → 08-waits → 46-two'; rm tasks/chief/08-waits.json
 ring=(); for i in {2..20}; do ring+=("I$i|i$((i - 1))"); done
 reject "a long circle, shown by its ends" "$(items 'I1|i20' "${ring[@]}")" '→ … 11 more … →'
-reject "a repo path with a space" "$(items 'One|../sp ace:10-a')" 'takes a space for the end of a dep'
+reject "a repo path with a space" "$(items 'One|../sp ace:10-a,one')" 'takes a space for the end of a dep'; grep -q 'is this item itself' <<<"$out" || fail "a space hid the rest: $out"
 reject "a name like no other" "$(items 'One|nobody')" 'the slug of another item'; ! grep -q 'did you mean' <<<"$out" || fail "a wild guess: $out"
 git worktree add -q "$WORK/tree" 2>/dev/null; mkdir -p "$WORK/tree/.chief" "$WORK/tree/tasks/chief" "$WORK/tree/sub/.chief"; : > "$WORK/tree/.chief/config"
 echo '{"mergedToMain":"abc"}' > tasks/chief/completed/38-later.json; echo "$WORK/bare" >> "$WORK/reg"; mkdir -p "$WORK/bare/.chief" "$WORK/bare/tasks/chief"; : > "$WORK/bare/.chief/config"
 items 'One|bare:02-two' 'Two' > "$WORK/good.json"; (cd "$WORK/bare"; CHIEF_REPOS="$WORK/reg" "$CHIEF" gen "$WORK/good.json" --dry-run >/dev/null) || fail "this project's own name without git"
 GIT_DIR="$REPO/.git" CHIEF_REPOS="$WORK/reg" reject "another repo, with GIT_DIR exported" "$(items 'One|up:07-early-work')" 'has no tasklist "07-early-work"'
 items 'One|repo:02-two' 'Two|repo:38-later' > "$WORK/good.json"; (cd "$WORK/tree"; CHIEF_REPOS="$WORK/reg" "$CHIEF" gen "$WORK/good.json" --dry-run >/dev/null) || fail "this repository's own name in a worktree"
+(cd "$WORK/tree"; reject "merged work that a worktree does not have yet" "$(items 'One|38-later')" "is in .*/repo and not in this worktree yet") || exit 1
 printf '%s' "$(items 'One|./sub:02-two' 'Two')" > "$WORK/bad.json"; (cd "$WORK/tree"; "$CHIEF" gen "$WORK/bad.json" --dry-run >/dev/null 2>&1) && fail "another project of the same repository passed for this one"
 reject "a dep of two lines" '{"phases":[{"name":"P","items":[{"title":"T","description":"d","deps":["a\nb"]}]}]}' 'one name on one line'
 items 'One|46-widget-read-api' > "$WORK/good.json"; "$CHIEF" gen "$WORK/good.json" --out "$WORK/stage" --dry-run >/dev/null 2>&1 || fail "a staged tasklist was refused"

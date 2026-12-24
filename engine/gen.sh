@@ -171,8 +171,6 @@ problems="$(jq -r '
           then "\($at): must be a non-empty string — a tasklist name (\"82-some-work\"), or \"<repo>:<stem>\""
         elif ($t|test("[[:cntrl:]]"))
           then "\($at): \($t|tojson) — a dep is one name on one line"
-        elif ($t|test(":")) and ($t|test("\\s"))
-          then "\($at): \"\($t)\" — the scheduler takes a space for the end of a dep; name the repo by a path without one"
         elif ($t|test(":")) and ($repo|length) == 0
           then "\($at): \"\($t)\" — a cross-repo dep is \"<repo>:<stem>\"; the repo part is empty"
         elif ($stem|length) == 0
@@ -386,6 +384,8 @@ done | jq -sc 'add // {}')"
 # and merged work is looked up there, as the scheduler does.
 project_of() { (unset GIT_DIR GIT_WORK_TREE GIT_COMMON_DIR CDPATH; cd "$1" 2>/dev/null && pwd -P && cd "$(git rev-parse --git-common-dir 2>/dev/null || echo /nowhere)" 2>/dev/null && pwd -P && cd "$OLDPWD" && git rev-parse --show-prefix); }
 here="$(project_of "$CHIEF_PROJECT")"
+{ IFS= read -r _; IFS= read -r main; IFS= read -r at; } <<<"$here"
+main="${main%/.git}${at:+/$at}"   # this project in the main checkout
 own=""
 while IFS= read -r repo; do
   [ -n "$repo" ] || continue
@@ -449,12 +449,16 @@ while IFS= read -r dep; do
   [ -n "$dep" ] || continue
   case "$dep" in *:*) ;; *) [ ! -f "$outdir/$dep.json" ] || continue ;; esac
   found="$(crossrepo_locate "$dep")"
+  case "$dep" in *[[:space:]]*:*|*:*[[:space:]]*) found=space ;; esac
   case "$found" in
+    space)   why="the scheduler takes a space for the end of a dep; name the repo by a path without one" ;;
     norepo)  unchecked="$unchecked  - $dep
 "; continue ;;
     missing) case "$dep" in
                *:*) why="$(crossrepo_no_such_tasklist_msg "$(resolve_repo "$(dep_repo "$dep")")" "$dep")" ;;
-               *)   why="" ;;
+               *)   why=""; case "$(REPO="$main" crossrepo_locate "$dep")" in
+                      merged*|active*) why="is in $main and not in this worktree yet; bring the worktree up to date" ;;
+                    esac ;;
              esac ;;
     filed*)  if ! jq -e . "${found#filed }" >/dev/null 2>&1; then why="its record cannot be read, so nothing can tell whether it was merged; mend ${found#filed }"
              else why="was retired without being merged (${found#filed }), so whatever waits for it waits for good. Name what replaced it, or leave the dep out"; fi ;;

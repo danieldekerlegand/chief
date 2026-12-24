@@ -3,7 +3,7 @@
   "project": "chief",
   "title": "chief — roadmap and loop tracker",
   "lede": "chief started as a Ralph-loop tasklist runner and is now an observer-first observatory: contracts, collectors, chiefd and a portfolio app. The direction from here: make chief the easy way to follow many long-running gauntlet loops across repos, machines, harnesses (Claude Code, Codex, Antigravity, Devin, OpenCode) and companies — by owning the README tracker this page is drawn with, reading each harness's own state read-only, and using Git and GitHub as the transport and the second display.",
-  "updated": "2026-12-24T22:37:32+00:00",
+  "updated": "2026-12-24T22:49:54+00:00",
   "nextUp": "the three operator decisions in wave 1, then green CI with the Python suites in the gate.",
   "waves": [
     {
@@ -1609,6 +1609,13 @@
           "blockers": 0,
           "majors": 0,
           "note": "Nothing major. In a worktree behind main, merged work named by this repository's own name was refused; a pending tasklist that names this repository by prefix hid a circle; a repository path with a space passed, though the scheduler cannot read it."
+        },
+        {
+          "at": "2026-12-24T22:49:43+00:00",
+          "score": 8,
+          "blockers": 0,
+          "majors": 0,
+          "note": "No wrong verdict in 175 more random roadmaps. One test no longer caught what it names, a dep with a space hid the other errors, and in a worktree behind main the advice did not help."
         }
       ]
     },
@@ -1636,10 +1643,10 @@
       "item": "gen-dependency-check",
       "harness": "claude-code",
       "machine": "claude.ai cloud session",
-      "summary": "chief gen refuses dependencies that can never be met: fourth critic next. The issues and board sync (8), the comment on the pull request (9), GitHub checks, the gauntlet runner, the observatory, the desktop app and the first-start screen wait for the operator.",
+      "summary": "chief gen refuses dependencies that can never be met: fifth and last critic next. The issues and board sync (8), the comment on the pull request (9), GitHub checks, the gauntlet runner, the observatory, the desktop app and the first-start screen wait for the operator.",
       "title": "Backlog and observatory UI",
-      "round": 4,
-      "updatedAt": "2026-12-24T22:37:32+00:00",
+      "round": 5,
+      "updatedAt": "2026-12-24T22:49:54+00:00",
       "stage": "build"
     }
   ]
