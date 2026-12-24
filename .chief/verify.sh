@@ -163,10 +163,11 @@ if touches '^(apps|collectors|services|packages|scripts|\.github/roadmap)/|^test
 fi
 
 # ── 6) The README tracker — the one renderer every repo copies, and chief's own page ──
-if touches '^(scripts/(roadmap-tracker|portfolio-board)\.mjs|test/(track|portfolio-board|lib)\.sh|templates/loop-this-repo\.md|bin/chief|README\.md|(\.github/roadmap|collectors|packages/contracts)/.*)$' \
+if touches '^(scripts/(roadmap-tracker|portfolio-board)\.mjs|test/(track|track-sync|portfolio-board|lib)\.sh|templates/loop-this-repo\.md|bin/chief|README\.md|(\.github/roadmap|collectors|packages/contracts)/.*)$' \
    && command -v node >/dev/null 2>&1; then
   say "tracker — chief track, the board, and this repo's own README"
   bash test/track.sh || block "chief track is broken"
+  bash test/track-sync.sh || block "chief track link or sync is broken"
   bash test/portfolio-board.sh || block "the portfolio board is broken"
   node scripts/roadmap-tracker.mjs --check || block "this repo's README tracker is stale"
 fi

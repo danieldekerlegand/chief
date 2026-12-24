@@ -32,6 +32,8 @@ no `.chief/config`. The vendored copy takes the same commands, except `init`, `v
 | `chief track add <id> --wave N --title … [--status …] [--category …] [--source …] [--note …] [--target N]` | Add an item |
 | `chief track checks [--sha <commit>] [--dry-run]` | Show a pushed commit's loops [on GitHub](#on-github) |
 | `chief track comment [--pr <number>] [--dry-run]` | Say on a pull request what it changes in the tracker, [in one comment](#on-a-pull-request) |
+| `chief track link <id> [--issue <number>] [--dry-run]` | Open an issue for an item, or tie it to one that exists. Run again, it says which it is |
+| `chief track sync [--dry-run]` | Bring linked items, their [issues and a board](#issues-and-a-board) in line, both ways |
 
 A command that would leave the state unsound (an unknown status, a wave or item that does not exist, an
 option it does not take) exits 2 and changes nothing.
@@ -134,6 +136,40 @@ jobs:
 ```
 
 On GitHub Enterprise Server, `gh` reads the token from `GH_ENTERPRISE_TOKEN` instead of `GH_TOKEN`.
+
+## Issues and a board
+
+An item is tied to a GitHub issue only when you ask for it, with `chief track link <id>`. `chief track sync` then
+keeps the two in line. Run it by hand, or let a loop run it before it picks its next item; what it changes in the
+tracker is yours to commit. Other issues are never touched.
+
+| On GitHub | In the tracker |
+|---|---|
+| An open issue with the label `roadmap` that is no item yet | Becomes a `todo` item, `issue-<number>`, in the last wave: a `fix` when it is labelled `bug`, a `feature` otherwise. Its text is not copied |
+| A person moves the card of a linked item | The item takes that status |
+| The card goes to *Done*, or the issue is closed | Nothing changes: `sync` says so, and you decide. GitHub does both by itself, for one when a pull request that names the issue is merged |
+
+| In the tracker | On GitHub |
+|---|---|
+| The status, scores or note of a linked item change | The first part of an issue that `link` opened is rewritten. What people write below it stays |
+| An item is `done` | Its issue is closed |
+| An item has another status | Its card moves to that column; an issue without a card gets one |
+
+When a card was moved and the item changed as well, the tracker decides, and `sync` says so.
+
+The board is optional. Name it, or another label or wave, in `.github/roadmap/roadmap.json`:
+
+```json
+"extensions": { "github": { "label": "roadmap", "wave": 3, "board": "octocat/7" } }
+```
+
+`octocat/7` is the Projects board at `github.com/users/octocat/projects/7` or `github.com/orgs/octocat/projects/7`.
+`gh` needs leave for it once: `gh auth refresh -s project`. Columns are the options of the board's *Status* field, and one
+named after a status (*In progress*, *Review*, *Blocked*) holds it. Without such a column, `review`, `decision` and
+`blocked` go to *In Progress* and `parked` to *Todo*, so GitHub's own three columns are enough.
+
+Anyone who may label an issue can add an item this way, and anyone who may edit the board can move one. Two
+trackers in one repository need a label each.
 
 ## Keeping copies identical
 

@@ -3,7 +3,7 @@
   "project": "chief",
   "title": "chief — roadmap and loop tracker",
   "lede": "chief started as a Ralph-loop tasklist runner and is now an observer-first observatory: contracts, collectors, chiefd and a portfolio app. The direction from here: make chief the easy way to follow many long-running gauntlet loops across repos, machines, harnesses (Claude Code, Codex, Antigravity, Devin, OpenCode) and companies — by owning the README tracker this page is drawn with, reading each harness's own state read-only, and using Git and GitHub as the transport and the second display.",
-  "updated": "2026-12-24T21:10:36+00:00",
+  "updated": "2026-12-24T21:12:27+00:00",
   "nextUp": "the three operator decisions in wave 1, then green CI with the Python suites in the gate.",
   "waves": [
     {
@@ -1200,9 +1200,10 @@
       "wave": 6,
       "id": "github-issues-projects",
       "title": "Map tracker items to issues and a Projects board, both ways",
-      "status": "todo",
+      "status": "in-progress",
       "category": "feature",
-      "source": "gap analysis"
+      "source": "gap analysis",
+      "note": "Done when: `chief track link <id>` makes one issue for an item, or ties an existing one, and is safe to run again; `chief track sync` brings a labelled issue in as a to-do item and a card that a person moved in as the item's status, and sends out each linked item's status, closes the issue of a done one and moves its card; no other issue is touched, nothing done on GitHub makes an item done, and when both sides changed the tracker wins and says so; --dry-run sends and writes nothing; tested against a stand-in gh."
     },
     {
       "id": "observatory-ui-wow",
@@ -1571,13 +1572,13 @@
     {
       "id": "chief-main",
       "status": "active",
-      "item": "github-pr-comment",
+      "item": "github-issues-projects",
       "harness": "claude-code",
       "machine": "claude.ai cloud session",
-      "summary": "The comment on the pull request: fifth and last critic next. GitHub checks, the gauntlet runner, the observatory, the desktop app and the first-start screen wait for the operator.",
+      "summary": "Issues and a Projects board, both ways. The comment on the pull request reached 9; with GitHub checks, the gauntlet runner, the observatory, the desktop app and the first-start screen it waits for the operator.",
       "title": "Backlog and observatory UI",
-      "round": 5,
-      "updatedAt": "2026-12-24T21:01:15+00:00",
+      "round": 1,
+      "updatedAt": "2026-12-24T21:12:27+00:00",
       "stage": "build"
     }
   ]

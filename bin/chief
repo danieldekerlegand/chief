@@ -169,7 +169,8 @@ Usage:
                               renderer into the repo so its CI needs no chief, and \`track --check\`
                               fails when the README or that copy has drifted. Needs node.
                               \`track checks\` shows a pushed commit's loops beside its GitHub checks, and
-                              \`track comment\` says on a pull request what it changes in the tracker.
+                              \`track comment\` says on a pull request what it changes in the tracker;
+                              \`track link\` and \`track sync\` tie items to issues and a Projects board.
                               \`track follow <folder>\` has Chief Observatory read the repositories
                               in that folder.
                               See docs/reference/readme-tracker.md
