@@ -3,7 +3,7 @@
   "project": "chief",
   "title": "chief — roadmap and loop tracker",
   "lede": "chief started as a Ralph-loop tasklist runner and is now an observer-first observatory: contracts, collectors, chiefd and a portfolio app. The direction from here: make chief the easy way to follow many long-running gauntlet loops across repos, machines, harnesses (Claude Code, Codex, Antigravity, Devin, OpenCode) and companies — by owning the README tracker this page is drawn with, reading each harness's own state read-only, and using Git and GitHub as the transport and the second display.",
-  "updated": "2026-12-24T23:02:06+00:00",
+  "updated": "2026-12-24T23:03:17+00:00",
   "nextUp": "the three operator decisions in wave 1, then green CI with the Python suites in the gate.",
   "waves": [
     {
@@ -1586,12 +1586,12 @@
     },
     {
       "id": "gen-dependency-check",
-      "status": "in-progress",
+      "status": "review",
       "category": "fix",
       "source": "found by chief-main",
       "wave": 8,
       "title": "chief gen -n accepts circular and unknown dependencies and exits 0",
-      "note": "Done when: `chief gen` refuses, with exit 2 and before it writes a file, a roadmap whose items depend on each other in a circle, on themselves, or on a name that is neither in the roadmap nor a tasklist of this repository, and -n says the same; every such dependency is named at once with its address and what to do; a dependency on another repository is refused only when that repository is here and has no such tasklist; valid roadmaps give the same files as before; tested.",
+      "note": "Reached 9 in the fifth round (8, 8, 8, 8, 9), with nothing major in any; the rule asks for two in a row. Left: a circle through a tasklist staged in --out is not seen, and a right name with a wrong number gets only general advice. Not checked: bash 3.2 by hand.",
       "rounds": [
         {
           "at": "2026-12-24T22:17:28+00:00",
@@ -1620,6 +1620,13 @@
           "blockers": 0,
           "majors": 0,
           "note": "No wrong verdict in 175 more random roadmaps. One test no longer caught what it names, a dep with a space hid the other errors, and in a worktree behind main the advice did not help."
+        },
+        {
+          "at": "2026-12-24T23:03:17+00:00",
+          "score": 9,
+          "blockers": 0,
+          "majors": 0,
+          "note": "600 random roadmaps: refused exactly where the scheduler calls an item unschedulable, and the same files as before for the rest. Four trivial minors."
         }
       ]
     },

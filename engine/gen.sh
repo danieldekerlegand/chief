@@ -406,7 +406,7 @@ EOF
 CHECK="$(jq -c --arg own "$own" --slurpfile held <(printf '%s' "$held") '
   ($own | split("\n") | map(select(. != "") | {key: ., value: true}) | from_entries) as $own
   | ($held[0] + (map({key: .name, value: true}) | from_entries)) as $here
-  | def to: if test(":") and $own[sub(":.*$"; "")] and $here[sub("^.*:"; "")] then sub("^.*:"; "") else . end;
+  | def to: if test(":") and (test("\\s") | not) and $own[sub(":.*$"; "")] and $here[sub("^.*:"; "")] then sub("^.*:"; "") else . end;
   {held: ($held[0] | map_values(map(to))),
    plan: map(.tasklist.dependsOn as $deps | .refs |= (to_entries | map(.key as $i | .value + {to: ($deps[$i] | to)})))}
 ' <<<"$PLAN")" || die "could not check the dependencies"

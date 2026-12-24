@@ -238,6 +238,11 @@ echo '{"branchName":"chief/08-waits","dependsOn":["repo:46-two"]}' > tasks/chief
 CHIEF_REPOS="$WORK/reg" reject "the same, by this repository's own name" "$(items 'One' 'Two|08-waits')" '46-two → 08-waits → 46-two'; rm tasks/chief/08-waits.json
 ring=(); for i in {2..20}; do ring+=("I$i|i$((i - 1))"); done
 reject "a long circle, shown by its ends" "$(items 'I1|i20' "${ring[@]}")" '→ … 11 more … →'
+mkdir -p "$WORK/sp ace/.chief" "$WORK/sp ace/tasks/chief"; : > "$WORK/sp ace/.chief/config"
+(cd "$WORK/sp ace"; reject "this project's own name with a space" "$(items 'One|../sp ace:02-two' 'Two')" 'takes a space for the end of a dep') || exit 1
+# Merged, with the pending file still there: whatever that file waits for holds nobody up.
+echo '{"mergedToMain":"abc"}' > tasks/chief/completed/37-both.json; echo '{"dependsOn":["46-two"]}' > tasks/chief/37-both.json
+items 'One' 'Two|37-both' > "$WORK/good.json"; "$CHIEF" gen "$WORK/good.json" --dry-run >/dev/null 2>&1 || fail "merged work was taken for a part of a circle"; rm tasks/chief/37-both.json
 reject "a repo path with a space" "$(items 'One|../sp ace:10-a,one')" 'takes a space for the end of a dep'; grep -q 'is this item itself' <<<"$out" || fail "a space hid the rest: $out"
 reject "a name like no other" "$(items 'One|nobody')" 'the slug of another item'; ! grep -q 'did you mean' <<<"$out" || fail "a wild guess: $out"
 git worktree add -q "$WORK/tree" 2>/dev/null; mkdir -p "$WORK/tree/.chief" "$WORK/tree/tasks/chief" "$WORK/tree/sub/.chief"; : > "$WORK/tree/.chief/config"

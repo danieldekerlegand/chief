@@ -11,7 +11,7 @@ without taking control of those native harnesses.
 
 chief started as a Ralph-loop tasklist runner and is now an observer-first observatory: contracts, collectors, chiefd and a portfolio app. The direction from here: make chief the easy way to follow many long-running gauntlet loops across repos, machines, harnesses (Claude Code, Codex, Antigravity, Devin, OpenCode) and companies — by owning the README tracker this page is drawn with, reading each harness's own state read-only, and using Git and GitHub as the transport and the second display.
 
-**27 of 60 items done** — 6 todo · 4 in-progress · 12 review · 4 decision owed · 6 blocked · 1 parked · 27 done. *Updated 2026-12-24 23:02.*
+**27 of 60 items done** — 6 todo · 3 in-progress · 13 review · 4 decision owed · 6 blocked · 1 parked · 27 done. *Updated 2026-12-24 23:03.*
 
 <img src=".github/roadmap/overall.svg" width="640" alt="27 of 60 items done">
 
@@ -114,7 +114,7 @@ chief started as a Ralph-loop tasklist runner and is now an observer-first obser
 | 8 | `provider-breadth` | Keep the provider roster and model lists current | in-progress | feature | ROADMAP |
 | 8 | `bash32-upkeep` | Hold the bash-3.2 and shellcheck bar | in-progress | fix | ROADMAP |
 | 8 | `conflict-predictor` | Conflict-predictor binding behind touches | parked | feature | ROADMAP open threads |
-| 8 | `gen-dependency-check` | chief gen -n accepts circular and unknown dependencies and exits 0<br>*Done when: `chief gen` refuses, with exit 2 and before it writes a file, a roadmap whose items depend on each other in a circle, on themselves, or on a name that is neither in the roadmap nor a tasklist of this repository, and -n says the same; every such dependency is named at once with its address and what to do; a dependency on another repository is refused only when that repository is here and has no such tasklist; valid roadmaps give the same files as before; tested.* · rounds 8 → 8 → 8 → 8 | in-progress | fix | found by chief-main |
+| 8 | `gen-dependency-check` | chief gen -n accepts circular and unknown dependencies and exits 0<br>*Reached 9 in the fifth round (8, 8, 8, 8, 9), with nothing major in any; the rule asks for two in a row. Left: a circle through a tasklist staged in --out is not seen, and a right name with a wrong number gets only general advice. Not checked: bash 3.2 by hand.* · rounds 8 → 8 → 8 → 8 → 9 | review | fix | found by chief-main |
 | 8 | `cigate-run-window` | chief cigate looks at the last 100 runs of every workflow, so a busy one can hide the gate's own run<br>*Done when: however many runs a repository has had lately, `chief cigate` reports each declared workflow by its own run: the newest one for the commit asked about, otherwise the workflow's newest; it asks GitHub again only where the last 100 runs do not settle it; when that question is not answered the workflow is UNKNOWN, never "did not run" and never passed; a workflow without any run still reads DID NOT RUN; nothing else in the report changes; tested.* · rounds 6 | in-progress | fix | found by chief-main |
 | 8 | `tracker-merge-conflicts` | Two branches that both report to the tracker always conflict: on its updated line, the README section and the bars | todo | fix | found by chief-main |
 
@@ -505,7 +505,7 @@ tree at once.
 
 ## Status
 
-**v0.9.100** (current version: [`VERSION`](VERSION)) — extracted from a production setup where it drives real multi-tasklist
+**v0.9.101** (current version: [`VERSION`](VERSION)) — extracted from a production setup where it drives real multi-tasklist
 programs, then generalized: self-installing/updating, a cross-repo run monitor,
 hardened merge safety (no-work guard, verify-failure re-engagement, mid-merge
 crash recovery), and offline end-to-end tests. Known limit: parallel drivers rely on the
