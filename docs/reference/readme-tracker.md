@@ -159,12 +159,13 @@ tracker is yours to commit. Other issues are never touched.
 
 When a card was moved and the item changed as well since the last sync, the tracker decides, and `sync` says so.
 Where neither changed, nothing is done. Many boards move a card that was just added into *Todo* by themselves, so the
-first such move of a card that `sync` made is put back.
+first such move of a card that `sync` made is put back; the sync after that one notes that the card has settled.
 
 `sync` runs on one branch, the default one, and only when it holds what GitHub has: two branches with two states of
 an item would undo each other. Commit and push what it changed, since it remembers there what both sides last
 agreed on. `link` works on any branch. An issue it opened is found again by its label, so an item may be linked on a branch
-that is not merged yet.
+that is not merged yet. In a fork, name the repository that is meant, as `GH_REPO=owner/repo chief track link …`; `--dry-run`
+says which it would be.
 
 The board is optional. Name it, or another label, wave or branch, in `.github/roadmap/roadmap.json`:
 
@@ -189,7 +190,8 @@ So GitHub's own three columns are enough. A card moved to a shared column become
 goes there, and one moved to a column that no status goes to leaves the item as it is, and `sync` says so.
 
 Anyone who may label an issue can add an item this way, and anyone who may edit the board can move one. Two
-trackers in one repository need a label each.
+trackers in one repository need a label each. When a merge leaves two items on one issue, `sync` leaves both alone and
+says so.
 
 ## Keeping copies identical
 

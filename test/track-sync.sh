@@ -33,7 +33,7 @@ if (path === 'GET repos/o/r/commits/main') done({ sha: db.head ?? require('child
 if (path === 'GET repos/o/r/commits/lane/a') done({ sha: db.head });
 if ((m = path.match(/^GET repos\/o\/r\/collaborators\/(\w+)\/permission$/))) { if (m[1] === 'stranger') done({ permission: 'read' }); done({ permission: 'write' }); }
 if (path === 'GET repos/o/r/issues') { const all = db.issues.filter((i) => i.labels.some((l) => l.name === q.get('labels')) && (q.get('state') === 'all' || i.state === 'open')), n = Number(q.get('per_page')); done(all.slice((q.get('page') - 1) * n, q.get('page') * n)); }
-if (path === 'POST repos/o/r/issues') { const i = { number: 1000 + db.issues.length, state: 'open', user: { type: 'User', login: 'me' }, ...body, labels: db.nolabels ? [] : body.labels.map((name) => ({ name })) }; db.issues.push(i); done(i); }
+if (path === 'POST repos/o/r/issues') { const i = { number: 1000 + db.issues.length, state: 'open', user: { type: 'User', login: 'me' }, ...body, labels: db.nolabels ? [] : body.labels.map((name) => ({ name })) }; const shown = { ...i, labels: i.labels.map((l) => ({ name: l.name.toUpperCase() })) }; db.issues.push(i); done(shown); }
 if ((m = path.match(/^(GET|PATCH) repos\/o\/r\/issues\/(\d+)$/))) done(Object.assign(issue(m[2]), body));
 const home = `${db.owner ?? 'orgs'}/acme/projectsV2/7`;
 if (path === `GET ${home}/fields`) done([{ id: 1, name: 'Title', data_type: 'title' }, { id: 5, name: 'Status', data_type: 'single_select', options: db.columns.map((c) => ({ id: `o-${c}`, name: { raw: c, html: c } })) }]);
@@ -57,7 +57,7 @@ track init || fail "init"; track link x && fail "an unknown item"; track add x -
 
 # ── A · link ────────────────────────────────────────────────────────────────
 track link one --dry-run && [ "$(db '.sent | length')" = 0 ] && git diff --quiet || fail "A · a rehearsal sent or wrote something"
-track link one && said 'one is https://github.com/o/r/issues/1000' && [ "$(at one .extensions.github.issue)" = https://github.com/o/r/issues/1000 ] || fail "A · a new issue"
+track link one && said 'one is https://github.com/o/r/issues/1000' && ! said 'did not let you' && [ "$(at one .extensions.github.issue)" = https://github.com/o/r/issues/1000 ] || fail "A · a new issue"
 Z="$(printf '\342\200\213')"; db '.issues[0].body' | head -1 | grep -qxF '<!-- chief track item one -->' && db '.issues[0].body' | grep -qF "by @${Z}sam, see #${Z}3" || fail "A · its text: $(db '.issues[0].body')"
 [ "$(db '.issues[0].body' | grep -c '<!-- /chief track item')" = 1 ] || fail "A · a note ended the part that sync rewrites"
 track link one && said already && [ "$(db '.issues | length')" = 1 ] || fail "A · linked twice"
@@ -78,10 +78,10 @@ echo "  ok   A — an item gets one issue, however often it is asked for, and a 
 
 # ── B · in: a labelled issue is an item ─────────────────────────────────────
 change '.issues += [range(100; 205) | {number: ., state: "closed", title: "old", body: null, labels: [{name: "roadmap"}]}]
-  | .issues += [{number: 300, state: "open", title: " Crash\non start ", body: null, labels: [{name: "roadmap"}, {name: "Bug"}]}, {number: 301, state: "open", title: "Not ours", labels: [{name: "bug"}]},
+  | .issues += [{number: 300, state: "open", title: " Crash\non ![start](x) ", body: null, labels: [{name: "roadmap"}, {name: "Bug"}]}, {number: 301, state: "open", title: "Not ours", labels: [{name: "bug"}]},
                 {number: 304, state: "open", title: "A copy", body: "<!-- chief track item one -->", user: {login: "writer"}, labels: [{name: "roadmap"}]}, {number: 302, state: "open", title: "Of another tracker", body: "<!-- chief track item app/x -->", user: {login: "writer"}, labels: [{name: "roadmap"}]}]'
 track sync --dry-run && said '#300 is new here' && git diff --quiet || fail "B · a rehearsal"
-track sync && [ "$(state '[.items[-1] | .id, .status, .category, .title, .source, .extensions.github.issue] | join("|")')" = 'issue-300|todo|fix|Crash on start|https://github.com/o/r/issues/300|https://github.com/o/r/issues/300' ] || fail "B · a new item: $(state '.items[-1]')"
+track sync && [ "$(state '[.items[-1] | .id, .status, .category, .title, .source, .extensions.github.issue] | join("|")')" = 'issue-300|todo|fix|Crash on ![start] (x)|https://github.com/o/r/issues/300|https://github.com/o/r/issues/300' ] || fail "B · a new item: $(state '.items[-1]')"
 [ "$(state '.items | length')" = 4 ] || fail "B · took in what is not labelled, closed, a pull request, or another tracker's"
 save; quiet_sync "B · taken in"
 # Anyone can write the line that marks an item's issue. Only somebody who may write here means it.
@@ -105,6 +105,11 @@ save; quiet_sync "C · done"; change '(.issues[] | select(.number == 1000)).stat
 track set one review; track sync; track set one done; track sync && [ "$(db '.issues[] | select(.number == 1000).state')" = closed ] || fail "C · done a second time"
 change '(.issues[] | select(.number == 1000)).body |= sub("<!-- /chief track item -->"; "")'; track sync && said 'is not brought up to date' || fail "C · its end mark is gone"
 change '(.issues[] | select(.number == 1000)).body |= "<!-- chief track item one -->\n<!-- /chief track item -->\n\n" + "A person wrote this."'; track sync; save
+# Text that somebody adds while a sync runs. And two items that a merge left on one issue.
+printf '#!/bin/sh\ncase "$4 $6" in "repos/o/r/collaborators/"*|"repos/o/r/issues/1000 GET") [ -e "%s/wrote" ] || { touch "%s/wrote"; jq '"'"'(.issues[] | select(.number == 1000)).body += " Meanwhile."'"'"' "$DB" > "$DB.w" && mv "$DB.w" "$DB"; } ;; esac\nexec "%s/bin/gh" "$@"\n' "$WORK" "$WORK" "$WORK" > "$WORK/gh-w"; mkdir -p "$WORK/while"; mv "$WORK/gh-w" "$WORK/while/gh"; chmod +x "$WORK/while/gh"
+track round one --score 8; PATH="$WORK/while:$PATH" "$ROOT/bin/chief" track sync > "$WORK/said" 2>&1; [ -e "$WORK/wrote" ] && db '.issues[] | select(.number == 1000).body' > "$WORK/one" && grep -q 'Meanwhile\.' "$WORK/one" && grep -q 'rounds 9 → 8' "$WORK/one" || fail "C · text written during a sync was lost: $(cat "$WORK/one")"
+save; jq '(.items[] | select(.id == "three")) |= (.extensions = {github: {issue: "https://github.com/o/r/issues/5"}})' .github/roadmap/roadmap.json > "$WORK/s"; cp "$WORK/s" .github/roadmap/roadmap.json; change '.sent = []'
+track sync && fail "C · two items on one issue passed"; said '#5 is the issue of two and three' && [ "$(db '.sent | length')" = 0 ] || fail "C · two items on one issue"; git checkout -q .
 # In a fork or a copy the items come along, and their numbers are other people's issues.
 jq '(.items[] | select(.id == "three")) |= (.status = "done" | .extensions = {github: {issue: "https://github.com/o/up/issues/301"}})' .github/roadmap/roadmap.json > "$WORK/s"; cp "$WORK/s" .github/roadmap/roadmap.json
 change '.sent = []'; track sync && fail "C · an upstream issue passed"; said 'three is left as it is, for https://github.com/o/up/issues/301 is not its issue here: sync works on github.com/o/r' && [ "$(db '.sent | length')" = 0 ] || fail "C · it touched another issue: $(db .sent)"
@@ -130,6 +135,7 @@ save; quiet_sync "D · the move is taken"
 track set issue-300 review; track sync; save; quiet_sync "D · no column of its own"
 move() { change "(.cards[] | select(.number == $1 and .repo == null)).column = \"$2\""; }
 move 300 Done; track sync && said 'chief track set issue-300 done' && [ "$(at issue-300 .status) $(col 300)" = 'review Done' ] || fail "D · a board made an item done, or was overruled in silence"
+move 300 Todo; track sync && said 'track set issue-300 todo' && [ "$(at issue-300 .status)" = review ] || fail "D · a reopened issue's card changed an item"
 track set issue-300 todo; track sync; save; change '.columns += ["Later"]'
 move 300 Later; track sync && said 'is in Later, and it stays todo here' && [ "$(col 300)" = Later ] || fail "D · a column that is no status"
 track set issue-300 blocked; track sync && [ "$(at issue-300 .status) $(col 300)" = 'blocked In Progress' ] || fail "D · out of a column that is no status"
@@ -189,5 +195,7 @@ change '(.cards[] | select(.number == 300 and .repo == null)).column = "Todo"'; 
 PATH="$WORK/late:$PATH" "$ROOT/bin/chief" track sync > "$WORK/said" 2>&1 || true; [ "$(state '.loops[0].id') $(at issue-300 .status)" = 'lane todo' ] || fail "F · a report made meanwhile was lost: $(state .loops)"
 change '(.cards[] | select(.number == 300 and .repo == null)).column = "Blocked"'; rm "$WORK/once"; sed -i.bak 's/loop lane --status active/set issue-300 review/' "$WORK/late/gh"
 PATH="$WORK/late:$PATH" "$ROOT/bin/chief" track sync > "$WORK/said" 2>&1 || true; [ "$(at issue-300 .status)" = review ] || fail "F · a status set meanwhile was overruled"
+rm "$WORK/once"; sed -i.bak 's/set issue-300 review/set late todo/' "$WORK/late/gh"; track set late done; PATH="$WORK/late:$PATH" "$ROOT/bin/chief" track sync > "$WORK/said" 2>&1 || true
+[ "$(at late '"\(.status) \(.extensions.github.closed)"')" = 'todo null' ] || fail "F · an item taken up again meanwhile is noted as closed: $(at late .)"
 echo "  ok   F — a refusal is said and stops nothing else, and nobody's report is lost"
 echo "TRACK-SYNC PASS — items, issues and a board agree both ways, and only the operator makes an item done"

@@ -642,7 +642,7 @@ function bring(run, issues, wave) {
       run.take((to) => { const it = to.items.find((x) => x.id === own.id); if (it && !issueOf(it)) remember(it, { issue: web(at, i.number) }); });
       run.took(`${own.id} is #${i.number}`);
     } else if (!own && i.state === 'open' && !(i.body?.includes(TAG) && may(at, i.user))) {
-      const title = clip(i.title.replace(/\s+/g, ' ').trim(), 200) || id, category = i.labels?.some((l) => word(l.name ?? l) === 'bug') ? 'fix' : 'feature';
+      const title = clip(i.title.replace(/\s+/g, ' ').replace(/\]\(/g, '] (').trim(), 200) || id, category = i.labels?.some((l) => word(l.name ?? l) === 'bug') ? 'fix' : 'feature';
       run.take((to) => { if (!to.items.some((x) => x.id === id)) to.items.push({ id, status: 'todo', category, source: web(at, i.number), wave, title, extensions: { github: { issue: web(at, i.number) } } }); });
       run.took(`#${i.number} is new here: ${id}, ${title}`);
     }
@@ -676,7 +676,7 @@ function card(run, b, it, n) {
     if (added && to === 'todo') run.say(`${it.id}: the board put its new card in ${c.column}, and it is ${was} here`);
     else if (changed) run.say(`${it.id}: its card is in ${c.column}, and it is ${was} here${agreed ? ' since' : ''}; the tracker decides`);
     else {
-      const taken = to && to !== 'done' && was !== 'done';
+      const taken = to && ![to, was].includes('done') && !(seen && word(seen) === word(column(b, 'done')?.name));
       if (taken) run.took(`${it.id}: its card is in ${c.column}, so it is ${to} (was ${was})`);
       else run.say(`${it.id}: its card is in ${c.column}, and it stays ${was} here${to ? `; to change that, run: chief track set ${it.id} ${to}` : ''}`);
       return settle(taken ? to : was, c.column);
@@ -690,13 +690,20 @@ function card(run, b, it, n) {
 // The issue of one item. Only the part it was made with is rewritten, and only a done item closes one, once: who
 // opens it again has something to say.
 function issue(run, it, i) {
-  const { at, where } = run, body = (i.body ?? '').replace(/\r\n/g, '\n'), start = body.indexOf(tag(where, it.id)), end = body.indexOf(CLOSE, start), change = {};
-  const { closed } = it.extensions.github, done = it.status === 'done';
+  const { at, where } = run, { closed } = it.extensions.github, done = it.status === 'done', change = {};
   const shut = (yes) => Boolean(closed) === yes || run.take((to) => { const x = to.items.find((y) => y.id === it.id); if (x?.status === it.status) remember(x, { closed: yes || undefined }); });
-  if (start >= 0 && end < 0) run.say(`${it.id}: #${i.number} is not brought up to date, for the line ${CLOSE} is gone from its text`);
-  if (start < 0 && body.includes(TAG)) run.say(`${it.id}: #${i.number} is not brought up to date, for its text names another item. Put ${tag(where, it.id)} there instead`);
-  const next = start >= 0 && end > 0 ? body.slice(0, start) + about(it, at, where) + body.slice(end + CLOSE.length) : body;
-  if (next !== body) change.body = next;
+  const parts = ({ body: text }) => { const body = (text ?? '').replace(/\r\n/g, '\n'), start = body.indexOf(tag(where, it.id)); return { body, start, end: body.indexOf(CLOSE, start) }; };
+  const next = ({ body, start, end }) => (start >= 0 && end > 0 ? body.slice(0, start) + about(it, at, where) + body.slice(end + CLOSE.length) : body);
+  let now = parts(i);
+  if (now.start >= 0 && now.end < 0) run.say(`${it.id}: #${i.number} is not brought up to date, for the line ${CLOSE} is gone from its text`);
+  if (now.start < 0 && now.body.includes(TAG)) run.say(`${it.id}: #${i.number} is not brought up to date, for its text names another item. Put ${tag(where, it.id)} there instead`);
+  if (next(now) !== now.body) {
+    // The text goes back whole, so it is read again: somebody may have written in it since this sync began.
+    const { i: fresh, wrong } = fetched(at, i.number);
+    if (wrong) return run.failed(`${it.id}: #${i.number} could not be read again`, wrong);
+    now = parts(fresh);
+    if (next(now) !== now.body) change.body = next(now);
+  }
   if (done && i.state === 'open' && !closed) Object.assign(change, { state: 'closed', state_reason: 'completed' });
   else if (done && i.state === 'open') run.say(`${it.id}: #${i.number} was opened again, and it is done here; close it, or take the item up again: chief track set ${it.id} todo`);
   else if (!done && i.state === 'closed') run.say(`${it.id}: #${i.number} is closed, and it is ${it.status} here; one of the two has to follow`);
@@ -858,7 +865,7 @@ const COMMANDS = {
     if (!n) {
       const i = ask(at, 'issues', { title: clip(it.title, 250), body: about(it, at, where), labels: [label] });
       n = i.number;
-      if (!i.labels?.some((l) => (l.name ?? l) === label)) console.error(`roadmap-tracker: ${at.repo} did not let you label #${n}. Commit this link: without it or the label, nothing finds the issue again`);
+      if (!i.labels?.some((l) => (l.name ?? l).toLowerCase() === label.toLowerCase())) console.error(`roadmap-tracker: ${at.repo} did not let you label #${n}. Commit this link: without it or the label, nothing finds the issue again`);
     }
     tie(web(at, n));
     console.log(`${id} is ${web(at, n)}`);
@@ -872,7 +879,7 @@ const COMMANDS = {
     current(at, branch);
     const run = syncing(at, prefix(), s, dry), issues = labelled(at, label);
     bring(run, issues, wave);
-    const linked = s.items.filter(issueOf), b = name && linked.length ? board(at, name) : undefined;
+    const linked = s.items.filter(issueOf), holders = (n) => linked.filter((x) => run.number(issueOf(x)) === n), b = name && linked.length ? board(at, name) : undefined;
     if (b?.wrong) run.failed(`the board ${name} was left out`, b.wrong);
     for (const it of linked) {
       if (run.tired) { run.failed('stopped', 'GitHub takes no more for now; run it again later, and it goes on from here'); break; }
@@ -880,6 +887,7 @@ const COMMANDS = {
       if (gone) run.failed(`${it.id} is left as it is, for ${url} is not its issue here`, `${wrong}. To tie it to another, or to none: chief track link ${it.id} --issue <number|none>`);
       else if (wrong) run.failed(`${it.id}: ${url} could not be read`, wrong);
       if (wrong) continue;
+      if (holders(n).length > 1) { run.failed(`${it.id} is left as it is`, `#${n} is the issue of ${holders(n).map((x) => x.id).join(' and ')}. Let go of one: chief track link <id> --issue none`); continue; }
       if (b && !b.wrong) card(run, b, it, n);
       if (!run.tired) issue(run, it, i);
     }
