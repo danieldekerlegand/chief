@@ -286,16 +286,6 @@ def research_sources(private_root: Path, pattern: str) -> tuple[list[dict[str, A
 RENDERER = Path("scripts/roadmap-tracker.mjs")
 
 
-def renderer_state(repo: Path) -> str:
-    """Whether a repository's vendored renderer is chief's, byte for byte."""
-    try:
-        return "identical" if (repo / RENDERER).read_bytes() == (REPO_ROOT / RENDERER).read_bytes() else "drifted"
-    except FileNotFoundError:
-        return "absent"
-    except OSError:
-        return "unknown"
-
-
 def readme_trackers(projects: list[dict[str, Any]]) -> list[dict[str, Any]]:
     """Read each scanned repository's README tracker state.
 
@@ -307,7 +297,16 @@ def readme_trackers(projects: list[dict[str, Any]]) -> list[dict[str, Any]]:
         path = Path(project["path"]) / ".github" / "roadmap" / "roadmap.json"
         if not path.is_file():
             continue
-        entry: dict[str, Any] = {"project": project["id"], "path": project["path"], "source": str(path), "state": None, "counts": None, "rounds": {}, "renderer": renderer_state(Path(project["path"])), "issue": None}
+        entry: dict[str, Any] = {"project": project["id"], "path": project["path"], "source": str(path), "state": None, "counts": None, "rounds": {}, "renderer": "unknown", "issue": None}
+        renderer = Path(project["path"]) / RENDERER
+        try:
+            entry["renderer"] = "identical" if renderer.read_bytes() == (REPO_ROOT / RENDERER).read_bytes() else "drifted"
+            if (Path(project["path"]) / "engine" / "driver.sh").is_file():
+                entry["renderer"] = "original"  # a chief checkout: the file other repositories copy
+        except FileNotFoundError:
+            entry["renderer"] = "absent"
+        except OSError:
+            pass
         try:
             state = json.loads(path.read_text(encoding="utf-8"))
         except (ValueError, OSError) as exc:

@@ -26,11 +26,15 @@ no `.chief/config`. The vendored copy takes the same commands, except `vendor` a
 | `chief track set <id> <status> [--note …]` | Move an item |
 | `chief track round <id> [--score N] [--blockers N] [--majors N] [--note …]` | Record a critic's round |
 | `chief track loop <lane> [--status …] [--item <id>] [--round N] [--stage …] [--harness …] [--machine …] [--summary …] [--title …]` | Report what a loop is doing |
-| `chief track shot <id> --before <path> --after <path> [--caption …]` | Show a before/after pair. The images may be anywhere: they are copied in, shrunk to 1400 px wide (with `sips`, ImageMagick or ffmpeg) |
+| `chief track shot <id> --before <path> --after <path> [--caption …]` | Show a before/after pair. The images may be anywhere: they are copied in, and shrunk when wider than 1400 px or larger than 2 MB (with `sips`, ImageMagick or ffmpeg) |
 | `chief track add <id> --wave N --title … [--status …] [--category …] [--source …] [--note …] [--target N]` | Add an item |
 
 A command that would leave the state unsound (an unknown status, a wave or item that does not exist, an
 option it does not take) exits 2 and changes nothing.
+
+A repository starts with a hand-written `.github/roadmap/roadmap.json` holding its `project`, `waves` and
+`items`, as in the [fixture](../../packages/contracts/fixtures/readme-tracker.json). `chief track` then adds
+the section to the README.
 
 ## Vocabulary
 

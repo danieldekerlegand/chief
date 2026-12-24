@@ -21,15 +21,18 @@ STATUS = {
 }
 # The status a page takes from its rows: the first of these any row has.
 LIVELIEST = ("active", "blocked", "paused", "queued", "failed")
-FINISHED = {"done", "pass", "passed", "complete", "completed"}
+# What may follow a word that says a thing is over, for it to be a status rather than an adjective.
+FOLLOWS = {None, "after", "and", "at", "by", "except", "for", "in", "on", "since", "to", "with", "without"}
 ZONES = {"UTC": "+00:00", "GMT": "+00:00", "CST": "-06:00", "CDT": "-05:00", "EST": "-05:00", "EDT": "-04:00", "MST": "-07:00", "MDT": "-06:00", "PST": "-08:00", "PDT": "-07:00"}
 
 
 def status_word(text: Any) -> str:
     """The status a value opens with ("landed (3 rows)"), or unknown. A status named later
-    in a sentence is about something else: "Unreal is done; Godot is active"."""
-    opening = re.match(r"[a-z]+(?: progress\b)?", str(text or "").strip().lower())
-    return STATUS.get(opening.group(0), "unknown") if opening else "unknown"
+    in a sentence is about something else: "Unreal is done; Godot is active". So is an opening
+    word that only describes the next one: "Complete rewrite of the parser"."""
+    opening = re.match(r"(in[ -]progress|[a-z]+)\b(?!-)(?:\s+([a-z]+))?", str(text or "").strip().lower())
+    word = STATUS.get(opening[1].replace("-", " "), "unknown") if opening else "unknown"
+    return "unknown" if word == "complete" and opening[2] not in FOLLOWS else word
 
 
 def when(value: Any) -> str:
@@ -61,21 +64,9 @@ def progress_of(state: dict[str, Any]) -> tuple[float | None, str]:
         return round(ledger["done"] * 100 / ledger["total"]), f"{ledger['done']} of {ledger['total']} checkpoints"
     milestones = _dicts(state.get("milestones"))
     if milestones:
-        done = sum(str(item.get("state") or item.get("status") or "").lower() in FINISHED for item in milestones)
+        done = sum(status_word(item.get("state") or item.get("status")) == "complete" for item in milestones)
         return round(done * 100 / len(milestones)), f"{done} of {len(milestones)} milestones"
     return None, ""
-
-
-def _navigation(root: Path) -> tuple[dict[str, dict[str, Any]], list[str]]:
-    path = root / "nav.json"
-    if not path.is_file():
-        return {}, []
-    try:
-        data = json.loads(path.read_text(encoding="utf-8"))
-        entries = _dicts(data.get("nav")) + _dicts(data.get("archived"))
-    except (ValueError, OSError, AttributeError) as exc:
-        return {}, [f"{path}: unreadable: {exc}"]
-    return {str(entry.get("key") or entry.get("id")): entry for entry in entries}, []
 
 
 def _page(path: Path, state: dict[str, Any], nav: dict[str, Any], project: str) -> dict[str, Any]:
@@ -98,26 +89,22 @@ def _page(path: Path, state: dict[str, Any], nav: dict[str, Any], project: str) 
     }
 
 
-def _row(page: dict[str, Any], row: dict[str, Any]) -> dict[str, Any]:
-    number = str(row.get("round") or "")
-    return {
-        "id": f"{page['id']}:{row['id']}", "page": page["id"], "project": page["project"], "title": str(row.get("title") or row["id"]),
-        "status": status_word(row.get("status")), "nativeStatus": str(row.get("status") or ""), "progress": None,
-        "lane": str(row.get("lane") or ""), "stage": str(row.get("stage") or ""), "round": int(number) if number.isdecimal() else None,
-        "updated": when(row.get("updatedAt")), "summary": re.sub(r"\s+", " ", str(row.get("summary") or "")).strip()[:1000],
-        "source": page["source"], "url": page["url"], "media": [],
-    }
-
-
 def read_site(root: Path, project: str) -> tuple[list[dict[str, Any]], list[str]]:
     """Every page and loop row below ``root``, and every file that could not be read.
 
     Pages repeat each other's rows. The newest report of a row wins, filed under the page
     that repeats the fewest, which is the loop's own rather than an overview of them all.
+    The id is the loop: pages do title one loop differently, so two titles are not two loops.
     """
     if not root.is_dir():
         return [], []
-    nav, issues = _navigation(root)
+    nav, issues = {}, []
+    if (root / "nav.json").is_file():
+        try:
+            data = json.loads((root / "nav.json").read_text(encoding="utf-8"))
+            nav = {str(entry.get("key") or entry.get("id")): entry for entry in _dicts(data.get("nav")) + _dicts(data.get("archived"))}
+        except (ValueError, OSError, AttributeError) as exc:
+            issues.append(f"{root / 'nav.json'}: unreadable: {exc}")
     pages, reports = [], {}
     for path in sorted(root.glob("*/state.json")):
         try:
@@ -131,11 +118,21 @@ def read_site(root: Path, project: str) -> tuple[list[dict[str, Any]], list[str]
         page = _page(path, state, nav.get(path.parent.name, {}), project)
         pages.append(page)
         rows = [row for row in _dicts(state.get("runs")) if row.get("id")]
+        listed = state.get("runs")
+        if listed is not None and (not isinstance(listed, list) or len(rows) < len(listed)):
+            issues.append(f"{path}: runs is not a list" if not isinstance(listed, list) else f"{path}: {len(listed) - len(rows)} of {len(listed)} runs have no id and are not shown")
         for row in rows:
             reports.setdefault(str(row["id"]), []).append((len(rows), page, row))
     runs = []
     for found in reports.values():
         home = min(found, key=lambda report: report[0])[1]
-        newest = max(found, key=lambda report: _instant(when(report[2].get("updatedAt"))))[2]
-        runs.append(_row(home, newest))
+        row = max(found, key=lambda report: _instant(when(report[2].get("updatedAt"))))[2]
+        number = str(row.get("round") or "")
+        runs.append({
+            "id": f"{home['id']}:{row['id']}", "page": home["id"], "project": home["project"], "title": str(row.get("title") or row["id"]),
+            "status": status_word(row.get("status")), "nativeStatus": str(row.get("status") or ""), "progress": None,
+            "lane": str(row.get("lane") or ""), "stage": str(row.get("stage") or ""), "round": int(number) if number.isdecimal() else None,
+            "updated": when(row.get("updatedAt")), "summary": re.sub(r"\s+", " ", str(row.get("summary") or "")).strip()[:1000],
+            "source": home["source"], "url": home["url"], "media": [],
+        })
     return pages + runs, issues

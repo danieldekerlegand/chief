@@ -42,7 +42,7 @@
         "state": {"anyOf": [{"$ref": "readme-tracker.schema.json"}, {"type": "null"}]},
         "counts": {"type": ["object", "null"], "additionalProperties": {"type": "integer"}},
         "rounds": {"type": "object", "description": "Critic rounds by item id, the same shape a loop run's stages carry", "additionalProperties": {"type": "array", "items": {"$ref": "round.schema.json"}}},
-        "renderer": {"enum": ["identical", "drifted", "absent", "unknown"]},
+        "renderer": {"enum": ["original", "identical", "drifted", "absent", "unknown"]},
         "issue": {"type": ["string", "null"]}
       }
     },

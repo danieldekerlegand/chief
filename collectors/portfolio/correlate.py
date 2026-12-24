@@ -14,24 +14,16 @@ def _real(path: str | None) -> str | None:
     return os.path.realpath(os.path.expanduser(path)) if path else None
 
 
-def _checkout(directory: str | None, projects: list[dict[str, Any]]) -> tuple[str | None, str | None]:
-    """The project and branch of the innermost checkout that holds a directory."""
-    best: tuple[int, str | None, str | None] = (0, None, None)
-    for project in projects:
-        for checkout in project["activity"].get("checkouts", []):
-            root = _real(checkout["path"])
-            if directory and (directory == root or directory.startswith(root.rstrip(os.sep) + os.sep)) and len(root) > best[0]:
-                best = (len(root), project["id"], checkout["branch"] or None)
-    return best[1], best[2]
-
-
 def correlate(sessions: list[dict[str, Any]], projects: list[dict[str, Any]], loop_runs: list[dict[str, Any]]) -> None:
     """Add `extensions.correlation` to every session, and `links` where they are proven."""
+    checkouts = [(_real(checkout["path"]).rstrip(os.sep) + os.sep, project["id"], checkout["branch"] or None)
+                 for project in projects for checkout in project["activity"].get("checkouts", [])]
     recorded = [(run, record) for run in loop_runs for record in run["nativeSessions"]]
     for session in sessions:
         extensions = session.setdefault("extensions", {})
         directory = _real(session.get("worktree") or extensions.get("projectPath"))
-        project, branch = _checkout(directory, projects)
+        # The innermost checkout that holds the directory names the project.
+        _, project, branch = max((found for found in checkouts if f"{directory}{os.sep}".startswith(found[0])), key=lambda found: len(found[0]), default=("", None, None))
         branch = session.get("branch") or branch
         # Strongest first. A weaker fact is consulted only when no stronger one matched anything.
         tests = {

@@ -26,23 +26,6 @@ def _duplicates(values: list[Any]) -> list[Any]:
     return [value for value in values if value in seen or seen.add(value)]
 
 
-def _timestamp_errors(data: dict[str, Any]) -> list[str]:
-    stamps = [("updated", data.get("updated"))]
-    stamps += [(f"loop {loop['id']} updatedAt", loop.get("updatedAt")) for loop in data["loops"]]
-    for item in data["items"]:
-        stamps.append((f"item {item['id']} doneAt", item.get("doneAt")))
-        for field in ("rounds", "shots"):
-            stamps += [(f"item {item['id']} {field}[{index}].at", entry["at"]) for index, entry in enumerate(item.get(field, []))]
-    errors = []
-    for label, value in stamps:
-        try:
-            if value is not None:
-                datetime.fromisoformat(value.replace("Z", "+00:00"))
-        except ValueError:
-            errors.append(f"{label}: {value!r} is not an ISO 8601 date or time")
-    return errors
-
-
 def validate_semantics(data: dict[str, Any]) -> list[str]:
     """Check the references and timestamps JSON Schema cannot express clearly."""
     waves = [str(wave["id"]) for wave in data["waves"]]
@@ -56,7 +39,19 @@ def validate_semantics(data: dict[str, Any]) -> list[str]:
         for index, shot in enumerate(item.get("shots", [])):
             if "before" not in shot and "after" not in shot:
                 errors.append(f"item {item['id']} shots[{index}]: names neither a before nor an after")
-    return errors + _timestamp_errors(data)
+    stamps = [("updated", data.get("updated"))]
+    stamps += [(f"loop {loop['id']} updatedAt", loop.get("updatedAt")) for loop in data["loops"]]
+    for item in data["items"]:
+        stamps.append((f"item {item['id']} doneAt", item.get("doneAt")))
+        for field in ("rounds", "shots"):
+            stamps += [(f"item {item['id']} {field}[{index}].at", entry["at"]) for index, entry in enumerate(item.get(field, []))]
+    for label, value in stamps:
+        try:
+            if value is not None:
+                datetime.fromisoformat(value.replace("Z", "+00:00"))
+        except ValueError:
+            errors.append(f"{label}: {value!r} is not an ISO 8601 date or time")
+    return errors
 
 
 def validate(data: Any) -> list[str]:

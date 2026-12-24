@@ -24,9 +24,7 @@
 // `chief track --check` fails when the copy has drifted.
 
 import { spawnSync } from 'node:child_process';
-import { createHash } from 'node:crypto';
-import { copyFileSync, readFileSync, writeFileSync, mkdirSync, existsSync, realpathSync, renameSync, rmSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { copyFileSync, readFileSync, writeFileSync, mkdirSync, existsSync, linkSync, realpathSync, renameSync, rmSync, statSync } from 'node:fs';
 import { dirname, join, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -57,25 +55,6 @@ function load() {
 }
 // What would make the state unrenderable or contradict itself. Asked before every write as well as
 // every render, so a refused command leaves the file as it was.
-function assertSound(s) {
-  const unique = (kind, ids) => ids.forEach((id, n) => { if (ids.indexOf(id) !== n) die(`duplicate ${kind} id ${id}`); });
-  unique('wave', s.waves.map((w) => String(w.id)));
-  unique('item', s.items.map((i) => i.id));
-  unique('loop', s.loops.map((l) => l.id));
-  for (const i of s.items) {
-    if (!/^[A-Za-z0-9][A-Za-z0-9._-]*$/.test(i.id)) die(`item id ${JSON.stringify(i.id)} must be letters, digits, dots, dashes and underscores`);
-    if (!i.title) die(`item ${i.id}: needs a title`);
-  }
-  if (s.loops.some((l) => !l.id)) die('a loop needs an id');
-  for (const i of s.items) {
-    if (!ITEM_STATUSES.includes(i.status)) die(`item ${i.id}: status must be one of ${ITEM_STATUSES.join(', ')}, not "${i.status}"`);
-    if (!s.waves.some((w) => String(w.id) === String(i.wave))) die(`item ${i.id}: unknown wave ${i.wave}`);
-  }
-  for (const l of s.loops) {
-    if (!LOOP_STATUSES.includes(l.status)) die(`loop ${l.id}: --status must be one of ${LOOP_STATUSES.join(', ')}, not "${l.status}"`);
-    if (l.item && !s.items.some((i) => i.id === l.item)) die(`loop ${l.id}: no item ${l.item}`);
-  }
-}
 function commit(s, at = nowIso()) {
   s.schemaVersion = VERSIONS.at(-1);
   s.updated = at;
@@ -93,16 +72,26 @@ function save(path, body) {
 // One writer per repository at a time. Several lanes report to one file, and a command that read it
 // before another wrote it would put the old state back.
 function lock() {
-  const file = join(tmpdir(), `roadmap-tracker-${createHash('sha1').update(realpathSync(ROOT)).digest('hex').slice(0, 16)}.lock`);
-  for (let tries = 0; ; tries++) {
-    try { writeFileSync(file, String(process.pid), { flag: 'wx' }); break; } catch (e) {
-      if (e.code !== 'EEXIST') die(`cannot lock: ${e.message}`);
-      let owner = 0;
-      try { owner = Number(readFileSync(file, 'utf8')); } catch { continue; }
-      if (owner) { try { process.kill(owner, 0); } catch (dead) { if (dead.code === 'ESRCH') { rmSync(file, { force: true }); continue; } } }
-      if (tries > 1200) die(`process ${owner || 'unknown'} has held ${file} for 30 seconds`);
-      Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 25);
+  // In the git directory: every writer of this checkout finds the same one, and it is never committed.
+  const git = spawnSync('git', ['-C', ROOT, 'rev-parse', '--absolute-git-dir'], { encoding: 'utf8' });
+  const file = join(git.status === 0 ? git.stdout.trim() : OUT, 'roadmap-tracker.lock');
+  const mine = `${file}.${process.pid}`, breaking = `${file}.breaking`;
+  const take = (path) => { try { linkSync(mine, path); return true; } catch (e) { if (e.code === 'EEXIST') return false; die(`cannot lock: ${e.message}`); } };
+  // The pid holding the lock, if that process is gone. A lock is linked whole, so it always names one.
+  const dead = () => {
+    try { const pid = Number(readFileSync(file, 'utf8')); try { process.kill(pid, 0); } catch (e) { return e.code === 'ESRCH' && pid; } } catch { /* released meanwhile */ }
+    return false;
+  };
+  process.on('exit', () => rmSync(mine, { force: true }));
+  try { writeFileSync(mine, String(process.pid)); } catch (e) { die(`cannot lock: ${e.message}`); }
+  for (let tries = 0; !take(file); tries++) {
+    // Only one waiter clears a dead writer's lock, and it looks again first: another may already hold a new one.
+    if (dead()) {
+      if (take(breaking)) { if (dead()) rmSync(file, { force: true }); rmSync(breaking, { force: true }); continue; }
+      try { if (Date.now() - statSync(breaking).mtimeMs > 10000) rmSync(breaking, { force: true }); } catch { /* cleared */ }
     }
+    if (tries > 1200) die(`${file} has been held for 30 seconds`);
+    Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 25);
   }
   process.on('exit', () => rmSync(file, { force: true }));
 }
@@ -137,7 +126,7 @@ function number(name, value, min, max = Infinity, whole = true) {
 function item(s, id) { return s.items.find((i) => i.id === id) || die(`no item ${id}`); }
 
 // ---------- shots ----------
-const MAX_WIDTH = 1400;
+const MAX_WIDTH = 1400, MAX_BYTES = 2_000_000;
 // [type, width] of a PNG or JPEG, read from its own header; null for anything else.
 function imageSize(b) {
   if (b.length > 24 && b.readUInt32BE(0) === 0x89504e47) return ['png', b.readUInt32BE(16)];
@@ -149,12 +138,12 @@ function imageSize(b) {
   return null;
 }
 // The first resizer this machine has. Each writes a JPEG no wider than MAX_WIDTH, or this fails.
-function shrink(from, to) {
+function shrink(from, to, width) {
   const tools = [
-    ['sips', ['--resampleWidth', String(MAX_WIDTH), '-s', 'format', 'jpeg', '-s', 'formatOptions', '85', from, '--out', to]],
+    ['sips', ['--resampleWidth', String(Math.min(width, MAX_WIDTH)), '-s', 'format', 'jpeg', '-s', 'formatOptions', '85', from, '--out', to]],
     ['magick', [from, '-resize', `${MAX_WIDTH}x>`, '-quality', '85', to]],
     ['convert', [from, '-resize', `${MAX_WIDTH}x>`, '-quality', '85', to]],
-    ['ffmpeg', ['-y', '-loglevel', 'error', '-i', from, '-vf', `scale=${MAX_WIDTH}:-2`, '-q:v', '3', to]],
+    ['ffmpeg', ['-y', '-loglevel', 'error', '-i', from, '-vf', `scale=${Math.min(width, MAX_WIDTH)}:-2`, '-q:v', '3', to]],
   ];
   for (const [tool, args] of tools) {
     const run = spawnSync(tool, args, { stdio: 'ignore' });
@@ -163,23 +152,8 @@ function shrink(from, to) {
     if (size && size[1] <= MAX_WIDTH) return;
     die(`${tool} could not shrink ${from}`);
   }
-  die(`${from} is wider than ${MAX_WIDTH}px and there is nothing here to shrink it with; install ImageMagick, or resize it first`);
+  die(`${from} is wider than ${MAX_WIDTH}px or larger than 2 MB, and there is nothing here to shrink it with; install ImageMagick, or resize it first`);
 }
-// Bring one screenshot into the repo, no wider than a README shows, and return its repo-relative path.
-// Paths are tried from where the command was typed, then from the repo root.
-function importShot(id, which, given, stamp) {
-  const from = [resolve(given), join(ROOT, given)].find((p) => existsSync(p));
-  if (!from) die(`--${which}: no file at ${given}`);
-  const size = imageSize(readFileSync(from));
-  if (!size) die(`--${which}: ${given} is not a PNG or JPEG`);
-  const dir = join(OUT, 'shots', id), small = size[1] <= MAX_WIDTH;
-  if (small && !relative(dir, from).startsWith('..')) return relative(ROOT, from);
-  const to = join(dir, `${stamp}-${which}.${small ? size[0] : 'jpg'}`);
-  mkdirSync(dir, { recursive: true });
-  if (small) copyFileSync(from, to); else shrink(from, to);
-  return relative(ROOT, to);
-}
-
 function esc(t) { return String(t ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;'); }
 // Text from the state is Markdown, never HTML: a `<` that would open a tag or a comment is shown as typed.
 function prose(t) { return String(t ?? '').replace(/<(?=[a-z/!?])/gi, '&lt;'); }
@@ -325,7 +299,23 @@ function spliceReadme(text, section) {
 
 // Every file a state renders to, path → text. Everything that can fail fails here, before a write.
 function compose(s) {
-  assertSound(s);
+  const unique = (kind, ids) => ids.forEach((id, n) => { if (ids.indexOf(id) !== n) die(`duplicate ${kind} id ${id}`); });
+  unique('wave', s.waves.map((w) => String(w.id)));
+  unique('item', s.items.map((i) => i.id));
+  unique('loop', s.loops.map((l) => l.id));
+  for (const i of s.items) {
+    if (!/^[A-Za-z0-9][A-Za-z0-9._-]*$/.test(i.id)) die(`item id ${JSON.stringify(i.id)} must be letters, digits, dots, dashes and underscores`);
+    if (!i.title) die(`item ${i.id}: needs a title`);
+  }
+  if (s.loops.some((l) => !l.id)) die('a loop needs an id');
+  for (const i of s.items) {
+    if (!ITEM_STATUSES.includes(i.status)) die(`item ${i.id}: status must be one of ${ITEM_STATUSES.join(', ')}, not "${i.status}"`);
+    if (!s.waves.some((w) => String(w.id) === String(i.wave))) die(`item ${i.id}: unknown wave ${i.wave}`);
+  }
+  for (const l of s.loops) {
+    if (!LOOP_STATUSES.includes(l.status)) die(`loop ${l.id}: --status must be one of ${LOOP_STATUSES.join(', ')}, not "${l.status}"`);
+    if (l.item && !s.items.some((i) => i.id === l.item)) die(`loop ${l.id}: no item ${l.item}`);
+  }
   const { files, section } = render(s);
   const page = Object.fromEntries(Object.entries(files).map(([f, body]) => [join(OUT, f), body]));
   page[README] = spliceReadme(existsSync(README) ? readFileSync(README, 'utf8') : '', section);
@@ -335,19 +325,15 @@ function publish(s, page) {
   for (const [path, body] of Object.entries(page)) save(path, body);
   console.log(`roadmap-tracker: ${counts(s.items).done}/${s.items.length} done; README and ${Object.keys(page).length - 1} SVGs written`);
 }
-function doRender(check) {
-  const s = load(), page = compose(s);
-  if (!check) return publish(s, page);
-  if (Object.entries(page).some(([path, body]) => !existsSync(path) || readFileSync(path, 'utf8') !== body)) {
-    console.error('roadmap-tracker: README tracker is stale — run node scripts/roadmap-tracker.mjs');
-    process.exit(1);
-  }
-}
-
 const COMMANDS = {
   render(args) {
     if (args.some((a) => a !== '--check')) die(`render takes only --check, not ${args.join(' ')}`);
-    doRender(args.includes('--check'));
+    const s = load(), page = compose(s);
+    if (!args.includes('--check')) return publish(s, page);
+    if (Object.entries(page).some(([path, body]) => !existsSync(path) || readFileSync(path, 'utf8') !== body)) {
+      console.error('roadmap-tracker: README tracker is stale — run node scripts/roadmap-tracker.mjs');
+      process.exit(1);
+    }
   },
   set(args) {
     const [id, status, o] = parse(args, 'id status', ['note']);
@@ -382,7 +368,26 @@ const COMMANDS = {
     if (!o.before && !o.after) die('--before and/or --after required');
     const at = nowIso(), stamp = at.slice(0, 19).replace(/[-:]/g, '');
     if (!/^[A-Za-z0-9._-]+$/.test(id) || id.startsWith('.')) die(`${id} cannot name a directory for its shots`);
-    for (const k of ['before', 'after']) if (o[k]) o[k] = importShot(id, k, o[k], stamp);
+    // Both paths are looked at before either is copied, so a refused command leaves no file behind.
+    // Each is tried from where the command was typed, then from the repo root.
+    const dir = join(OUT, 'shots', id), shots = [];
+    for (const which of ['before', 'after'].filter((k) => o[k])) {
+      const from = [resolve(o[which]), join(ROOT, o[which])].find((p) => existsSync(p) && statSync(p).isFile());
+      if (!from) die(`--${which}: no file at ${o[which]}`);
+      const size = imageSize(readFileSync(from));
+      if (!size) die(`--${which}: ${o[which]} is not a PNG or JPEG`);
+      shots.push({ which, from, type: size[0], width: size[1], small: size[1] <= MAX_WIDTH && statSync(from).size <= MAX_BYTES });
+    }
+    mkdirSync(dir, { recursive: true });
+    for (const { which, from, type, width, small } of shots) {
+      let to = from, n = 1;
+      if (!small || relative(dir, from).startsWith('..')) {
+        // Several shots of one item can land in the same second, and none may replace another.
+        do to = join(dir, `${stamp}${n > 1 ? `-${n}` : ''}-${which}.${small ? type : 'jpg'}`); while (n++ && existsSync(to));
+        if (small) copyFileSync(from, to); else shrink(from, to, width);
+      }
+      o[which] = relative(ROOT, to);
+    }
     const sh = { ...o, at };
     (it.shots ??= []).push(sh);
     commit(s, sh.at);

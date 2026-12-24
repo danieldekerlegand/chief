@@ -845,7 +845,7 @@ cmd_logs() {
     for rf in "$CHIEF_RUNS"/*.run; do
       [ -e "$rf" ] || continue
       p="$(run_field pid "$rf")"
-      [ -n "$p" ] && kill -0 "$p" 2>/dev/null && live+=("$rf")
+      [ -n "$p" ] && run_pid_live "$p" && live+=("$rf")
     done
     case "${#live[@]}" in
       1) state="$(run_field state "${live[0]}")" ;;
@@ -906,7 +906,7 @@ events_live_ids() {
   for rf in "$CHIEF_RUNS"/*.run; do
     [ -e "$rf" ] || continue
     p="$(run_field pid "$rf")"; id="$(run_field runid "$rf")"
-    [ -n "$p" ] && [ -n "$id" ] && kill -0 "$p" 2>/dev/null && printf '%s\n' "$id"
+    [ -n "$p" ] && [ -n "$id" ] && run_pid_live "$p" && printf '%s\n' "$id"
   done
 }
 
@@ -1598,6 +1598,8 @@ cmd_decide() {
 pause_dir_of()  { printf '%s/parallel' "$1"; }              # $1 = a repo's state root
 pause_file_of() { printf '%s/parallel/.paused' "$1"; }
 run_field()     { sed -n "s/^$1=//p" "$2" 2>/dev/null | head -1; }   # monitor.sh's field()
+# reap.sh owns the rule: a killed driver nobody has waited on still answers `kill -0`.
+run_pid_live()  { ( . "$ENGINE/reap.sh"; chief_pid_alive "$1" ); }
 stamp_at()      { date -r "$1" '+%H:%M' 2>/dev/null || date -d "@$1" '+%H:%M' 2>/dev/null || echo "$1"; }
 
 # Tasklists under state root $1 whose coarse scheduler state is exactly $2.
@@ -1705,7 +1707,7 @@ cmd_pause_resume() {
       seen="$seen $st"
       # A dead pid's record is a run that already exited; arming its repo is still
       # the right move (it pre-arms the next run), so say which it is rather than skip.
-      if [ -n "$pid" ] && kill -0 "$pid" 2>/dev/null; then live=" (live run pid $pid)"; else live=" (no live run)"; fi
+      if [ -n "$pid" ] && run_pid_live "$pid"; then live=" (live run pid $pid)"; else live=" (no live run)"; fi
       apply_one "$verb" "$st" "$(basename "${repo:-$st}")$live" || rc=1
       n=$(( n + 1 ))
     done

@@ -96,6 +96,13 @@ pids=""; for n in 1 2 3 4 5 6 7 8 9 10 11 12; do track add "lane-$n" --wave 1 --
 for p in $pids; do wait "$p" || fail "PART E · a concurrent writer failed"; done
 [ "$(state '[.items[] | select(.id | startswith("lane-"))] | length')" = 12 ] || fail "PART E · concurrent writers lost each other's items"
 track --check 2>/dev/null || fail "PART E · the README is not the last writer's"
+# A writer that died holding the lock, or while clearing one, stops nobody.
+LOCK="$(git -C "$REPO" rev-parse --absolute-git-dir)/roadmap-tracker.lock"
+printf 999003 > "$LOCK"; printf 999003 > "$LOCK.breaking"; touch -t 202001010000 "$LOCK.breaking"
+pids=""; for n in 1 2 3 4 5 6; do TMPDIR="$WORK" track add "late-$n" --wave 1 --title "Late $n" >/dev/null & pids="$pids $!"; done
+for p in $pids; do wait "$p" || fail "PART E · a dead writer's lock was not cleared"; done
+[ "$(state '[.items[] | select(.id | startswith("late-"))] | length')" = 6 ] || fail "PART E · clearing a dead lock lost an item"
+[ -z "$(ls "$LOCK"* 2>/dev/null)" ] || fail "PART E · a lock was left behind"
 echo "  ok   PART E — twelve writers at once, twelve items"
 
 # ── PART F ── a screenshot wider than a README shows is shrunk ───────────────
@@ -105,6 +112,11 @@ printf '#!/usr/bin/env bash\nfor to in "$@"; do :; done\ncp "%s/small.png" "$to"
 case "$(state '.items[1].shots[-1].after')" in *-after.jpg) ;; *) fail "PART F · the wide image was stored as it came" ;; esac
 printf '#!/bin/sh\nexit 1\n' > "$WORK/bin/sips"; before="$(cksum < "$STATE")"
 ( PATH="$WORK/bin:$PATH"; refused shot two --after "$WORK/wide.png" ) || exit 1
+files() { find "$REPO/.github/roadmap/shots" -type f | wc -l | tr -d ' '; }
+n="$(files)"; ( refused shot two --before "$WORK/small.png" --after missing.png ) || exit 1
+[ "$(files)" = "$n" ] || fail "PART F · a refused shot left its first image behind"
+for c in a b c; do png '\001\000' > "$WORK/$c.png"; printf %s "$c" >> "$WORK/$c.png"; track shot two --after "$WORK/$c.png" --caption "$c" >/dev/null || fail "PART F · shot $c"; done
+[ "$(state '[.items[1].shots[-3:][].after] | unique | length')" = 3 ] || fail "PART F · shots taken in one second replaced each other"
 echo "  ok   PART F — a wide screenshot is shrunk, and a failed resize records nothing"
 
 # ── PART C ───────────────────────────────────────────────────────────────────

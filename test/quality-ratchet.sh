@@ -259,6 +259,13 @@ end
 RB
 git add -A >/dev/null && git commit -qm 'grow ruby'
 
+# A glob in a `//` comment holds a `/*` that opens no block comment: read as one, it hid
+# every function below it, and the ratchet then compared 0 with 0.
+printf '// writes out/*.svg\nfunction one() {\n  return 1; /* a real one */\n}\n' > "$REPO/glob.js"
+[ "$(cd "$REPO" && bash "$ROOT/engine/quality.sh" measure -q --no-lint glob.js | jq '.totals.functions')" = 1 ] \
+  || fail "a glob in a line comment hid the functions below it"
+rm -f "$REPO/glob.js"
+
 rec="$WORK/ruby.json"
 (cd "$REPO" && bash "$ROOT/engine/quality.sh" measure -q --no-lint lib.rb -o "$rec") \
   || fail "measure failed on a ruby file"

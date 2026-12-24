@@ -602,7 +602,7 @@ test/*.sh            # hermetic behavioral suite (fake claude on PATH; needs git
                      #   default disposition and calls `exit 128+n`: bash then runs the
                      #   script's OWN EXIT trap, `$?` at its entry is the status `exit` was
                      #   given, and every cleanup keeps doing exactly what it already does.
-                     #   One rule instead of three signals × ninety-six files — and the
+                     #   One rule instead of three signals × every file — and the
                      #   trap survives their setup for the same reason the exports do, since
                      #   `trap … EXIT` replaces EXIT and nothing else. WHAT IT IS WORTH HAD
                      #   TO BE MEASURED: the obvious premise is FALSE for bash — on 3.2.57

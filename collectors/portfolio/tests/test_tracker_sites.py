@@ -29,7 +29,7 @@ class TrackerSiteTests(unittest.TestCase):
 
     def test_a_status_is_read_from_the_opening_word_only(self):
         for text, word in {"done": "complete", "landed (3 rows)": "complete", "passed; notes requested": "complete", "In progress since noon": "active",
-                           "PAUSED by the operator": "paused", "Not completed": "unknown", "The harbor is done; the pier is active": "unknown", "": "unknown", None: "unknown"}.items():
+                           "PAUSED by the operator": "paused", "Not completed": "unknown", "in-progress": "active", "Complete rewrite of the parser is in progress": "unknown", "done-ish": "unknown", "CLOSED and landed": "complete", "The harbor is done; the pier is active": "unknown", "": "unknown", None: "unknown"}.items():
             self.assertEqual(status_word(text), word, text)
 
     def test_a_page_takes_its_status_from_its_rows_not_its_prose(self):
@@ -53,8 +53,18 @@ class TrackerSiteTests(unittest.TestCase):
         self.assertEqual((runs["vibe:pier:lane"]["status"], runs["vibe:pier:lane"]["summary"]), ("blocked", "new"))
         self.assertNotIn("vibe:all:lane", runs)
 
+    def test_a_loop_two_pages_title_differently_is_one_loop(self):
+        runs, _ = self.site({"a": {"runs": [{"id": "pier", "title": "Pier", "status": "paused", "updatedAt": "2026-01-01T00:00:00Z"}]},
+                             "b": {"runs": [{"id": "pier", "title": "Pier, second half", "status": "active", "updatedAt": "2026-01-02T00:00:00Z"}]}})
+        self.assertEqual([(run["title"], run["status"]) for run in runs.values() if "page" in run], [("Pier, second half", "active")])
+
+    def test_a_row_that_cannot_be_shown_is_counted(self):
+        for listed, said in [([{"title": "No id", "status": "blocked"}, {"id": "x"}], "1 of 2 runs have no id"), ({"x": {}}, "runs is not a list")]:
+            _, issues = self.site({"pier": {"runs": listed}})
+            self.assertEqual(len(issues), 1); self.assertIn(said, issues[0])
+
     def test_progress_says_what_it_counted_and_nothing_counted_is_not_zero(self):
-        self.assertEqual(progress_of({"milestones": [{"state": "done"}, {"status": "done"}, {"state": "queued"}]}), (67, "2 of 3 milestones"))
+        self.assertEqual(progress_of({"milestones": [{"state": "landed"}, {"status": "done"}, {"state": "queued"}]}), (67, "2 of 3 milestones"))
         self.assertEqual(progress_of({"ledger": {"done": 1, "total": 4}}), (25, "1 of 4 checkpoints"))
         self.assertEqual(progress_of({"progress": 40}), (40, ""))
         self.assertEqual(progress_of({"progress": {"label": "Milestones"}}), (None, ""))

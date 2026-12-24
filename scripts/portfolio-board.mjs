@@ -69,7 +69,7 @@ function image(tracker, path) {
   try {
     const file = realpathSync(join(tracker.path, path));
     const inside = relative(realpathSync(tracker.path), file);
-    return inside.startsWith('..') || isAbsolute(inside) || !statSync(file).isFile() ? null : file;
+    return !IMAGES.includes(extname(file).toLowerCase()) || inside.startsWith('..') || isAbsolute(inside) || !statSync(file).isFile() ? null : file;
   } catch { return null; }
 }
 
@@ -88,9 +88,16 @@ export function board(snapshot, now = Date.now()) {
   if (lanes.length) {
     L.push('| Repository | Loop | Status | Working on | Round | Harness · machine | Reported | Latest |', '|---|---|---|---|---|---|---|---|');
     for (const l of lanes) {
-      L.push(`| ${text(l.project)} | ${text(l.title)} | ${LOOP_ICON[l.status] || '?'} ${text(l.status || 'unknown')} | ${text(l.on.filter(Boolean).join(' · '))} | ${l.round ?? ''} | ${text(l.where.filter(Boolean).join(' · '))} | ${age(l.at, now)} | ${text(String(l.summary ?? '').slice(0, 240))} |`);
+      L.push(`| ${text(l.project)} | ${text(l.title)} | ${LOOP_ICON[l.status] || '?'} ${text(l.status || 'unknown')} | ${text(l.on.filter(Boolean).join(' · '))} | ${l.round ?? ''} | ${text(l.where.filter(Boolean).join(' · '))} | ${age(l.at, now)} | ${text(String(l.summary ?? '').replace(/^(.{239}).{2,}$/su, '$1…'))} |`);
     }
-  } else L.push('*No loop is open in any tracked repository.*');
+  }
+  // A source that could not be read is not a source with nothing running.
+  const unread = (snapshot.sources || []).filter((s) => s.status !== 'ok' && s.kind !== 'readme-tracker');
+  const dark = all.filter((t) => !t.state);
+  if (!lanes.length) L.push(unread.length || dark.length ? '*No loop is open in the sources that could be read.*' : '*No loop is open in any tracked repository.*');
+  if (unread.length || dark.length) L.push('', '**Not fully read, so loops may be missing:**', '');
+  for (const s of unread) L.push(`- ${text(s.kind)} \`${text(s.location)}\`: ${text(s.status)}${s.message ? `. ${text(s.message)}` : ''}`);
+  for (const t of dark) L.push(`- **${text(t.project)}**: ${text(t.issue)}`);
   L.push('');
 
   const owed = items.filter((i) => i.status === 'decision');
@@ -108,7 +115,7 @@ export function board(snapshot, now = Date.now()) {
     L.push(`| **${text(t.project)}** | <img src="${svg}" width="320" alt="${n(own, 'done')} of ${own.length} done"> | ${n(own, 'done')} / ${own.length} | ${n(own, 'in-progress') + n(own, 'review')} | ${n(own, 'decision')} | ${n(own, 'blocked')} | ${t.state.updated ? age(t.state.updated, now) : 'not recorded'} |`);
   }
   for (const t of all.filter((x) => !x.state)) L.push(`| **${text(t.project)}** | *not read:* ${text(t.issue)} | ? | ? | ? | ? | ? |`);
-  if (!all.length) L.push('*No scanned repository has a `.github/roadmap/roadmap.json`. `chief track` starts one.*');
+  if (!all.length) L.push('*No scanned repository has a `.github/roadmap/roadmap.json`. See `docs/reference/readme-tracker.md`.*');
   L.push('', '*One segment per item: green done · striped blue in progress · purple in review · amber decision owed · red blocked · light grey parked · grey not started.*', '');
   const drifted = all.filter((t) => t.renderer === 'drifted').map((t) => text(t.project));
   if (drifted.length) L.push(`**Renderer drifted from chief's:** ${drifted.join(', ')}. Run \`chief track vendor\` there.`, '');

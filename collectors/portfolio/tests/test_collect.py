@@ -105,14 +105,15 @@ class CollectorTests(unittest.TestCase):
             repo("invalid", json.dumps({**good, "items": [{**good["items"][0], "status": "finished"}]}))
             repo("broken", "{")
             repo("none", None)
+            repo("chief", json.dumps(good), ours + b" "); (root / "chief/engine").mkdir(); (root / "chief/engine/driver.sh").touch()
             config = root / "portfolio.json"
             config.write_text(json.dumps({"workspace": {"root": d}}))
             snapshot = collect(config)
             found = {entry["project"]: entry for entry in snapshot["trackers"]}
-            self.assertEqual(sorted(found), ["broken", "drifted", "good", "invalid"])
+            self.assertEqual(sorted(found), ["broken", "chief", "drifted", "good", "invalid"])
             self.assertEqual(found["good"]["state"], good)
             self.assertEqual(found["good"]["counts"], {"done": 1, "decision": 1, "in-progress": 1})
-            self.assertEqual({name: entry["renderer"] for name, entry in found.items()}, {"good": "identical", "drifted": "drifted", "invalid": "absent", "broken": "absent"})
+            self.assertEqual({name: entry["renderer"] for name, entry in found.items()}, {"good": "identical", "chief": "original", "drifted": "drifted", "invalid": "absent", "broken": "absent"})
             self.assertIsNone(found["good"]["issue"])
             scored = [item["id"] for item in good["items"] if item.get("rounds")]
             self.assertTrue(scored); self.assertEqual(list(found["good"]["rounds"]), scored)
@@ -122,7 +123,7 @@ class CollectorTests(unittest.TestCase):
             self.assertEqual(validate_schema(snapshot, json.loads(PORTFOLIO.read_text()), schema_path=PORTFOLIO), [])
             source = next(x for x in snapshot["sources"] if x["id"] == "readme-trackers")
             self.assertEqual(source["status"], "degraded")
-            self.assertIn("2 read", source["message"])
+            self.assertIn("3 read", source["message"])
             self.assertIn("finished", source["message"])
             self.assertIn("drifted: renderer", source["message"])
 

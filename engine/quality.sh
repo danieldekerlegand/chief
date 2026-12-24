@@ -225,7 +225,9 @@ BEGIN {
         code = substr(code, p + 2); inblk = 0
       } else {
         p = index(code, "/*")
-        if (p == 0) break
+        # A `/*` inside a `//` comment (a glob, usually) opens nothing.
+        q = index(code, "//")
+        if (p == 0 || (q > 0 && q < p)) break
         rest = substr(code, p + 2)
         q = index(rest, "*/")
         if (q == 0) { code = substr(code, 1, p - 1); inblk = 1; break }

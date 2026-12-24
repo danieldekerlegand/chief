@@ -5,6 +5,7 @@
 #   PART A  counts, open loops with their age, decisions owed, an unreadable tracker named
 #   PART B  text from a repository is data: it cannot add a column, a tag or a file of its
 #           choosing to the page
+#   PART D  a loop source that cannot be read is named, never shown as nothing running
 #   PART C  a directory holding somebody else's page is refused untouched
 set -euo pipefail
 
@@ -52,7 +53,20 @@ has '*image not found*' "PART B · an image outside its repository"
 jq '.trackers[1].state.items[0].shots[0].before = ".github/roadmap/shots/link.jpg"' "$WORK/snapshot.json" > "$WORK/s" && mv "$WORK/s" "$WORK/snapshot.json"
 render "$OUT" >/dev/null || fail "PART B · a second render"
 ! grep -rqF secret "$OUT" || fail "PART B · a symlink carried an outside file onto the board"
+printf 'KEY=secret' > "$DEV/beta/.env"; ln -sf "$DEV/beta/.env" "$DEV/beta/.github/roadmap/shots/link.jpg"
+render "$OUT" >/dev/null || fail "PART B · a third render"
+! grep -rqF secret "$OUT" || fail "PART B · an image name pointing at another kind of file was copied"
 echo "  ok   PART B — markup is escaped, and only images inside the repository are copied"
+
+# A loop source that cannot be read is named: nothing seen is not nothing running.
+mkdir -p "$WORK/none" "$WORK/site/pier"; printf '{"runs": [{"id' > "$WORK/site/pier/state.json"
+printf '{"workspace": {"root": "%s"}, "trackers": [{"root": "%s"}, {"root": "%s"}]}' "$WORK/none" "$WORK/site" "$WORK/unmounted" > "$WORK/portfolio.json"
+python3 "$ROOT/collectors/portfolio/collect.py" --config "$WORK/portfolio.json" --output "$WORK/snapshot.json" >/dev/null || fail "PART D · collect"
+render "$OUT" >/dev/null || fail "PART D · render"
+has 'No loop is open in the sources that could be read.' "PART D · unread sources"
+has "\`$WORK/site\`: degraded" "PART D · a half-written page"
+has "\`$WORK/unmounted\`: missing" "PART D · a site that is not there"
+echo "  ok   PART D — a source that could not be read is named, not shown as quiet"
 
 mkdir -p "$WORK/theirs/board-assets"; echo '# Mine' > "$WORK/theirs/README.md"; echo keep > "$WORK/theirs/board-assets/f"
 render "$WORK/theirs" >/dev/null 2>&1 && fail "PART C · wrote over a page it did not generate"
