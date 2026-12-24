@@ -159,10 +159,18 @@ probe() { # probe LABEL REPO ENGINE_DIR STATE_DIR COMMIT WAIT_TICKS
   FIRST_SEEN_LIVE=0
   deadline=$(( $(date +%s) + 180 ))
   while kill -0 "$apid" 2>/dev/null; do
-    # The done-file is checked FIRST, so a hook that has already exited can never be
-    # credited with a live read — the conservative direction.
+    # The done-file is checked on BOTH sides of the read. Before it, a hook that has
+    # already exited is never credited with a live one. After it, because the check
+    # alone is a race: the hook can exit and a BUFFERED engine flush the marker between
+    # the two, and that read is not live either (macOS CI, 2026-12-24: PART C reported
+    # the command-substitution engine as streaming). The second look settles it, since
+    # the hook touches the done-file before it exits and a captured line cannot reach
+    # the log until after that; a streaming hook is still blocked on $GO here.
     [ -f "$DONE" ] && break
-    if grep -q "$MARK_FIRST" "$LAST_OUT" 2>/dev/null; then FIRST_SEEN_LIVE=1; break; fi
+    if grep -q "$MARK_FIRST" "$LAST_OUT" 2>/dev/null; then
+      [ -f "$DONE" ] || FIRST_SEEN_LIVE=1
+      break
+    fi
     [ "$(date +%s)" -ge "$deadline" ] && break
     sleep 0.2
   done
