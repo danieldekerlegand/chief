@@ -32,7 +32,8 @@ done-when that promises more. If you ran only part of the gate, score what you s
 
 A defect older than the change counts when the done-when fails because of it. Otherwise report it apart, unscored.
 
-**Severity and score.** Any blocker means 4 or less. Any major means 7 or less. Minors worth fixing before it
+**Severity and score.** Any blocker means 4 or less. One major means 7, two mean 6, more mean
+5. Minors worth fixing before it
 ships mean 8. A 9 has trivial minors at most.
 
 **Report**, per item: the score, blockers, majors and minors. Each finding has a file and line, what goes

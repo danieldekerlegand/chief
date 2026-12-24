@@ -332,7 +332,7 @@ def readme_trackers(projects: list[dict[str, Any]]) -> list[dict[str, Any]]:
     trackers = []
     for project in projects:
         path = Path(project["path"]) / ".github" / "roadmap" / "roadmap.json"
-        if not path.is_file() and not path.is_symlink():
+        if not os.path.lexists(path):
             continue
         entry: dict[str, Any] = {"project": project["id"], "path": project["path"], "source": str(path), "state": None, "counts": None, "rounds": {}, "renderer": "unknown", "issue": None}
         renderer = Path(project["path"]) / RENDERER

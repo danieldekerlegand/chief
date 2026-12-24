@@ -45,7 +45,7 @@ the operator and then follows what is here.
 |---|---|
 | 1–4 | Broken, or a prototype: the done-when is not met |
 | 5–6 | Works, but a reviewer would send it back |
-| 7 | Solid: correct, tested, consistent with the repo |
+| 7 | Solid and tested, with one real gap |
 | 8 | Good: would ship, with minors worth fixing first |
 | **9** | **Wowed**: ships as it is, with trivial minors at most; a reviewer would show it to someone |
 | 10 | Best in class |

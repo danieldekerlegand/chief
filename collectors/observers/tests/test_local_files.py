@@ -13,6 +13,7 @@ from pathlib import Path
 
 from collectors.gauntlet.validate_observation import validate_schema
 from collectors.observers.base import CommandResult, read_sqlite
+from collectors.observers.claude import ClaudeAdapter
 from collectors.observers.claude_files import ClaudeFilesAdapter, next_match
 from collectors.observers.codex import CodexAdapter
 from collectors.observers.collect import collect
@@ -162,12 +163,17 @@ class LocalFilesTest(unittest.TestCase):
         self.transcript("routines", 5, *self.timer(create, {"name": "Gone", "cron_expression": "0 1 * * *"}, made("x"), 50), *self.timer(create, {"name": "Kept", "cron_expression": "0 2 * * *"}, made("y", next_run_at=ago(-600)), 49),
                         *self.timer(create, {"name": "Paused", "cron_expression": "0 3 * * *"}, made("z"), 48), *self.timer("mcp__remote__delete_trigger", {"trigger_id": "x"}, {}, 47),
                         *self.timer("mcp__remote__update_trigger", {"trigger_id": "z", "enabled": False}, made("z"), 46))
+        self.transcript("left", 3 * 1440, *self.timer("CronCreate", {"cron": "*/5 * * * *"}, {"id": "a"}, 3 * 1440 + 10))
+        hourly = {"name": "Hourly", "cron_expression": "7 * * * *", "create_new_session_on_fire": True}
+        self.transcript("hourly", 600, *self.timer(create, hourly, made("h", next_run_at=ago(610)), 620), *self.timer(create, {"name": "Once", "run_once_at": ago(90), "create_new_session_on_fire": True}, made("o"), 619))
         batch, found = self.read(ClaudeFilesAdapter(self.root))
         loops = {name: item.attributes["loop"] for name, item in found.items()}
         self.assertEqual({name: (loop["wakeups"], loop["nextWakeupAt"], loop["overdue"], loop["reason"]) for name, loop in loops.items()}, {
             "waits": (2, ago(-20), False, "the build"), "fired": (1, None, False, None), "overdue": (1, ago(30), True, "the build"),
-            "stopped": (1, None, False, None), "cron": (0, loops["cron"]["nextWakeupAt"], False, None), "cloud": (0, ago(-90), False, "Resume"), "once": (0, None, False, None), "routines": (0, ago(-600), False, "Kept")})
-        self.assertEqual(loops["cron"]["nextWakeupAt"], next_match("0 * * * *", NOW).astimezone(timezone.utc).isoformat().replace("+00:00", "Z"))
+            "stopped": (1, None, False, None), "cron": (0, loops["cron"]["nextWakeupAt"], False, None), "cloud": (0, ago(-90), False, "Resume"), "once": (0, None, False, None), "left": (0, loops["left"]["nextWakeupAt"], True, None), "hourly": (0, loops["hourly"]["nextWakeupAt"], False, "Hourly"), "routines": (0, ago(-600), False, "Kept")})
+        self.assertEqual(loops["cron"]["nextWakeupAt"], ago(0))  # due from the last write, with no process known to run it
+        self.assertLess(loops["left"]["nextWakeupAt"], ago(3 * 1440 - 10))
+        self.assertTrue(ago(0) < loops["hourly"]["nextWakeupAt"] <= ago(-61) and loops["hourly"]["nextWakeupAt"][14:16] == "07", loops["hourly"])
         self.assertEqual((loops["once"]["schedules"], loops["routines"]["schedules"]), ([{"cron": "nonsense", "recurring": False}], [{"cron": "0 2 * * *", "name": "Kept"}]))
         self.assertEqual((loops["cron"]["schedules"], loops["cloud"]["schedules"]), ([{"cron": "0 * * * *", "recurring": True}], []))
         self.assertNotIn("secret", json.dumps(batch.to_dict()))
@@ -177,7 +183,9 @@ class LocalFilesTest(unittest.TestCase):
         for cron, day, hour, minute in (("*/5 * * * *", 10, 12, 5), ("0 9 * * 1-5", 12, 9, 0), ("30 8,20 * * *", 10, 20, 30), ("0 0 13 * 0", 11, 0, 0), ("15 3 * * 7", 11, 3, 15)):
             found = next_match(cron, at)
             self.assertEqual((found.day, found.hour, found.minute), (day, hour, minute), cron)
-        for cron in ("0 0 1 6 *", "* * *", "x * * * *"):
+        self.assertEqual(next_match("CRON_TZ=Asia/Tokyo 0 9 * * *", at).astimezone(timezone.utc).hour, 0)
+        self.assertEqual(next_match("0 9 * * *", at, timezone.utc).astimezone(timezone.utc).hour, 9)
+        for cron in ("CRON_TZ=No/Where 0 9 * * *", "0 0 1 6 *", "* * *", "x * * * *"):
             self.assertIsNone(next_match(cron, at))
 
     def test_an_adapter_that_fails_costs_the_others_nothing(self):
@@ -188,16 +196,21 @@ class LocalFilesTest(unittest.TestCase):
         found = collect([Broken(), ClaudeFilesAdapter(self.root, days=10**5)])
         self.assertEqual((len(found["nativeSessions"]), found["summary"]["unavailable"]), (1, 1))
 
+    def test_words_that_open_no_turn(self):
+        for name, content, status in (("esc", [{"type": "text", "text": "[Request interrupted by user]"}], "unknown"), ("exit", "<command-name>/exit</command-name>", "unknown"),
+                                      ("local", "<local-command-stdout>Bye!</local-command-stdout>", "unknown"), ("asked", "<command-name>/loop</command-name>", "active")):
+            self.transcript(name, 3)
+            with (self.root / f"projects/-w-pier/{name}.jsonl").open("a") as handle: handle.write(json.dumps({"type": "user", "timestamp": ago(1), "message": {"content": content}}, separators=(",", ":")) + "\n")
+            self.assertEqual(self.read(ClaudeFilesAdapter(self.root))[1][name].status, status, name)
+
     def test_one_session_two_adapters_know_is_one_record(self):
-        class Inventory(ClaudeFilesAdapter):
-            name = "claude-code"
-        self.transcript("a", 60)
-        first = Inventory(self.root, days=10**5).collect
-        def inventory(now):
-            batch = first(now); batch.observations[0].status, batch.observations[0].project_path = "waiting", None; return batch
-        adapter = Inventory(self.root, days=10**5); adapter.collect = inventory
-        merged = collect([adapter, ClaudeFilesAdapter(self.root, days=10**5)])["nativeSessions"]
-        self.assertEqual([(item["status"], item["extensions"]["projectPath"], item["attribution"]) for item in merged], [("waiting", "/w/pier", "provider-cli")])
+        self.transcript("a", 3 * 1440)
+        rows = json.dumps([{"sessionId": "a", "status": "completed", "name": "Pier"}])
+        cli = ClaudeAdapter(lambda argv: CommandResult(0, rows))
+        alone, merged = (collect(adapters)["nativeSessions"][0] for adapters in ([cli], [cli, ClaudeFilesAdapter(self.root, days=10**5)]))
+        self.assertIsNone(alone["extensions"]["updatedAt"])  # a listing does not say when a session last did anything
+        self.assertEqual((merged["status"], merged["extensions"]["projectPath"], merged["attribution"], merged["extensions"]["title"]), ("complete", "/w/pier", "provider-cli", "Pier"))
+        self.assertEqual((merged["extensions"]["updatedAt"], merged["extensions"]["freshness"]["state"]), (ago(3 * 1440), "stale"))
 
 
 if __name__ == "__main__":

@@ -35,6 +35,8 @@ def collect(adapters: Sequence[ObserverAdapter]) -> dict:
             continue
         if known["status"] == "unknown":
             known["status"] = record["status"]
+        if not known["extensions"]["updatedAt"]:  # how old the evidence is goes with the time it is of
+            known["extensions"]["freshness"] = record["extensions"]["freshness"]
         for have, more in ((known, record), (known["extensions"], record["extensions"]), (known["extensions"]["native"], record["extensions"]["native"])):
             for key, value in more.items():
                 if have.get(key) in (None, "", []):

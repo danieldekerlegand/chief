@@ -68,6 +68,11 @@ class CorrelateTests(unittest.TestCase):
         # Over before the loop opened, or with no time at all: the same place proves nothing.
         self.assertIsNone(self.result(self.used("b", "/elsewhere/pear", "2026-01-01T00:00:00Z", "2026-01-02T00:00:00Z"))["loopRunId"])
         self.assertIsNone(self.result(session("c", cwd="/elsewhere/pear"))["loopRunId"])
+        # A listing gives no last activity: a running session is alive now, and a finished one proves nothing.
+        for more, linked in (({"status": "active"}, True), ({"status": "complete"}, False)):
+            item = self.used("h", "/elsewhere/pear", None); item.update(more, observedAt="2026-10-21T12:00:00Z")
+            item["extensions"].update(updatedAt=None, startedAt="2026-10-20T00:00:00Z", native={"pid": 7})
+            self.assertEqual(bool(self.result(item)["loopRunId"]), linked, more)
         # Nor does a loop last seen in October claim what began in December, whatever it still says.
         self.assertIsNone(self.result(self.used("g", "/elsewhere/pear", "2026-12-01T00:00:00Z"))["loopRunId"])
         # A finished loop does not claim what used its worktree afterwards.

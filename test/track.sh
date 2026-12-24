@@ -189,6 +189,14 @@ echo mine >> "$NEW/.github/roadmap/LOOP.md"
 ( cd "$NEW" && "$ROOT/bin/chief" track add one --wave 1 --title One >/dev/null && "$ROOT/bin/chief" track init >/dev/null ) || fail "PART G · a second init"
 [ "$(tail -1 "$NEW/.github/roadmap/LOOP.md")" = mine ] && [ "$(jq '.items | length' "$NEW/.github/roadmap/roadmap.json")" = 1 ] || fail "PART G · a second init replaced what was there"
 ( cd "$ROOT" && "$ROOT/bin/chief" track init >/dev/null 2>&1 ) && fail "PART G · init ran on chief's own tracker"
+# A new repository often has no README, and one kept as a bare repository is not named after a worktree.
+git init -q "$WORK/plain"; git clone -q --bare "$REPO" "$WORK/pier.git" 2>/dev/null; git -C "$WORK/pier.git" worktree add -q --orphan -b x "$WORK/a-tree" 2>/dev/null || git -C "$WORK/pier.git" worktree add -q "$WORK/a-tree" 2>/dev/null
+mkdir -p "$WORK/quay"; git clone -q --bare "$REPO" "$WORK/quay/.bare" 2>/dev/null; git -C "$WORK/quay/.bare" worktree add -q "$WORK/quay/tree" -b y 2>/dev/null
+for pair in plain:plain a-tree:pier quay/tree:quay; do
+  rm -rf "$WORK/${pair%:*}/.github"; ( cd "$WORK/${pair%:*}" && "$ROOT/bin/chief" track init >/dev/null ) || fail "PART G · init in $pair"
+  [ "$(jq -r .project "$WORK/${pair%:*}/.github/roadmap/roadmap.json")" = "${pair#*:}" ] || fail "PART G · the name in $pair"
+  grep -qF "Gauntlet loop — ${pair#*:}" "$WORK/${pair%:*}/.github/roadmap/LOOP.md" || fail "PART G · the brief's name in $pair"
+done
 OTHER="$WORK/other"; mkdir -p "$OTHER"; git -C "$OTHER" init -q; : > "$OTHER/README.rst"
 ( cd "$OTHER" && "$ROOT/bin/chief" track init >/dev/null 2>&1 ) && fail "PART G · init beside a README of another kind"
 [ ! -e "$OTHER/.github" ] && [ ! -e "$OTHER/README.md" ] || fail "PART G · a refused init left files"

@@ -13,7 +13,7 @@ replacement for the versioned public contracts in `packages/contracts/`.
 
 | Adapter | Authority it reads | What it can claim |
 |---|---|---|
-| Claude Code | `claude agents --json --all` | Native session inventory and the status Claude reports at collection time |
+| Claude Code | `claude agents --json --all` | Native session inventory and the status Claude reports at collection time. It gives no last activity, so that comes from the transcript |
 | Claude Code files | `sessions/*.json` and `projects/*/*.jsonl` under `~/.claude` | Which sessions have a running process here, when each last wrote, its branch, and its loop: wakeups, the next one, schedules and cloud timers |
 | Codex | `state_*.sqlite`, `goals_*.sqlite`, `sessions/**/rollout-*.jsonl` and `session_index.jsonl` under `$CODEX_HOME` | Session identity, branch, model, how the last turn went, and its goal |
 | OpenCode | `opencode.db` under `~/.local/share/opencode` | Session identity, parent session, model, cost, and how the last message went |
@@ -55,8 +55,8 @@ never establish process liveness.
 An adapter batch is:
 
 - `ok` when its authority was read and every record was understood;
-- `degraded` when useful records exist but a capability is absent, rows were malformed, or history
-  was truncated to the configured bound;
+- `degraded` when useful records exist but a capability is absent, rows were malformed, or the
+  event history was truncated to the configured bound (sessions older than the window are only counted in a note);
 - `unavailable` when its command or source root cannot be read.
 
 An empty successful native inventory is different from an unavailable adapter. Consumers must

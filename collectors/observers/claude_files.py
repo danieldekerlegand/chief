@@ -10,9 +10,10 @@ from __future__ import annotations
 import json
 import os
 import re
-from datetime import datetime, timedelta
+from datetime import datetime, timedelta, timezone, tzinfo
 from pathlib import Path
 from typing import Any
+from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 from .base import CommandRunner, Observation, ObservationBatch, file_time, freshness, iso, parse_time, subprocess_runner, turn_status, utc_now
 from .claude import STATUS
@@ -20,10 +21,15 @@ from .claude import STATUS
 TIMERS = re.compile(rb'"name":"(ScheduleWakeup|CronCreate|CronDelete|mcp__[\w-]*__(?:send_later|create_trigger|update_trigger|delete_trigger))"')
 
 
-def next_match(cron: str, after: datetime) -> datetime | None:
-    """When a five-field cron expression next comes round within eight days, in this machine's time."""
+def next_match(cron: str, after: datetime, zone: tzinfo | None = None) -> datetime | None:
+    """When a five-field cron expression next comes round within eight days.
+
+    It is read in the time zone it names, else in ``zone``, else in this machine's.
+    """
     fields = cron.split()
     try:
+        if fields and fields[0].startswith("CRON_TZ="):
+            zone = ZoneInfo(fields.pop(0).partition("=")[2])
         allowed = []
         for field, (low, high) in zip(fields, ((0, 59), (0, 23), (1, 31), (1, 12), (0, 7)), strict=True):
             values = set()
@@ -33,10 +39,10 @@ def next_match(cron: str, after: datetime) -> datetime | None:
                 start, stop = (low, high) if span == "*" else (int(first), int(end or (high if step else first)))
                 values.update(range(start, stop + 1, int(step or 1)))
             allowed.append(values)
-    except ValueError:
+    except (ValueError, ZoneInfoNotFoundError):
         return None
     minutes, hours, days, months, weekdays = allowed
-    moment = after.astimezone().replace(second=0, microsecond=0)
+    moment = after.astimezone(zone).replace(second=0, microsecond=0)
     for _ in range(8 * 24 * 60):
         moment += timedelta(minutes=1)
         if moment.minute not in minutes or moment.hour not in hours or moment.month not in months:
@@ -160,16 +166,27 @@ class ClaudeFilesAdapter:
                 known = {} if given.get("run_once_at") else cloud.get(key, {})
                 cloud[key] = {
                     "at": next(filter(None, (parse_time(value) for value in (result.get("fire_at"), result.get("next_run_at"), result.get("run_once_at"), given.get("run_once_at")))), known.get("at")),
-                    "cron": given.get("cron_expression") or known.get("cron"), "name": given.get("name") or known.get("name"),
+                    "cron": result.get("cron_expression") or given.get("cron_expression") or known.get("cron"), "name": given.get("name") or known.get("name"),
                 }
+                # Where another session does the work, this one's silence says nothing about it.
+                cloud[key]["elsewhere"] = bool(given.get("create_new_session_on_fire") or given.get("persistent_session_id") or known.get("elsewhere"))
         # A timer in the session dies with it, except one that was asked to outlive it.
         if ended:
             wakeup, crons = None, {key: item for key, item in crons.items() if item["durable"]}
         last = facts.get("last")
         for item in crons.values():
-            # A one-time job is over once its time has come; a recurring one comes round again.
-            item["at"] = next_match(str(item["cron"]), max(filter(None, (item["set"], now if item["recurring"] else None)), default=now))
-        crons = {key: item for key, item in crons.items() if item["recurring"] or not item["at"] or item["at"] > (max(last or now, now) if live else last or now)}
+            # A one-time job is over once its time has come; a recurring one comes round again. With no
+            # process known to run it, it is due from the last sign of life, so it shows as overdue.
+            since = (now if live else last) if item["recurring"] else None
+            item["at"] = next_match(str(item["cron"]), max(filter(None, (item["set"], since)), default=now))
+        crons = {key: item for key, item in crons.items() if (
+            # Claude Code drops a recurring job after thirty days.
+            not item["set"] or now - item["set"] < timedelta(days=30) if item["recurring"] else not item["at"] or item["at"] > (now if live else last or now))}
+        for item in cloud.values():
+            # The cloud goes on firing whether or not this session writes anything.
+            if item["cron"] and not (item["at"] and item["at"] > now):
+                item["at"] = next_match(item["cron"], now, timezone.utc)
+        cloud = {key: item for key, item in cloud.items() if item["cron"] or not item["elsewhere"] or (item["at"] and item["at"] > now)}
         # One whose time came before the last thing the session wrote has fired.
         pending = [item for item in [wakeup, *crons.values(), *cloud.values()] if item and item["at"] and not (last and item["at"] <= last)]
         coming = min(pending, key=lambda item: item["at"], default=None)
@@ -217,7 +234,13 @@ class ClaudeFilesAdapter:
             row = json.loads(final or b"{}")
             message = row.get("message") or {}
             facts.update(cwd=row.get("cwd"), branch=row.get("gitBranch") if row.get("gitBranch") != "HEAD" else None, last=parse_time(row.get("timestamp")), model=message.get("model"))
-            if row:
+            content = message.get("content")
+            text = content if isinstance(content, str) else "".join(str(part.get("text", "")) for part in content or [] if isinstance(part, dict))
+            # Esc and a command Claude Code answers itself, /exit say, are written as the user's words
+            # and open no turn.
+            if text.startswith(("[Request interrupted by user", "<local-command-")) or "<command-name>/exit<" in text:
+                facts["open"] = False
+            elif row:
                 facts["open"] = message.get("stop_reason") not in ("end_turn", "stop_sequence", "max_tokens", "refusal")
         except (ValueError, AttributeError):
             pass

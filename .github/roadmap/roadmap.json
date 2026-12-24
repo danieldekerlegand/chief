@@ -3,7 +3,7 @@
   "project": "chief",
   "title": "chief — roadmap and loop tracker",
   "lede": "chief started as a Ralph-loop tasklist runner and is now an observer-first observatory: contracts, collectors, chiefd and a portfolio app. The direction from here: make chief the easy way to follow many long-running gauntlet loops across repos, machines, harnesses (Claude Code, Codex, Antigravity, Devin, OpenCode) and companies — by owning the README tracker this page is drawn with, reading each harness's own state read-only, and using Git and GitHub as the transport and the second display.",
-  "updated": "2026-12-24T11:07:30+00:00",
+  "updated": "2026-12-24T11:16:03+00:00",
   "nextUp": "the three operator decisions in wave 1, then green CI with the Python suites in the gate.",
   "waves": [
     {
@@ -513,7 +513,7 @@
       "wave": 3,
       "id": "tracker-collector",
       "title": "The portfolio collector reads every repo's .github/roadmap/roadmap.json",
-      "status": "in-progress",
+      "status": "review",
       "category": "feature",
       "source": "collectors/portfolio/collect.py",
       "note": "Built. Done when: the snapshot carries every scanned repo's tracker, unreadable ones named, drift reported.",
@@ -552,6 +552,13 @@
           "blockers": 0,
           "majors": 0,
           "note": "Four minors: a bare-repo folder's tracker was missed, a dangling state went unnamed, NaN broke the snapshot, a link took its target's name. All fixed."
+        },
+        {
+          "at": "2026-12-24T11:16:02+00:00",
+          "score": 9,
+          "blockers": 0,
+          "majors": 0,
+          "note": "Over its five rounds (9, 8, 8, 9, 8, 9). Two rare minors. Your call: accept it, or one more round."
         }
       ]
     },
@@ -710,6 +717,13 @@
           "blockers": 0,
           "majors": 1,
           "note": "Done when: every recent session is listed with its branch and last activity, one proven dead never reads as running, and no conversation text is copied. A killed session read as active for 15 minutes; fixed."
+        },
+        {
+          "at": "2026-12-24T11:16:02+00:00",
+          "score": 7,
+          "blockers": 0,
+          "majors": 2,
+          "note": "Done when: every recent session is listed with its branch and last activity, one proven dead never reads as running, and no conversation text is copied. The listing hid the real last activity, and Esc then quit read as active; fixed."
         }
       ]
     },
@@ -728,6 +742,13 @@
           "blockers": 0,
           "majors": 2,
           "note": "Done when: a session's wakeups, next wakeup, schedules and cloud timers are in the snapshot, and one that fired or was cancelled is not. One-time jobs and deleted timers stayed listed; fixed."
+        },
+        {
+          "at": "2026-12-24T11:16:02+00:00",
+          "score": 6,
+          "blockers": 0,
+          "majors": 2,
+          "note": "Done when: a session's wakeups, next wakeup, schedules and cloud timers are in the snapshot, and one that fired or was cancelled is not. A loop left behind looked healthy, and a repeating cloud timer lost its next run; fixed."
         }
       ]
     },
@@ -746,6 +767,13 @@
           "blockers": 0,
           "majors": 1,
           "note": "Done when: each thread shows its branch, goal and how its last turn went, and a killed one stops reading as running within 15 minutes. A very long turn read as unknown; fixed."
+        },
+        {
+          "at": "2026-12-24T11:16:02+00:00",
+          "score": 9,
+          "blockers": 0,
+          "majors": 0,
+          "note": "Done when: each thread shows its branch, goal and how its last turn went, and a killed one stops reading as running within 15 minutes. One more 9 needed."
         }
       ]
     },
@@ -764,6 +792,13 @@
           "blockers": 0,
           "majors": 0,
           "note": "Done when: each session shows its state from its last message, read without writing to its database. One bad row cost every session; fixed."
+        },
+        {
+          "at": "2026-12-24T11:16:02+00:00",
+          "score": 9,
+          "blockers": 0,
+          "majors": 0,
+          "note": "Done when: each session shows its state from its last message, read without writing to its database. One more 9 needed."
         }
       ]
     },
@@ -789,7 +824,7 @@
       "wave": 4,
       "id": "session-correlation",
       "title": "Correlate native sessions to loop lanes by cwd, worktree, branch and sidecar links",
-      "status": "in-progress",
+      "status": "review",
       "category": "feature",
       "source": "ADR stable observation model",
       "note": "Done when: each native session carries its project and branch, and its loop when the session's id, worktree or branch names exactly one lane. A tie stays unlinked and says so.",
@@ -821,6 +856,13 @@
           "blockers": 0,
           "majors": 0,
           "note": "Done when: each session shows its project, and its loop only where one is proven. A lane still marked active claimed later sessions; fixed."
+        },
+        {
+          "at": "2026-12-24T11:16:02+00:00",
+          "score": 7,
+          "blockers": 0,
+          "majors": 1,
+          "note": "Round 5 of 5 (6, 8, 7, 8, 7). Done when: each session shows its project and branch, and its loop only where a recorded session or worktree proves it. A finished session matched a later loop, as Claude's listing stamped now on every session; fixed. Your call: another round, or stop here."
         }
       ]
     },
@@ -887,6 +929,13 @@
           "blockers": 0,
           "majors": 0,
           "note": "Done when: one command gives a repo a valid state, the loop brief and the renderer, and a second run replaces nothing. One more 9 needed."
+        },
+        {
+          "at": "2026-12-24T11:16:02+00:00",
+          "score": 7,
+          "blockers": 0,
+          "majors": 1,
+          "note": "Done when: one command gives a repo a valid state, the loop brief and the renderer, and a second run replaces nothing. A repo with no README got a path for a name; fixed."
         }
       ]
     },
@@ -912,6 +961,13 @@
           "blockers": 0,
           "majors": 0,
           "note": "Done when: a fresh critic can score a code, UI or research item from one file, with severity defined. Blocker and major overlapped on a partly met done-when; now told apart."
+        },
+        {
+          "at": "2026-12-24T11:16:02+00:00",
+          "score": 9,
+          "blockers": 0,
+          "majors": 0,
+          "note": "Done when: a fresh critic can score a code, UI or research item from one file, with severity defined, and the loop brief hands it out. One more 9 needed."
         }
       ]
     },
@@ -1156,10 +1212,10 @@
       "item": "shots-pipeline",
       "harness": "claude-code",
       "machine": "claude.ai cloud session",
-      "summary": "Round 7: no blockers, five items with majors, all fixed. chief-track-cli, portfolio-board and shots-pipeline used their five rounds and wait for the operator. The main macOS CI job is running at last.",
+      "summary": "Round 8: no blockers; four items at 9, four with majors, all fixed. Five items have used their five rounds and wait for the operator. The main macOS CI job is running.",
       "title": "Backlog and observatory UI",
-      "round": 8,
-      "updatedAt": "2026-12-24T11:07:30+00:00",
+      "round": 9,
+      "updatedAt": "2026-12-24T11:16:03+00:00",
       "stage": "critic"
     }
   ]

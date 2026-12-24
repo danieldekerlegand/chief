@@ -47,6 +47,8 @@ def correlate(sessions: list[dict[str, Any]], projects: list[dict[str, Any]], lo
             inner = inner.parent
         branch = session.get("branch") or branch
         began, last = (parse_time(extensions.get(key) or extensions.get("updatedAt")) for key in ("startedAt", "endedAt"))
+        if not last and session["status"] in ("active", "waiting") and extensions.get("native", {}).get("pid"):
+            last = parse_time(session["observedAt"])  # seen running, by a source that says no more than that
         # Strongest first. A weaker fact is consulted only when no stronger one matched anything.
         tests = {
             "session": lambda run, record: record["id"] == session["id"] or (

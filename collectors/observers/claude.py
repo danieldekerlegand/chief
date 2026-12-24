@@ -70,15 +70,15 @@ class ClaudeAdapter:
             raw_status = str(row.get("status") or "").lower()
             started = parse_time(row.get("startedAt"))
             ended = parse_time(row.get("endedAt"))
-            # This command is a live inventory. Its observation is fresh even when
-            # the session itself is old or terminal.
+            # This command is a live inventory. Its observation is fresh even when the session itself
+            # is old or terminal, but it does not say when the session last did anything.
             batch.observations.append(Observation(
                 id=f"claude:{session_id}", kind="native-session", provider=self.name,
                 status=STATUS.get(raw_status, "unknown"), source="claude agents --json --all",
                 observed_at=observed_at, title=str(row.get("name") or session_id),
                 project_path=str(row.get("cwd")) if row.get("cwd") else None,
                 worktree_path=str(row.get("worktree")) if row.get("worktree") else None,
-                started_at=started, ended_at=ended, updated_at=observed_at,
+                started_at=started, ended_at=ended, updated_at=ended,
                 freshness_data=freshness(observed_at, observed_at, 60, reason="live Claude inventory"),
                 attributes=_attributes(row, raw_status),
             ))

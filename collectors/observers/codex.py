@@ -63,7 +63,7 @@ class CodexAdapter:
         older = 0
         for session_id, row in threads.items():
             rollout = Path(row["rollout_path"]) if row.get("rollout_path") else None
-            meta, turn, turn_at, reach = {}, None, None, 1_000_000
+            meta, turn, turn_at, reach, unread = {}, None, None, 1_000_000, None
             # Only the last turn's event matters, and a long turn writes megabytes after it, so the
             # file is read from its end, eight times as much at each try until one is found.
             while rollout and not turn:
@@ -74,7 +74,7 @@ class CodexAdapter:
                         handle.seek(start)
                         lines += handle.read().splitlines()
                 except OSError as exc:
-                    batch.issues.append(f"cannot read {rollout}: {exc}")
+                    unread = f"cannot read {rollout}: {exc}"
                     break
                 for line in lines:
                     if not any(mark in line for mark in (b'"session_meta"', b'"task_', b'"turn_aborted"')):
@@ -96,6 +96,8 @@ class CodexAdapter:
             if updated and observed_at - updated > timedelta(days=self.days):
                 older += 1
                 continue
+            if unread:
+                batch.issues.append(unread)
             goal = goals.get(session_id, {})
             source = row.get("source") or meta.get("source")
             if row.get("archived"):
