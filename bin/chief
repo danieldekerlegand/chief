@@ -164,7 +164,8 @@ Usage:
                               See docs/reference/verify-hook.md
   chief track [subcommand]    this repo's README TRACKER, from .github/roadmap/roadmap.json: with no
        [--check]              subcommand it renders the README section and its bars; set · round · add ·
-                              loop · shot change the state and render. \`track vendor\` copies chief's
+                              loop · shot change the state and render. \`track init\` starts one: the
+                              state, the loop brief and the renderer. \`track vendor\` copies chief's
                               renderer into the repo so its CI needs no chief, and \`track --check\`
                               fails when the README or that copy has drifted. Needs node.
                               See docs/reference/readme-tracker.md
@@ -1243,6 +1244,32 @@ cmd_track() {
     mkdir -p "$repo/scripts" && cp "$ours" "$copy" || return 1
     echo "vendored scripts/roadmap-tracker.mjs — commit it, and run it with --check in CI"
     return 0
+  fi
+  if [ "${1:-}" = init ]; then
+    [ "$#" = 1 ] || { echo "chief track: init takes no arguments" >&2; return 2; }
+    [ "$ours" != "$copy" ] || { echo "chief track: this is chief's own checkout — its tracker is already here" >&2; return 2; }
+    local dir="$repo/.github/roadmap" name; name="$(basename "$repo")"
+    mkdir -p "$dir" "$repo/scripts" || return 1
+    if [ -e "$dir/roadmap.json" ]; then echo "  keep  .github/roadmap/roadmap.json (exists)"
+    else
+      jq -n --arg name "$name" '{schemaVersion: "chief.readme-tracker/v1", project: $name, title: "Roadmap", waves: [{id: 1, theme: "First"}], items: [], loops: []}' \
+        > "$dir/roadmap.json" || return 1
+      echo "  init  .github/roadmap/roadmap.json"
+    fi
+    # The brief is chief's own, minus its last section, which is the part a repository writes itself.
+    if [ -e "$dir/LOOP.md" ]; then echo "  keep  .github/roadmap/LOOP.md (exists)"
+    else
+      { awk -v name="$name" -v today="$(date +%Y-%m-%d)" '
+          NR == 1 { print "# Gauntlet loop — " name; next }
+          /^> \*\*Status:\*\*/ { print "> **Status:** Current · **Updated:** " today " · **Owner:** " name; next }
+          /^## This repo$/ { exit }
+          { print }' "$SELF/.github/roadmap/LOOP.md"
+        cat "$TEMPLATES/loop-this-repo.md"; } > "$dir/LOOP.md" || return 1
+      echo "  init  .github/roadmap/LOOP.md — fill in its last section"
+    fi
+    if [ -e "$copy" ]; then echo "  keep  scripts/roadmap-tracker.mjs (exists)"
+    else cp "$ours" "$copy" || return 1; echo "  init  scripts/roadmap-tracker.mjs"; fi
+    set --
   fi
   ROADMAP_ROOT="$repo" node "$ours" "$@" || rc=$?
   if [ ! -f "$copy" ]; then

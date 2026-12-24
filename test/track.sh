@@ -119,6 +119,21 @@ for c in a b c; do png '\001\000' > "$WORK/$c.png"; printf %s "$c" >> "$WORK/$c.
 [ "$(state '[.items[1].shots[-3:][].after] | unique | length')" = 3 ] || fail "PART F · shots taken in one second replaced each other"
 echo "  ok   PART F — a wide screenshot is shrunk, and a failed resize records nothing"
 
+# ── PART G ── starting one ───────────────────────────────────────────────────
+NEW="$WORK/peach"; mkdir -p "$NEW/src"; git -C "$NEW" init -q; printf '# Peach\n\nMine.\n' > "$NEW/README.md"
+( cd "$NEW/src" && "$ROOT/bin/chief" track init >/dev/null ) || fail "PART G · init"
+grep -qx 'Mine\.' "$NEW/README.md" && grep -qx '<!-- roadmap:start -->' "$NEW/README.md" || fail "PART G · the README lost its text or got no section"
+( cd "$NEW" && "$ROOT/bin/chief" track --check ) || fail "PART G · a tracker just started is stale or drifted"
+head -1 "$NEW/.github/roadmap/LOOP.md" | grep -qx '# Gauntlet loop — peach' || fail "PART G · the brief is not this repository's"
+grep -q 'chief-main' "$NEW/.github/roadmap/LOOP.md" && fail "PART G · chief's own section came along"
+[ "$(grep -c '^## This repo$' "$NEW/.github/roadmap/LOOP.md")" = 1 ] || fail "PART G · no section for the repository to fill in"
+if command -v python3 >/dev/null 2>&1; then python3 "$ROOT/collectors/gauntlet/validate_tracker.py" "$NEW/.github/roadmap/roadmap.json" >/dev/null || fail "PART G · the new state breaks its contract"; fi
+echo mine >> "$NEW/.github/roadmap/LOOP.md"
+( cd "$NEW" && "$ROOT/bin/chief" track add one --wave 1 --title One >/dev/null && "$ROOT/bin/chief" track init >/dev/null ) || fail "PART G · a second init"
+[ "$(tail -1 "$NEW/.github/roadmap/LOOP.md")" = mine ] && [ "$(jq '.items | length' "$NEW/.github/roadmap/roadmap.json")" = 1 ] || fail "PART G · a second init replaced what was there"
+( cd "$ROOT" && "$ROOT/bin/chief" track init >/dev/null 2>&1 ) && fail "PART G · init ran on chief's own tracker"
+echo "  ok   PART G — init starts a valid tracker, keeps what exists, and leaves chief's own alone"
+
 # ── PART C ───────────────────────────────────────────────────────────────────
 track --check 2>&1 | grep -q 'no vendored renderer' || fail "PART C · an absent copy was not reported"
 track vendor >/dev/null || fail "PART C · vendor"

@@ -205,7 +205,7 @@ function render(s) {
   L.push('');
   if (s.lede) { L.push(prose(s.lede)); L.push(''); }
   const parts = ITEM_STATUSES.filter((k) => c[k]).map((k) => `${c[k]} ${k === 'decision' ? 'decision owed' : k}`);
-  L.push(`**${c.done} of ${total} items done** — ${parts.join(' · ')}.${s.updated ? ` *Updated ${fmtDate(s.updated)}.*` : ''}`);
+  L.push(`**${c.done} of ${total} items done** — ${parts.join(' · ') || 'nothing on it yet'}.${s.updated ? ` *Updated ${fmtDate(s.updated)}.*` : ''}`);
   L.push('');
   L.push(`<img src="${rel}/overall.svg" width="640" alt="${c.done} of ${total} items done">`);
   L.push('');

@@ -115,7 +115,7 @@ export function board(snapshot, now = Date.now()) {
     L.push(`| **${text(t.project)}** | <img src="${svg}" width="320" alt="${n(own, 'done')} of ${own.length} done"> | ${n(own, 'done')} / ${own.length} | ${n(own, 'in-progress') + n(own, 'review')} | ${n(own, 'decision')} | ${n(own, 'blocked')} | ${t.state.updated ? age(t.state.updated, now) : 'not recorded'} |`);
   }
   for (const t of all.filter((x) => !x.state)) L.push(`| **${text(t.project)}** | *not read:* ${text(t.issue)} | ? | ? | ? | ? | ? |`);
-  if (!all.length) L.push('*No scanned repository has a `.github/roadmap/roadmap.json`. See `docs/reference/readme-tracker.md`.*');
+  if (!all.length) L.push('*No scanned repository has a `.github/roadmap/roadmap.json`. `chief track init` starts one.*');
   L.push('', '*One segment per item: green done · striped blue in progress · purple in review · amber decision owed · red blocked · light grey parked · grey not started.*', '');
   const drifted = all.filter((t) => t.renderer === 'drifted').map((t) => text(t.project));
   if (drifted.length) L.push(`**Renderer drifted from chief's:** ${drifted.join(', ')}. Run \`chief track vendor\` there.`, '');
