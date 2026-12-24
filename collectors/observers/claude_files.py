@@ -101,7 +101,8 @@ class ClaudeFilesAdapter:
                     continue
                 if stat.exists():
                     # The pid may belong to another process by now; its start time tells.
-                    running = str(entry.get("procStart")) in (stat.read_text().rpartition(")")[2].split()[19], "None")
+                    fields = stat.read_text().rpartition(")")[2].split()
+                    running = str(entry.get("procStart")) in (fields[19], "None") and fields[0] != "Z"
                 elif Path("/proc/self").exists():
                     running = False
                 else:
@@ -176,7 +177,7 @@ class ClaudeFilesAdapter:
 
     @staticmethod
     def _loop(facts: dict[str, Any], live: bool, ended: bool, now: datetime, started: datetime | None) -> dict[str, Any] | None:
-        """The timers a session set that still stand, and how often it has paced itself."""
+        """The timers a session set that still stand, and how often one has woken it."""
         if not facts.get("calls"):
             return None
         wakeup, wakeups, crons, cloud = None, 0, {}, {}
@@ -185,7 +186,7 @@ class ClaudeFilesAdapter:
             if name == "session_cron_carry":
                 # Claude's own word on the wakeup that stands: none, once Esc has cancelled it.
                 stands = given.get("wakeup")
-                wakeup = {"at": parse_time(stands.get("scheduledFor")), "name": str(stands.get("reason") or "")[:300]} if isinstance(stands, dict) else None
+                wakeup = {"at": parse_time(stands.get("scheduledFor")), "name": str(stands.get("reason") or "")[:300], "set": at} if isinstance(stands, dict) else None
                 # And on its jobs: `tasks` stand, and so does what this process had armed already, until
                 # another process takes the session up. One that outlives sessions is not in this list.
                 armed = [*(given.get("tasks") or []), *(given.get("otherArmed") or [] if not (started and at and started > at) else [])]
@@ -195,8 +196,9 @@ class ClaudeFilesAdapter:
                 for gone in given.get("ended") or []:
                     crons.pop(str(gone), None)
             elif name == "ScheduleWakeup":
-                wakeup = None if given.get("stop") else {"at": parse_time(result.get("scheduledFor")), "name": str(given.get("reason") or "")[:300]}
-                wakeups += 0 if given.get("stop") else 1
+                wakeup = None if given.get("stop") else {"at": parse_time(result.get("scheduledFor")), "name": str(given.get("reason") or "")[:300], "set": at}
+            elif name == "scheduled_task_fire":
+                wakeups += 1
             elif name == "CronCreate":
                 crons[key] = {"cron": given.get("cron"), "recurring": given.get("recurring", True) is not False, "set": at, "durable": bool(given.get("durable")), "first": parse_time(result.get("nextFireAt"))}
             elif name == "CronDelete":
@@ -213,6 +215,9 @@ class ClaudeFilesAdapter:
                 cloud[key]["elsewhere"] = bool(given.get("create_new_session_on_fire") or given.get("persistent_session_id") or known.get("elsewhere"))
         crons = {key: item for key, item in crons.items() if ("job", key) not in facts["moved"]}
         if wakeup and ("wakeup", facts["folder"], wakeup["at"], wakeup["name"]) in facts["moved"]:
+            wakeup = None
+        # A process that takes a session up arms its jobs again, but not its wakeup.
+        if wakeup and started and wakeup["set"] and wakeup["set"] < started:
             wakeup = None
         # A timer in the session dies with it, except one that was asked to outlive it.
         if ended:
@@ -256,7 +261,7 @@ class ClaudeFilesAdapter:
                 # A transcript runs to many megabytes, so a line is parsed only when it can matter.
                 turn = b'"type":"assistant"' in line or b'"type":"user"' in line
                 # Other rows repeat what a turn said, and a timer counted twice is a timer too many.
-                timer = turn and (TIMERS.search(line) or any(key.encode() in line for key in calls)) or b'"type":"session_cron_carry"' in line
+                timer = turn and (TIMERS.search(line) or any(key.encode() in line for key in calls)) or b'"type":"session_cron_carry"' in line or b'"subtype":"scheduled_task_fire"' in line
                 if turn and b'"isSidechain":true' not in line:
                     # An error Claude Code reports itself is written as a model called <synthetic>.
                     spoke = line if b'"type":"assistant"' in line and b'"model":"<synthetic>"' not in line and line.endswith(b"\n") else spoke
@@ -272,6 +277,8 @@ class ClaudeFilesAdapter:
                         facts["title"] = row.get("customTitle") or row.get("aiTitle") or facts.get("title")
                     if (row.get("attachment") or {}).get("type") == "session_cron_carry":
                         done.append(("session_cron_carry", row["attachment"], {}, parse_time(row.get("timestamp"))))
+                    if row.get("subtype") == "scheduled_task_fire":
+                        done.append(("scheduled_task_fire", {}, {}, parse_time(row.get("timestamp"))))
                     if row.get("type") not in ("user", "assistant"):
                         continue
                     content = (row.get("message") or {}).get("content")

@@ -11,7 +11,7 @@ loop that says it runs but has been silent for a day is listed as gone quiet.
 
 `model.js` turns a snapshot into loops, decisions, sessions and projects; `parts.js` draws the pieces and
 `observatory.js` the screens. There is no build step. Pictures come from chiefd, so a plain static server
-shows everything else. Keys: `/` search, `j` and `k` move, `Enter` opens, `Esc` goes back.
+shows everything else. A decision's page also gives the commands that answer it, to copy: Chief runs none of them. Keys: `/` finds anything, `j` and `k` move, `Enter` opens, `Esc` goes back.
 
 To see it full without any of your own data:
 

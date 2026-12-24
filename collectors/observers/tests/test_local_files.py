@@ -158,8 +158,9 @@ class LocalFilesTest(unittest.TestCase):
 
     def test_claude_loops_say_when_they_wake_next(self):
         wake = lambda minutes, at, **given: self.timer("ScheduleWakeup", {"delaySeconds": 1500, "reason": "the build", "prompt": "secret", **given}, {"scheduledFor": ms(at)}, minutes)
-        self.transcript("waits", 5, *wake(30, 6), *wake(6, -20))
-        self.transcript("fired", 5, *wake(30, 6))
+        fire = {"type": "system", "subtype": "scheduled_task_fire", "timestamp": ago(6), "prompt": "secret"}  # what counts is a timer that went off, not one that was set
+        self.transcript("waits", 5, *wake(30, 6), fire, *wake(6, -20))
+        self.transcript("fired", 5, *wake(30, 6), fire)
         self.transcript("overdue", 60, *wake(61, 30))
         self.transcript("stopped", 5, *wake(30, -20), *self.timer("ScheduleWakeup", {"stop": True}, {}, 6))
         self.transcript("cron", 5, *self.timer("CronCreate", {"cron": "*/5 * * * *"}, {"id": "a164"}, 9), *self.timer("CronCreate", {"cron": "0 * * * *"}, {"id": "b164"}, 8), *self.timer("CronDelete", {"id": "a164"}, {}, 7))
@@ -177,8 +178,8 @@ class LocalFilesTest(unittest.TestCase):
         batch, found = self.read(ClaudeFilesAdapter(self.root))
         loops = {name: item.attributes["loop"] for name, item in found.items()}
         self.assertEqual({name: (loop["wakeups"], loop["nextWakeupAt"], loop["overdue"], loop["reason"]) for name, loop in loops.items()}, {
-            "waits": (2, ago(-20), False, "the build"), "fired": (1, None, False, None), "overdue": (1, ago(30), True, "the build"),
-            "stopped": (1, None, False, None), "cron": (0, loops["cron"]["nextWakeupAt"], False, None), "cloud": (0, ago(-90), False, "Resume"), "once": (0, None, False, None), "left": (0, loops["left"]["nextWakeupAt"], True, None), "hourly": (0, loops["hourly"]["nextWakeupAt"], False, "Hourly"), "routines": (0, ago(-600), False, "Kept")})
+            "waits": (1, ago(-20), False, "the build"), "fired": (1, None, False, None), "overdue": (0, ago(30), True, "the build"),
+            "stopped": (0, None, False, None), "cron": (0, loops["cron"]["nextWakeupAt"], False, None), "cloud": (0, ago(-90), False, "Resume"), "once": (0, None, False, None), "left": (0, loops["left"]["nextWakeupAt"], True, None), "hourly": (0, loops["hourly"]["nextWakeupAt"], False, "Hourly"), "routines": (0, ago(-600), False, "Kept")})
         self.assertEqual(loops["cron"]["nextWakeupAt"], ago(0))  # due from the last write, with no process known to run it
         self.assertLess(loops["left"]["nextWakeupAt"], ago(3 * 1440 - 10))
         self.assertTrue(ago(0) < loops["hourly"]["nextWakeupAt"] <= ago(-61) and loops["hourly"]["nextWakeupAt"][14:16] == "07", loops["hourly"])
@@ -224,7 +225,7 @@ class LocalFilesTest(unittest.TestCase):
         carry = lambda **more: {"type": "attachment", "timestamp": ago(6), "attachment": {"type": "session_cron_carry", "tasks": [], **more}}
         repeat = {"type": "api-request-blob", "message": wake(9)[0]["message"]}
         first = next_match("17 * * * *", NOW) + timedelta(minutes=7)
-        for name, rows, expected in (("escaped", [*wake(9), carry()], (1, None, None)), ("kept", [*wake(9), repeat, carry(wakeup={"scheduledFor": ms(-20), "reason": "the build", "prompt": "secret"})], (1, ago(-20), "the build")),
+        for name, rows, expected in (("escaped", [*wake(9), carry()], (0, None, None)), ("kept", [*wake(9), repeat, carry(wakeup={"scheduledFor": ms(-20), "reason": "the build", "prompt": "secret"})], (0, ago(-20), "the build")),
                                      ("late", self.timer("CronCreate", {"cron": "17 * * * *"}, {"id": "a2271", "nextFireAt": first.timestamp() * 1000}, 4), (0, ago(-24), None)),
                                      ("month", self.timer("CronCreate", {"cron": "0 0 1 6 *", "recurring": False}, {"id": "a2281", "nextFireAt": ms(-9000)}, 4), (0, ago(-9000), None)),
                                      ("expired", self.timer("CronCreate", {"cron": "17 * * * *"}, {"id": "a2291"}, 31 * 1440), (0, None, None)), ("month-old", self.timer("CronCreate", {"cron": "17 * * * *"}, {"id": "a2292"}, 29 * 1440), (0, ago(-17), None))):
@@ -258,7 +259,8 @@ class LocalFilesTest(unittest.TestCase):
         entry = {"pid": os.getpid(), "sessionId": "cleared", "status": "idle", "startedAt": ms(5)}
         if stat.exists(): entry["procStart"] = stat.read_text().rpartition(")")[2].split()[19]
         (self.root / "sessions/1.json").write_text(json.dumps(entry))
-        self.assertEqual(self.read(ClaudeFilesAdapter(self.root, runner=lambda argv: CommandResult(0, "claude")))[1]["cleared"].attributes["loop"]["schedules"], [])
+        resumed = self.read(ClaudeFilesAdapter(self.root, runner=lambda argv: CommandResult(0, "claude")))[1]["cleared"].attributes["loop"]
+        self.assertEqual((resumed["schedules"], resumed["nextWakeupAt"]), ([], None), "a wakeup dies with the process that set it")
         # /exit stops them all, and says so.
         self.transcript("cleared", 3, carry(10, tasks=[job]), carry(9, tasks=[job], ended=["4d73836c"]))
         self.assertEqual(loops()["cleared"], (0, None))
@@ -271,9 +273,9 @@ class LocalFilesTest(unittest.TestCase):
         self.assertEqual(self.read(ClaudeFilesAdapter(self.root))[1]["a"].attributes["model"], "m")
 
     def test_a_background_session_says_its_state(self):
-        rows = json.dumps([{"sessionId": "a", "state": "stopped"}, {"sessionId": "b", "state": "working"}, {"sessionId": "c", "state": "novel"}])
+        rows = json.dumps([{"sessionId": "a", "state": "stopped"}, {"sessionId": "b", "state": "working"}, {"sessionId": "c", "state": "novel"}, {"sessionId": "d", "state": "done"}, {"sessionId": "e", "state": "blocked"}])
         found = ClaudeAdapter(lambda argv: CommandResult(0, rows)).collect(NOW).observations
-        self.assertEqual([item.status for item in found], ["gone", "active", "unknown"])
+        self.assertEqual([item.status for item in found], ["gone", "active", "unknown", "complete", "waiting"])
 
     def test_one_session_two_adapters_know_is_one_record(self):
         self.transcript("a", 3 * 1440)
@@ -283,6 +285,8 @@ class LocalFilesTest(unittest.TestCase):
         rows = rows.replace("completed", "novel")
         (self.root / "sessions").mkdir(); (self.root / "sessions/1.json").write_text(json.dumps({"pid": 2**22 + 5, "sessionId": "a"}))
         self.assertEqual(collect([cli, ClaudeFilesAdapter(self.root, days=10**5)])["nativeSessions"][0]["status"], "stopped")  # one knows what the other does not
+        busy = ClaudeAdapter(lambda argv: CommandResult(0, rows.replace("novel", "working")))
+        self.assertEqual(collect([busy, ClaudeFilesAdapter(self.root, days=10**5)])["nativeSessions"][0]["status"], "stopped")  # its process is gone, whatever the listing says
         self.assertIsNone(alone["extensions"]["updatedAt"])  # a listing does not say when a session last did anything
         self.assertEqual((merged["status"], merged["extensions"]["projectPath"], merged["attribution"], merged["extensions"]["title"]), ("complete", "/w/pier", "provider-cli", "Pier"))
         self.assertEqual((merged["extensions"]["updatedAt"], merged["extensions"]["freshness"]["state"]), (ago(3 * 1440), "stale"))

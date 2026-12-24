@@ -14,7 +14,7 @@ replacement for the versioned public contracts in `packages/contracts/`.
 | Adapter | Authority it reads | What it can claim |
 |---|---|---|
 | Claude Code | `claude agents --json --all` | Native session inventory and the status Claude reports at collection time. It gives no last activity, so that comes from the transcript |
-| Claude Code files | `sessions/*.json` and `projects/*/*.jsonl` under `~/.claude` | Which sessions have a running process here, when each last wrote, its branch, and its loop: wakeups, the next one, schedules and cloud timers. A repeating job is read in this machine's time zone |
+| Claude Code files | `sessions/*.json` and `projects/*/*.jsonl` under `~/.claude` | Which sessions have a running process here, when each last wrote, its branch, and its loop: how often a timer has woken it, the next one, schedules and cloud timers. A repeating job is read in this machine's time zone |
 | Codex | `state_*.sqlite`, `goals_*.sqlite`, `sessions/**/rollout-*.jsonl` and `session_index.jsonl` under `$CODEX_HOME` | Session identity, branch, model, how the last turn went, and its goal. A turn a usage limit or another error stopped is `failed` |
 | OpenCode | `opencode.db` under `~/.local/share/opencode` | Session identity, parent session, model, cost, and how the last message went. It does not tell a finished `opencode run` from a session waiting for its next prompt, so both are `waiting` |
 | Chief legacy | `$CHIEF_RUNS/*.run` and `*.events.jsonl` | Registry process liveness plus Chief's native event history |
@@ -38,7 +38,7 @@ replacement for the versioned public contracts in `packages/contracts/`.
   and keeps what the others say. A line of a log this reader does not know is skipped, as most are; when that
   leaves nothing to say how the last turn went, the session is `unknown`.
 - **Conversations stay where they are.** Prompts, replies, tool output, goal texts and a loop's prompt are
-  never copied into a record. A session's title is, and so is the one-line reason Claude gives for a wakeup. Codex and OpenCode may take a title from the first prompt.
+  never copied into a record. A session's title is, and so is the one-line reason Claude gives for a wakeup. Codex, OpenCode and Claude Code (for a session started in the background) may take a title from the first prompt.
 - **Old sessions are counted, not listed:** 30 days for Codex and OpenCode, 14 for Claude Code.
 
 When two adapters know one session, it is one record: the first adapter's status stands unless it is

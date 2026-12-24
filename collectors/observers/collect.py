@@ -33,7 +33,8 @@ def collect(adapters: Sequence[ObserverAdapter]) -> dict:
         known = sessions.setdefault(record["id"], record)
         if known is record:
             continue
-        if known["status"] == "unknown":
+        # A process that has ended settles it: a listing can go on calling its session busy for a while.
+        if known["status"] == "unknown" or (known["status"], record["status"]) == ("active", "stopped"):
             known["status"] = record["status"]
         if not known["extensions"]["updatedAt"]:  # how old the evidence is goes with the time it is of
             known["extensions"]["freshness"] = record["extensions"]["freshness"]

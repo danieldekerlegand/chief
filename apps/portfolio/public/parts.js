@@ -6,7 +6,7 @@ const put = (value) => (value == null || value === false || value === true ? '' 
 export const html = (strings, ...values) => ({ markup: strings.reduce((out, part, i) => out + put(values[i - 1]) + part) });
 
 const MINUTE = 60e3, HOUR = 60 * MINUTE, DAY = 24 * HOUR;
-export const span = (ms) => (ms < MINUTE ? 'under a minute' : ms < HOUR ? `${Math.floor(ms / MINUTE)}m` : ms < 48 * HOUR ? `${Math.floor(ms / HOUR)}h${ms < 10 * HOUR && Math.floor((ms % HOUR) / MINUTE) ? ` ${Math.floor((ms % HOUR) / MINUTE)}m` : ''}` : `${Math.floor(ms / DAY)}d`);
+export const span = (ms) => (ms < MINUTE ? 'moments' : ms < HOUR ? `${Math.floor(ms / MINUTE)}m` : ms < 48 * HOUR ? `${Math.floor(ms / HOUR)}h${ms < 10 * HOUR && Math.floor((ms % HOUR) / MINUTE) ? ` ${Math.floor((ms % HOUR) / MINUTE)}m` : ''}` : `${Math.floor(ms / DAY)}d`);
 export const ago = (at, now) => (at === null ? 'Unknown' : now - at < MINUTE ? (at - now > MINUTE ? `in ${span(at - now)}` : 'Just now') : `${span(now - at)} ago`);
 export const short = (at, now) => (at === null ? '?' : now - at < MINUTE ? 'now' : span(now - at).replace(/ .*/, ''));
 export const when = (at) => (at === null ? 'an unknown time' : new Date(at).toLocaleString(undefined, { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }));
@@ -24,32 +24,22 @@ const ICONS = {
 };
 Object.assign(ICONS, { needs: ICONS.waiting, done: ICONS.passed, ended: ICONS.passed, queued: ICONS.todo });
 export const WORDS = { needs: 'Waiting on you', running: 'Running', quiet: 'Gone quiet', blocked: 'Blocked', paused: 'Paused', idle: 'Idle', queued: 'Queued', unknown: 'Unknown', ended: 'Finished', done: 'Complete', stopped: 'Stopped', failed: 'Failed',
-  passed: 'Passed', capped: 'Capped', waiting: 'Waiting on you', todo: 'Not started', skipped: 'Skipped' };
+  passed: 'Passed', capped: 'Closed at its cap', waiting: 'Waiting on you', todo: 'Not started', skipped: 'Skipped' };
 export const icon = (state) => html`<svg class="icon" viewBox="0 0 16 16" aria-hidden="true">${ICONS[state] || ICONS.unknown}</svg>`;
 export const badge = (state, words = WORDS[state] || state) => html`<span class="state is-${state}">${icon(state)}${words}</span>`;
 export const empty = (title, text) => html`<div class="panel empty"><strong>${title}</strong>${text}</div>`;
 
 const ORDER = ['passed', 'capped', 'skipped', 'running', 'waiting', 'blocked', 'failed', 'paused', 'unknown', 'todo'];
 export const tally = (stages) => ORDER.map((status) => [status, stages.filter((s) => s.status === status).length]).filter(([, n]) => n);
-const spell = (stages) => tally(stages).map(([status, n]) => `${n} ${WORDS[status].toLowerCase()}`).join('\n');
-
-/** A loop on a shared roadmap is as far as its own item is: the last score, against the score it needs. */
-export function reach(stage, roadmap) {
-  const last = stage?.rounds.filter((r) => r.score !== null).at(-1), bar = last?.bar ?? stage?.target ?? null;
-  const tip = `${stage ? stage.title : 'No item named'}${last ? `\n${plural(stage.rounds.length, 'round')}: ${stage.rounds.map((r) => r.score ?? '?').join(', ')}` : ''}${roadmap}`;
-  if (!last) return html`<div class="meter" data-tip="${tip}"><div class="bar"></div><small>${stage?.seen ? 'Unscored' : 'No rounds yet'}</small></div>`;
-  return html`<div class="meter" data-tip="${tip}"><div class="bar scored ${hit(last) ? 'is-passed' : 'is-running'}"><i style="width:${last.score * 10}%"></i>${bar ? html`<b style="left:${bar * 10}%"></b>` : ''}</div>
-    <small class="num"><b>Scored ${last.score}</b>${bar ? `, needs ${bar}` : ''}</small></div>`;
-}
 
 /** How far along: one block a stage while they can be told apart, one bar when there are too many. */
-export function meter(progress, stages, unit) {
+export function meter(progress, stages, unit, more = '') {
   if (!progress) return html`<div class="meter" data-tip="Its source does not say how far along it is"><small class="faint">Not reported</small></div>`;
   const { done, total, percent, label } = progress;
   const bar = !stages.length ? html`<div class="bar is-passed">${percent ? html`<i style="width:${percent}%"></i>` : ''}</div>`
     : stages.length <= 24 ? html`<div class="steps">${stages.map((s) => html`<i class="is-${s.status}"></i>`)}</div>`
       : html`<div class="bar">${tally(stages).filter(([status]) => status !== 'todo').map(([status, n]) => html`<i class="is-${status}" style="width:${(n * 100) / stages.length}%"></i>`)}</div>`;
-  return html`<div class="meter" ${stages.length ? html`data-tip="${spell(stages)}"` : ''}>${bar}<small class="num"><b>${percent}%</b> ${total === null ? label : `${done} of ${total} ${unit}`}</small></div>`;
+  return html`<div class="meter" ${stages.length ? html`data-tip="${tally(stages).map(([status, n]) => `${n} ${WORDS[status].toLowerCase()}`).join('\n')}${more}"` : ''}>${bar}<small class="num"><b>${percent}%</b> ${total === null ? label : `${done} of ${total} ${unit}`}</small></div>`;
 }
 
 export const hit = (round) => (round.score !== null && round.bar !== null ? round.score >= round.bar && !round.blockers && !round.majors : round.status === 'passed' ? true : round.score === null && round.status !== 'failed' ? null : false);
@@ -62,29 +52,31 @@ export function axis(now, range) {
   const ahead = range / 5, from = now - range, whole = range + ahead;
   return { from, to: now + ahead, now, at: (t) => ((t - from) * 100) / whole, has: (t) => t !== null && t >= from && t <= now + ahead, range };
 }
-// Rounds too close to tell apart share one mark, which says how many they are.
-export function dots(rounds, scale) {
+// Rounds closer than `apart`, in hundredths of the width, would cover each other. They share one mark, which says how many they are.
+export function dots(rounds, scale, apart) {
   const near = [];
-  for (const r of rounds) (near.length && scale.at(r.at) - scale.at(near.at(-1)[0].at) < 3.6 ? near.at(-1) : near[near.push([]) - 1]).push(r);
+  for (const r of rounds) (near.length && scale.at(r.at) - scale.at(near.at(-1).at(-1).at) < apart ? near.at(-1) : near[near.push([]) - 1]).push(r);
   return near.map((all) => html`<i class="dot ${look(all.at(-1))} ${all.length > 1 ? 'many' : ''}" style="left:${scale.at(all.at(-1).at)}%" data-tip="${all.length > 1 ? all.slice(-6).map((r) => `${when(r.at)}: ${judged(r).toLowerCase()}`).join('\n') : about(all[0])}">${all.length > 1 ? all.length : ''}</i>`);
 }
 export function timeline(loop, scale) {
   const spans = loop.sessions.filter((s) => s.started !== null && s.updated !== null && s.updated >= scale.from);
   const rounds = loop.rounds.filter((r) => scale.has(r.at)), next = loop.next !== null && scale.has(loop.next) ? loop.next : null;
+  // The wakeup keeps clear of the marks before it. Its exact time is in the tooltip.
+  const clear = loop.overdue ? Math.max(-8, ...rounds.map((r) => scale.at(r.at)).filter((at) => next !== null && at < scale.at(next) + 8)) : scale.at(scale.now);
   const words = [rounds.length ? `${plural(rounds.length, 'round')}, the last ${judged(rounds.at(-1)).toLowerCase()}` : 'No rounds', loop.next !== null ? `${loop.overdue ? 'was due' : 'wakes'} ${when(loop.next)}` : ''].filter(Boolean).join(', ');
   return html`<div class="time" role="img" aria-label="${words}">
     ${spans.map((s) => html`<i class="span" style="left:${Math.max(0, scale.at(s.started))}%;right:${100 - scale.at(s.updated)}%" data-tip="Session: ${s.title}\n${when(s.started)} to ${when(s.updated)}"></i>`)}
     <i class="now" style="left:${scale.at(scale.now)}%"></i>
     ${scale.has(loop.updated) ? html`<i class="heard" style="left:${scale.at(loop.updated)}%" data-tip="Last heard from ${when(loop.updated)}"></i>` : ''}
-    ${dots(rounds, scale)}
-    ${next !== null ? html`<i class="wake ${loop.overdue ? 'late' : ''}" style="left:${scale.at(next)}%" data-tip="${loop.overdue ? 'Was due' : 'Wakes'} ${when(next)}"></i>` : ''}</div>`;
+    ${dots(rounds, scale, 10)}
+    ${next !== null ? html`<i class="wake ${loop.overdue ? 'late' : ''}" style="left:${Math.max(scale.at(next), clear + 8)}%" data-tip="${loop.overdue ? 'Was due' : 'Wakes'} ${when(next)}"></i>` : ''}</div>`;
 }
 export function ticks(scale) {
   const day = scale.range <= DAY;
   return html`<div class="axis"><span style="left:0">${day ? '24h ago' : `${Math.round(scale.range / DAY)}d ago`}</span><span style="left:${scale.at(scale.now - scale.range / 2)}%">${day ? '12h' : `${(scale.range / 2 / DAY).toFixed(1).replace('.0', '')}d`}</span><span style="left:${scale.at(scale.now)}%">Now</span></div>`;
 }
 
-export const marks = (rounds) => html`<span class="marks">${rounds.slice(-5).map((r) => html`<span class="mark ${look(r)}" data-tip="${about(r)}">${r.score ?? (hit(r) ? '✓' : hit(r) === false ? '✕' : '·')}</span>`)}</span>`;
+export const marks = (rounds, bar) => html`<span class="marks">${rounds.slice(-5).map((r) => html`<span class="mark ${look(r)}" data-tip="${about(r)}">${r.score ?? (hit(r) ? '✓' : hit(r) === false ? '✕' : '·')}</span>`)}${bar ? html`<small>needs ${bar}</small>` : ''}</span>`;
 
 export function chart(stage) {
   const all = stage.rounds.filter((r) => r.score !== null), bar = all.at(-1)?.bar ?? stage.target;
@@ -97,12 +89,12 @@ export function chart(stage) {
     ${all.map((r, i) => html`<i class="dot ${look(r)}" style="left:${x(i)}%;top:${y(r.score)}%" data-tip="${about(r)}"></i><span class="x num" style="left:${x(i)}%">${r.number}</span>`)}</div>`;
 }
 
-const image = (path) => (link(path) ? path : `api/v1/image?path=${encodeURIComponent(path)}`);
+const image = (path) => (link(path) ? path : `${globalThis.CHIEF_API || ''}api/v1/image?path=${encodeURIComponent(path)}`);
 export function shot(s, now, where) {
   const both = s.before && s.after, name = s.caption || 'Screenshot';
   return html`<figure class="panel shot"><div class="frame">
       <img src="${image(s.after || s.before)}" alt="${both ? 'After: ' : ''}${name}" loading="lazy">
       ${both ? html`<img class="before" src="${image(s.before)}" alt="Before: ${name}" loading="lazy"><span class="edge"></span><span class="tag b">Before</span><span class="tag a">After</span><input type="range" min="0" max="100" value="50" aria-label="Slide between before and after: ${name}">` : html`<span class="tag b">${s.after ? 'After' : 'Before'}</span>`}
-    </div><figcaption>${sentence(name)}<small>${where}${where && s.at !== null ? ' · ' : ''}${s.at !== null ? ago(s.at, now) : ''}</small></figcaption></figure>`;
+    </div><figcaption>${sentence(name)}<small>${where}${where && s.at !== null ? ' · ' : ''}${s.at !== null ? ago(s.at, now) : ''}</small><small>${both ? '' : s.after ? 'No “before” was recorded. ' : 'No “after” was recorded. '}Full size: ${[['before', s.before], ['after', s.after]].filter(([, path]) => path).map(([side, path], i) => html`${i ? ' or ' : ''}<a class="link" href="${image(path)}" target="_blank" rel="noreferrer">${side}</a>`)}</small></figcaption></figure>`;
 }
 export { time, HOUR, DAY };

@@ -19,6 +19,8 @@ STATUS = {
     "paused": "paused",
     "completed": "complete",
     "complete": "complete",
+    "done": "complete",
+    "blocked": "waiting",  # on the operator
     "failed": "failed",
     "error": "failed",
     "stopped": "gone",

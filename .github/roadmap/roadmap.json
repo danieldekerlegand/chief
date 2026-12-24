@@ -3,7 +3,7 @@
   "project": "chief",
   "title": "chief — roadmap and loop tracker",
   "lede": "chief started as a Ralph-loop tasklist runner and is now an observer-first observatory: contracts, collectors, chiefd and a portfolio app. The direction from here: make chief the easy way to follow many long-running gauntlet loops across repos, machines, harnesses (Claude Code, Codex, Antigravity, Devin, OpenCode) and companies — by owning the README tracker this page is drawn with, reading each harness's own state read-only, and using Git and GitHub as the transport and the second display.",
-  "updated": "2026-12-24T14:24:24+00:00",
+  "updated": "2026-12-24T14:47:04+00:00",
   "nextUp": "the three operator decisions in wave 1, then green CI with the Python suites in the gate.",
   "waves": [
     {
@@ -707,7 +707,7 @@
       "wave": 4,
       "id": "claude-transcript-adapter",
       "title": "Read ~/.claude/projects JSONL, sessions and todos read-only",
-      "status": "in-progress",
+      "status": "review",
       "category": "feature",
       "source": "gap analysis",
       "note": "Built, checked against a real session. Done when: every recent session is listed with its branch and last activity, a dead one never reads as running, and no conversation text is copied.",
@@ -739,6 +739,13 @@
           "blockers": 0,
           "majors": 1,
           "note": "Critic 10: a stopped background session read as active. Fixed: its state is read."
+        },
+        {
+          "at": "2026-12-24T14:40:01+00:00",
+          "score": 7,
+          "blockers": 0,
+          "majors": 1,
+          "note": "critic 11, real 2.1.358: a finished background session read as unknown (its word is done). Fixed after the round, with blocked, dead and zombie workers and the title note"
         }
       ]
     },
@@ -746,7 +753,7 @@
       "wave": 4,
       "id": "claude-loop-schedule",
       "title": "Observe /loop iterations, wakeups, scheduled tasks and cloud sessions",
-      "status": "in-progress",
+      "status": "review",
       "category": "feature",
       "source": "gap analysis",
       "note": "Built with the transcript adapter. Done when: a session's wakeups, next wakeup, schedules and cloud timers are in the snapshot, and one that fired or was cancelled is not.",
@@ -778,6 +785,13 @@
           "blockers": 0,
           "majors": 3,
           "note": "Critic 10: /exit, /clear and a long shift were misread. Fixed from the files Claude wrote."
+        },
+        {
+          "at": "2026-12-24T14:40:01+00:00",
+          "score": 6,
+          "blockers": 0,
+          "majors": 2,
+          "note": "critic 11: wakeups counted timers set, not fired; a resumed session kept a wakeup that died. Both fixed after the round. Left: /clear leaves a dead wakeup on the old transcript"
         }
       ]
     },
@@ -785,7 +799,7 @@
       "wave": 4,
       "id": "codex-rollout-adapter",
       "title": "Codex: read session rollouts and goals for status, turns and liveness",
-      "status": "in-progress",
+      "status": "review",
       "category": "feature",
       "source": "native-observation-adapters.md",
       "note": "Built, checked against files Codex 0.180 wrote. Done when: each thread shows its branch, goal and how its last turn went, and a killed one never reads as running.",
@@ -817,6 +831,13 @@
           "blockers": 0,
           "majors": 0,
           "note": "Critic 10: helper threads read as waiting. Fixed, and they name their parent."
+        },
+        {
+          "at": "2026-12-24T14:40:01+00:00",
+          "score": 9,
+          "blockers": 0,
+          "majors": 0,
+          "note": "critic 11, real 0.180: every case correct, reads the paginated format, home unchanged. One trivial minor: terminal sessions are labelled vscode, Codex's own word"
         }
       ]
     },
@@ -1085,6 +1106,13 @@
           "blockers": 0,
           "majors": 4,
           "note": "Blind judge 1 prefers the new page (old: 3). Light blue misses AA, rows show the repository's progress and not the loop's, one decision leads nowhere, slider focus is hidden."
+        },
+        {
+          "at": "2026-12-24T14:40:01+00:00",
+          "score": 6,
+          "blockers": 0,
+          "majors": 5,
+          "note": "two blind judges, both 6 (old page 3): one bar held two measures, marks collided, a past wakeup still read as coming, known loops said No loop known, a decision did not say where to answer"
         }
       ]
     },

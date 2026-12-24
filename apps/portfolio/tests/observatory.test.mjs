@@ -47,6 +47,15 @@ test('a tracker gives its loops, its decisions and its rounds', () => {
   assert.equal(m.decisions[0].question, 'This or that?');
 });
 
+test('a session is matched to a loop as a guess, or not at all', () => {
+  const session = (id, project, branch, native = {}) => ({ id, externalId: id, provider: 'codex', status: 'active', extensions: { native, updatedAt: ago(0), correlation: { project, branch } } });
+  const m = read({ runs: [row('one', 'active'), row('q-map', 'active', { project: 'q' }), row('q-tides', 'paused', { project: 'q' }), row('old', 'complete', { project: 'r' })],
+    nativeSessions: [session('only', 'p', 'x'), session('named', 'q', 'tides'), session('either', 'q', 'x'), session('ended', 'r', 'x'), session('timer', 'p', 'x', { loop: { nextWakeupAt: ago(2), overdue: false } })] });
+  assert.deepEqual(m.sessions.map((s) => [s.id, s.loop, s.likely]), [['only', null, 'one'], ['named', null, 'q-tides'], ['either', null, null], ['ended', null, null], ['timer', 'session/timer', null]]);
+  assert.equal(m.loops.find((l) => l.id === 'session/timer').overdue, true, 'a wakeup that has passed is not still to come');
+  assert.deepEqual(m.loops.find((l) => l.id === 'one').sessions, [], 'a guess never becomes a fact of the loop');
+});
+
 test('what a source wrote is never markup, and only the web is a link', () => {
   assert.equal(html`<b title="${'"><script>'}">${'<img onerror=x>'}</b>`.markup, '<b title="&quot;&gt;&lt;script&gt;">&lt;img onerror=x&gt;</b>');
   assert.equal(link('javascript:alert(1)'), null);

@@ -10,7 +10,7 @@
 #           so a suite added next month is in the gate the day it is committed. A suite
 #           that runs ZERO tests (none collected, or all skipped) fails, and so does a
 #           test file named so that unittest would never collect it.
-#   PART B  every tracked app script parses (`node --check`), every app test passes, and
+#   PART B  every tracked app script parses as the module it is, every app test passes, and
 #           the invented demo workspace meets the snapshot contract.
 #   PART C  the example configuration collects end to end into a valid snapshot, from a
 #           $HOME of this test's own holding one repo, which has to come out the far end:
@@ -63,7 +63,7 @@ PY
 if command -v node >/dev/null 2>&1; then
   scripts="$(git ls-files 'apps/*.js' 'apps/*.mjs')"
   [ -n "$scripts" ] || fail "PART B · no app scripts found — the discovery is broken, not the tree"
-  for f in $scripts; do node --check "$f" || fail "PART B · $f does not parse"; echo "  ok   $f parses"; done
+  for f in $scripts; do node --input-type=module --check < "$f" || fail "PART B · $f does not parse"; echo "  ok   $f parses"; done
   for f in $(git ls-files 'apps/*.test.mjs'); do
     node "$f" >"$WORK/app.log" 2>&1 || { cat "$WORK/app.log" >&2; fail "PART B · $f is red"; }
     grep -Eq '^(# |ℹ )pass [1-9]' "$WORK/app.log" || fail "PART B · $f ran no tests"

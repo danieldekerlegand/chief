@@ -45,7 +45,7 @@ function fromTracker(tracker) {
   const decisions = items.filter((item) => item.status === 'waiting').map((item) => {
     // It holds up the loop that names it. With only one loop at work in the repository, that is the one.
     const loop = open.find((one) => one.item === item.id) || (open.length === 1 ? open[0] : null);
-    return { id: `${tracker.project}:${item.id}`, title: item.title, question: item.result, kind: item.said === 'review' ? 'review' : 'choice', options: [], at: item.rounds.at(-1)?.at ?? null,
+    return { id: `${tracker.project}:${item.id}`, title: item.said === 'review' ? `Accept “${item.title}”?` : item.title, question: item.result, path: tracker.path, kind: item.said === 'review' ? 'review' : 'choice', options: [], at: item.rounds.at(-1)?.at ?? null,
       project: tracker.project, loop: loop ? `${tracker.project}/${loop.id}` : null, stage: item.id, answerIn: tracker.source, evidence: item };
   });
   const loops = state.loops.map((loop) => {
@@ -93,20 +93,21 @@ const fromRow = (row) => ({
   shots: (row.media || []).filter((m) => m.kind === 'image').map((m) => ({ at: null, before: null, after: m.uri, caption: m.caption || '', stage: '' })), source: row.source || '', url: row.url || '', active: null,
 });
 
-function session(record) {
+function session(record, now) {
+  // A reading can be older than the wakeup it announces, which has then passed.
   const more = record.extensions || {}, native = more.native || {}, link = more.correlation || {};
   return {
-    id: record.id, title: more.title || record.externalId || record.id, provider: record.provider, status: loopStatus(record.status), said: native.nativeStatus || record.status, why: native.livenessReason || '',
-    project: link.project || null, branch: link.branch || record.branch || null, path: record.worktree || more.projectPath || '', loop: link.loopRunId || null, stage: record.links?.[0]?.stageId || null,
+    id: record.id, external: record.externalId || '', title: more.title || record.externalId || record.id, provider: record.provider, status: loopStatus(record.status), said: native.nativeStatus || record.status, why: native.livenessReason || '',
+    project: link.project || null, branch: link.branch || record.branch || null, path: record.worktree || more.projectPath || '', loop: link.loopRunId || null, likely: null, stage: record.links?.[0]?.stageId || null,
     started: time(more.startedAt), updated: time(more.updatedAt), model: native.model || '', error: native.error || '', tokens: native.tokensUsed ?? null, subagents: native.subagents ?? null, goal: native.goalStatus || '',
-    next: time(native.loop?.nextWakeupAt), overdue: native.loop?.overdue || false, reason: native.loop?.reason || '', wakeups: native.loop?.wakeups ?? 0, schedules: native.loop?.schedules || [],
+    next: time(native.loop?.nextWakeupAt), overdue: native.loop?.overdue || time(native.loop?.nextWakeupAt) <= now && Boolean(native.loop?.nextWakeupAt), reason: native.loop?.reason || '', wakeups: native.loop?.wakeups ?? 0, schedules: native.loop?.schedules || [],
   };
 }
 
 // A session that wakes itself or works towards a goal is a loop too, though no tracker follows it.
 const fromSession = (s) => ({
   id: `session/${s.id}`, kind: 'session', title: s.title, project: s.project || '', said: s.said, status: s.status, harness: s.provider, machine: '', summary: s.next && s.reason ? `Wakes next for: ${s.reason}` : '', updated: s.updated,
-  stage: null, phase: '', step: s.goal ? `Goal ${s.goal.replace(/_/g, ' ')}` : s.wakeups ? `Woke itself ${s.wakeups} times` : '', round: null, cap: null, lanes: [], unit: '', scope: 'run', progress: null, rounds: [], shots: [], decisions: [],
+  stage: null, phase: '', step: s.goal ? `Goal ${s.goal.replace(/_/g, ' ')}` : s.wakeups ? `Woken ${s.wakeups} ${s.wakeups === 1 ? 'time' : 'times'} by its own timer` : '', round: null, cap: null, lanes: [], unit: '', scope: 'run', progress: null, rounds: [], shots: [], decisions: [],
   sessions: [s], next: s.next, overdue: s.overdue, source: '', url: '', active: null,
 });
 
@@ -123,14 +124,21 @@ export function build(snapshot, now = Date.now()) {
   // A tracker site's page repeats what its own rows say, so the rows stand for it, with the page's shots.
   const rows = snapshot.runs || [], followed = new Set(rows.map((r) => r.page).filter(Boolean));
   const pages = rows.filter((r) => !followed.has(r.id)).map(fromRow);
-  const sessions = (snapshot.nativeSessions || []).map(session);
+  const sessions = (snapshot.nativeSessions || []).map((record) => session(record, now));
   const loops = [...trackers.flatMap((t) => t.loops), ...runs, ...pages];
   for (const s of sessions) {
     const loop = s.loop && loops.find((one) => one.id === s.loop);
     if (loop) {
       loop.sessions.push(s);
       if (s.next !== null && (loop.next === null || s.next < loop.next)) Object.assign(loop, { next: s.next, overdue: s.overdue });
-    } else if (s.next !== null || s.goal || s.schedules.length) loops.push(fromSession(s));
+    } else if (s.next !== null || s.goal || s.schedules.length) { loops.push(fromSession(s)); s.loop = `session/${s.id}`; }
+  }
+  // A tracker does not name its sessions. One in the same project, with the same tool, very likely works for the
+  // only open loop there, or for the one whose item its branch is named after. It is shown as a guess.
+  for (const s of sessions.filter((one) => one.project && !one.loop)) {
+    const near = loops.filter((l) => l.kind !== 'session' && l.project === s.project && !ENDED.includes(l.status) && (!l.harness || l.harness.toLowerCase().includes(s.provider)));
+    const named = near.filter((l) => s.branch && (l.stage === s.branch || l.id.endsWith(s.branch)));
+    s.likely = (near.length === 1 ? near : named.length === 1 ? named : [])[0]?.id ?? null;
   }
   for (const loop of loops) {
     loop.group = group(loop, now);
