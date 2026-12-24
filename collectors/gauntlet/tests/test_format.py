@@ -13,7 +13,7 @@ class FormatTests(unittest.TestCase):
         item=M.render(data)["phases"][0]["items"][0]
         self.assertIn("Tests pass", item["description"]); self.assertIn("codex", item["description"])
     def test_long_names_are_those_that_chief_gen_makes(self):
-        titles=["Move the widget store to the new schema and its migrations", "A"*60, "Exactly at the edge of the forty-eight characters x", " Docs & polish!! "]
+        titles=["Move the widget store to the new schema and its migrations", "A"*60, "Exactly at the edge of the forty-eight characters x", " Docs & polish!! ", "\u0130stanbul 5\u212a"]
         data=self.definition(); data["modules"]=[{"id":str(i),"title":t,"description":"d","dependsOn":[str(i-1)] if i else []} for i,t in enumerate(titles)]
         with tempfile.TemporaryDirectory() as d:
             root=Path(d); (root/".chief").mkdir(); (root/".chief/config").touch(); (root/"tasks/chief").mkdir(parents=True); (root/"r.json").write_text(json.dumps(M.render(data)))

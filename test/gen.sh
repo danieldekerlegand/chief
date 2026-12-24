@@ -233,9 +233,18 @@ items 'One|repo:46-two' 'Two|repo:41-old-thing,up:10-there' > "$WORK/good.json"
 CHIEF_REPOS="$WORK/reg" reject "a circle through this repository's own name" "$(items 'One|repo:46-two,up:13-x,up:13-x' 'Two|one,39-torn')" '"repo:46-two" — waits for this item in turn: 45-one → 46-two → 45-one'
 [ "$(grep -c 'phases\[0\]' <<<"$out")" = 5 ] && grep -q '39-torn" — its record cannot be read' <<<"$out" || fail "not each dep once: $out"
 echo '{"branchName":"chief/08-waits","dependsOn":["46-two"]}' > tasks/chief/08-waits.json
-reject "a circle through a pending tasklist" "$(items 'One' 'Two|08-waits')" '46-two → 08-waits → 46-two; leave out one'; rm tasks/chief/08-waits.json
+reject "a circle through a pending tasklist" "$(items 'One' 'Two|08-waits')" '46-two → 08-waits → 46-two; leave out one'
+echo '{"branchName":"chief/08-waits","dependsOn":["repo:46-two"]}' > tasks/chief/08-waits.json
+CHIEF_REPOS="$WORK/reg" reject "the same, by this repository's own name" "$(items 'One' 'Two|08-waits')" '46-two → 08-waits → 46-two'; rm tasks/chief/08-waits.json
+ring=(); for i in {2..20}; do ring+=("I$i|i$((i - 1))"); done
+reject "a long circle, shown by its ends" "$(items 'I1|i20' "${ring[@]}")" '→ … 11 more … →'
+reject "a repo path with a space" "$(items 'One|../sp ace:10-a')" 'takes a space for the end of a dep'
+reject "a name like no other" "$(items 'One|nobody')" 'the slug of another item'; ! grep -q 'did you mean' <<<"$out" || fail "a wild guess: $out"
 git worktree add -q "$WORK/tree" 2>/dev/null; mkdir -p "$WORK/tree/.chief" "$WORK/tree/tasks/chief" "$WORK/tree/sub/.chief"; : > "$WORK/tree/.chief/config"
-items 'One|repo:02-two' 'Two' > "$WORK/good.json"; (cd "$WORK/tree"; CHIEF_REPOS="$WORK/reg" "$CHIEF" gen "$WORK/good.json" --dry-run >/dev/null) || fail "this repository's own name in a worktree"
+echo '{"mergedToMain":"abc"}' > tasks/chief/completed/38-later.json; echo "$WORK/bare" >> "$WORK/reg"; mkdir -p "$WORK/bare/.chief" "$WORK/bare/tasks/chief"; : > "$WORK/bare/.chief/config"
+items 'One|bare:02-two' 'Two' > "$WORK/good.json"; (cd "$WORK/bare"; CHIEF_REPOS="$WORK/reg" "$CHIEF" gen "$WORK/good.json" --dry-run >/dev/null) || fail "this project's own name without git"
+GIT_DIR="$REPO/.git" CHIEF_REPOS="$WORK/reg" reject "another repo, with GIT_DIR exported" "$(items 'One|up:07-early-work')" 'has no tasklist "07-early-work"'
+items 'One|repo:02-two' 'Two|repo:38-later' > "$WORK/good.json"; (cd "$WORK/tree"; CHIEF_REPOS="$WORK/reg" "$CHIEF" gen "$WORK/good.json" --dry-run >/dev/null) || fail "this repository's own name in a worktree"
 printf '%s' "$(items 'One|./sub:02-two' 'Two')" > "$WORK/bad.json"; (cd "$WORK/tree"; "$CHIEF" gen "$WORK/bad.json" --dry-run >/dev/null 2>&1) && fail "another project of the same repository passed for this one"
 reject "a dep of two lines" '{"phases":[{"name":"P","items":[{"title":"T","description":"d","deps":["a\nb"]}]}]}' 'one name on one line'
 items 'One|46-widget-read-api' > "$WORK/good.json"; "$CHIEF" gen "$WORK/good.json" --out "$WORK/stage" --dry-run >/dev/null 2>&1 || fail "a staged tasklist was refused"

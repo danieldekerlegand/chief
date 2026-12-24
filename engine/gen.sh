@@ -171,6 +171,8 @@ problems="$(jq -r '
           then "\($at): must be a non-empty string — a tasklist name (\"82-some-work\"), or \"<repo>:<stem>\""
         elif ($t|test("[[:cntrl:]]"))
           then "\($at): \($t|tojson) — a dep is one name on one line"
+        elif ($t|test(":")) and ($t|test("\\s"))
+          then "\($at): \"\($t)\" — the scheduler takes a space for the end of a dep; name the repo by a path without one"
         elif ($t|test(":")) and ($repo|length) == 0
           then "\($at): \"\($t)\" — a cross-repo dep is \"<repo>:<stem>\"; the repo part is empty"
         elif ($stem|length) == 0
@@ -372,10 +374,17 @@ fi
 # unmerged is blocked for good, and a run would be the first to say so. A repository
 # that cannot be found from here is no evidence either way: that is noted, not refused.
 #
+# What the pending tasklists wait for: a circle may run through one that is there already.
+held="$(for f in "$TASKS_DIR"/*.json; do
+  name="$(basename "$f" .json)"
+  [ -f "$f" ] && [ ! -f "$COMPLETED/$name.json" ] && jq -c --arg name "$name" '{($name): [.dependsOn[]? | strings]}' "$f" 2>/dev/null
+done | jq -sc 'add // {}')"
+
 # `to` is what a dep leads to: this repository named by its own `<repo>:` is no other
 # repository, which is how the scheduler reads it too. In a worktree that name leads to
-# the main checkout, so what counts is the project within the repository.
-project_of() { (cd "$1" 2>/dev/null && pwd -P && cd "$(git rev-parse --git-common-dir 2>/dev/null || echo /nowhere)" 2>/dev/null && pwd -P && cd "$OLDPWD" && git rev-parse --show-prefix); }
+# the main checkout, so what counts is the project within the repository;
+# and merged work is looked up there, as the scheduler does.
+project_of() { (unset GIT_DIR GIT_WORK_TREE GIT_COMMON_DIR CDPATH; cd "$1" 2>/dev/null && pwd -P && cd "$(git rev-parse --git-common-dir 2>/dev/null || echo /nowhere)" 2>/dev/null && pwd -P && cd "$OLDPWD" && git rev-parse --show-prefix); }
 here="$(project_of "$CHIEF_PROJECT")"
 own=""
 while IFS= read -r repo; do
@@ -392,24 +401,20 @@ while IFS= read -r repo; do
 }" ]; }; then own="$own$repo
 "; fi
 done <<EOF
-$(jq -r '[.[].tasklist.dependsOn[] | select(test(":")) | sub(":.*$"; "")] | unique[]' <<<"$PLAN")
+$(jq -r --slurpfile held <(printf '%s' "$held") '[(.[].tasklist.dependsOn[], $held[0][][]) | select(test(":")) | sub(":.*$"; "")] | unique[]' <<<"$PLAN")
 EOF
-CHECK="$(jq -c --arg own "$own" '
+CHECK="$(jq -c --arg own "$own" --slurpfile held <(printf '%s' "$held") '
   ($own | split("\n") | map(select(. != "") | {key: ., value: true}) | from_entries) as $own
-  | map(.tasklist.dependsOn as $deps
-      | .refs |= (to_entries | map(.key as $i | .value + {to: ($deps[$i]
-          | if test(":") and $own[sub(":.*$"; "")] then sub("^.*:"; "") else . end)})))
+  | ($held[0] + (map({key: .name, value: true}) | from_entries)) as $here
+  | def to: if test(":") and $own[sub(":.*$"; "")] and $here[sub("^.*:"; "")] then sub("^.*:"; "") else . end;
+  {held: ($held[0] | map_values(map(to))),
+   plan: map(.tasklist.dependsOn as $deps | .refs |= (to_entries | map(.key as $i | .value + {to: ($deps[$i] | to)})))}
 ' <<<"$PLAN")" || die "could not check the dependencies"
-
-# What the pending tasklists wait for: a circle may run through one that is there already.
-held="$(for f in "$TASKS_DIR"/*.json; do
-  [ -f "$f" ] && jq -c --arg name "$(basename "$f" .json)" '{($name): [.dependsOn[]? | strings]}' "$f" 2>/dev/null
-done | jq -sc 'add // {}')"
 
 # First the circles. Items that wait for nothing left are taken away until none is;
 # of the rest, a dep is part of a circle when its target leads back to its own item,
 # and the shortest way back is shown.
-stuck="$(jq -r --argjson held "${held:-{\}}" '
+stuck="$(jq -r '
   def way($from; $to; $next):
     {seen: {($from): true}, ends: [[$from]]}
     | until((.ends | length) == 0 or any(.ends[]; .[-1] == $to);
@@ -417,7 +422,11 @@ stuck="$(jq -r --argjson held "${held:-{\}}" '
           if .seen[$e.n] then . else .seen[$e.n] = true | .ends += [$e.p + [$e.n]] end))
     | first(.ends[] | select(.[-1] == $to)) // null;
 
-  ($held + (map({key: .name, value: [.refs[].to]}) | from_entries)) as $known
+  # a long way back is shown by its two ends
+  def ends: if length > 12 then .[:8] + ["… \(length - 10) more …"] + .[-2:] else . end;
+
+  .held as $held | .plan
+  | ($held + (map({key: .name, value: [.refs[].to]}) | from_entries)) as $known
   | ($known | map_values(map(select($known[.])))) as $all
   | ({left: $all, went: true}
      | until(.went | not;
@@ -430,7 +439,7 @@ stuck="$(jq -r --argjson held "${held:-{\}}" '
   | .refs[] | select($next[.to]) | . as $ref | .to as $dep
   | if $dep == $name then "\($ref.at): \"\($ref.dep)\" — is this item itself; leave it out"
     else way($dep; $name; $next)
-      | select(.) | "\($ref.at): \"\($ref.dep)\" — waits for this item in turn: \([$name] + . | join(" → ")); leave out one of the deps between them"
+      | select(.) | "\($ref.at): \"\($ref.dep)\" — waits for this item in turn: \([$name] + . | ends | join(" → ")); leave out one of the deps between them"
     end
 ' <<<"$CHECK")" || die "could not check the dependencies"
 
@@ -452,7 +461,7 @@ while IFS= read -r dep; do
     *)       continue ;;
   esac
   more="$(jq -r --arg dep "$dep" --arg why "$why" '
-    (map(.slug) | unique) as $slugs
+    .plan | (map(.slug) | unique) as $slugs
     | .[].refs[] | select(.to == $dep)
     | .slug as $slug
     | (if $why != "" then $why
@@ -464,7 +473,7 @@ while IFS= read -r dep; do
   stuck="$stuck${stuck:+
 }$more"
 done <<EOF
-$(jq -r '(map({key: .name, value: true}) | from_entries) as $made
+$(jq -r '.plan | (map({key: .name, value: true}) | from_entries) as $made
          | [.[].refs[].to | select($made[.] | not)] | reduce .[] as $dep ({}; .[$dep] = true) | keys_unsorted[]' <<<"$CHECK")
 EOF
 if [ -n "$stuck" ]; then

@@ -36,7 +36,7 @@ def validate(data: dict) -> list[str]:
 
 def slug(title: str) -> str:
     """The name `chief gen` gives an item (engine/gen.sh, `slugify`): over 48 characters, it is cut back to a whole word."""
-    name = re.sub(r"[^a-z0-9]+", "-", title.lower()).strip("-")
+    name = re.sub(r"[^a-z0-9]+", "-", re.sub(r"[A-Z]", lambda m: m[0].lower(), title)).strip("-")
     return re.sub(r"-[^-]*$", "", name[:48]) if len(name) > 48 else name
 
 

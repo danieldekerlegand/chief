@@ -109,9 +109,10 @@ chief gen: these dependencies can never be met, so the items that have them woul
 
 | The dep | What happens |
 |---|---|
-| Is the item itself, or waits for it in turn, over any number of items and pending tasklists | Refused, and the circle is shown |
+| Is the item itself, or waits for it in turn, over any number of items and pending tasklists | Refused, and the circle is shown (a long one by its two ends) |
 | Has no `<repo>:`, and is no item of the roadmap and no tasklist of this repo, pending, merged, or staged in `--out` | Refused |
 | Names a tasklist that was retired without being merged, here or in another repo | Refused: such a record never satisfies a dependency |
+| Has a space in `<repo>:<stem>` | Refused: the scheduler takes the space for the end of the dep |
 | Names a tasklist whose record is not valid JSON | Refused, and the record is named |
 | Names another repo that is found from here and has no such tasklist | Refused |
 | Names another repo that is not found from here, or by a name that two registered repos have | Kept, with a note on stderr that it was not checked |
