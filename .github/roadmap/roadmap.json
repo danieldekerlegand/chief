@@ -3,7 +3,7 @@
   "project": "chief",
   "title": "chief — roadmap and loop tracker",
   "lede": "chief started as a Ralph-loop tasklist runner and is now an observer-first observatory: contracts, collectors, chiefd and a portfolio app. The direction from here: make chief the easy way to follow many long-running gauntlet loops across repos, machines, harnesses (Claude Code, Codex, Antigravity, Devin, OpenCode) and companies — by owning the README tracker this page is drawn with, reading each harness's own state read-only, and using Git and GitHub as the transport and the second display.",
-  "updated": "2026-12-24T17:23:23+00:00",
+  "updated": "2026-12-24T17:37:36+00:00",
   "nextUp": "the three operator decisions in wave 1, then green CI with the Python suites in the gate.",
   "waves": [
     {
@@ -1073,6 +1073,13 @@
           "blockers": 1,
           "majors": 6,
           "note": "Judging again overwrote a corrected plan; a budget hang from float residue; a stale final after more rounds; unusable patches; tracebacks on bad files; false stage states; --from execute lost its branch."
+        },
+        {
+          "at": "2026-12-24T17:37:36+00:00",
+          "score": 5,
+          "blockers": 0,
+          "majors": 4,
+          "note": "Prompts gave no map names to a phase that cannot list, and no roadmap contract; a closed terminal lost the record; --from plan after a build started a build."
         }
       ]
     },

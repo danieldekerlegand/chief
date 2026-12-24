@@ -11,8 +11,8 @@ from . import CHIEF, Stop, credential
 TEMPLATES = CHIEF / "templates" / "console"
 READ = ["Read", "Glob", "Grep"]
 GIT = [f"Bash(git {verb}:*)" for verb in ("show", "log", "ls-tree", "grep", "diff")]
-# Read-only git still has options that write a file or run a program.
-NEVER = ["Bash(git * --output*)", "Bash(git * --ext-diff*)", "Bash(git * --textconv*)", "Bash(git grep *-O*)", "Bash(git grep *--open-files-in-pager*)",
+# Read-only git still has options that write a file or run a program, and takes them cut short (--outp) or joined (-nO).
+NEVER = ["Bash(git * --o*)", "Bash(git * --ext*)", "Bash(git * --textc*)", "Bash(git grep *O*)",
          *(f"Read({place}/**)" for place in ("~/.claude", "~/.ssh", "~/.aws", "~/.gnupg", "~/.config/gh"))]
 COMMIT = [f"Bash(git {verb}:*)" for verb in ("status", "add", "commit", "restore", "rm", "mv")]
 
@@ -40,6 +40,12 @@ PHASES = {
 STAGES = ("map", "synthesize", "plan", "gauntlet", "revise", "final", "execute")
 VERDICT = ('Your final answer is one JSON object and nothing else: {"lens": string, "round": number, "verdict": "pass" or "revise", '
            '"findings": [{"id": string, "severity": "blocker", "major" or "minor", "claim": string, "evidence": string, "suggested_change": string}], "checked": [string]}')
+
+
+def contract() -> str:
+    """What `chief gen` takes, from the page that says it. A planner that has to guess a field name is refused after the plan is paid for."""
+    page = (CHIEF / "docs" / "reference" / "roadmap-input.md").read_text()
+    return "ROADMAP meets this contract, and a field it does not name is refused.\n\n" + page[page.index("## The document"):page.index("### The seeded user story")].strip()
 
 
 @dataclass(frozen=True)

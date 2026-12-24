@@ -80,7 +80,7 @@ def clear(run: Run, room: Path, patch: str) -> None:
 async def execute(run: Run) -> None:
     stem, wanted = tasklist(run)
     repo, branch, made = run.repos[0], wanted.get("branchName") or f"chief/{stem}", run.settings["branches"]
-    base = made.get(branch) or run.settings["base"] or git(repo, "branch", "--show-current")
+    base = made.get(branch, {}).get("base") or run.settings["base"] or git(repo, "branch", "--show-current")
     if not base:
         raise Stop("no branch is checked out to build from: name one with --base", stage="execute")
     if branch == base:
@@ -90,12 +90,13 @@ async def execute(run: Run) -> None:
     exists = bool(git(repo, "rev-parse", "--verify", "--quiet", f"refs/heads/{branch}", check=False))
     if exists and branch not in made:
         raise Stop(f"the branch {branch} is there already, and this run did not make it", stage="execute")
-    made[branch] = base
+    made[branch] = {"base": base, "stem": stem}
     run.save()
     run.write(f"{record}/tasklist.json", json.dumps(wanted, indent=2) + "\n")
-    # A runner that was killed left its room behind, and its worktree still holds the branch.
-    for tree in re.findall(r"^worktree (.+/gauntlet-runner-[^/]+)/builder$(?=\nHEAD .*\nbranch refs/heads/" + re.escape(branch) + "$)", git(repo, "worktree", "list", "--porcelain"), re.M):
-        clear(run, Path(tree), f"{record}/killed.patch")
+    # A runner that was killed left its room behind, and its worktree still holds a branch.
+    for tree, held in re.findall(r"^worktree (.+/gauntlet-runner-[^/]+)/builder\nHEAD .*\nbranch refs/heads/(.+)$", git(repo, "worktree", "list", "--porcelain"), re.M):
+        if held in made:
+            clear(run, Path(tree), f"build/{made[held]['stem']}/killed.patch")
     room = Path(tempfile.mkdtemp(prefix="gauntlet-runner-")).resolve()
     builder, judge = room / "builder", room / "critic"
     number = 1
@@ -116,7 +117,7 @@ async def execute(run: Run) -> None:
                     finally:
                         git(repo, "worktree", "remove", "--force", str(judge), check=False)
                 run.write(f"{place}/verdict.json", json.dumps(found, indent=2) + "\n")
-            found = json.loads((run.dir / place / "verdict.json").read_text())
+            found = manifest.read(run.dir / place / "verdict.json")
             run.log(f"{stem} round {number}: {'pass' if manifest.passes(found) else 'revise'}, {len(found['findings'])} findings")
             if manifest.passes(found):
                 break

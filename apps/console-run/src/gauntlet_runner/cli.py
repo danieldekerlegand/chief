@@ -109,19 +109,25 @@ def settle(args: argparse.Namespace) -> tuple[Path, dict[str, Any]]:
         # A brief may name its own lens files and the rules that bind the plan, a line each.
         named = {key: [(args.brief.parent / value).resolve() for value in re.findall(rf"^{key}:\s*(\S.*?)\s*$", brief, re.M | re.I)] for key in ("lens-file", "rules")}
         heading = re.search(r"^#\s+(.+)$", brief, re.M)
-        settings = {"project": Path(repos[0]).name, "title": heading[1].strip() if heading else args.brief.stem, "brief": str(args.brief.resolve()), "rules": list(map(str, named["rules"])), "mode": "plan", "tasklist": None, "base": None,
+        settings = {"project": Path(repos[0]).name, "title": heading[1].strip() if heading else args.brief.stem, "brief": str(args.brief.resolve()), "rules": list(map(str, named["rules"])), "mode": "plan", "tasklist": None, "base": None, "keychain": None,
                     "allow": [], "lock": None, "budget": 50.0, "caps": {}, "models": {}, "rounds": 3, "to": None, "invocations": [], "branches": {}, "again": {},
                     "subsystems": subsystems(args.subsystems, [Path(repo) for repo in repos]), "lenses": lenses(args.lenses, [*(args.lens_file or []), *named["lens-file"]])}
     elif args.subsystems or args.lenses or args.lens_file or args.brief:
         raise Stop("the brief, the subsystems and the lenses belong to a run from its start: begin a new one to change them")
     settings["repos"], settings["to"] = repos, args.to
-    settings.update({key: value for key in ("mode", "tasklist", "base", "allow", "lock", "budget", "rounds") if (value := getattr(args, key)) is not None})
+    settings.update({key: value for key in ("mode", "tasklist", "base", "keychain", "allow", "lock", "budget", "rounds") if (value := getattr(args, key)) is not None})
     settings["caps"].update(args.phase_budget or {})
     settings["models"].update(args.models or {})
     if not 0 < settings["budget"] < 1e6 or settings["rounds"] < 1:
         raise Stop("--budget is an amount in dollars, and --rounds at least 1")
     if settings["mode"] != "plan" and not settings["tasklist"]:
         raise Stop(f"--mode {settings['mode']} needs --tasklist NN")
+    if settings["mode"] == "execute" and ((args.start or "execute") != "execute" or args.to):   # the run has built since it planned
+        if args.mode:
+            raise Stop(f"--mode execute only builds: --{'to' if args.to else 'from'} names a phase of a plan")
+        settings["mode"] = "plan"
+    if settings["mode"] == "plan" and args.start == "execute":
+        raise Stop("--from execute needs --mode execute and --tasklist NN")
     if args.start and args.to and calls.STAGES.index(args.start) > calls.STAGES.index(args.to):
         raise Stop(f"--from {args.start} comes after --to {args.to}")
     return folder, settings
@@ -131,8 +137,8 @@ def rehearse(run: Run) -> None:
     settings = run.settings
     asked = []
     if settings["mode"] != "execute":
-        asked = [run.map_call(name, paths) for name, paths in settings["subsystems"].items()] + [run.call("synthesize", "synthesize", "synthesize"), run.call("plan", "plan", "plan")]
-        asked += [run.critic_call(lens, 1) for lens in settings["lenses"]] + [run.call("revise", "revise", "revise-r1", {"ROUND": 1}), run.call("final", "final", "final")]
+        asked = [run.map_call(name, paths) for name, paths in settings["subsystems"].items()] + [run.synthesize_call(), run.plan_call()]
+        asked += [run.critic_call(lens, 1) for lens in settings["lenses"]] + [run.revise_call(1), run.final_call()]
     if settings["mode"] != "plan":
         asked += build.requests(run, settings["tasklist"], f"<the branch of {settings['tasklist']}>", 1, settings["base"] or "<the one checked out>", Path("<worktree>/builder"), Path("<worktree>/critic"))
     last = calls.STAGES.index(settings["to"] or "execute")
@@ -141,12 +147,18 @@ def rehearse(run: Run) -> None:
     print(f"Nothing was called. The run would stop at ${settings['budget']:g}.")
 
 
-def observe(run: Run) -> None:
-    document = manifest.build(run.dir, now())
-    wrong = manifest.problems(document)
-    if wrong:
-        raise Stop("the observation is not valid, so it was not written: " + "; ".join(wrong[:5]))
+def observe(run: Run) -> bool:
+    try:
+        document = manifest.build(run.dir, now())
+        wrong = manifest.problems(document)
+        if wrong:
+            raise Stop("the observation is not valid, so it was not written: " + "; ".join(wrong[:5]))
+    except Exception as exc:  # noqa: BLE001 - a file corrected into something unreadable, or a record that is not valid
+        run.away(["loop-run.json"])   # what it says is no longer so
+        run.log(f"no observation: {exc}")
+        return False
     run.write("loop-run.json", json.dumps(document, indent=2) + "\n")
+    return True
 
 
 def carry(run: Run, start: str | None) -> dict[str, str] | None:
@@ -163,6 +175,7 @@ def carry(run: Run, start: str | None) -> dict[str, str] | None:
     try:
         if start:
             run.aside(start)
+        observe(run)   # what the last invocation left may say `complete`; if this one is killed, nothing else corrects it
         asyncio.run(phases())
         return {"kind": "asked", "stage": "", "reason": f"Stopped after {run.settings['to']}, as asked"} if run.settings["to"] else None
     except Stop as stop:
@@ -183,7 +196,7 @@ def main(argv: list[str] | None = None) -> int:
         if args.dry_run:
             rehearse(Run(folder, settings, None))
             return 0
-        run = Run(folder, settings, credential.find(args.keychain))
+        run = Run(folder, settings, credential.find(settings["keychain"]))
         import claude_agent_sdk  # noqa: F401 - missing is said before anything is made
     except ImportError:
         print("gauntlet-runner: claude-agent-sdk is not installed. Start it with: uv run --project apps/console-run gauntlet-runner", file=sys.stderr)
@@ -205,21 +218,18 @@ def main(argv: list[str] | None = None) -> int:
         shutil.copy(settings["brief"], folder / "brief.md")
     killed = manifest.stamp(folder / "log.txt")
     for one in settings["invocations"]:
-        if "ended" not in one:   # it was killed: the last thing it wrote is as late as it is known to have run
-            one["ended"] = one["guess"] = killed
-    settings["invocations"].append({"started": now()})
+        if one.get("stopped", {}).get("kind") == "open":   # it was killed: the last thing it wrote is as late as it is known to have run
+            one.update(ended=killed, guess=killed, stopped={"kind": "killed", "stage": "", "reason": "The runner was killed"})
+    begun = now()
+    settings["invocations"].append({"started": begun, "ended": begun, "guess": begun, "stopped": {"kind": "open", "stage": "", "reason": f"Started {begun}, and not ended when this was written"}})
     run.save()
     run.log(f"run {folder}")
     run.log(f"credential: {run.credential.source}")
     stopped = carry(run, args.start)
-    settings["invocations"][-1].update({"ended": now(), **({"stopped": stopped} if stopped else {})})
+    settings["invocations"][-1] = {"started": begun, "ended": now(), **({"stopped": stopped} if stopped else {})}
     run.save()
     run.log(stopped["reason"] if stopped else "finished")
     run.log(f"${run.spent():.2f} of ${settings['budget']:g} spent")
-    try:
-        observe(run)
-    except Exception as exc:  # noqa: BLE001 - a file corrected into something unreadable, or a record that is not valid
-        run.away(["loop-run.json"])   # what it says is no longer so
-        run.log(f"no observation: {exc}")
+    if not observe(run):
         return 1
     return 1 if stopped and stopped["kind"] != "asked" else 0

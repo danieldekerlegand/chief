@@ -14,8 +14,8 @@ fail() { echo "CONSOLE-DRY-RUN FAIL: $*" >&2; exit 1; }
 export PYTHONDONTWRITEBYTECODE=1
 
 # A copy, because PART B breaks a template.
-mkdir -p "$WORK/chief/apps" "$WORK/chief/templates" "$WORK/shop/cart" "$WORK/poison/claude_agent_sdk"
-cp -R "$ROOT/apps/console-run" "$WORK/chief/apps/"; cp -R "$ROOT/templates/console" "$WORK/chief/templates/"
+mkdir -p "$WORK/chief/apps" "$WORK/chief/docs" "$WORK/chief/templates" "$WORK/shop/cart" "$WORK/poison/claude_agent_sdk"
+cp -R "$ROOT/apps/console-run" "$WORK/chief/apps/"; cp -R "$ROOT/docs/reference" "$WORK/chief/docs/"; cp -R "$ROOT/templates/console" "$WORK/chief/templates/"
 echo 'raise SystemExit("the SDK was imported")' > "$WORK/poison/claude_agent_sdk/__init__.py"
 printf '# Pay by card\n' > "$WORK/brief.md"
 echo x > "$WORK/shop/cart/a"

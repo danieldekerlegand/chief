@@ -9,7 +9,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 
-from . import CHIEF, calls
+from . import CHIEF, Stop, calls
 
 TITLES = {"map": "Map", "synthesize": "Synthesize", "plan": "Plan", "gauntlet": "Gauntlet", "revise": "Revise", "final": "Final", "execute": "Execute"}
 LANE = "run"
@@ -18,6 +18,16 @@ LANE = "run"
 def costs(folder: Path) -> list[dict[str, Any]]:
     path = folder / "cost.jsonl"
     return [json.loads(line) for line in path.read_text().splitlines() if line.strip()] if path.is_file() else []
+
+
+def read(path: Path) -> dict[str, Any]:
+    """A verdict, which a person may have corrected."""
+    try:
+        data = json.loads(path.read_text())
+        findings = [{"evidence": "", "suggested_change": "", **finding, "severity": finding["severity"], "claim": finding["claim"], "id": finding["id"]} for finding in data["findings"]]
+        return {**data, "verdict": data["verdict"], "round": data["round"], "findings": findings}
+    except (ValueError, KeyError, TypeError) as exc:
+        raise Stop(f"{path} is not a verdict: {type(exc).__name__}: {exc}") from None
 
 
 def passes(verdict: dict[str, Any]) -> bool:
@@ -29,7 +39,7 @@ def last_round(folder: Path) -> int:
 
 
 def verdicts(folder: Path, number: int) -> list[dict[str, Any]]:
-    return [json.loads(path.read_text()) for path in sorted((folder / "critic").glob(f"*-r{number}.json"))]
+    return [read(path) for path in sorted((folder / "critic").glob(f"*-r{number}.json"))]
 
 
 def moment(text: str) -> datetime:
@@ -44,7 +54,7 @@ def build(folder: Path, observed: str) -> dict[str, Any]:
     settings = json.loads((folder / "run.json").read_text())
     stop = settings["invocations"][-1].get("stopped") or {}
     ledger = costs(folder)
-    asked = [name for name in calls.STAGES if name != "execute" or settings["mode"] != "plan" or (folder / "build").exists()]
+    asked = [name for name in calls.STAGES if name != "execute" or settings["mode"] != "plan" or any(cost["stage"] == "execute" for cost in ledger)]
     evidence, held = [], {}
     kept = [path for path in folder.rglob("*") if path.is_file() and path.relative_to(folder).parts[0] not in ("earlier", "open", "loop-run.json", "log.txt", "cost.jsonl", "run.json") and path.suffix != ".part"]
     for path in sorted(kept):
@@ -72,7 +82,7 @@ def build(folder: Path, observed: str) -> dict[str, Any]:
             rounds["revise"].append({"schemaVersion": "chief.round/v1", "id": f"revise/r{number}", "number": number, "status": "passed", "phase": "revise", "completedAt": stamp(folder / f"judged/plan-r{number}.md"), "builderSessionIds": [], "criticSessionIds": [], "findingIds": [], "evidenceIds": [f"judged/plan-r{number}.md"]})
     built = sorted(folder.glob("build/*/round-*/verdict.json"), key=lambda path: (path.parts[-3], int(path.parts[-2][6:])))
     for index, path in enumerate(built):
-        verdict, stem = json.loads(path.read_text()), path.parts[-3]
+        verdict, stem = read(path), path.parts[-3]
         later = index + 1 < len(built) and built[index + 1].parts[-3] == stem
         rounds["execute"].append(judged("execute", f"execute/{stem}-r{verdict['round']}", verdict, stem, str(path.relative_to(folder)), later))
         if f"build/{stem}/round-{verdict['round']}/report.md" in held:
@@ -83,7 +93,7 @@ def build(folder: Path, observed: str) -> dict[str, Any]:
     for index, cost in enumerate(ledger, 1):
         name, stage = f"call-{index}", cost["stage"]
         key = {"critic": f"gauntlet/{cost['lens']}-r{cost['round']}", "revise": f"revise/r{cost['round']}"}.get(cost["phase"]) or (f"execute/{cost['label'].split('/')[1]}-r{cost['round']}" if stage == "execute" else None)
-        if index <= settings["again"].get(stage, 0):
+        if index <= settings["again"].get(f"build/{cost['label'].split('/')[1]}" if stage == "execute" else stage, 0):
             key = None
         item = next((item for item in rounds.get(stage, []) if item["id"] == key), None)
         if cost["error"] and key:
@@ -107,7 +117,7 @@ def build(folder: Path, observed: str) -> dict[str, Any]:
         "gauntlet": "passed" if good else "capped" if full else "",
         "revise": ("passed" if rounds["revise"] else "skipped") if good or full else "",
         "final": "passed" if "final/chief-gen-check.txt" in held and (folder / "final/chief-gen-check.txt").read_text().startswith("chief gen -n final/roadmap.json: exit 0") else "",
-        "execute": "" if not works or any(item["status"] != "passed" and item["number"] < 5 for item in works) else "passed" if all(done) else "capped",
+        "execute": "" if len(works) < len(list(folder.glob("build/*"))) or any(item["status"] != "passed" and item["number"] < 5 for item in works) else "passed" if all(done) else "capped",
     }
     stages = []
     for name in asked:
@@ -122,6 +132,8 @@ def build(folder: Path, observed: str) -> dict[str, Any]:
     if settings["mode"] == "execute" and all(stage["status"] == "not-started" for stage in stages[:-1]):
         for stage in stages[:-1]:
             stage.update(status="skipped", result={"summary": "This run only builds"})
+    if settings["mode"] == "plan" and asked[-1] == "execute" and not (folder / "build").exists():
+        stages[-1].update(status="skipped", result={"summary": "What it built was set aside with the plan it was built from"})
     count = {status: sum(stage["status"] == status for stage in stages) for status in ("passed", "capped", "failed", "skipped")}
     closed = sum(count.values())
     whole = closed == len(stages) and not count["failed"] and stop.get("kind", "asked") == "asked"

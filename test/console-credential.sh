@@ -39,6 +39,10 @@ for name in run.json cost.jsonl log.txt loop-run.json; do [ -s "$WORK/keychain/$
 grep -q 'refused with \[cred' "$WORK/keychain/cost.jsonl" || fail "PART A · the refusal was not recorded, so nothing was tested"
 if grep -rl "${SECRET%-*}" "$WORK/keychain" "$WORK/out"; then fail "PART A · the key was written down"; fi
 
+jq -n --arg log "$WORK/calls" '{log: $log, rules: []}' > "$STUB"; rm "$WORK/calls"
+runner --run-dir "$WORK/keychain" > "$WORK/out" 2>&1 || fail "PART A · going on without naming the item again: $(cat "$WORK/out")"
+[ "$(jq -r .options.env.ANTHROPIC_API_KEY "$WORK/calls" | sort -u)" = "$SECRET" ] || fail "PART A · the run went on with another credential"
+
 # ── PART B ───────────────────────────────────────────────────────────────────
 jq -n --arg log "$WORK/calls" '{log: $log, rules: []}' > "$STUB"; rm "$WORK/calls"
 ( export CLAUDE_CONFIG_DIR="$WORK/sign-in" OTHER_API_KEY=other; run "$WORK/signed" --to map > "$WORK/out" 2>&1 ) || fail "PART B · $(cat "$WORK/out")"

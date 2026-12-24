@@ -45,7 +45,8 @@ A phase whose file is there is not run again, so you can correct a file by hand 
 runs that phase and the later ones again, and moves what they had written to `earlier/`. `--from gauntlet`
 judges the plan as it stands, corrections included. More `--rounds` on a finished run go on judging, and a
 revision brings a new final plan. A correction changes only what runs after it: once you correct `plan.md`
-in a finished run, use `--from gauntlet` or `--from final`.
+in a finished run, use `--from gauntlet` or `--from final`. `--from revise` judges again as well, because a
+revision answers a judgement.
 
 ## Options
 
@@ -63,7 +64,7 @@ in a finished run, use `--from gauntlet` or `--from final`.
 | `--base main` | execute: the branch to build from; otherwise the one checked out when it builds |
 | `--allow 'npm test:*'` | execute: a command the builder and its critic may run, once per command |
 | `--lock ./heavy.sh` | execute: those commands are allowed only through this wrapper |
-| `--keychain NAME` | an API key from this macOS Keychain item, in place of the sign-in |
+| `--keychain NAME` | an API key from this macOS Keychain item, in place of the sign-in; the run remembers the name |
 
 The phases with a budget and a model are `map`, `synthesize`, `plan`, `critic`, `revise`, `final`, `build` and
 `build-critic`. A brief may hold a line `lens-file: path` or `rules: path`, relative to the brief.
@@ -77,7 +78,8 @@ The phases with a budget and a model are `map`, `synthesize`, `plan`, `critic`, 
 - **Key.** The sign-in directory, or the key, goes to the SDK's process and nowhere else. A run refuses to start
   from a shell that has `ANTHROPIC_API_KEY`, `ANTHROPIC_AUTH_TOKEN` or `CLAUDE_CODE_OAUTH_TOKEN` set. Every other
   `*_API_KEY` is blanked for the agents.
-- **Reading phases** have Read, Glob, Grep and five read-only git commands. They cannot write.
+- **Reading phases** have no write tool: at most Read, Glob, Grep and five read-only git commands, with the
+  options that write a file or start a program refused. The Claude CLI enforces that list; it is not a sandbox.
 - **The builder** edits in a worktree of its own, and runs git, `.chief/verify.sh` and what you `--allow`. Those
   commands run with your rights and are not sandboxed: a test you allow can do whatever a test can do.
 - **Execute mode never merges** and refuses a branch it did not make. The branch stays; the worktree goes, and

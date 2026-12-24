@@ -7,6 +7,7 @@ import os
 import re
 import shutil
 import subprocess
+import sys
 import tempfile
 import time
 from datetime import datetime, timezone
@@ -48,7 +49,10 @@ class Run:
 
     def log(self, text: str) -> None:
         line = self.credential.hide(text.encode("utf-8", "replace")).decode()
-        print(line, flush=True)
+        try:
+            print(line, flush=True)
+        except OSError:   # the terminal is gone, or the pipe: the run still has its own log, and a record to write
+            sys.stdout = open(os.devnull, "w")
         with (self.dir / "log.txt").open("a") as out:
             out.write(f"{now()} {line}\n")
 
@@ -141,7 +145,7 @@ class Run:
             if not all(text.strip() for text in found.values()):
                 raise Stop("the answer is empty")
             if "ROADMAP" in names:
-                found["ROADMAP"] = json.dumps(json.loads(re.sub(r"^```\w*\n|\n```\s*$", "", found["ROADMAP"].strip())), indent=2) + "\n"
+                found["ROADMAP"] = json.dumps(json.JSONDecoder().raw_decode(found["ROADMAP"], found["ROADMAP"].find("{") if "{" in found["ROADMAP"] else 0)[0], indent=2) + "\n"
         except (Stop, ValueError, RecursionError) as exc:
             self.write(f"unusable/{call.label.replace('/', '-')}.txt", answer)
             raise Stop(f"{call.label}: {exc}. The answer is in unusable/", stage=call.stage) from None
@@ -169,6 +173,30 @@ class Run:
         folders = [Path(path) for path in paths if Path(path).is_dir()]
         return self.call("map", "map", f"map/{name}", {"SUBSYSTEM": name, "PATHS": ", ".join(paths)}, cwd=folders[0] if folders else self.repos[0])
 
+    def files(self, *names: str) -> str:
+        """A phase that can only read has to be told the names: Read does not list a folder."""
+        return "The files to read:\n" + "\n".join(f"- `{self.dir / name}`" for name in names)
+
+    def synthesize_call(self) -> calls.Call:
+        return self.call("synthesize", "synthesize", "synthesize", extra=self.files("brief.md", *(f"map/{name}.md" for name in self.settings["subsystems"])))
+
+    def plan_call(self) -> calls.Call:
+        return self.call("plan", "plan", "plan", extra=calls.contract())
+
+    def revise_call(self, number: int) -> calls.Call:
+        return self.call("revise", "revise", f"revise-r{number}", {"ROUND": number}, round=number, extra=self.files("plan.md", "roadmap.json", *(f"critic/{lens}-r{number}.json" for lens in self.settings["lenses"])) + "\n\n" + calls.contract() + self.refused())
+
+    def final_call(self) -> calls.Call:
+        number = manifest.last_round(self.dir) or 1
+        return self.call("final", "final", "final", extra=self.files("plan.md", "roadmap.json", "decisions.md", *(f"critic/{lens}-r{number}.json" for lens in self.settings["lenses"])) + "\n\n" + calls.contract() + self.refused())
+
+    def refused(self) -> str:
+        """What `chief gen` says against the roadmap as it stands, for the call that can still correct it."""
+        if not self.has("roadmap.json"):
+            return ""
+        done, _ = self.gen("roadmap.json")
+        return f"\n\n`chief gen` refuses the present roadmap.json:\n{done.stderr.strip()[:3000]}" if done.returncode else ""
+
     def critic_call(self, lens: str, number: int) -> calls.Call:
         return self.call("critic", "gauntlet", f"critic/{lens}-r{number}", {"LENS": lens, "ROUND": number, "LENS_FILE": self.settings["lenses"][lens]}, dirs=[self.dir, *self.repos, Path(self.settings["lenses"][lens]).parent], round=number, lens=lens)
 
@@ -178,9 +206,9 @@ class Run:
         missing = {name: paths for name, paths in self.settings["subsystems"].items() if not self.has(f"map/{name}.md")}
         await self.together([self.document(self.map_call(name, paths), {"MAP": f"map/{name}.md"}) for name, paths in missing.items()])
         if last >= 1 and not self.has("architecture.md"):
-            await self.document(self.call("synthesize", "synthesize", "synthesize"), {"ARCHITECTURE": "architecture.md"})
+            await self.document(self.synthesize_call(), {"ARCHITECTURE": "architecture.md"})
         if last >= 2 and not (self.has("plan.md") and self.has("roadmap.json")):
-            await self.document(self.call("plan", "plan", "plan"), {"PLAN": "plan.md", "ROADMAP": "roadmap.json"})
+            await self.document(self.plan_call(), {"PLAN": "plan.md", "ROADMAP": "roadmap.json"})
         if last >= 3:
             await self.gauntlet()
         if last >= 5:
@@ -189,7 +217,7 @@ class Run:
     async def gauntlet(self) -> None:
         for number in range(1, self.settings["rounds"] + 1):
             await self.together([self.judge(lens, number) for lens in self.settings["lenses"] if not self.has(f"critic/{lens}-r{number}.json")])
-            verdicts = [json.loads((self.dir / f"critic/{lens}-r{number}.json").read_text()) for lens in self.settings["lenses"]]
+            verdicts = [manifest.read(self.dir / f"critic/{lens}-r{number}.json") for lens in self.settings["lenses"]]
             counts = [sum(finding["severity"] == severity for verdict in verdicts for finding in verdict["findings"]) for severity in SEVERITIES]
             passed = all(manifest.passes(verdict) for verdict in verdicts)
             self.log(f"round {number}: {sum(map(manifest.passes, verdicts))} of {len(verdicts)} lenses pass, {counts[0]} blockers, {counts[1]} majors, {counts[2]} minors")
@@ -201,7 +229,7 @@ class Run:
             if not self.has(f"judged/plan-r{number}.md"):
                 self.away(["final"])   # it was made from the plan this replaces
                 judged, items = (self.dir / "plan.md").read_text(), (self.dir / "roadmap.json").read_text()
-                await self.document(self.call("revise", "revise", f"revise-r{number}", {"ROUND": number}, round=number), {"PLAN": "plan.md", "ROADMAP": "roadmap.json", "DECISIONS": "decisions.md"})
+                await self.document(self.revise_call(number), {"PLAN": "plan.md", "ROADMAP": "roadmap.json", "DECISIONS": "decisions.md"})
                 self.write(f"judged/roadmap-r{number}.json", items)
                 self.write(f"judged/plan-r{number}.md", judged)
 
@@ -217,12 +245,11 @@ class Run:
             written = (self.dir / "decisions.md").read_text() if self.has("decisions.md") else "# Decisions\n"
             if heading not in written:
                 self.write("decisions.md", f"{written}\n{heading}" + ("\n".join(left) or "Nothing.") + "\n")
-            await self.document(self.call("final", "final", "final"), {"PLAN": "final/plan.md", "DECISIONS": "final/decisions.md", "ROADMAP": "final/roadmap.json"})
+            await self.document(self.final_call(), {"PLAN": "final/plan.md", "DECISIONS": "final/decisions.md", "ROADMAP": "final/roadmap.json"})
         self.generate()
 
-    def generate(self) -> list[dict[str, Any]]:
-        """What `chief gen` makes of the final roadmap, without writing a tasklist. Run again every time: the file may have been corrected."""
-        roadmap = self.dir / "final" / "roadmap.json"
+    def gen(self, name: str) -> tuple[subprocess.CompletedProcess[str], str]:
+        """`chief gen -n` on a roadmap: it writes no tasklist, and is kept from noting the project in the host's own registry."""
         project, note = self.repos[0], ""
         with tempfile.TemporaryDirectory() as spare:
             if not (project / ".chief" / "config").is_file():   # `chief gen` wants a project: an empty one of the same name stands in
@@ -230,7 +257,12 @@ class Run:
                 (project / ".chief").mkdir(parents=True)
                 (project / "tasks" / "chief").mkdir(parents=True)
                 (project / ".chief" / "config").write_text("")
-            done = subprocess.run(["bash", str(CHIEF / "bin" / "chief"), "gen", "-n", str(roadmap)], cwd=project, capture_output=True, text=True, env={**os.environ, "CHIEF_PROJECT": str(project)})
+            return subprocess.run(["bash", str(CHIEF / "bin" / "chief"), "gen", "-n", str(self.dir / name)], cwd=project, capture_output=True, text=True, env={**os.environ, "CHIEF_PROJECT": str(project), "CHIEF_REPOS": f"{spare}/repos"}), note
+
+    def generate(self) -> list[dict[str, Any]]:
+        """The tasklists the final roadmap makes. Asked again every time: the file may have been corrected."""
+        roadmap = self.dir / "final" / "roadmap.json"
+        done, note = self.gen("final/roadmap.json")
         report = f"chief gen -n final/roadmap.json: exit {done.returncode}\n{note}\n{done.stdout}{done.stderr}"
         if done.returncode:
             named = []
@@ -250,14 +282,20 @@ class Run:
         if there:
             number = 1 + max((int(path.name) for path in (self.dir / "earlier").glob("*") if path.name.isdigit()), default=0)
             for name in there:
-                (self.dir / "earlier" / str(number)).mkdir(parents=True, exist_ok=True)
-                shutil.move(self.dir / name, self.dir / "earlier" / str(number) / name)
+                to = self.dir / "earlier" / str(number) / name
+                to.parent.mkdir(parents=True, exist_ok=True)
+                shutil.move(self.dir / name, to)
 
     def aside(self, stage: str) -> None:
         """--from: this phase and the later ones run again. Judging again judges the plan as it stands now."""
         made = {"map": ["map"], "synthesize": ["architecture.md"], "plan": ["plan.md", "roadmap.json"], "gauntlet": ["critic", "judged", "decisions.md"], "revise": [], "final": ["final"], "execute": ["build"]}
         again = calls.STAGES[calls.STAGES.index("gauntlet" if stage == "revise" else stage):]
-        self.away([name for later in again for name in made[later]])
+        if stage == "execute":   # of the tasklists it has built, the one that is asked for
+            wanted = self.settings["tasklist"]
+            again = [f"build/{path.name}" for path in (self.dir / "build").glob("*") if path.name == wanted or path.name.startswith(f"{wanted}-")]
+            self.away(again)
+        else:
+            self.away([name for later in again for name in made[later]])
         # The calls made for them so far belong to rounds that are gone.
         self.settings["again"].update({later: len(manifest.costs(self.dir)) for later in again})
         self.save()
@@ -273,7 +311,8 @@ def verdict(answer: str, lens: str, number: int) -> dict[str, Any]:
         findings, seen = [], set()
         for index, finding in enumerate(data["findings"], 1):
             name = str(finding.get("id") or f"f{index}")
-            name = name if name not in seen else f"{name}-{index}"
+            while name in seen:
+                name += f"-{index}"
             seen.add(name)
             if finding["severity"] not in SEVERITIES or not str(finding["claim"]).strip():
                 raise ValueError("severity")

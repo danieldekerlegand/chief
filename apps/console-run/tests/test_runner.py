@@ -172,6 +172,46 @@ class PlanTests(Case):
         self.assertFalse((self.run / "plan.md").exists())
         self.assertEqual(self.observed()[1]["plan"]["status"], "failed")
 
+    def test_every_phase_is_told_what_its_tools_cannot_find(self):
+        self.start("--rounds", "2", rules=[{"match": "CRITIC", "answer": FAIL}])
+        for call, who in zip(self.calls(), self.asked()):
+            named = re.findall("^- `(/.+)`$", call["prompt"], re.M)
+            if who == "SYNTHESIZER":
+                self.assertEqual([Path(name).name for name in named], ["brief.md", "cart.md", "search.md"])
+            if who == "FINALIZER":
+                self.assertEqual([Path(name).name for name in named], ["plan.md", "roadmap.json", "decisions.md", "security-r2.json", "scope-realism-r2.json"][:3] + ["scope-realism-r2.json", "security-r2.json"])
+            if "Glob" not in call["options"]["tools"]:
+                self.assertTrue(named)
+            self.assertTrue(all(Path(name).is_file() for name in named), named)
+            self.assertEqual("a field it does not name is refused" in call["prompt"] and '"touches":' in call["prompt"], who in ("PLANNER", "REVISER", "FINALIZER"), who)
+
+    def test_a_refused_roadmap_is_shown_to_the_call_that_can_correct_it(self):
+        self.start(rules=[{"match": "the PLANNER", "answer": '=== PLAN ===\np\n=== ROADMAP ===\n{"milestones": []}', "times": 1}])
+        self.assertIn('unknown field "milestones"', self.calls()[-1]["prompt"])
+
+    def test_words_after_the_roadmap_do_no_harm(self):
+        self.start("--to", "plan", rules=[{"match": "the PLANNER", "answer": '=== PLAN ===\np\n=== ROADMAP ===\n```json\n{"phases": []}\n```\nCounts: none.'}])
+        self.assertEqual(json.loads(self.text("roadmap.json")), {"phases": []})
+
+    def test_a_corrected_verdict_may_leave_things_out(self):
+        self.start("--to", "gauntlet", "--rounds", "1")
+        (self.run / "critic/security-r1.json").write_text(json.dumps({"lens": "security", "round": 1, "verdict": "revise", "findings": [{"id": "mine", "severity": "major", "claim": "By hand"}]}))
+        self.start("--to", "gauntlet", fresh=False)
+        self.assertEqual(self.observed()[0]["findings"][0]["title"], "By hand")
+        (self.run / "critic/security-r1.json").write_text("{}")
+        self.assertIn("critic/security-r1.json is not a verdict", self.start("--to", "gauntlet", fresh=False, code=1))
+        self.assertFalse((self.run / "loop-run.json").exists())
+
+    def test_an_observation_that_is_not_valid_is_not_written(self):
+        self.start("--to", "gauntlet", "--rounds", "1")
+        (self.run / "critic/security-r1.json").write_text(json.dumps({"lens": "security", "round": 0, "verdict": "pass", "findings": []}))
+        self.assertIn("the observation is not valid", self.start("--to", "gauntlet", fresh=False, code=1))
+        self.assertFalse((self.run / "loop-run.json").exists())
+
+    def test_the_projects_chief_knows_are_left_alone(self):
+        self.start(env={"CHIEF_REPOS": str(self.room / "repos")})
+        self.assertFalse((self.room / "repos").exists())
+
     def test_other_marker_lines_belong_to_the_document(self):
         self.start("--to", "plan", rules=[{"match": "the PLANNER", "answer": "=== PLAN ===\nfirst\n=== RISKS ===\nlast \ud83d\n=== ROADMAP ===\n{}"}])
         self.assertIn("=== RISKS ===\nlast", self.text("plan.md"))
@@ -194,6 +234,9 @@ class PlanTests(Case):
             self.assertFalse({"Write", "Edit"} & set(call["options"]["tools"]))
             self.assertEqual(call["options"]["setting_sources"], [])
             self.assertLessEqual(call["options"]["max_turns"], 80)
+            self.assertTrue(call["options"]["strict_mcp_config"])
+            self.assertIn(f"Read(/{self.room}/sign-in/**)", call["options"]["disallowed_tools"])
+            self.assertIn("Bash(git * --o*)", call["options"]["disallowed_tools"])
 
 
 class TasklistTests(Case):
@@ -302,6 +345,26 @@ class SpendTests(Case):
         self.cut(signal.SIGHUP, "--to", "map", count=2, rules=[{"match": "MAPPER.*cart", "usd": 1}, {"match": "MAPPER", "seconds": 60}])
         self.assertEqual(self.observed()[1]["map"]["status"], "paused")
 
+    def test_a_run_whose_terminal_is_gone_still_leaves_its_record(self):
+        for number in (signal.SIGHUP, signal.SIGINT):
+            with self.subTest(number):
+                with self.launch("--to", "map", "--subsystems", "cart", rules=[{"match": "MAPPER", "seconds": 60}]) as process:
+                    self.wait(process)
+                    process.stdout.close()
+                    process.send_signal(number)
+                    process.wait(timeout=60)
+                self.assertEqual(self.observed()[0]["status"], "paused")
+                subprocess.run(["rm", "-r", str(self.run)], check=True)
+
+    def test_a_finished_run_that_is_begun_again_and_killed_is_not_complete(self):
+        self.start()
+        with self.launch("--from", "synthesize", fresh=False, rules=[{"match": "SYNTHESIZER", "seconds": 60}]) as process:
+            (self.room / "calls").unlink(missing_ok=True)
+            self.wait(process)
+            process.kill()
+        document, stages = self.observed()
+        self.assertEqual((document["status"], stages["map"]["status"], stages["plan"]["status"]), ("incomplete", "passed", "not-started"))
+
     def test_one_runner_at_a_time(self):
         with self.launch("--to", "map", rules=[{"match": "MAPPER", "seconds": 60}]) as process:
             self.wait(process)
@@ -365,6 +428,31 @@ class ExecuteTests(Case):
         self.assertEqual(self.observed()[1]["execute"]["status"], "paused")
         self.start(fresh=False, rules=[built, {"match": "CRITIC", "answer": FAIL}])
         self.assertEqual(self.observed()[1]["execute"]["status"], "capped")
+
+    def test_a_tasklist_left_half_built_is_not_done(self):
+        (self.repo / "tasks/chief/13-ship.json").write_text('{"branchName": "chief/13-ship"}')
+        self.cut(signal.SIGKILL, "--mode", "execute", "--tasklist", "12", rules=[{"match": "the BUILDER", "seconds": 60}])
+        built = {"match": "the BUILDER", "commit": "pay"}
+        self.start("--tasklist", "13", fresh=False, rules=[built])
+        self.assertEqual(len(git(self.repo, "worktree", "list").splitlines()), 1)
+        self.assertEqual((self.observed()[0]["status"], self.observed()[1]["execute"]["status"]), ("incomplete", "queued"))
+        self.start("--tasklist", "12", fresh=False, rules=[built])
+        self.assertEqual(self.observed()[0]["status"], "complete")
+        self.start("--from", "execute", fresh=False, rules=[built])
+        self.assertEqual({item["phase"] for item in self.observed()[1]["execute"]["rounds"] if item["status"] == "passed"}, {"12-pay", "13-ship"})
+
+    def test_planning_again_after_a_build_plans_and_does_not_build(self):
+        self.start()
+        self.start("--mode", "execute", "--tasklist", "12", fresh=False, rules=[{"match": "the BUILDER", "commit": "pay"}])
+        self.start("--from", "plan", fresh=False)
+        self.assertEqual(self.asked(), ["PLANNER", "CRITIC", "CRITIC", "FINALIZER"])
+        self.assertEqual((self.observed()[0]["status"], self.observed()[1]["execute"]["status"]), ("complete", "skipped"))
+        self.start("--mode", "execute", "--from", "plan", fresh=False, code=2)
+        self.start("--from", "execute", "--mode", "plan", fresh=False, code=2)
+
+    def test_a_tasklist_may_not_name_the_base_as_its_branch(self):
+        (self.repo / "tasks/chief/12-pay.json").write_text('{"branchName": "main"}')
+        self.assertIn("names the base branch main as its own", self.execute(code=1))
 
     def test_the_base_is_what_is_checked_out_when_it_builds(self):
         git(self.repo, "checkout", "-qb", "other")
