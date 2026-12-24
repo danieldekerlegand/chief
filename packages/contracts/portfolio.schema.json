@@ -10,6 +10,7 @@
     "workspace": {"type": "object", "required": ["name", "root"], "properties": {"name": {"type": "string"}, "root": {"type": "string"}}},
     "projects": {"type": "array", "items": {"$ref": "#/$defs/project"}},
     "roadmap": {"type": "array", "items": {"$ref": "#/$defs/roadmapItem"}},
+    "trackers": {"type": "array", "items": {"$ref": "#/$defs/tracker"}},
     "competitors": {"type": "array", "items": {"$ref": "#/$defs/finding"}},
     "ideas": {"type": "array", "items": {"$ref": "#/$defs/finding"}},
     "runs": {"type": "array", "items": {"$ref": "#/$defs/run"}},
@@ -32,6 +33,18 @@
       }
     },
     "roadmapItem": {"type": "object", "required": ["id", "project", "status", "title", "source"], "properties": {"id": {"type": "string"}, "project": {"type": "string"}, "status": {"enum": ["complete", "active", "planned", "blocked", "unknown"]}, "title": {"type": "string"}, "source": {"type": "string"}, "evidence": {"type": "string"}}},
+    "tracker": {
+      "type": "object",
+      "description": "One repository's README tracker. A state that could not be read is null, with the reason in issue.",
+      "required": ["project", "path", "source", "state", "counts", "renderer", "issue"],
+      "properties": {
+        "project": {"type": "string"}, "path": {"type": "string"}, "source": {"type": "string"},
+        "state": {"anyOf": [{"$ref": "readme-tracker.schema.json"}, {"type": "null"}]},
+        "counts": {"type": ["object", "null"], "additionalProperties": {"type": "integer"}},
+        "renderer": {"enum": ["identical", "drifted", "absent", "unknown"]},
+        "issue": {"type": ["string", "null"]}
+      }
+    },
     "finding": {"type": "object", "required": ["id", "project", "title", "status", "source"], "properties": {"id": {"type": "string"}, "project": {"type": "string"}, "title": {"type": "string"}, "status": {"type": "string"}, "summary": {"type": "string"}, "source": {"type": "string"}, "url": {"type": "string"}, "features": {"type": "array", "items": {"type": "string"}}}},
     "run": {"type": "object", "required": ["id", "title", "status", "source"], "properties": {"id": {"type": "string"}, "project": {"type": "string"}, "title": {"type": "string"}, "status": {"type": "string"}, "progress": {"type": ["number", "null"]}, "updated": {"type": "string"}, "summary": {"type": "string"}, "source": {"type": "string"}, "url": {"type": "string"}, "media": {"type": "array", "items": {"$ref": "#/$defs/evidence"}}}},
     "research": {"type": "object", "required": ["id", "title", "status", "source", "lessons", "actions"], "properties": {"id": {"type": "string"}, "sourceId": {"type": "string"}, "position": {"type": ["integer", "null"]}, "title": {"type": "string"}, "status": {"type": "string"}, "summary": {"type": "string"}, "source": {"type": "string"}, "url": {"type": "string"}, "thumbnail": {"type": "string"}, "durationSeconds": {"type": ["number", "null"]}, "transcript": {"type": "object"}, "lessons": {"type": "array", "items": {"type": "string"}}, "actions": {"type": "array", "items": {"type": "string"}}, "visualReview": {"type": "array", "items": {"type": "string"}}}},

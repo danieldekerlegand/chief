@@ -1,0 +1,62 @@
+#!/usr/bin/env bash
+# test/portfolio-board.sh — the cross-repo board, from repositories to page: collect three
+# fixture repositories, render, and check that what the page says is what the states hold.
+#
+#   PART A  counts, open loops with their age, decisions owed, an unreadable tracker named
+#   PART B  text from a repository is data: it cannot add a column, a tag or a file of its
+#           choosing to the page
+#   PART C  a directory holding somebody else's page is refused untouched
+set -euo pipefail
+
+ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"; . "$ROOT/test/lib.sh"
+WORK="$(mktemp -d)"
+trap 'rm -rf "$WORK"' EXIT
+fail() { echo "PORTFOLIO-BOARD FAIL: $*" >&2; exit 1; }
+for tool in node python3 jq; do command -v "$tool" >/dev/null 2>&1 || { echo "PORTFOLIO-BOARD SKIP — $tool not installed"; exit 0; }; done
+
+DEV="$WORK/dev"; OUT="$WORK/board"; PAGE="$OUT/README.md"
+repo() { mkdir -p "$DEV/$1/.github/roadmap/shots"; git -C "$DEV/$1" init -q; cat > "$DEV/$1/.github/roadmap/roadmap.json"; }
+printf 'secret' > "$WORK/outside.jpg"
+repo alpha < "$ROOT/packages/contracts/fixtures/readme-tracker.json"
+repo beta <<'JSON'
+{"schemaVersion": "chief.readme-tracker/v1", "project": "beta", "waves": [{"id": 1, "theme": "One"}],
+ "items": [
+  {"id": "x", "wave": 1, "title": "Pipe | <b>tag</b>", "status": "decision",
+   "shots": [{"at": "2026-12-01T00:00:00Z", "before": "../../outside.jpg", "after": ".github/roadmap/shots/after.jpg"}]},
+  {"id": "y", "wave": 1, "title": "Shipped", "status": "done", "doneAt": "2026-12-02"}],
+ "loops": [
+  {"id": "old", "status": "active", "summary": "still says active", "updatedAt": "2020-01-01T00:00:00Z"},
+  {"id": "over", "status": "complete", "title": "Finished lane", "updatedAt": "2026-12-01T00:00:00Z"}]}
+JSON
+printf 'after' > "$DEV/beta/.github/roadmap/shots/after.jpg"
+ln -s "$WORK/outside.jpg" "$DEV/beta/.github/roadmap/shots/link.jpg"
+repo gamma <<< '{"schemaVersion": "chief.readme-tracker/v9"}'
+printf '{"workspace": {"name": "Fixture", "root": "%s"}}' "$DEV" > "$WORK/portfolio.json"
+python3 "$ROOT/collectors/portfolio/collect.py" --config "$WORK/portfolio.json" --output "$WORK/snapshot.json" >/dev/null || fail "collect"
+render() { node "$ROOT/scripts/portfolio-board.mjs" --snapshot "$WORK/snapshot.json" --out "$1"; }
+has() { grep -qF -- "$1" "$PAGE" || { cat "$PAGE" >&2; fail "$2 — no '$1' on the page"; }; }
+
+render "$OUT" >/dev/null || fail "render"
+has '**2 of 5 items done across 2 repositories**' "PART A · totals"
+has '| **beta** | <img src="board-assets/beta.svg" width="320" alt="1 of 2 done"> | 1 / 2 | 0 | 1 | 0 | not recorded |' "PART A · the repository row"
+[ -s "$OUT/board-assets/beta.svg" ] || fail "PART A · the bar the row names was not written"
+grep -F 'still says active' "$PAGE" | grep -qE '▶ active .*[0-9]+d ago' || fail "PART A · a loop that stopped reporting does not show its age"
+grep -qF 'Finished lane' "$PAGE" && fail "PART A · a finished loop is listed as open"
+grep -F '| **gamma** | *not read:* invalid:' "$PAGE" | grep -q '| ? | ? |' || fail "PART A · an unreadable tracker is not shown as unknown"
+echo "  ok   PART A — totals, repository rows, stale and finished loops, an unreadable tracker"
+
+has '**beta** `x` Pipe \| &lt;b&gt;tag&lt;/b&gt;' "PART B · a title with markup"
+has '*image not found*' "PART B · an image outside its repository"
+! grep -rqF secret "$OUT" || fail "PART B · a file from outside the repository was copied onto the board"
+[ "$(cat "$OUT"/board-assets/shot-beta-*-after.jpg)" = after ] || fail "PART B · the tracked image was not copied"
+jq '.trackers[1].state.items[0].shots[0].before = ".github/roadmap/shots/link.jpg"' "$WORK/snapshot.json" > "$WORK/s" && mv "$WORK/s" "$WORK/snapshot.json"
+render "$OUT" >/dev/null || fail "PART B · a second render"
+! grep -rqF secret "$OUT" || fail "PART B · a symlink carried an outside file onto the board"
+echo "  ok   PART B — markup is escaped, and only images inside the repository are copied"
+
+mkdir -p "$WORK/theirs/board-assets"; echo '# Mine' > "$WORK/theirs/README.md"; echo keep > "$WORK/theirs/board-assets/f"
+render "$WORK/theirs" >/dev/null 2>&1 && fail "PART C · wrote over a page it did not generate"
+[ "$(cat "$WORK/theirs/README.md" "$WORK/theirs/board-assets/f")" = "$(printf '# Mine\nkeep')" ] || fail "PART C · the refused directory was changed"
+echo "  ok   PART C — somebody else's page is refused untouched"
+
+echo "PORTFOLIO-BOARD PASS — one page from every repository's tracker, unknowns shown as unknown"

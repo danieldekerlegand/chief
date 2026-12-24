@@ -51,6 +51,12 @@ runs that one, and `vendor` refuses.
 A repository whose state still says `chief.readme-tracker/v0` needs no migration. The shape is the same,
 and the next command that writes the file updates the version.
 
+## Every repository on one page
+
+The portfolio collector reads the tracker of each repository it scans into the snapshot's `trackers`, and
+`npm run portfolio:board` renders them as one page. Both only read.
+See [the portfolio console](../../apps/portfolio/README.md).
+
 ## Validating
 
 ```sh

@@ -285,6 +285,9 @@ jobs:
       - name: README tracker (chief track in any repo; refusals write nothing; a drifted renderer fails)
         run: bash test/track.sh
 
+      - name: Portfolio board (three repositories to one page; unknowns stay unknown; markup is data)
+        run: bash test/portfolio-board.sh
+
       - name: Roadmap -> tasklists generator (contract enforced, conventions correct)
         run: bash test/gen.sh
 

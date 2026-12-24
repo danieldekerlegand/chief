@@ -44,6 +44,10 @@ def validate_schema(value: Any, schema: dict[str, Any], path: str = "$", schema_
         target = (schema_path.parent / schema["$ref"]).resolve()
         return validate_schema(value, _load_schema(target), path, target)
 
+    if "anyOf" in schema:
+        failures = [validate_schema(value, option, path, schema_path) for option in schema["anyOf"]]
+        return [] if [] in failures else min(failures, key=len)
+
     errors: list[str] = []
     expected = schema.get("type")
     if expected is not None:

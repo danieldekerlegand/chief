@@ -10,6 +10,7 @@ import os
 import re
 import subprocess
 import sys
+from collections import Counter
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
@@ -25,6 +26,7 @@ from collectors.observers.collect import collect as collect_observations
 from collectors.observers.git import GitAdapter
 from collectors.observers.tracker import TrackerAdapter
 from collectors.gauntlet.validate_observation import validate as validate_loop_run
+from collectors.gauntlet.validate_tracker import VERSION as TRACKER_VERSION, validate as validate_readme_tracker
 
 STATUS = {
     "✅": "complete", "done": "complete", "complete": "complete", "completed": "complete",
@@ -308,6 +310,47 @@ def tracker_runs(root: Path) -> list[dict[str, Any]]:
     return runs
 
 
+RENDERER = Path("scripts/roadmap-tracker.mjs")
+
+
+def renderer_state(repo: Path) -> str:
+    """Whether a repository's vendored renderer is chief's, byte for byte."""
+    try:
+        return "identical" if (repo / RENDERER).read_bytes() == (REPO_ROOT / RENDERER).read_bytes() else "drifted"
+    except FileNotFoundError:
+        return "absent"
+    except OSError:
+        return "unknown"
+
+
+def readme_trackers(projects: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """Read each scanned repository's README tracker state.
+
+    A state that cannot be trusted stays in the list with the reason and no document,
+    so a reader can tell "unreadable" from "this repository has no tracker".
+    """
+    trackers = []
+    for project in projects:
+        path = Path(project["path"]) / ".github" / "roadmap" / "roadmap.json"
+        if not path.is_file():
+            continue
+        entry: dict[str, Any] = {"project": project["id"], "path": project["path"], "source": str(path), "state": None, "counts": None, "renderer": renderer_state(Path(project["path"])), "issue": None}
+        try:
+            state = json.loads(path.read_text(encoding="utf-8"))
+        except (ValueError, OSError) as exc:
+            entry["issue"] = f"unreadable: {exc}"
+        else:
+            errors = validate_readme_tracker(state)
+            if errors:
+                more = f" (and {len(errors) - 1} more)" if len(errors) > 1 else ""
+                entry["issue"] = f"invalid: {errors[0]}{more}"
+            else:
+                entry["state"] = {**state, "schemaVersion": TRACKER_VERSION}
+                entry["counts"] = dict(Counter(item["status"] for item in state["items"]))
+        trackers.append(entry)
+    return trackers
+
+
 def link_gauntlet_runs(gauntlets: list[dict[str, Any]], runs: list[dict[str, Any]]) -> None:
     def key(value: str) -> str:
         return re.sub(r"[^a-z0-9]", "", re.sub(r"\([^)]*\)", "", value.lower()))
@@ -330,6 +373,11 @@ def collect(config_path: Path) -> dict[str, Any]:
     names = config.get("scan", {}).get("roadmap_names", ["ROADMAP.md"])
     projects, roadmap = scan_projects(root, exclude, names)
     sources = [{"id": "workspace", "kind": "git-workspace", "location": str(root), "status": "ok"}]
+    trackers = readme_trackers(projects)
+    if trackers:
+        issues = [f"{entry['project']}: {entry['issue']}" for entry in trackers if entry["issue"]]
+        issues += [f"{entry['project']}: renderer has drifted from chief's" for entry in trackers if entry["renderer"] == "drifted"]
+        sources.append({"id": "readme-trackers", "kind": "readme-tracker", "location": str(root), "status": "degraded" if issues else "ok", "message": "; ".join([f"{sum(entry['state'] is not None for entry in trackers)} read", *issues])})
     private = config.get("private", {})
     private_root = Path(private.get("root", "")).expanduser()
     competitor_path = private_root / private.get("competitors", "")
@@ -357,7 +405,7 @@ def collect(config_path: Path) -> dict[str, Any]:
     observed = native_observations(config.get("observers", {}))
     for batch in observed["adapters"]:
         sources.append({"id": f"observer-{batch['adapter']}", "kind": "native-observer", "location": batch["adapter"], "status": batch["status"], "message": "; ".join(batch.get("issues", []))})
-    return {"schemaVersion": "chief.portfolio/v1", "generatedAt": datetime.now(timezone.utc).isoformat(), "workspace": {"name": workspace.get("name", root.name), "root": str(root)}, "projects": projects, "roadmap": roadmap, "competitors": competitors, "ideas": ideas, "runs": runs, "loopRuns": loop_runs, "nativeSessions": observed["nativeSessions"], "observations": observed["observations"], "events": observed["events"], "research": research, "gauntlets": gauntlets, "sources": sources}
+    return {"schemaVersion": "chief.portfolio/v1", "generatedAt": datetime.now(timezone.utc).isoformat(), "workspace": {"name": workspace.get("name", root.name), "root": str(root)}, "projects": projects, "roadmap": roadmap, "trackers": trackers, "competitors": competitors, "ideas": ideas, "runs": runs, "loopRuns": loop_runs, "nativeSessions": observed["nativeSessions"], "observations": observed["observations"], "events": observed["events"], "research": research, "gauntlets": gauntlets, "sources": sources}
 
 
 def main() -> None:

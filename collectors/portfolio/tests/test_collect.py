@@ -5,9 +5,11 @@ from pathlib import Path
 from unittest.mock import patch
 import sys
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from collect import collect, external_runs, gauntlet_compendium, link_gauntlet_runs, loop_run_manifests, roadmap_items, research_sources, tracker_runs
-from collectors.gauntlet.validate_observation import validate
+from collect import REPO_ROOT, collect, external_runs, gauntlet_compendium, link_gauntlet_runs, loop_run_manifests, roadmap_items, research_sources, readme_trackers, tracker_runs
+from collectors.gauntlet.validate_observation import validate, validate_schema
 
+TRACKER=Path(__file__).resolve().parents[3]/'packages/contracts/fixtures/readme-tracker.json'
+PORTFOLIO=TRACKER.parents[1]/'portfolio.schema.json'
 FIXTURE=Path(__file__).resolve().parents[3]/'packages/contracts/fixtures/insimul-current-lanes.json'
 
 class CollectorTests(unittest.TestCase):
@@ -95,6 +97,40 @@ class CollectorTests(unittest.TestCase):
             source=next(x for x in collect(config)["sources"] if x["id"]=="loop-runs")
             self.assertEqual(source["status"],"degraded")
             self.assertIn("torn.json",source["message"])
+
+    def test_readme_trackers_are_read_and_unreadable_ones_are_named(self):
+        with tempfile.TemporaryDirectory() as d:
+            root = Path(d)
+            def repo(name, text, renderer=None):
+                (root / name / ".github/roadmap").mkdir(parents=True); (root / name / "scripts").mkdir()
+                (root / name / ".git").mkdir()
+                if text is not None: (root / name / ".github/roadmap/roadmap.json").write_text(text)
+                if renderer is not None: (root / name / "scripts/roadmap-tracker.mjs").write_bytes(renderer)
+            ours = (REPO_ROOT / "scripts/roadmap-tracker.mjs").read_bytes()
+            good = json.loads(TRACKER.read_text())
+            repo("good", json.dumps(good), ours)
+            repo("drifted", json.dumps({**good, "schemaVersion": "chief.readme-tracker/v0"}), ours + b" ")
+            repo("invalid", json.dumps({**good, "items": [{**good["items"][0], "status": "finished"}]}))
+            repo("broken", "{")
+            repo("none", None)
+            config = root / "portfolio.json"
+            config.write_text(json.dumps({"workspace": {"root": d}}))
+            snapshot = collect(config)
+            found = {entry["project"]: entry for entry in snapshot["trackers"]}
+            self.assertEqual(sorted(found), ["broken", "drifted", "good", "invalid"])
+            self.assertEqual(found["good"]["state"], good)
+            self.assertEqual(found["good"]["counts"], {"done": 1, "decision": 1, "in-progress": 1})
+            self.assertEqual({name: entry["renderer"] for name, entry in found.items()}, {"good": "identical", "drifted": "drifted", "invalid": "absent", "broken": "absent"})
+            self.assertIsNone(found["good"]["issue"])
+            for name in ("invalid", "broken"):
+                self.assertIsNone(found[name]["state"]); self.assertIsNone(found[name]["counts"])
+                self.assertTrue(found[name]["issue"])
+            self.assertEqual(validate_schema(snapshot, json.loads(PORTFOLIO.read_text()), schema_path=PORTFOLIO), [])
+            source = next(x for x in snapshot["sources"] if x["id"] == "readme-trackers")
+            self.assertEqual(source["status"], "degraded")
+            self.assertIn("2 read", source["message"])
+            self.assertIn("finished", source["message"])
+            self.assertIn("drifted: renderer", source["message"])
 
     def test_nav_links_read_url_or_href(self):
         with tempfile.TemporaryDirectory() as d:
