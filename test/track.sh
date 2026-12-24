@@ -329,6 +329,65 @@ hub rm -qrf .github; hub commit -qm two; hub update-ref refs/remotes/base/main H
 sed -n '/^```yaml/,/^```$/p' "$ROOT/docs/reference/readme-tracker.md" | sed '1d;$d' | cmp -s - <(sed 1d "$ROOT/.github/workflows/loops.yml") || fail "PART I · the documented workflow is not the one chief runs"
 echo "  ok   PART I — a commit's loops are published as it states them, never red, and a refusal is said"
 
+# ── PART J ───────────────────────────────────────────────────────────────────
+# This gh answers from files, and keeps the comments the way GitHub does.
+API="$WORK/api"; mkdir -p "$API/bin"; cat > "$API/bin/gh" <<'SH'
+#!/usr/bin/env bash
+path="${4#repos/o/r/}"; echo "$6 $path" >> "$API/log"
+[ "$3" = github.com ] && [ "$path" != "$4" ] || { echo "gh: wrong repository $3 $4" >&2; exit 1; }
+case "$6 $path" in
+  "GET contents/"*) case "$*" in *raw+json*) cat "$API/state-${path##*=}" 2>/dev/null || { echo 'gh: Not Found (HTTP 404)' >&2; exit 1; } ;; esac ;;
+  "GET pulls/"*) echo '{"number": 7, "head": {"sha": "head000000"}, "base": {"sha": "tip"}}' ;;
+  "GET commits/"*) cat "$API/pulls" ;;
+  "GET compare/tip...head000000"*) echo '{"merge_base_commit": {"sha": "fork"}}' ;;
+  "GET issues/7/comments?per_page=100&page="*) jq --argjson page "${path##*=}" '.[($page - 1) * 100:$page * 100]' "$API/comments" ;;
+  "POST issues/7/comments") jq --argjson b "$(cat)" '. + [{id: 900, body: $b.body, user: {type: "Bot"}, author_association: "NONE", html_url: "https://github.test/900"}]' "$API/comments" > "$API/c" && mv "$API/c" "$API/comments"; jq '.[-1]' "$API/comments" ;;
+  "PATCH issues/comments/"*) jq --argjson id "${path##*/}" --argjson b "$(cat)" 'map(if .id == $id then .body = $b.body else . end)' "$API/comments" > "$API/c" && mv "$API/c" "$API/comments"; jq --argjson id "${path##*/}" '.[] | select(.id == $id)' "$API/comments" ;;
+  *) echo "gh: unexpected $6 $path" >&2; exit 1 ;;
+esac
+SH
+chmod +x "$API/bin/gh"; export API
+jq -n '{schemaVersion: "chief.readme-tracker/v1", title: "Plan", waves: [{id: 1}], items: [{id: "same", wave: 1, title: "Same", status: "done"}, {id: "moved", wave: 1, title: "Moved | on", status: "in-progress", rounds: [{score: 5}], shots: [{before: "old.png"}]}, {id: "left", wave: 1, title: "L", status: "todo"}],
+  loops: [{id: "quiet", status: "paused"}]}' > "$API/state-fork"
+jq '.items = [.items[0], (.items[1] + {status: "done", target: 9, note: "Thanks @sam, see #12, GH-3 and `@code #4`", rounds: [{score: 5}, {score: 9, blockers: 0, majors: 0, note: "by @kim"}], shots: [{before: "old.png"}, {before: ".github/roadmap/shots/a b.png", after: "https://x.test/b.png", caption: "Now"}]}), {id: "new", wave: 1, title: "New", status: "todo"}]
+  | .loops += [{id: "main", status: "active", item: "moved", updatedAt: "2026-01-02T03:04:00Z"}]' "$API/state-fork" > "$API/state-head000000"
+# Somebody else wrote the marker, a hundred others wrote in between, and one wrote in it by hand.
+jq -n '[{id: 1, body: "<!-- chief track comment -->\nnot ours", user: {type: "User"}, author_association: "NONE"}] + [range(2; 105) | {id: ., body: "talk", user: {type: "User"}, author_association: "OWNER"}]' > "$API/comments"
+echo '[{"number": 7, "state": "open"}, {"number": 5, "state": "closed"}]' > "$API/pulls"
+comment() { ( cd "$HUB" && : > "$API/log" && env -u GITHUB_ACTIONS PATH="$API/bin:$PATH" GH_REPO=o/r "$@" ); }
+said() { jq -r '.[-1].body' "$API/comments"; }
+comment "$ROOT/bin/chief" track comment --dry-run 2>/dev/null > "$WORK/out" || fail "PART J · a rehearsal"
+grep -q '^#### `moved`' "$WORK/out" && ! grep -qv '^GET ' "$API/log" || fail "PART J · a rehearsal wrote, or showed nothing: $(cat "$API/log")"
+comment "$ROOT/bin/chief" track comment 2>/dev/null | grep -qx 'wrote https://github.test/900' || fail "PART J · the first comment"
+Z="$(printf '\342\200\213')"
+for line in '<!-- chief track comment -->' '### Plan' '**2 of 3 items done** (+1 here).' '- `loop/main` ▶ active · moved · last score 9 · reported 2026-01-02 03:04 UTC' '#### `moved` Moved \| on' \
+  '**done** (was in-progress) · rounds 5 → 9 (target 9)' "Thanks @${Z}sam, see #${Z}12, GH-${Z}3 and \`@code #4\`" "| 2 | 9 | 0 | 0 | by @${Z}kim |" \
+  '| <img src="https://github.com/o/r/raw/head000000/.github/roadmap/shots/a%20b.png" width="400"> | <img src="https://x.test/b.png" width="400"> |' '**Added to the board:** `new`' '**Taken off the board:** `left`'; do
+  said | grep -qxF -- "$line" || fail "PART J · the comment lacks '$line': $(said)"
+done
+said | grep -q 'old\.png\|`same`\|loop/quiet' && fail "PART J · the comment shows what did not change: $(said)"
+jq '.items[1].status = "review"' "$API/state-head000000" > "$API/s" && mv "$API/s" "$API/state-head000000"
+echo '{"pull_request": {"number": 7}}' > "$WORK/event"
+( cd "$HUB" && env -u GH_REPO PATH="$API/bin:$PATH" GITHUB_ACTIONS=true GITHUB_REPOSITORY=o/r GITHUB_SERVER_URL=https://github.com GITHUB_EVENT_PATH="$WORK/event" "$ROOT/bin/chief" track comment 2>/dev/null ) | grep -qx 'edited https://github.test/900' || fail "PART J · the second run"
+[ "$(jq length "$API/comments")" = 105 ] && [ "$(jq -r '.[0].body' "$API/comments" | tail -1)" = 'not ours' ] && said | grep -q '^\*\*review\*\*' || fail "PART J · a second run did not edit its own comment, or edited another's"
+# A tracker in a subdirectory has a comment of its own, and one that a person with write access wrote counts.
+jq '. + [{id: 901, body: "<!-- chief track comment my%20app%231/-->\nold", user: {type: "User"}, author_association: "MEMBER", html_url: "https://github.test/901"}]' "$API/comments" > "$API/c" && mv "$API/c" "$API/comments"
+mkdir -p "$HUB/my app#1"; comment ROADMAP_ROOT="$HUB/my app#1" node "$ROOT/scripts/roadmap-tracker.mjs" comment --pr 7 | grep -qx 'edited https://github.test/901' && grep -q 'contents/my%20app%231/.github/roadmap/roadmap.json?ref=fork' "$API/log" || fail "PART J · a tracker in a subdirectory: $(cat "$API/log")"
+# More than a comment holds: whole items are left out, and said to be.
+jq '.items += [range(60) | {id: "big\(.)", wave: 1, title: "Big", status: "review", note: ("é" * 3000)}]' "$API/state-head000000" > "$API/s" && cp "$API/state-head000000" "$API/kept" && mv "$API/s" "$API/state-head000000"
+comment "$ROOT/bin/chief" track comment --pr 7 >/dev/null 2>&1; body="$(jq -r '.[] | select(.id == 900).body' "$API/comments")"
+[ "$(printf %s "$body" | wc -c)" -lt 61000 ] && printf %s "$body" | grep -q 'more changed items are in the tracker' && printf %s "$body" | grep -q 'Edited in place' || fail "PART J · a long comment"
+# Nothing changed: a comment that is there says so, and none is made for it. No tracker in the base is an empty one.
+cp "$API/state-fork" "$API/state-head000000"; comment "$ROOT/bin/chief" track comment >/dev/null 2>&1; jq -r '.[] | select(.id == 900).body' "$API/comments" | grep -q 'changes no item' || fail "PART J · an old comment was left standing"
+echo '[]' > "$API/comments"; comment "$ROOT/bin/chief" track comment 2>/dev/null | grep -q 'changes nothing in the tracker' && [ "$(cat "$API/comments")" = '[]' ] || fail "PART J · a comment about nothing"
+cp "$API/kept" "$API/state-head000000"; rm "$API/state-fork"; comment "$ROOT/bin/chief" track comment >/dev/null 2>&1 && said | grep -q '^#### `same`' || fail "PART J · the pull request that brings the tracker"
+rm "$API/state-head000000"; comment "$ROOT/bin/chief" track comment 2>/dev/null | grep -q '^no tracker in head000' || fail "PART J · no tracker"
+echo '[]' > "$API/pulls"; for bad in "" "--pr x" "--pr 0" "--sha a"; do
+  # shellcheck disable=SC2086
+  comment "$ROOT/bin/chief" track comment $bad >/dev/null 2>&1 && fail "PART J · accepted: comment $bad"
+done
+echo "  ok   PART J — one comment says what a pull request changes, is edited in place, and notifies nobody"
+
 # ── PART H ───────────────────────────────────────────────────────────────────
 export HOME="$WORK/home" XDG_DATA_HOME="$WORK/home/.local/share"
 case "$(uname -s)" in Darwin) SET="$HOME/Library/Application Support/Chief Observatory" ;; *) SET="$XDG_DATA_HOME/chief-observatory" ;; esac

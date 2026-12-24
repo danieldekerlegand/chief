@@ -1,17 +1,31 @@
-# Shows what each loop last reported beside the commit's checks. docs/reference/readme-tracker.md, "On GitHub".
+# Shows what each loop last reported beside the commit's checks, and on the pull request. docs/reference/readme-tracker.md, "On every report".
 name: loops
 on:
   push:
     branches: ['**']
     paths: ['.github/roadmap/roadmap.json']
+  pull_request:
+    paths: ['.github/roadmap/roadmap.json']
 permissions:
   contents: read
   checks: write
+  pull-requests: write
 jobs:
-  publish:
+  checks:
+    if: github.event_name == 'push'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
       - run: node scripts/roadmap-tracker.mjs checks
+        env:
+          GH_TOKEN: ${{ github.token }}
+  comment:
+    # A pull request from a fork gets a token that may not write.
+    if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    concurrency: loops-comment-${{ github.event.number }}
+    steps:
+      - uses: actions/checkout@v4
+      - run: node scripts/roadmap-tracker.mjs comment
         env:
           GH_TOKEN: ${{ github.token }}

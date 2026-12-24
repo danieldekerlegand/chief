@@ -31,6 +31,7 @@ no `.chief/config`. The vendored copy takes the same commands, except `init`, `v
 | `chief track shot <id> --before <path> --after <path> [--caption …]` | Show a before/after pair. The images may be anywhere: they are copied in, and shrunk when wider than 1400 px or larger than 2 MB (with `sips`, ImageMagick or ffmpeg) |
 | `chief track add <id> --wave N --title … [--status …] [--category …] [--source …] [--note …] [--target N]` | Add an item |
 | `chief track checks [--sha <commit>] [--dry-run]` | Show a pushed commit's loops [on GitHub](#on-github) |
+| `chief track comment [--pr <number>] [--dry-run]` | Say on a pull request what it changes in the tracker, [in one comment](#on-a-pull-request) |
 
 A command that would leave the state unsound (an unknown status, a wave or item that does not exist, an
 option it does not take) exits 2 and changes nothing.
@@ -72,8 +73,23 @@ No loop makes a commit red, a blocked one included; the workflow below fails onl
 commit is one that `chief track` would refuse. A pending status leaves the commit's dot yellow. A
 loop that is `complete` or `cancelled` is shown for a day after its last report, then left out.
 
-To publish on every report, commit this as `.github/workflows/loops.yml`. It needs the vendored renderer,
-not chief, and uses a minute of Actions time each time the state changes:
+### On a pull request
+
+`chief track comment` keeps one comment on the pull request that holds `HEAD`, or on `--pr <number>`. It compares the
+tracker at the pull request's pushed head with the commit it branched from, and shows:
+
+- each item that changed: its status, its note, its last five rounds, and its newest before/after pair;
+- what the loops that reported there said last;
+- the items that were added or taken off.
+
+Run again, it edits that comment. A pull request that changes nothing in the tracker gets none. A note never
+notifies anyone: `@name` and `#12` are shown as text, though a full link stays a link. `--dry-run` reads from
+GitHub, prints the comment and sends nothing.
+
+### On every report
+
+Commit this as `.github/workflows/loops.yml`. It needs the vendored renderer, not chief, and uses a minute of
+Actions time per job each time the state changes:
 
 ```yaml
 name: loops
@@ -81,15 +97,29 @@ on:
   push:
     branches: ['**']
     paths: ['.github/roadmap/roadmap.json']
+  pull_request:
+    paths: ['.github/roadmap/roadmap.json']
 permissions:
   contents: read
   checks: write
+  pull-requests: write
 jobs:
-  publish:
+  checks:
+    if: github.event_name == 'push'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
       - run: node scripts/roadmap-tracker.mjs checks
+        env:
+          GH_TOKEN: ${{ github.token }}
+  comment:
+    # A pull request from a fork gets a token that may not write.
+    if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    concurrency: loops-comment-${{ github.event.number }}
+    steps:
+      - uses: actions/checkout@v4
+      - run: node scripts/roadmap-tracker.mjs comment
         env:
           GH_TOKEN: ${{ github.token }}
 ```

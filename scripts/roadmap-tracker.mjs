@@ -17,6 +17,7 @@
 //   node scripts/roadmap-tracker.mjs shot <id> --before /anywhere/a.png --after /anywhere/b.png [--caption "..."]
 //   node scripts/roadmap-tracker.mjs add <id> --wave N --title "..." [--status todo] [--source "..."] [--category feature]
 //   node scripts/roadmap-tracker.mjs checks [--sha <commit>] [--dry-run]     show a pushed commit's loops on GitHub
+//   node scripts/roadmap-tracker.mjs comment [--pr <number>] [--dry-run]     say on a pull request what it changes here
 //
 // Item status: todo | in-progress | review | decision | blocked | parked | done
 // Loop status (chief.lane/v1 words): queued | active | paused | blocked | complete | incomplete | cancelled
@@ -391,28 +392,42 @@ function home(sha) {
   if (named && !GH_REPO && !/^http/.test(scheme)) host = spawnSync('ssh', ['-G', '--', named], { encoding: 'utf8' }).stdout?.match(/^hostname (\S+)$/m)?.[1] ?? named;
   return { host: host === 'ssh.github.com' ? 'github.com' : host, repo };
 }
-// What went wrong, or nothing. gh holds the credential; this file never sees one.
-function gh({ host, repo }, path, body) {
-  const run = spawnSync('gh', ['api', '--hostname', host, `repos/${repo}/${path}`, '--method', 'POST', '--input', '-'], { cwd: ROOT, input: JSON.stringify(body), encoding: 'utf8' });
+// What gh answered, or what went wrong. gh holds the credential; this file never sees one.
+function gh({ host, repo }, path, body, method = body ? 'POST' : 'GET') {
+  const run = spawnSync('gh', ['api', '--hostname', host, `repos/${repo}/${path}`, '--method', method, ...(body ? ['--input', '-'] : ['-H', `Accept: application/vnd.github.${path.startsWith('contents/') ? 'raw+' : ''}json`])],
+    { cwd: ROOT, input: body && JSON.stringify(body), encoding: 'utf8', maxBuffer: 1 << 28, env: { ...process.env, CLICOLOR_FORCE: '' } });
   if (run.error) die(`needs the gh CLI, signed in: ${run.error.message}`);
-  return run.status === 0 ? '' : (run.stderr || run.stdout).trim() || `gh ended with ${run.status ?? run.signal}`;
+  return run.status === 0 ? { out: run.stdout } : { wrong: (run.stderr || run.stdout).trim() || `gh ended with ${run.status ?? run.signal}` };
 }
+function ask(at, path, body, method) {
+  const { out, wrong } = gh(at, path, body, method);
+  return wrong ? die(`${at.host}/${at.repo} did not take ${path}: ${wrong}`) : JSON.parse(out);
+}
+// The tracker's directory in its repository, as part of a web address.
+const encoded = (path) => path.split('/').map(encodeURIComponent).join('/');
+const prefix = () => git('rev-parse', '--show-prefix');
+const command = (args) => [args.includes('--dry-run'), args.filter((a) => a !== '--dry-run')];
 const DAY = 86400000;
 // GitHub takes 65535 in a summary, and does not say of what: whole characters, so many bytes at most.
 const cut = (text) => Buffer.from(text).subarray(0, 60000).toString().replace(/\uFFFD+$/, '');
 // A commit status refuses characters of four bytes, which most emoji are.
 const plain = (text) => text.replace(/[\u{10000}-\u{10FFFF}]/gu, '□');
+const clip = (t, most = 1500) => { const all = [...String(t ?? '')]; return all.length > most ? `${all.slice(0, most).join('')}…` : all.join(''); };
 // The state holds local times, and whoever reads this may be elsewhere.
 function utc(iso) {
   const at = Date.parse(iso);
   return at ? `${fmtDate(new Date(at).toISOString())} UTC` : 'at an unknown time';
+}
+// The newest rounds, newest first.
+function roundTable(rounds, most) {
+  const rows = rounds.map((r, n) => `| ${n + 1} | ${r.score ?? '–'} | ${r.blockers ?? '–'} | ${r.majors ?? '–'} | ${cell(clip(r.note))} |`);
+  return rows.length ? ['| Round | Score | Blockers | Majors | Note |', '|---|---|---|---|---|', ...rows.slice(-most).reverse()].join('\n') : '';
 }
 // What each loop said in one commit. A loop that ended stays for a day after its last report.
 function reports(s, committed) {
   return s.loops.filter((l) => !['complete', 'cancelled'].includes(l.status) || !(committed - Date.parse(l.updatedAt) > DAY)).map((l) => {
     const it = s.items.find((i) => i.id === l.item), rounds = it?.rounds ?? [];
     const scored = rounds.filter((r) => r.score != null).at(-1)?.score;
-    const rows = rounds.map((r, n) => `| ${n + 1} | ${r.score ?? '–'} | ${r.blockers ?? '–'} | ${r.majors ?? '–'} | ${cell(r.note)} |`);
     return {
       name: `loop/${l.id}`,
       done: l.status === 'complete',
@@ -422,10 +437,49 @@ function reports(s, committed) {
         `**${cell(l.title || l.id)}**${l.summary ? `: ${prose(l.summary)}` : ''}`,
         it && `Working on \`${it.id}\`: ${cell(it.title)}`,
         `Last reported ${utc(l.updatedAt)}${l.harness || l.machine ? ` by ${cell([l.harness, l.machine].filter(Boolean).join(' · '))}` : ''}. This is what the loop said then; it does not show that it still runs.`,
-        rows.length && ['| Round | Score | Blockers | Majors | Note |', '|---|---|---|---|---|', ...rows.slice(-10).reverse()].join('\n'),
+        roundTable(rounds, 10),
       ].filter(Boolean).join('\n\n'),
     };
   });
+}
+
+// Text on a pull request notifies people and shows up on the issues it names. A tracker's notes do neither.
+const quiet = (text) => text.replace(new RegExp(`${CODE}|(?:@(?=\\w)|#(?=\\d)|\\bGH-(?=\\d))`, 'gi'), (m, span) => (span ? m : `${m}\u200b`));
+// The comment: what the tracker says after a pull request and did not say before it.
+function digest(was, now, at, sha, home) {
+  const same = (a, b) => JSON.stringify(a) === JSON.stringify(b), before = (it) => was.items.find((i) => i.id === it.id);
+  const changed = now.items.filter((it) => !same(it, before(it)));
+  const fresh = changed.filter((it) => !before(it) && it.status === 'todo' && !it.rounds?.length);
+  const gone = was.items.filter((it) => !now.items.some((i) => i.id === it.id));
+  const loops = now.loops.filter((l) => !same(l, was.loops.find((x) => x.id === l.id)));
+  const web = `https://${at.host}/${at.repo}`, list = (all) => all.slice(0, 20).map((it) => `\`${it.id}\``).join(', ') + (all.length > 20 ? ` and ${all.length - 20} more` : '');
+  const image = (path) => (path ? `<img src="${esc(/^https?:/.test(path) ? path : `${web}/raw/${sha}/${encoded(home + path)}`)}" width="400">` : '—');
+  const parts = changed.filter((it) => !fresh.includes(it)).sort((a, b) => Boolean(b.rounds?.length) - Boolean(a.rounds?.length)).map((it) => {
+    const old = before(it), shot = it.shots?.filter((sh) => !old?.shots?.some((x) => same(x, sh))).at(-1);
+    return [
+      `#### \`${it.id}\` ${cell(clip(it.title, 200))}`,
+      `**${it.status}**${old && old.status !== it.status ? ` (was ${old.status})` : ''}${scoreTrail(it)}`,
+      cell(clip(it.note)),
+      roundTable(it.rounds ?? [], 5),
+      shot && `${cell(clip(shot.caption || 'Before and after', 200))}\n\n| Before | After |\n|---|---|\n| ${image(shot.before)} | ${image(shot.after)} |`,
+    ].filter(Boolean).join('\n\n');
+  });
+  const c = counts(now.items), d = c.done - counts(was.items).done;
+  const head = [
+    `### ${cell(clip(now.title || 'Roadmap', 200))}`,
+    `**${c.done} of ${now.items.length} items done**${d ? ` (${d > 0 ? '+' : '−'}${Math.abs(d)} here)` : ''}.${changed.length || gone.length ? '' : ' This pull request changes no item.'}`,
+    loops.length && reports({ ...now, loops: loops.slice(0, 10) }, 0).map((l) => `- \`${l.name}\` ${cell(clip(l.title, 300))} · reported ${l.when}`).join('\n'),
+  ];
+  const tail = [
+    fresh.length && `**Added to the board:** ${list(fresh)}`,
+    gone.length && `**Taken off the board:** ${list(gone)}`,
+    `<sub>From [the tracker](${web}/blob/${sha}/${encoded(home)}README.md) at ${sha.slice(0, 7)}. Edited in place by \`chief track comment\`.</sub>`,
+  ];
+  // A comment holds 65536 characters. Whole items only: half a table would take what follows with it.
+  let shown = parts.length, body;
+  do body = quiet([...head, ...parts.slice(0, shown), shown < parts.length && `*${parts.length - shown} more changed items are in the tracker.*`, ...tail].filter(Boolean).join('\n\n'));
+  while (Buffer.byteLength(body) > 60000 && shown-- > 0);
+  return { body, empty: !changed.length && !gone.length && !loops.length };
 }
 
 const COMMANDS = {
@@ -507,8 +561,7 @@ const COMMANDS = {
   // Writes nothing here, and on GitHub only what the commit already says. Only a GitHub App may make a check
   // run, and in Actions gh is one; a person's own gh makes commit statuses.
   checks(args) {
-    const dry = args.includes('--dry-run');
-    const [o] = parse(args.filter((a) => a !== '--dry-run'), '', ['sha']);
+    const [dry, rest] = command(args), [o] = parse(rest, '', ['sha']);
     const sha = git('rev-parse', '--verify', '--end-of-options', `${o.sha ?? 'HEAD'}^{commit}`);
     const short = sha.slice(0, 7), path = `./${relative(ROOT, STATE)}`;
     if (!git('ls-tree', '--name-only', sha, '--', path)) return console.log(`no tracker in ${short}`);
@@ -517,16 +570,51 @@ const COMMANDS = {
     const found = reports(s, Number(git('show', '-s', '--no-show-signature', '--format=%ct', sha)) * 1000);
     if (!found.length) return console.log(`no loop to publish at ${short}`);
     const runs = Boolean(process.env.GITHUB_ACTIONS), kind = runs ? 'check run' : 'commit status', at = home(sha);
-    const page = `https://${at.host}/${at.repo}/blob/${sha}/${git('rev-parse', '--show-prefix').split('/').map(encodeURIComponent).join('/')}README.md`;
+    const page = `https://${at.host}/${at.repo}/blob/${sha}/${encoded(prefix())}README.md`;
     for (const { name, done, title, when, summary } of found) {
       const age = ` · reported ${when}`, line = [...title].slice(0, 140 - age.length).join('') + age;   // 140 is what a status takes
       let wrong = '';
       // Never a failure: red means that the build is broken, and a loop that waits has not broken it.
-      if (!dry && runs) wrong = gh(at, 'check-runs', { name, head_sha: sha, status: 'completed', conclusion: done ? 'success' : 'neutral', output: { title: line, summary: `${cut(summary)}\n\n[The tracker in this commit](${page})` } });
-      else if (!dry) wrong = gh(at, `statuses/${sha}`, { context: plain(name), state: done ? 'success' : 'pending', target_url: page, description: plain(line) });
+      if (!dry && runs) ({ wrong } = gh(at, 'check-runs', { name, head_sha: sha, status: 'completed', conclusion: done ? 'success' : 'neutral', output: { title: line, summary: `${cut(summary)}\n\n[The tracker in this commit](${page})` } }));
+      else if (!dry) ({ wrong } = gh(at, `statuses/${sha}`, { context: plain(name), state: done ? 'success' : 'pending', target_url: page, description: plain(line) }));
       if (wrong) { console.error(`roadmap-tracker: ${name} was not published on ${at.host}/${at.repo}@${short}: ${wrong}`); process.exitCode = 2; }
       else console.log(`${dry ? 'would publish' : 'published'} ${kind} ${name} on ${at.host}/${at.repo}@${short}: ${line}`);
     }
+  },
+  // One comment per pull request and tracker, found again by its first line. It describes the pull request's own
+  // head on GitHub, so nothing here has to be committed, or fetched.
+  comment(args) {
+    const [dry, rest] = command(args), [o] = parse(rest, '', ['pr']);
+    const at = home(git('rev-parse', '--verify', 'HEAD')), where = prefix();
+    let pr = o.pr === undefined ? undefined : number('pr', o.pr, 1);
+    if (!pr && process.env.GITHUB_ACTIONS) pr = JSON.parse(readFileSync(process.env.GITHUB_EVENT_PATH, 'utf8')).pull_request?.number ?? die('this workflow run is not about a pull request; name one with --pr');
+    if (!pr) {
+      const sha = git('rev-parse', 'HEAD'), open = ask(at, `commits/${sha}/pulls`).filter((p) => p.state === 'open').map((p) => p.number);
+      if (open.length !== 1) die(`${open.length ? `pull requests ${open.join(', ')} have` : 'no open pull request has'} ${sha.slice(0, 7)} on ${at.repo}; name one with --pr`);
+      [pr] = open;
+    }
+    const { head, base } = ask(at, `pulls/${pr}`), fork = ask(at, `compare/${base.sha}...${head.sha}?per_page=1`).merge_base_commit.sha;
+    const state = (sha) => {
+      const { out, wrong } = gh(at, `contents/${encoded(where + relative(ROOT, STATE))}?ref=${sha}`);
+      if (/HTTP 404/.test(wrong)) return null;
+      if (wrong) die(`${at.host}/${at.repo} did not give the tracker in ${sha.slice(0, 7)}: ${wrong}`);
+      const s = load(out, `the tracker in ${sha.slice(0, 7)}`);
+      sound(s);
+      return s;
+    };
+    const now = state(head.sha);
+    if (!now) return console.log(`no tracker in ${head.sha.slice(0, 7)}, the head of ${at.repo}#${pr}`);
+    const mark = `<!-- chief track comment ${encoded(where)}-->`, { body, empty } = digest(state(fork) ?? { items: [], loops: [] }, now, at, head.sha, where);
+    if (dry) return console.log(body);
+    let mine;
+    for (let page = 1, some; !mine && (!some || some.length === 100); page++) {
+      some = ask(at, `issues/${pr}/comments?per_page=100&page=${page}`);
+      // Anyone may write that line, and only somebody who may write here is taken at it.
+      mine = some.find((c) => c.body?.startsWith(mark) && (c.user?.type === 'Bot' || ['OWNER', 'MEMBER', 'COLLABORATOR'].includes(c.author_association)));
+    }
+    if (!mine && empty) return console.log(`${at.repo}#${pr} changes nothing in the tracker`);
+    const { html_url: url } = mine ? ask(at, `issues/comments/${mine.id}`, { body: `${mark}\n${body}` }, 'PATCH') : ask(at, `issues/${pr}/comments`, { body: `${mark}\n${body}` });
+    console.log(`${mine ? 'edited' : 'wrote'} ${url}`);
   },
 };
 
@@ -535,7 +623,7 @@ if (process.argv[1] && realpathSync(process.argv[1]) === fileURLToPath(import.me
   let [cmd = 'render', ...args] = process.argv.slice(2);
   if (cmd === '--check') { cmd = 'render'; args = ['--check', ...args]; }
   if (!Object.hasOwn(COMMANDS, cmd)) die(`unknown command ${cmd}; one of ${Object.keys(COMMANDS).join(', ')}`);
-  if (!args.includes('--check') && cmd !== 'checks') lock();
+  if (!args.includes('--check') && !['checks', 'comment'].includes(cmd)) lock();
   COMMANDS[cmd](args);
 }
 

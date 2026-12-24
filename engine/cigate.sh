@@ -75,9 +75,9 @@ cigate_label() {
 # all this workflow does? Then it gates nothing. One more command in it, and it counts.
 cigate_only_reports() {
   awk '{ sub(/\r$/, "") }
-    /^[ \t]*(- )?[ \t]*run:/ { runs++; if (/run: node scripts\/roadmap-tracker\.mjs checks$/) shows++ }
+    /^[ \t]*(- )?[ \t]*run:/ { runs++; if (/run: node scripts\/roadmap-tracker\.mjs (checks|comment)$/) shows++ }
     /^[ \t]*(- )?[ \t]*uses:/ && !/actions\/checkout@/ { runs++ }
-    END { exit !(shows == 1 && runs == 1) }'
+    END { exit !(shows && runs == shows) }'
 }
 
 # cigate_workflows REPO — the workflow files this repo declares, one per line.
