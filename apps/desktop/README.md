@@ -39,5 +39,5 @@ The packaged service keeps its snapshot at:
 
 On first launch it creates `portfolio.json` beside that snapshot, using the usual folder that holds the most
 repositories (`~/Development`, `~/Projects`, `~/code` and the like) as the workspace, and the standard places of Claude Code, Codex, OpenCode and Chief, and of Rosetta and loop sites when they are there.
-Set `workspace.root` there to follow another folder. Edit that private configuration to add or remove sources: one it names that goes missing is reported.
+`chief track follow <folder>` sets `workspace.root` there, to follow another folder. Edit that private configuration to add or remove sources: one it names that goes missing is reported.
 Only one service can hold port 4174, so the app shows what another `chiefd` running there reads. The sidecar collects at once, every 30 seconds, and when you choose "Read sources now".

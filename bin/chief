@@ -168,6 +168,8 @@ Usage:
                               state, the loop brief and the renderer. \`track vendor\` copies chief's
                               renderer into the repo so its CI needs no chief, and \`track --check\`
                               fails when the README or that copy has drifted. Needs node.
+                              \`track follow <folder>\` has Chief Observatory read the repositories
+                              in that folder.
                               See docs/reference/readme-tracker.md
   chief cigate [-a] [-v]      DID THE DECLARED CI GATE ACTUALLY RUN? A report, never a block.
        [--head|--sha SHA]     \`--records\` reads it BACKWARDS off completed/: which gates
@@ -1234,6 +1236,22 @@ cmd_verify() {
 cmd_track() {
   local repo ours="$SELF/scripts/roadmap-tracker.mjs" copy rc=0 check=0
   case " $* " in " --check "|" render --check ") check=1 ;; esac
+  # The observatory's folder, not this repo's tracker: the file is the one services/chiefd keeps.
+  if [ "${1:-}" = follow ]; then
+    [ "$#" = 2 ] && [ -d "$2" ] || { echo "chief track: follow takes the folder that holds your repositories" >&2; return 2; }
+    command -v jq >/dev/null 2>&1 || { echo "chief track: follow needs jq on PATH" >&2; return 2; }
+    repo="$(cd "$2" && pwd)"; copy="${XDG_DATA_HOME:-$HOME/.local/share}/chief-observatory/portfolio.json"
+    [ "$(uname -s)" != Darwin ] || copy="$HOME/Library/Application Support/Chief Observatory/portfolio.json"
+    [ -f "$copy" ] || { echo "chief track: no $copy — open Chief Observatory once, and it is made" >&2; return 2; }
+    jq --arg root "$repo" --arg name "$(basename "$repo")" --arg home "$HOME" '
+      def whole: if startswith("~/") then $home + .[1:] else . end;
+      (if (.observers.gitRoots // [] | map(whole)) == [.workspace.root | whole]
+       then .observers |= (del(.gitRoots) + {git: true}) else . end)
+      | .workspace.root = $root | .workspace.name = $name' "$copy" > "$copy.new" && mv "$copy.new" "$copy" \
+      || { rm -f "$copy.new"; echo "chief track: $copy could not be changed" >&2; return 2; }
+    echo "Chief Observatory follows $repo now. It reads it within a minute."
+    return 0
+  fi
   repo="$(git rev-parse --show-toplevel 2>/dev/null)" \
     || { echo "chief track: not inside a git repository" >&2; return 2; }
   command -v node >/dev/null 2>&1 || { echo "chief track: needs node (18 or later) on PATH" >&2; return 2; }

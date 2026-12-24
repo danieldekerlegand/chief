@@ -15,7 +15,7 @@ JSON file; the section and its bars are rendered from it and never edited by han
 ## Commands
 
 `chief track <command>` runs chief's renderer on the repository you are in. It needs Node 18 or later and
-no `.chief/config`. The vendored copy takes the same commands, except `init`, `vendor` and the drift half of
+no `.chief/config`. The vendored copy takes the same commands, except `init`, `vendor`, `follow` and the drift half of
 `--check`, as `node scripts/roadmap-tracker.mjs <command>`.
 
 | Command | Does |
@@ -24,6 +24,7 @@ no `.chief/config`. The vendored copy takes the same commands, except `init`, `v
 | `chief track --check` | Exit 1 when the section or a bar is stale, or when the vendored renderer has drifted from chief's |
 | `chief track init` | Start a tracker: an empty state, the loop brief `LOOP.md`, the critics' rubrics, and the renderer. A file that exists is kept |
 | `chief track vendor` | Copy chief's renderer into the repository, byte for byte |
+| `chief track follow <folder>` | Have Chief Observatory read the repositories in that folder. It changes `workspace.root` in the observatory's own settings, and nothing in a repository |
 | `chief track set <id> <status> [--note …]` | Move an item |
 | `chief track round <id> [--score N] [--blockers N] [--majors N] [--note …]` | Record a critic's round |
 | `chief track loop <lane> [--status …] [--item <id>] [--round N] [--stage …] [--harness …] [--machine …] [--summary …] [--title …]` | Report what a loop is doing |

@@ -222,4 +222,18 @@ track vendor >/dev/null 2>&1 && fail "PART C · vendor overwrote the original in
 cmp -s "$ROOT/scripts/roadmap-tracker.mjs" "$COPY" && fail "PART C · the original was replaced"
 echo "  ok   PART C — absent is reported, one byte is drift, vendor repairs it"
 
+# ── PART H ───────────────────────────────────────────────────────────────────
+export HOME="$WORK/home" XDG_DATA_HOME="$WORK/home/.local/share"
+case "$(uname -s)" in Darwin) SET="$HOME/Library/Application Support/Chief Observatory" ;; *) SET="$XDG_DATA_HOME/chief-observatory" ;; esac
+mkdir -p "$HOME/my code" "$SET"
+"$ROOT/bin/chief" track follow "$HOME/my code" >/dev/null 2>&1 && fail "PART H · followed a folder with no settings to change"
+echo '{"workspace": {"name": "Old", "root": "~/Old"}, "observers": {"gitRoots": ["'"$HOME"'/Old"], "claude": true}}' > "$SET/portfolio.json"; cp "$SET/portfolio.json" "$WORK/before"
+"$ROOT/bin/chief" track follow "$HOME/none" >/dev/null 2>&1 && fail "PART H · followed a folder that is not there"
+cmp -s "$WORK/before" "$SET/portfolio.json" || fail "PART H · a refusal changed the settings"
+( cd "$HOME" && "$ROOT/bin/chief" track follow "my code" >/dev/null ) || fail "PART H · follow"
+[ "$(jq -c '[.workspace.name, (.workspace.root | endswith("/home/my code")), .observers]' "$SET/portfolio.json")" = '["my code",true,{"claude":true,"git":true}]' ] || fail "PART H · the settings read $(cat "$SET/portfolio.json")"
+echo broken > "$SET/portfolio.json"; "$ROOT/bin/chief" track follow "$HOME/my code" >/dev/null 2>&1 && fail "PART H · broken settings read as changed"
+[ "$(cat "$SET/portfolio.json")" = broken ] && [ ! -e "$SET/portfolio.json.new" ] || fail "PART H · broken settings were replaced"
+echo "  ok   PART H — follow names another folder in one change, and a refusal changes nothing"
+
 echo "TRACK PASS — one CLI drives any repo's tracker, refusals write nothing, and a drifted copy fails"
