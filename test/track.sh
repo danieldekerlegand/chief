@@ -19,7 +19,10 @@ REPO="$WORK/repo"; STATE="$REPO/.github/roadmap/roadmap.json"; COPY="$REPO/scrip
 mkdir -p "$REPO/.github/roadmap/shots" "$REPO/src/deep"
 git -C "$REPO" init -q
 printf '# fixture\n\nOne paragraph.\n\n## Usage\n' > "$REPO/README.md"
-printf 'jpeg' > "$REPO/.github/roadmap/shots/a.jpg"
+# A PNG header is all the importer reads: 8 bytes of magic, the IHDR length and name, the width.
+png() { printf '\211PNG\r\n\032\n\0\0\0\rIHDR\0\0%b\0\0\0\1\10\2\0\0\0' "$1"; }
+png '\003\040' > "$WORK/small.png"          # 800 px
+png '\013\270' > "$WORK/wide.png"           # 3000 px
 cat > "$STATE" <<'JSON'
 {"schemaVersion": "chief.readme-tracker/v0", "project": "fixture",
  "waves": [{"id": 1, "theme": "First"}],
@@ -37,9 +40,13 @@ track add two --wave 1 --title 'Item two' --target 9 >/dev/null || fail "PART A 
 track round two --score 7 --blockers 0 --majors 2 --note 'first' >/dev/null || fail "PART A · round"
 track set one 'done' --note 'landed' >/dev/null || fail "PART A · set"
 track loop lane --status active --item two --round 1 --summary 'working' >/dev/null || fail "PART A · loop"
-track shot two --before .github/roadmap/shots/a.jpg --caption 'was' >/dev/null || fail "PART A · shot"
+track shot two --before "$WORK/small.png" --caption 'was' >/dev/null || fail "PART A · shot"
 [ "$(state '[.schemaVersion, .items[0].status, .items[1].status, .items[1].rounds[0].score, .items[1].target, .loops[0].item, .items[1].shots[0].caption] | join(" ")')" \
   = 'chief.readme-tracker/v1 done in-progress 7 9 two was' ] || fail "PART A · the state does not hold what the commands said: $(cat "$STATE")"
+SHOT="$REPO/$(state '.items[1].shots[0].before')"
+case "$SHOT" in "$REPO/.github/roadmap/shots/two/"*-before.png) cmp -s "$SHOT" "$WORK/small.png" ;; *) false ;; esac \
+  || fail "PART A · the shot was not brought into the repository: $SHOT"
+( cd "$REPO/src/deep" && cp "$WORK/small.png" here.png && "$ROOT/bin/chief" track shot two --after here.png >/dev/null ) || fail "PART A · a path relative to where the command was typed"
 track --check 2>/dev/null || fail "PART A · a freshly rendered tracker reads as stale"
 sed -i.bak 's/Item two/Item 2/' "$REPO/README.md"
 track --check 2>/dev/null && fail "PART A · a hand-edited section passed --check"
@@ -58,9 +65,47 @@ refused loop lane --item nobody
 refused add one --wave 1 --title 'duplicate'
 refused add three --wave 7 --title 'no such wave'
 refused shot two --after missing.jpg
+printf 'not an image' > "$WORK/text.png"; refused shot two --after "$WORK/text.png"
+refused add 'a b' --wave 1 --title 'an id with a space'
+refused add '' --wave 1 --title 'no id'
+refused loop '' --status active
+refused round two --note --majors 1
 refused frobnicate
 ( cd "$WORK" && "$ROOT/bin/chief" track ) >/dev/null 2>&1 && fail "PART B · rendered outside a git repository"
-echo "  ok   PART B — ten refusals, and the state never moved"
+echo "  ok   PART B — every refusal, and the state never moved"
+
+# ── PART D ── what the README holds outside the section, and what a value may not do ──
+cp "$REPO/README.md" "$WORK/readme"; before="$(cksum < "$STATE")"
+printf '# x\n\n<!-- roadmap:start -->\n\nAn introduction.\n' > "$REPO/README.md"
+refused set two review
+grep -q '^An introduction\.$' "$REPO/README.md" || fail "PART D · an unclosed marker cost the README its text"
+printf '# x\n\nIt writes between <!-- roadmap:start --> and <!-- roadmap:end -->.\n' > "$REPO/README.md"
+track >/dev/null || fail "PART D · markers quoted in a sentence"
+grep -qF 'It writes between <!-- roadmap:start --> and <!-- roadmap:end -->.' "$REPO/README.md" || fail "PART D · a sentence about the markers was overwritten"
+cp "$WORK/readme" "$REPO/README.md"
+track add trap --wave 1 --title 'Ends <!-- roadmap:end --> | </details>
+twice' --category 'a|b' --status decision >/dev/null || fail "PART D · a hostile title"
+track >/dev/null; track --check 2>/dev/null || fail "PART D · a title holding the end marker never settles"
+grep -cx '<!-- roadmap:end -->' "$REPO/README.md" | grep -qx 1 || fail "PART D · a value closed the section"
+grep -F '| `trap` |' "$REPO/README.md" | sed 's/\\|//g' | tr -cd '|' | grep -qx '|||||||' || fail "PART D · a value added a table column"
+grep -c '</details>' "$REPO/README.md" | grep -qx 1 || fail "PART D · a value closed the item list"
+echo "  ok   PART D — text outside the section survives, and values stay values"
+
+# ── PART E ── several lanes, one file ────────────────────────────────────────
+pids=""; for n in 1 2 3 4 5 6 7 8 9 10 11 12; do track add "lane-$n" --wave 1 --title "By lane $n" >/dev/null & pids="$pids $!"; done
+for p in $pids; do wait "$p" || fail "PART E · a concurrent writer failed"; done
+[ "$(state '[.items[] | select(.id | startswith("lane-"))] | length')" = 12 ] || fail "PART E · concurrent writers lost each other's items"
+track --check 2>/dev/null || fail "PART E · the README is not the last writer's"
+echo "  ok   PART E — twelve writers at once, twelve items"
+
+# ── PART F ── a screenshot wider than a README shows is shrunk ───────────────
+mkdir -p "$WORK/bin"
+printf '#!/usr/bin/env bash\nfor to in "$@"; do :; done\ncp "%s/small.png" "$to"\n' "$WORK" > "$WORK/bin/sips"; chmod +x "$WORK/bin/sips"
+( PATH="$WORK/bin:$PATH"; track shot two --after "$WORK/wide.png" >/dev/null ) || fail "PART F · a wide image"
+case "$(state '.items[1].shots[-1].after')" in *-after.jpg) ;; *) fail "PART F · the wide image was stored as it came" ;; esac
+printf '#!/bin/sh\nexit 1\n' > "$WORK/bin/sips"; before="$(cksum < "$STATE")"
+( PATH="$WORK/bin:$PATH"; refused shot two --after "$WORK/wide.png" ) || exit 1
+echo "  ok   PART F — a wide screenshot is shrunk, and a failed resize records nothing"
 
 # ── PART C ───────────────────────────────────────────────────────────────────
 track --check 2>&1 | grep -q 'no vendored renderer' || fail "PART C · an absent copy was not reported"
@@ -70,6 +115,7 @@ node "$COPY" --check || fail "PART C · the vendored copy does not run on its ow
 track --check || fail "PART C · an identical copy reads as drift"
 printf ' ' >> "$COPY"
 track --check >"$WORK/out" 2>&1 && fail "PART C · one changed byte passed the drift gate"
+track render --check >/dev/null 2>&1 && fail "PART C · 'render --check' passed a drifted copy"
 grep -q 'chief track vendor' "$WORK/out" || fail "PART C · the drift report does not name its fix"
 track set two review 2>&1 | grep -q 'drifted' || fail "PART C · a write beside a drifted copy was silent"
 track vendor >/dev/null; track --check || fail "PART C · vendor did not repair the drift"

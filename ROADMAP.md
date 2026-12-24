@@ -5,7 +5,7 @@
 > Claude Code, Codex, OpenCode, or their worktree and agent managers.* The stock-Bash tasklist runner
 > remains a supported compatibility engine with its existing merge guarantees.
 
-**Status:** Shipping & self-hosting (**v0.9.45** — [`VERSION`](VERSION) is the source of truth; this
+**Status:** Shipping & self-hosting (**v0.9.46** — [`VERSION`](VERSION) is the source of truth; this
 line is checked against it by `test/doc-sync.sh`) — **55 tasklists merged**
 (`77`–`128`, `900`, `901` and `910`, every record in [`tasks/chief/completed/`](tasks/chief/completed/)
 stamped with a real `mergedToMain` that `git merge-base --is-ancestor` finds on `main`). The one
@@ -41,16 +41,16 @@ a separately configured source. The boundary and migration rules are recorded in
 
 ### Observatory follow-ups — ✅ fixed 2026-12-24
 
-Defects observed on 2026-10-23 while Insimul's loops and the first gauntlet runner's manifest were
-being collected. Each row says what was observed and where; no tasklist carried them.
+Observed on 2026-10-23 while Insimul's loops and the first gauntlet runner's manifest were being
+collected. Each row says what holds now and what was wrong before.
 
-| Status | Milestone | Evidence |
-|---|---|---|
-| ✅ | **`loopRuns` accepts absolute and tracker-root globs** — the setting is globbed relative to the private workspace root only. An absolute pattern raises `NotImplementedError: Non-relative patterns are unsupported` from `Path.glob` and aborts the collection, and a `~/…` pattern silently matches nothing, so a manifest written in a run directory or under a tracker root (e.g. `~/vibe-trackers`) cannot be collected without copying or linking it into `portfolio/loop-runs/` | `collectors/portfolio/collect.py` `loop_run_manifests()` (`private_root.glob(pattern)`); default in `services/chiefd/collector.py` |
-| ✅ | **An invalid loop-run manifest is surfaced, not silently skipped** — a manifest that fails to parse, or is `chief.loop-run/v1` but fails `validate_loop_run`, is dropped with a bare `continue`: no source issue, no degraded status, nothing in the snapshot says a run was lost | `collectors/portfolio/collect.py` `loop_run_manifests()` |
-| ✅ | **The tracker adapter reads `url` and `href` from `nav.json` items** — `tracker_runs()` maps each nav item's key to `item.get("url")` only, while the tracker pages' menu bar writes `href`; `~/vibe-trackers/nav.json` now carries both on every item as a workaround, and a nav file with `href` alone gives every run an empty link | `collectors/portfolio/collect.py` `tracker_runs()` |
-| ✅ | **ADR banners and document statuses follow the documentation standard** — `native-harness-observer-first.md` and `portfolio-monorepo.md` open with `**Status:** Accepted · **Date:** …` instead of the `> **Status:** · **Updated:** · **Owner:**` banner; and docs use statuses outside the allowed set (`Current` · `Superseded` · `Archived` · `Draft`): `Accepted` in those two ADRs, `Compatibility path` in `docs/gauntlet-integration.md`, `Implemented` in `docs/reference/observer-first-migration.md` | `docs/decisions/`, `docs/`; standard `rosetta/docs/reference/documentation-standard.md` |
-| ✅ | **The validator's round summary works when several lens rounds share one round number** — the per-stage loop `break`s at the first round whose `number` equals `roundSummary.current`, so the stage's later rounds are never indexed and every link to them fails as an unknown round. A stage with seven lens rounds per round number (the gauntlet runner's `gauntlet` stage) therefore has to emit `roundSummary.current: null` today, and the first runner's manifest says so in a note | `collectors/gauntlet/validate_observation.py` (the `roundSummary.current` scan); observed in `~/insimul-loops/briefs/console_manifest.py` |
+| Status | Milestone | Before | Where |
+|---|---|---|---|
+| ✅ | **`loopRuns` takes absolute, `~` and list patterns** | An absolute pattern aborted the collection and a `~/…` pattern silently matched nothing | `collectors/portfolio/collect.py` `loop_run_manifests()` |
+| ✅ | **An invalid loop-run manifest is named and degrades its source** | It was skipped, and nothing in the snapshot said a run was lost | `collectors/portfolio/collect.py` `loop_run_manifests()` |
+| ✅ | **Tracker links are read from `url` or `href`** | A nav file with `href` alone gave every run an empty link | `collectors/portfolio/tracker_sites.py` |
+| ✅ | **ADR banners and document statuses follow the documentation standard** | Two ADRs and two documents used statuses outside the allowed set | `docs/decisions/`, `docs/` |
+| ✅ | **Several lens rounds may share one round number** | The validator stopped at the first, so links to the others failed as unknown rounds | `collectors/gauntlet/validate_observation.py` |
 
 ---
 

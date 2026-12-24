@@ -154,7 +154,14 @@ chief_reap_canon() {   # $1 = dir -> its canonical path ('' when it doesn't exis
 # would spin out its full grace period for nothing.
 chief_pid_alive() {    # $1 = pid
   case "${1:-}" in ''|*[!0-9]*) return 1 ;; esac
-  ps -o pid=,stat= -p "$1" 2>/dev/null | awk '$2 !~ /^Z/ {f=1} END{exit !f}'
+  local stat; stat="$(ps -o stat= -p "$1" 2>/dev/null)"
+  case "${stat# }" in
+    Z*) return 1 ;;
+    ?*) return 0 ;;
+    # No answer is not "dead": a slim container image may have no ps at all, and reading
+    # that as dead would hand a live driver's lock to a second one.
+    *)  kill -0 "$1" 2>/dev/null ;;
+  esac
 }
 
 # ── WHOSE PID NUMBERS ARE THESE? ─────────────────────────────────────────────
@@ -276,7 +283,7 @@ chief_env_key_mode() {
     CHIEF_ENV_KEY_MODE="-"
     kv=""
     if [ -r /proc/self/environ ]; then
-      IFS= read -r -d '' kv < /proc/self/environ 2>/dev/null || true
+      IFS= read -r -d '' kv 2>/dev/null < /proc/self/environ || true
     fi
     if [ -n "$kv" ]; then
       CHIEF_ENV_KEY_MODE="proc"

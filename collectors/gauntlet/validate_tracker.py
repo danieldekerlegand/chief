@@ -69,7 +69,10 @@ def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("tracker", type=Path)
     args = parser.parse_args()
-    data = json.loads(args.tracker.read_text())
+    try:
+        data = json.loads(args.tracker.read_text(encoding="utf-8"))
+    except (OSError, ValueError) as exc:
+        raise SystemExit(f"README tracker cannot be read: {args.tracker}: {exc}")
     errors = validate(data)
     if errors:
         raise SystemExit("README tracker is invalid:\n  - " + "\n  - ".join(errors))

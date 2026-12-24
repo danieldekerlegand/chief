@@ -3,7 +3,7 @@
   "project": "chief",
   "title": "chief — roadmap and loop tracker",
   "lede": "chief started as a Ralph-loop tasklist runner and is now an observer-first observatory: contracts, collectors, chiefd and a portfolio app. The direction from here: make chief the easy way to follow many long-running gauntlet loops across repos, machines, harnesses (Claude Code, Codex, Antigravity, Devin, OpenCode) and companies — by owning the README tracker this page is drawn with, reading each harness's own state read-only, and using Git and GitHub as the transport and the second display.",
-  "updated": "2026-12-24T09:47:23+00:00",
+  "updated": "2026-12-24T09:52:17+00:00",
   "nextUp": "the three operator decisions in wave 1, then green CI with the Python suites in the gate.",
   "waves": [
     {
@@ -163,7 +163,16 @@
       "status": "in-progress",
       "category": "fix",
       "source": "CI run 40150582644",
-      "note": "Done when: a full CI run is green on ubuntu and macOS; each red test is fixed at its cause (no widened timeouts, no skips), with a control showing it still discriminates."
+      "note": "Done when: a full CI run is green on ubuntu and macOS; each red test is fixed at its cause (no widened timeouts, no skips), with a control showing it still discriminates.",
+      "rounds": [
+        {
+          "at": "2026-12-24T09:52:16+00:00",
+          "score": 8,
+          "blockers": 0,
+          "majors": 0,
+          "note": "Causes fixed, tests not weakened. Needs a green run on both systems."
+        }
+      ]
     },
     {
       "wave": 2,
@@ -180,6 +189,13 @@
           "blockers": 0,
           "majors": 0,
           "note": "Minors: root-level and *_test.py files, all-skipped suites. Fixed."
+        },
+        {
+          "at": "2026-12-24T09:52:16+00:00",
+          "score": 7,
+          "blockers": 0,
+          "majors": 1,
+          "note": "Major: the merge gate skipped the suites when only the renderer or this state changed. Fixed."
         }
       ]
     },
@@ -198,6 +214,13 @@
           "blockers": 0,
           "majors": 1,
           "note": "Major: the engine list repeated CLAUDE.md and was already stale. Replaced by a pointer."
+        },
+        {
+          "at": "2026-12-24T09:52:17+00:00",
+          "score": 8,
+          "blockers": 0,
+          "majors": 0,
+          "note": "Minor: fixed rows still described the bug in the present tense. Rewritten."
         }
       ]
     },
@@ -216,6 +239,13 @@
           "blockers": 0,
           "majors": 1,
           "note": "Major: Stack section still said Bash only. Fixed."
+        },
+        {
+          "at": "2026-12-24T09:52:17+00:00",
+          "score": 8,
+          "blockers": 0,
+          "majors": 0,
+          "note": "Minor: a stale count of tests, in four places. Removed."
         }
       ]
     },
@@ -234,7 +264,16 @@
       "status": "in-progress",
       "category": "fix",
       "source": "ROADMAP observatory follow-ups",
-      "note": "Done when: each of the five defects ROADMAP.md lists has a fix and a test that fails without it (the ADR banners: a match with the standard's fields)."
+      "note": "Done when: each of the five defects ROADMAP.md lists has a fix and a test that fails without it (the ADR banners: a match with the standard's fields).",
+      "rounds": [
+        {
+          "at": "2026-12-24T09:52:17+00:00",
+          "score": 7,
+          "blockers": 0,
+          "majors": 1,
+          "note": "Major: the superseded GUI decision still read as current. Marked, with a forward link."
+        }
+      ]
     },
     {
       "wave": 2,
@@ -259,7 +298,16 @@
       "status": "in-progress",
       "category": "feature",
       "source": "decide-tracker-contract",
-      "note": "Schema, fixture and validator landed. Done when: this repo's state validates and a malformed one is refused with its path."
+      "note": "Schema, fixture and validator landed. Done when: this repo's state validates and a malformed one is refused with its path.",
+      "rounds": [
+        {
+          "at": "2026-12-24T09:52:17+00:00",
+          "score": 8,
+          "blockers": 0,
+          "majors": 0,
+          "note": "Minors: a traceback on non-JSON, and the date fields' declared format. Fixed."
+        }
+      ]
     },
     {
       "wave": 3,
@@ -268,7 +316,16 @@
       "status": "in-progress",
       "category": "feature",
       "source": "scripts/roadmap-tracker.mjs",
-      "note": "Done when: one original, vendored copies compared byte for byte, drift fails --check."
+      "note": "Done when: one original, vendored copies compared byte for byte, drift fails --check.",
+      "rounds": [
+        {
+          "at": "2026-12-24T09:52:17+00:00",
+          "score": 7,
+          "blockers": 0,
+          "majors": 1,
+          "note": "Major: a change to the original ran none of its tests at merge. Fixed."
+        }
+      ]
     },
     {
       "wave": 3,
@@ -277,7 +334,16 @@
       "status": "in-progress",
       "category": "feature",
       "source": "backlog scan 2026-12-23",
-      "note": "Done when: every subcommand works from any repo and a refused one changes nothing."
+      "note": "Done when: every subcommand works from any repo and a refused one changes nothing.",
+      "rounds": [
+        {
+          "at": "2026-12-24T09:52:17+00:00",
+          "score": 5,
+          "blockers": 0,
+          "majors": 3,
+          "note": "Majors: README text could be lost, concurrent writers lost items, ids the contract refuses were accepted. All fixed, each with a test."
+        }
+      ]
     },
     {
       "wave": 3,
@@ -310,9 +376,10 @@
       "wave": 3,
       "id": "shots-pipeline",
       "title": "Before/after screenshots: resize, commit, caption, show on the board",
-      "status": "todo",
+      "status": "in-progress",
       "category": "feature",
-      "source": "argos .github/ux-progress"
+      "source": "argos .github/ux-progress",
+      "note": "Built into chief track shot. Done when: a screenshot from anywhere lands in the repo at 1400px or less, captioned, and shows on the README and the board."
     },
     {
       "wave": 4,
@@ -525,7 +592,16 @@
       "status": "in-progress",
       "category": "fix",
       "source": "found by chief-main; engine/reap.sh chief_pids_env_marked",
-      "note": "Fixed in 0.9.43; waiting for the critic. Done when: no reap run prints the shell's own redirect error."
+      "note": "Fixed in 0.9.43; waiting for the critic. Done when: no reap run prints the shell's own redirect error.",
+      "rounds": [
+        {
+          "at": "2026-12-24T09:52:17+00:00",
+          "score": 8,
+          "blockers": 0,
+          "majors": 0,
+          "note": "Correct; the noise was not reproduced end to end."
+        }
+      ]
     },
     {
       "wave": 2,
@@ -534,7 +610,16 @@
       "status": "in-progress",
       "category": "fix",
       "source": "found by chief-main; test/dirty-checkout.sh part C, engine/driver.sh driver.lock",
-      "note": "Fixed in 0.9.43 with a staged zombie in test/container.sh. Done when: a lock held by an unreaped driver is cleared."
+      "note": "Fixed in 0.9.43 with a staged zombie in test/container.sh. Done when: a lock held by an unreaped driver is cleared.",
+      "rounds": [
+        {
+          "at": "2026-12-24T09:52:17+00:00",
+          "score": 4,
+          "blockers": 1,
+          "majors": 1,
+          "note": "Blocker: without ps a live lock read as dead. Major: the fixture raced. Both fixed, both tested."
+        }
+      ]
     },
     {
       "id": "status-json-e2big",
@@ -543,7 +628,16 @@
       "source": "found by chief-main",
       "wave": 2,
       "title": "Linux: chief status --json printed nothing once a list passed 128 KiB",
-      "note": "Fixed in 0.9.43. Done when: test/status-perf.sh passes on Linux."
+      "note": "Fixed in 0.9.43. Done when: test/status-perf.sh passes on Linux.",
+      "rounds": [
+        {
+          "at": "2026-12-24T09:52:17+00:00",
+          "score": 8,
+          "blockers": 0,
+          "majors": 0,
+          "note": "700 blocked tasklists: 0 bytes before, a correct document after."
+        }
+      ]
     },
     {
       "id": "teardown-local-sampler",
@@ -559,13 +653,13 @@
     {
       "id": "chief-main",
       "status": "active",
-      "item": "portfolio-board",
+      "item": "chief-track-cli",
       "harness": "claude-code",
       "machine": "claude.ai cloud session",
-      "summary": "Contract, chief track, collector and cross-repo board are built; critics and CI are judging them.",
+      "summary": "Round 2 found a blocker and eight majors across eleven items; all are fixed and a third critic is next.",
       "title": "Backlog and observatory UI",
-      "round": 1,
-      "updatedAt": "2026-12-24T09:43:19+00:00",
+      "round": 3,
+      "updatedAt": "2026-12-24T09:52:17+00:00",
       "stage": "critic"
     }
   ]

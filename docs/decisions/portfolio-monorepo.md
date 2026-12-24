@@ -1,6 +1,9 @@
 # Decision: Chief is the development-operations monorepo
 
-> **Status:** Current · **Updated:** 2026-10-21 · **Owner:** chief
+> **Status:** Current · **Updated:** 2026-12-24 · **Owner:** chief
+
+> **Amended by** [Chief observes native coding harnesses first](native-harness-observer-first.md), which
+> replaces the execution-first path this record describes. The monorepo decision itself stands.
 
 **Phase:** decided
 

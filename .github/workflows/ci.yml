@@ -283,7 +283,7 @@ jobs:
         run: bash test/doc-claims.sh
 
       - name: README tracker (chief track in any repo; refusals write nothing; a drifted renderer fails)
-        run: bash test/track.sh
+        run: bash test/track.sh && node scripts/roadmap-tracker.mjs --check
 
       - name: Portfolio board (three repositories to one page; unknowns stay unknown; markup is data)
         run: bash test/portfolio-board.sh

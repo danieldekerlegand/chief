@@ -1231,7 +1231,8 @@ cmd_verify() {
 # Chief's own checkout is the exception: there the file is the original, not a copy, and
 # an older installed chief must neither call it drift nor overwrite it.
 cmd_track() {
-  local repo ours="$SELF/scripts/roadmap-tracker.mjs" copy rc=0
+  local repo ours="$SELF/scripts/roadmap-tracker.mjs" copy rc=0 check=0
+  case " $* " in " --check "|" render --check ") check=1 ;; esac
   repo="$(git rev-parse --show-toplevel 2>/dev/null)" \
     || { echo "chief track: not inside a git repository" >&2; return 2; }
   command -v node >/dev/null 2>&1 || { echo "chief track: needs node (18 or later) on PATH" >&2; return 2; }
@@ -1245,10 +1246,10 @@ cmd_track() {
   fi
   ROADMAP_ROOT="$repo" node "$ours" "$@" || rc=$?
   if [ ! -f "$copy" ]; then
-    [ "${1:-}" != --check ] || echo "note: no vendored renderer in this repo ('chief track vendor' adds one)" >&2
+    [ "$check" = 0 ] || echo "note: no vendored renderer in this repo ('chief track vendor' adds one)" >&2
   elif ! cmp -s "$ours" "$copy"; then
     echo "chief track: scripts/roadmap-tracker.mjs has drifted from chief $VERSION's — run 'chief track vendor'" >&2
-    [ "${1:-}" != --check ] || return 1
+    [ "$check" = 0 ] || return 1
   fi
   return "$rc"
 }

@@ -512,7 +512,7 @@ templates/           # scaffolded into a repo by `chief init` (config · verify.
 tasks/chief/         # THIS repo's own tasklists (self-hosting), ordered by numeric band
   completed/         #   merged tasklists (each stamped mergedToMain)
 test/*.sh            # hermetic behavioral suite (fake claude on PATH; needs git + jq)
-                     #   lib.sh — SOURCED BY ALL 96, folded ONTO the `ROOT=` line itself
+                     #   lib.sh — SOURCED BY EVERY TEST, folded ONTO the `ROOT=` line itself
                      #   (`ROOT="$(…)"; . "$ROOT/test/lib.sh"`) rather than added beneath
                      #   it, because the quality ratchet's duplication window is SIX
                      #   normalized lines and the suite's copy-pasted preamble (set -e ·
@@ -569,7 +569,7 @@ test/*.sh            # hermetic behavioral suite (fake claude on PATH; needs git
                      #   number, because a number is a bet about a host that is a 2-core CI
                      #   runner here and a loaded 14-core workstation there. AN EXPLICIT
                      #   REQUEST WINS (`${VAR:-}`), which is what makes it safe to apply to
-                     #   all 96: the five tests whose SUBJECT is capacity admission pin their
+                     #   every test: the five tests whose SUBJECT is capacity admission pin their
                      #   own inputs, and so may an operator. The two budgets that count
                      #   chief's OWN records are left alone — a fixture's registry is its own
                      #   temp tree, so those hold only against work it launched itself.
@@ -595,13 +595,13 @@ test/*.sh            # hermetic behavioral suite (fake claude on PATH; needs git
                      #   driver leaves nothing at all, and the one husk a driver-running test
                      #   does leave is reclaimed by the NEXT test to source lib.sh (pid-keyed
                      #   name, owned by us, not a symlink, pid dead) rather than by a trap, since
-                     #   all 96 scripts replace the EXIT trap a line or two below.
+                     #   every script replaces the EXIT trap a line or two below.
                      #   The THIRD host input is the one the suite GIVES BACK — its litter
                      #   when it is interrupted, which is the normal end of a long verify.
                      #   lib.sh traps INT · TERM · HUP once, and each handler restores the
                      #   default disposition and calls `exit 128+n`: bash then runs the
                      #   script's OWN EXIT trap, `$?` at its entry is the status `exit` was
-                     #   given, and all 96 cleanups keep doing exactly what they already do.
+                     #   given, and every cleanup keeps doing exactly what it already does.
                      #   One rule instead of three signals × ninety-six files — and the
                      #   trap survives their setup for the same reason the exports do, since
                      #   `trap … EXIT` replaces EXIT and nothing else. WHAT IT IS WORTH HAD
@@ -863,7 +863,7 @@ VERSION              # engine version — bump on any engine/bin/install change
   is a re-exec through `perl` (`chief_test_restore_int` in `test/lib.sh`, called by
   `test/signal-cleanup.sh` and `test/teardown.sh` — ONE spelling, because a second
   signal rule does not degrade, it disagrees). It is **opt-in, never applied to all
-  96 at source time**: `exec` replaces the process and the reap fixtures assert on
+  tests at source time**: `exec` replaces the process and the reap fixtures assert on
   argv and process identity. And a fixture that stages a signal must carry its own
   DELIVERABILITY probe (`bash -c 'trap "exit 7" INT; kill -INT $$; …'`, run in the
   victim), or "the process exited 0" is indistinguishable from "the trap did not

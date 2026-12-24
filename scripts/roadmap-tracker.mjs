@@ -14,7 +14,7 @@
 //   node scripts/roadmap-tracker.mjs round <id> --score 7 [--blockers 0] [--majors 2] [--note "..."]
 //   node scripts/roadmap-tracker.mjs loop <laneId> --status active [--item <id>] [--stage "..."]
 //                                         [--round N] [--harness claude-code] [--machine "..."] [--summary "..."]
-//   node scripts/roadmap-tracker.mjs shot <id> --before .github/roadmap/shots/<id>/a.jpg --after …/b.jpg [--caption "..."]
+//   node scripts/roadmap-tracker.mjs shot <id> --before /anywhere/a.png --after /anywhere/b.png [--caption "..."]
 //   node scripts/roadmap-tracker.mjs add <id> --wave N --title "..." [--status todo] [--source "..."] [--category feature]
 //
 // Item status: todo | in-progress | review | decision | blocked | parked | done
@@ -23,8 +23,11 @@
 // copy. `chief track <command>` runs chief's own, `chief track vendor` refreshes a repo's copy, and
 // `chief track --check` fails when the copy has drifted.
 
-import { readFileSync, writeFileSync, mkdirSync, existsSync, realpathSync } from 'node:fs';
-import { dirname, join, resolve } from 'node:path';
+import { spawnSync } from 'node:child_process';
+import { createHash } from 'node:crypto';
+import { copyFileSync, readFileSync, writeFileSync, mkdirSync, existsSync, realpathSync, renameSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { dirname, join, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const ROOT = resolve(process.env.ROADMAP_ROOT || join(dirname(fileURLToPath(import.meta.url)), '..'));
@@ -48,8 +51,8 @@ function load() {
   if (!existsSync(STATE)) die(`no state file at ${STATE}`);
   let s;
   try { s = JSON.parse(readFileSync(STATE, 'utf8')); } catch (e) { die(`${STATE} is not valid JSON: ${e.message}`); }
-  if (!VERSIONS.includes(s.schemaVersion)) die(`schemaVersion is ${JSON.stringify(s.schemaVersion)}; this renderer reads ${VERSIONS.join(' and ')}`);
-  s.waves ??= []; s.items ??= []; s.loops ??= [];
+  if (!VERSIONS.includes(s?.schemaVersion)) die(`schemaVersion is ${JSON.stringify(s.schemaVersion)}; this renderer reads ${VERSIONS.join(' and ')}`);
+  for (const k of ['waves', 'items', 'loops']) if (!Array.isArray(s[k] ??= []) || s[k].some((x) => x === null || typeof x !== 'object')) die(`"${k}" must be a list of objects`);
   return s;
 }
 // What would make the state unrenderable or contradict itself. Asked before every write as well as
@@ -59,6 +62,11 @@ function assertSound(s) {
   unique('wave', s.waves.map((w) => String(w.id)));
   unique('item', s.items.map((i) => i.id));
   unique('loop', s.loops.map((l) => l.id));
+  for (const i of s.items) {
+    if (!/^[A-Za-z0-9][A-Za-z0-9._-]*$/.test(i.id)) die(`item id ${JSON.stringify(i.id)} must be letters, digits, dots, dashes and underscores`);
+    if (!i.title) die(`item ${i.id}: needs a title`);
+  }
+  if (s.loops.some((l) => !l.id)) die('a loop needs an id');
   for (const i of s.items) {
     if (!ITEM_STATUSES.includes(i.status)) die(`item ${i.id}: status must be one of ${ITEM_STATUSES.join(', ')}, not "${i.status}"`);
     if (!s.waves.some((w) => String(w.id) === String(i.wave))) die(`item ${i.id}: unknown wave ${i.wave}`);
@@ -71,9 +79,32 @@ function assertSound(s) {
 function commit(s, at = nowIso()) {
   s.schemaVersion = VERSIONS.at(-1);
   s.updated = at;
-  assertSound(s);
-  writeFileSync(STATE, JSON.stringify(s, null, 2) + '\n');
-  doRender(false);
+  const page = compose(s);
+  save(STATE, JSON.stringify(s, null, 2) + '\n');
+  publish(s, page);
+}
+// Whole or not at all: a reader, or a second writer, never sees half a file.
+function save(path, body) {
+  const to = existsSync(path) ? realpathSync(path) : path, part = `${to}.${process.pid}.part`;
+  mkdirSync(dirname(to), { recursive: true });
+  writeFileSync(part, body);
+  renameSync(part, to);
+}
+// One writer per repository at a time. Several lanes report to one file, and a command that read it
+// before another wrote it would put the old state back.
+function lock() {
+  const file = join(tmpdir(), `roadmap-tracker-${createHash('sha1').update(realpathSync(ROOT)).digest('hex').slice(0, 16)}.lock`);
+  for (let tries = 0; ; tries++) {
+    try { writeFileSync(file, String(process.pid), { flag: 'wx' }); break; } catch (e) {
+      if (e.code !== 'EEXIST') die(`cannot lock: ${e.message}`);
+      let owner = 0;
+      try { owner = Number(readFileSync(file, 'utf8')); } catch { continue; }
+      if (owner) { try { process.kill(owner, 0); } catch (dead) { if (dead.code === 'ESRCH') { rmSync(file, { force: true }); continue; } } }
+      if (tries > 1200) die(`process ${owner || 'unknown'} has held ${file} for 30 seconds`);
+      Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 25);
+    }
+  }
+  process.on('exit', () => rmSync(file, { force: true }));
 }
 function nowIso() {
   const d = new Date(); const off = -d.getTimezoneOffset();
@@ -89,7 +120,7 @@ function parse(args, positionals, options) {
     if (!args[i].startsWith('--')) { found.push(args[i]); continue; }
     const name = args[i].slice(2);
     if (!options.includes(name)) die(`unknown option --${name}${options.length ? ` (takes ${options.map((o) => `--${o}`).join(' ')})` : ''}`);
-    if (i + 1 >= args.length) die(`--${name} needs a value`);
+    if (i + 1 >= args.length || options.includes(args[i + 1].replace(/^--/, '')) && args[i + 1].startsWith('--')) die(`--${name} needs a value`);
     flags[name] = args[++i];
   }
   const names = positionals.split(' ');
@@ -104,8 +135,55 @@ function number(name, value, min, max = Infinity, whole = true) {
   return n;
 }
 function item(s, id) { return s.items.find((i) => i.id === id) || die(`no item ${id}`); }
+
+// ---------- shots ----------
+const MAX_WIDTH = 1400;
+// [type, width] of a PNG or JPEG, read from its own header; null for anything else.
+function imageSize(b) {
+  if (b.length > 24 && b.readUInt32BE(0) === 0x89504e47) return ['png', b.readUInt32BE(16)];
+  if (b.length < 4 || b.readUInt16BE(0) !== 0xffd8) return null;
+  for (let at = 2; at + 9 < b.length && b[at] === 0xff; at += 2 + b.readUInt16BE(at + 2)) {
+    const marker = b[at + 1];   // SOF0…SOF15, minus the three that are not frame headers
+    if (marker >= 0xc0 && marker <= 0xcf && ![0xc4, 0xc8, 0xcc].includes(marker)) return ['jpg', b.readUInt16BE(at + 7)];
+  }
+  return null;
+}
+// The first resizer this machine has. Each writes a JPEG no wider than MAX_WIDTH, or this fails.
+function shrink(from, to) {
+  const tools = [
+    ['sips', ['--resampleWidth', String(MAX_WIDTH), '-s', 'format', 'jpeg', '-s', 'formatOptions', '85', from, '--out', to]],
+    ['magick', [from, '-resize', `${MAX_WIDTH}x>`, '-quality', '85', to]],
+    ['convert', [from, '-resize', `${MAX_WIDTH}x>`, '-quality', '85', to]],
+    ['ffmpeg', ['-y', '-loglevel', 'error', '-i', from, '-vf', `scale=${MAX_WIDTH}:-2`, '-q:v', '3', to]],
+  ];
+  for (const [tool, args] of tools) {
+    const run = spawnSync(tool, args, { stdio: 'ignore' });
+    if (run.error?.code === 'ENOENT') continue;
+    const size = run.status === 0 && existsSync(to) && imageSize(readFileSync(to));
+    if (size && size[1] <= MAX_WIDTH) return;
+    die(`${tool} could not shrink ${from}`);
+  }
+  die(`${from} is wider than ${MAX_WIDTH}px and there is nothing here to shrink it with; install ImageMagick, or resize it first`);
+}
+// Bring one screenshot into the repo, no wider than a README shows, and return its repo-relative path.
+// Paths are tried from where the command was typed, then from the repo root.
+function importShot(id, which, given, stamp) {
+  const from = [resolve(given), join(ROOT, given)].find((p) => existsSync(p));
+  if (!from) die(`--${which}: no file at ${given}`);
+  const size = imageSize(readFileSync(from));
+  if (!size) die(`--${which}: ${given} is not a PNG or JPEG`);
+  const dir = join(OUT, 'shots', id), small = size[1] <= MAX_WIDTH;
+  if (small && !relative(dir, from).startsWith('..')) return relative(ROOT, from);
+  const to = join(dir, `${stamp}-${which}.${small ? size[0] : 'jpg'}`);
+  mkdirSync(dir, { recursive: true });
+  if (small) copyFileSync(from, to); else shrink(from, to);
+  return relative(ROOT, to);
+}
+
 function esc(t) { return String(t ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;'); }
-function cell(t) { return String(t ?? '').replace(/\|/g, '\\|').replace(/\n/g, '<br>'); }
+// Text from the state is Markdown, never HTML: a `<` that would open a tag or a comment is shown as typed.
+function prose(t) { return String(t ?? '').replace(/<(?=[a-z/!?])/gi, '&lt;'); }
+function cell(t) { return prose(t).replace(/\|/g, '\\|').replace(/\r?\n/g, '<br>'); }
 
 // ---------- SVG ----------
 function bar(items, width) {
@@ -149,9 +227,9 @@ function render(s) {
   const L = [];
   L.push(START);
   L.push('<!-- Rendered from .github/roadmap/roadmap.json by scripts/roadmap-tracker.mjs; do not edit by hand. -->');
-  L.push(`## ${s.title || 'Roadmap'}`);
+  L.push(`## ${cell(s.title || 'Roadmap')}`);
   L.push('');
-  if (s.lede) { L.push(s.lede); L.push(''); }
+  if (s.lede) { L.push(prose(s.lede)); L.push(''); }
   const parts = ITEM_STATUSES.filter((k) => c[k]).map((k) => `${c[k]} ${k === 'decision' ? 'decision owed' : k}`);
   L.push(`**${c.done} of ${total} items done** — ${parts.join(' · ')}.${s.updated ? ` *Updated ${fmtDate(s.updated)}.*` : ''}`);
   L.push('');
@@ -171,12 +249,12 @@ function render(s) {
       L.push(`| ${cell(l.title || l.id)} | ${LOOP_ICON[l.status] || ''} ${l.status} | ${cell([l.item && '`' + l.item + '`', l.stage].filter(Boolean).join(' · '))} | ${l.round ?? ''} | ${cell([l.harness, l.machine].filter(Boolean).join(' · '))} | ${fmtDate(l.updatedAt)} | ${cell(l.summary)} |`);
     }
   } else {
-    L.push(`*No loop is running on this repo.* ${s.nextUp ? `Next up: ${s.nextUp}` : ''}`.trim());
+    L.push(`*No loop is running on this repo.* ${s.nextUp ? `Next up: ${prose(s.nextUp)}` : ''}`.trim());
   }
   L.push('');
   const owed = items.filter((i) => i.status === 'decision');
   if (owed.length) {
-    L.push('**Waiting on the operator:** ' + owed.map((i) => `\`${i.id}\` ${i.title}`).join(' · '));
+    L.push('**Waiting on the operator:** ' + owed.map((i) => `\`${i.id}\` ${cell(i.title)}`).join(' · '));
     L.push('');
   }
   const recent = items.filter((i) => i.status === 'done' && i.doneAt).sort((a, b) => String(b.doneAt).localeCompare(String(a.doneAt))).slice(0, 5);
@@ -216,8 +294,8 @@ function render(s) {
   L.push('|---|---|---|---|---|---|');
   for (const w of s.waves) {
     for (const i of items.filter((x) => String(x.wave) === String(w.id))) {
-      const what = i.title + (i.note ? `<br>*${i.note}*` : '') + scoreTrail(i);
-      L.push(`| ${w.id} | \`${i.id}\` | ${cell(what)} | ${i.status} | ${i.category || ''} | ${cell(i.source)} |`);
+      const what = cell(i.title) + (i.note ? `<br>*${cell(i.note)}*` : '') + scoreTrail(i);
+      L.push(`| ${w.id} | \`${i.id}\` | ${what} | ${i.status} | ${cell(i.category)} | ${cell(i.source)} |`);
     }
   }
   L.push('');
@@ -229,8 +307,11 @@ function render(s) {
 }
 
 function spliceReadme(text, section) {
-  const a = text.indexOf(START), b = text.indexOf(END);
-  if (a >= 0 && b > a) return text.slice(0, a) + section + text.slice(b + END.length);
+  // A marker is a line of its own: one quoted in a sentence is prose about this tool.
+  const all = text.split('\n'), linesOf = (mark) => all.flatMap((l, n) => (l.trim() === mark ? [n] : []));
+  const starts = linesOf(START), ends = linesOf(END);
+  if (starts.length === 1 && ends.length === 1 && starts[0] < ends[0]) return [...all.slice(0, starts[0]), section, ...all.slice(ends[0] + 1)].join('\n');
+  if (starts.length || ends.length) die(`README.md needs exactly one ${START} line above one ${END} line; it has ${starts.length} and ${ends.length}. Nothing was changed.`);
   // First render: insert after the first H1 and the block that follows it (a status banner, a
   // tagline or the one-paragraph intro), so the title still opens the page.
   const lines = text.split('\n');
@@ -242,22 +323,25 @@ function spliceReadme(text, section) {
   return [...lines.slice(0, at + 1), '', section, '', ...lines.slice(at + 1)].join('\n');
 }
 
-function doRender(check) {
-  const s = load();
+// Every file a state renders to, path → text. Everything that can fail fails here, before a write.
+function compose(s) {
   assertSound(s);
   const { files, section } = render(s);
-  const readme = existsSync(README) ? readFileSync(README, 'utf8') : '';
-  const next = spliceReadme(readme, section);
-  let stale = next !== readme;
-  for (const [f, body] of Object.entries(files)) {
-    const p = join(OUT, f);
-    if (!existsSync(p) || readFileSync(p, 'utf8') !== body) stale = true;
-    if (!check) { mkdirSync(dirname(p), { recursive: true }); writeFileSync(p, body); }
+  const page = Object.fromEntries(Object.entries(files).map(([f, body]) => [join(OUT, f), body]));
+  page[README] = spliceReadme(existsSync(README) ? readFileSync(README, 'utf8') : '', section);
+  return page;
+}
+function publish(s, page) {
+  for (const [path, body] of Object.entries(page)) save(path, body);
+  console.log(`roadmap-tracker: ${counts(s.items).done}/${s.items.length} done; README and ${Object.keys(page).length - 1} SVGs written`);
+}
+function doRender(check) {
+  const s = load(), page = compose(s);
+  if (!check) return publish(s, page);
+  if (Object.entries(page).some(([path, body]) => !existsSync(path) || readFileSync(path, 'utf8') !== body)) {
+    console.error('roadmap-tracker: README tracker is stale — run node scripts/roadmap-tracker.mjs');
+    process.exit(1);
   }
-  if (check) { if (stale) { console.error('roadmap-tracker: README tracker is stale — run node scripts/roadmap-tracker.mjs'); process.exit(1); } return; }
-  writeFileSync(README, next);
-  const c = counts(s.items);
-  console.log(`roadmap-tracker: ${c.done}/${s.items.length} done; README and ${Object.keys(files).length} SVGs written`);
 }
 
 const COMMANDS = {
@@ -270,7 +354,7 @@ const COMMANDS = {
     const s = load(), it = item(s, id);
     it.status = status;
     if (status === 'done') it.doneAt ??= nowIso(); else delete it.doneAt;
-    if (o.note) it.note = o.note;
+    if (o.note) it.note = o.note; else if (o.note === '') delete it.note;
     commit(s);
   },
   round(args) {
@@ -293,12 +377,13 @@ const COMMANDS = {
     commit(s, l.updatedAt);
   },
   shot(args) {
-    // Paths are repo-relative (commit the JPEG/PNG under .github/roadmap/shots/<id>/, ≤1400 px wide).
     const [id, o] = parse(args, 'id', ['before', 'after', 'caption']);
     const s = load(), it = item(s, id);
     if (!o.before && !o.after) die('--before and/or --after required');
-    for (const k of ['before', 'after']) if (o[k] && !existsSync(join(ROOT, o[k]))) die(`--${k}: no file at ${o[k]} (paths are relative to the repo root)`);
-    const sh = { ...o, at: nowIso() };
+    const at = nowIso(), stamp = at.slice(0, 19).replace(/[-:]/g, '');
+    if (!/^[A-Za-z0-9._-]+$/.test(id) || id.startsWith('.')) die(`${id} cannot name a directory for its shots`);
+    for (const k of ['before', 'after']) if (o[k]) o[k] = importShot(id, k, o[k], stamp);
+    const sh = { ...o, at };
     (it.shots ??= []).push(sh);
     commit(s, sh.at);
   },
@@ -318,6 +403,7 @@ if (process.argv[1] && realpathSync(process.argv[1]) === fileURLToPath(import.me
   let [cmd = 'render', ...args] = process.argv.slice(2);
   if (cmd === '--check') { cmd = 'render'; args = ['--check', ...args]; }
   if (!Object.hasOwn(COMMANDS, cmd)) die(`unknown command ${cmd}; one of ${Object.keys(COMMANDS).join(', ')}`);
+  if (!args.includes('--check')) lock();
   COMMANDS[cmd](args);
 }
 

@@ -156,9 +156,19 @@ fi
 # Everything above gates the shell engine; a branch that broke every adapter used to
 # leave here with "OK". One script holds the whole list and DISCOVERS the suites, so
 # this and CI cannot name different ones.
-if touches '^(apps|collectors|services|packages)/|^test/python-suites\.sh$|\.py$'; then
+# The tracker's contract test reads this repo's own state and renderer, so both are triggers.
+if touches '^(apps|collectors|services|packages|scripts|\.github/roadmap)/|^test/python-suites\.sh$|\.py$'; then
   say "python — suites, app syntax, example collection (test/python-suites.sh)"
   bash test/python-suites.sh || block "a Python suite, an app script or the example collection is broken"
+fi
+
+# ── 6) The README tracker — the one renderer every repo copies, and chief's own page ──
+if touches '^(scripts/(roadmap-tracker|portfolio-board)\.mjs|test/(track|portfolio-board)\.sh|bin/chief|README\.md|\.github/roadmap/.*)$' \
+   && command -v node >/dev/null 2>&1; then
+  say "tracker — chief track, the board, and this repo's own README"
+  bash test/track.sh || block "chief track is broken"
+  bash test/portfolio-board.sh || block "the portfolio board is broken"
+  node scripts/roadmap-tracker.mjs --check || block "this repo's README tracker is stale"
 fi
 
 say "OK (allowing merge)"

@@ -205,11 +205,15 @@ def loop_run_manifests(private_root: Path, patterns: str | list[str]) -> tuple[l
     with ``~``, so a manifest can be read where its run wrote it.
     """
     paths: dict[Path, Path] = {}
-    for pattern in [patterns] if isinstance(patterns, str) else patterns:
+    issues: list[str] = []
+    for pattern in patterns if isinstance(patterns, list) else [patterns]:
+        if not isinstance(pattern, str):
+            issues.append(f"loopRuns pattern {pattern!r} is not text")
+            continue
         expanded = os.path.join(glob.escape(str(private_root)), os.path.expanduser(pattern))
         for name in sorted(glob.glob(expanded, recursive=True)):
             paths.setdefault(Path(name).resolve(), Path(name))
-    runs, issues = [], []
+    runs = []
     for path in paths.values():
         try:
             data = json.loads(path.read_text())
@@ -359,7 +363,7 @@ def collect(config_path: Path) -> dict[str, Any]:
     if private:
         loop_patterns = private.get("loopRuns", "portfolio/loop-runs/*.json")
         loop_runs, loop_issues = loop_run_manifests(private_root, loop_patterns)
-        sources.append({"id": "loop-runs", "kind": "loop-run-manifests", "location": loop_patterns if isinstance(loop_patterns, str) else ", ".join(loop_patterns), "status": "degraded" if loop_issues else "ok", "message": "; ".join([f"{len(loop_runs)} imported", *loop_issues])})
+        sources.append({"id": "loop-runs", "kind": "loop-run-manifests", "location": ", ".join(map(str, loop_patterns)) if isinstance(loop_patterns, list) else str(loop_patterns), "status": "degraded" if loop_issues else "ok", "message": "; ".join([f"{len(loop_runs)} imported" if loop_runs or loop_issues else "no file matches", *loop_issues])})
     research_sources_found, research = research_sources(private_root, private.get("research", "portfolio/sources/*.json")) if private else ([], [])
     sources.extend(research_sources_found)
     for index, tracker in enumerate(config.get("trackers", [])):

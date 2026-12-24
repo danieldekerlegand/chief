@@ -50,6 +50,14 @@ suites="$(git ls-files 'test_*.py' '*/test_*.py' | sed -e 's#^[^/]*$#./&#' -e 's
 [ -n "$suites" ] || fail "PART A · no Python suites found — the discovery is broken, not the tree"
 for d in $suites; do run_suite "$d" || fail "PART A · $d"; done
 
+# A module no test imports still has to parse.
+python3 - <<'PY' || fail "PART A · a tracked Python file does not parse"
+import ast, subprocess
+for name in subprocess.run(["git", "ls-files", "-z", "*.py"], check=True, capture_output=True, text=True).stdout.split("\0"):
+    if name:
+        ast.parse(open(name, encoding="utf-8").read(), name)
+PY
+
 # ── PART B · the app scripts ─────────────────────────────────────────────────
 if command -v node >/dev/null 2>&1; then
   scripts="$(git ls-files 'apps/*.js' 'apps/*.mjs')"
