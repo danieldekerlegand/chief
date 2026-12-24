@@ -3,7 +3,7 @@
   "project": "chief",
   "title": "chief — roadmap and loop tracker",
   "lede": "chief started as a Ralph-loop tasklist runner and is now an observer-first observatory: contracts, collectors, chiefd and a portfolio app. The direction from here: make chief the easy way to follow many long-running gauntlet loops across repos, machines, harnesses (Claude Code, Codex, Antigravity, Devin, OpenCode) and companies — by owning the README tracker this page is drawn with, reading each harness's own state read-only, and using Git and GitHub as the transport and the second display.",
-  "updated": "2026-12-24T09:52:17+00:00",
+  "updated": "2026-12-24T09:55:52+00:00",
   "nextUp": "the three operator decisions in wave 1, then green CI with the Python suites in the gate.",
   "waves": [
     {
@@ -253,9 +253,10 @@
       "wave": 2,
       "id": "update-installed-runner",
       "title": "Installed runner ~/.chief/src is 0.9.22; the repo is 0.9.42",
-      "status": "todo",
+      "status": "blocked",
       "category": "fix",
-      "source": "~/.chief/src/VERSION"
+      "source": "~/.chief/src/VERSION",
+      "note": "Only the operator can do this: run chief update on the machine that has the runner."
     },
     {
       "wave": 2,
@@ -279,17 +280,19 @@
       "wave": 2,
       "id": "prune-stale-branches",
       "title": "Delete merged wip/phase1-observation-design, docs/console-runs, chief/89",
-      "status": "todo",
+      "status": "blocked",
       "category": "fix",
-      "source": "git branch -a"
+      "source": "git branch -a",
+      "note": "Both leftover branches were compared with main and hold nothing it lacks. Deleting them on GitHub waits for the operator's go-ahead. chief/89 is already gone."
     },
     {
       "wave": 2,
       "id": "competitor-retriage",
       "title": "Read sentinel, chipping-orchestrator, zerofactory, Spec Kit, Gastown (untriaged since 2026-08-17)",
-      "status": "todo",
+      "status": "blocked",
       "category": "fix",
-      "source": "rosetta COMPETITORS"
+      "source": "rosetta COMPETITORS",
+      "note": "The register is private to rosetta, whose own board already carries this work. Not something to write from here or into a public repository."
     },
     {
       "wave": 3,
@@ -641,12 +644,12 @@
     },
     {
       "id": "teardown-local-sampler",
-      "status": "todo",
+      "status": "in-progress",
       "category": "fix",
       "source": "found by chief-main",
       "wave": 2,
       "title": "test/teardown.sh PART 1 fails in the Claude cloud container, passes in CI",
-      "note": "The wedged fake agent dies at the first signal, so the ordering sampler sees one sample."
+      "note": "Done when: the test passes here and in CI with every assertion intact. Its wedged agent now ignores INT itself instead of relying on what it inherited."
     }
   ],
   "loops": [
