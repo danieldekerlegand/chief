@@ -122,6 +122,13 @@ export function group(loop, now) {
   return GROUPS.some(([id]) => id === loop.status) ? loop.status : 'unknown';
 }
 
+export const PROVIDERS = { claude: 'Claude Code', codex: 'Codex', opencode: 'OpenCode', chief: 'Chief', cursor: 'Cursor', gemini: 'Gemini' };
+const SOURCES = { reading: 'The last reading', 'git-workspace': 'Workspace folder', 'private-workspace': 'Private workspace', 'readme-tracker': 'Roadmap tracker', 'loop-run': 'Loop records', 'loop-run-manifests': 'Loop records', 'external-runs': 'Other runs', 'vibe-trackers': 'Loop pages' };
+const sourceName = (source) => {
+  const id = String(source.id || ''), who = Object.keys(PROVIDERS).find((p) => id.includes(p)), words = (id || source.kind).replace(/[-_:]/g, ' ');
+  return source.kind === 'native-observer' && who ? `${PROVIDERS[who]} sessions` : SOURCES[source.kind] || words.charAt(0).toUpperCase() + words.slice(1);
+};
+
 export function build(snapshot, now = Date.now()) {
   const trackers = (snapshot.trackers || []).filter((t) => t.state).map((t) => ({ project: t.project, ...fromTracker(t) }));
   const runs = (snapshot.loopRuns || []).map(fromRun);
@@ -171,12 +178,15 @@ export function build(snapshot, now = Date.now()) {
     ...runs.flatMap((l) => l.rounds.map((r) => ({ kind: 'round', at: r.at, round: r, title: r.title, stage: r.stage, project: l.project, loop: l }))),
     ...loops.filter((l) => l.group === 'ended').map((l) => ({ kind: l.status, at: l.updated, title: l.title, stage: '', project: l.project, loop: l })),
   ].filter((e) => e.at !== null && e.at <= now).sort((a, b) => b.at - a.at);
-  const seen = new Set();
+  const seen = new Set(), sources = (snapshot.sources || []).map((s) => ({ ...s, name: sourceName(s), ok: s.status === 'ok' }));
+  // What may hide a loop or a question, so nobody takes silence for an idle workspace. A tool that is not installed hides nothing, and nor do branches.
+  const gaps = [...sources.filter((s) => !s.ok && s.status !== 'unavailable' && s.kind !== 'readme-tracker' && s.id !== 'observer-git').map((s) => ({ kind: s.kind, title: s.name, why: String(s.message || (s.status === 'missing' ? 'not found' : '')), project: null })),
+    ...unread.map((t) => ({ kind: 'readme-tracker', title: `The roadmap of ${t.project}`, why: t.issue || '', project: t.project }))];
   return {
-    happened, read: trackers.map((t) => t.project), unread: unread.map((t) => t.project),
+    happened, read: trackers.map((t) => t.project), failed: gaps.find((g) => g.kind === 'reading')?.why || '',
     workspace: snapshot.workspace?.name || 'Workspace', collected: time(snapshot.generatedAt), loops, decisions, sessions, projects,
     shots: shots.filter((s) => { const key = `${s.before}|${s.after}`; return !seen.has(key) && seen.add(key); }).sort((a, b) => (b.at ?? 0) - (a.at ?? 0)),
     proposed: (snapshot.gauntlets || []).filter((g) => g.kind === 'proposed'), past: (snapshot.gauntlets || []).filter((g) => g.kind !== 'proposed'), research: snapshot.research || [], ideas: snapshot.ideas || [], competitors: snapshot.competitors || [],
-    sources: (snapshot.sources || []).map((s) => ({ ...s, ok: s.status === 'ok' })),
+    sources, gaps,
   };
 }

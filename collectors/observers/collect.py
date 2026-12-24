@@ -25,7 +25,7 @@ def collect(adapters: Sequence[ObserverAdapter]) -> dict:
         try:
             batches.append(adapter.collect(now))
         except Exception as exc:  # one tool's surprise must not cost the others their sessions
-            batches.append(ObservationBatch(adapter.name, now, "unavailable", issues=[f"the adapter failed: {type(exc).__name__}: {exc}"]))
+            batches.append(ObservationBatch(adapter.name, now, "failed", issues=[f"the adapter failed: {type(exc).__name__}: {exc}"]))
     observations = [item for batch in batches for item in batch.observations]
     # Two adapters may know one session. The first keeps its say, and the next fills in what is unknown.
     sessions: dict[str, dict] = {}
@@ -53,7 +53,7 @@ def collect(adapters: Sequence[ObserverAdapter]) -> dict:
             "adapters": len(batches),
             "records": len(observations),
             "degraded": sum(batch.status == "degraded" for batch in batches),
-            "unavailable": sum(batch.status == "unavailable" for batch in batches),
+            "unavailable": sum(batch.status in ("unavailable", "failed") for batch in batches),
         },
     }
 

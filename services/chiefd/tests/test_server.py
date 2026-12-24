@@ -169,7 +169,28 @@ class CollectorBootstrapTest(unittest.TestCase):
             config.write_text(json.dumps({"workspace": "~/Development"}))
             refresher = PortfolioRefresher(config, Path(temporary) / "snapshot.json")
             self.assertFalse(refresher.refresh())
-            self.assertTrue(refresher.last_error)
+            self.assertIn("portfolio.json", refresher.last_error)
+
+    def test_a_failed_reading_keeps_the_last_one_and_says_why(self) -> None:
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            config, snapshot = root / "portfolio.json", root / "snapshot.json"
+            good = json.dumps({"workspace": {"root": str(root)}})
+            sources = lambda: {source["id"]: source for source in json.loads(snapshot.read_text())["sources"]}  # noqa: E731
+            refresher = PortfolioRefresher(config, snapshot)
+            config.write_text(good + ",")
+            self.assertFalse(refresher.refresh())
+            self.assertEqual(["reading"], list(sources()), "a first reading that fails still answers")
+            config.write_text(good)
+            self.assertTrue(refresher.refresh())
+            self.assertNotIn("reading", sources())
+            read_at = json.loads(snapshot.read_text())["generatedAt"]
+            config.write_text(good + ",")
+            for _ in range(2):
+                self.assertFalse(refresher.refresh())
+            self.assertIn("portfolio.json could not be read", sources()["reading"]["message"])
+            self.assertIn("workspace", sources())
+            self.assertEqual(read_at, json.loads(snapshot.read_text())["generatedAt"], "its age is the age of what was read")
 
     def test_configured_service_builds_and_refreshes_snapshot(self) -> None:
         with tempfile.TemporaryDirectory() as temporary:
@@ -211,6 +232,13 @@ class CollectorBootstrapTest(unittest.TestCase):
 
 
 class HistoryStoreTest(unittest.TestCase):
+    def test_a_damaged_database_is_set_aside(self) -> None:
+        with tempfile.TemporaryDirectory() as temporary:
+            path = Path(temporary) / "history.sqlite3"
+            path.write_bytes(b"not a database" * 100)
+            self.assertEqual([], HistoryStore(path).events())
+            self.assertTrue(path.with_name("history.sqlite3.damaged").exists())
+
     def test_native_events_deduplicate_across_snapshot_etags(self) -> None:
         with tempfile.TemporaryDirectory() as temporary:
             store = HistoryStore(Path(temporary) / "history.sqlite3")

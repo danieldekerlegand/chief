@@ -4,8 +4,9 @@ The [observatory](../portfolio/README.md) as an app for macOS and Linux (Tauri 2
 cannot do by itself:
 
 - **A menu in the menu bar or tray.** It leads with the decisions waiting on you, then the running loops
-  and how far each one is. Every line opens its own page. What could
-  not be read is listed too, so that a broken roadmap never looks like an idle one. On macOS the number waiting stands beside the mark.
+  and how far each one is. Every line opens its own page. What could not
+  be read is listed too, with the reason, so that a broken roadmap or a missing folder never looks like an idle
+  one. A tool that is not installed is left out. On macOS the number waiting stands beside the mark.
 - **A notification for each change**: a new decision, or a loop that finished, paused, was blocked, failed or
   was stopped. Each change is told once. Of more than four together, three are told and the rest counted.
   Starting the app tells nothing, and neither does a status nobody can read. Clicking a notification opens
@@ -37,5 +38,6 @@ The packaged service keeps its snapshot at:
 - Linux: `${XDG_DATA_HOME:-~/.local/share}/chief-observatory/snapshot.json`
 
 On first launch it creates `portfolio.json` beside that snapshot, using `~/Development` as the workspace and the
-standard local Claude Code, Codex, Chief, Rosetta, and tracker locations. Edit that private configuration to
-add or remove sources. The sidecar collects at once, every 30 seconds, and when you choose "Read sources now".
+standard places of Claude Code, Codex, OpenCode and Chief, and of Rosetta and loop sites when they are there.
+Edit that private configuration to add or remove sources: one it names that goes missing is reported.
+Only one service can hold port 4174, so the app shows what another `chiefd` running there reads. The sidecar collects at once, every 30 seconds, and when you choose "Read sources now".

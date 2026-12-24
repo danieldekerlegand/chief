@@ -20,7 +20,7 @@ const read = (runs, items = [], more = {}) => build({
 test('the menu leads with what waits, and every line opens its own page', () => {
   const said = menu(read([['a', 'active', 40], ['b', 'paused'], ['c', 'active']], [['fee', 'decision']]));
   assert.equal(said.status, '2 loops running, 1 waiting on you');
-  assert.deepEqual(said.decisions, [{ label: 'Is fee right?', to: '#/decision/pier%3Afee' }]);
+  assert.deepEqual(said.decisions, [{ label: 'pier: Is fee right?', to: '#/decision/pier%3Afee' }]);
   assert.deepEqual(said.loops, [{ label: 'a · 40%', to: '#/loop/a' }, { label: 'c', to: '#/loop/c' }]);
 });
 
@@ -53,11 +53,14 @@ test('a reading that misses a source repeats nothing and hides nothing', () => {
   assert.deepEqual([joins(-5), joins(5)], [[], ['pier is waiting on you']], 'a loop first seen now: its old question, then a new one');
 });
 
-test('a roadmap that could not be read is said, not shown as no loops', () => {
-  const said = menu(read([], [], { generatedAt: stamp, trackers: [{ project: 'pier', path: '/w/pier', source: 's', state: null, rounds: {}, counts: {}, issue: 'invalid: status' }],
-    sources: [{ kind: 'readme-tracker', status: 'degraded' }, { kind: 'loop-run', status: 'degraded' }, { kind: 'native-observer', status: 'missing' }, { kind: 'native-observer', id: 'observer-git', status: 'degraded' }] }), NOW);
-  assert.equal(said.status, '0 loops running, 2 not read');
-  assert.deepEqual(said.unread, [{ label: 'The roadmap of pier', to: '#/project/pier' }, { label: '1 other source', to: '#/sources' }]);
+test('what could not be read is said, not shown as no loops', () => {
+  const said = (sources, trackers = []) => menu(read([], [], { generatedAt: stamp, trackers, sources }), NOW);
+  const some = said([{ id: 'workspace', kind: 'git-workspace', status: 'missing' }, { id: 'readme-trackers', kind: 'readme-tracker', status: 'degraded' }, { id: 'observer-codex', kind: 'native-observer', status: 'failed', message: 'the adapter failed' },
+    { id: 'observer-opencode', kind: 'native-observer', status: 'unavailable' }, { id: 'observer-git', kind: 'native-observer', status: 'degraded' }], [{ project: 'pier', path: '/w/pier', source: 's', state: null, rounds: {}, counts: {}, issue: 'invalid: status' }]);
+  assert.equal(some.status, '0 loops running, 3 not read');
+  assert.deepEqual(some.unread, [{ label: 'Workspace folder: not found', to: '#/sources' }, { label: 'Codex sessions: the adapter failed', to: '#/sources' }, { label: 'The roadmap of pier', to: '#/project/pier' }]);
+  const none = said([{ id: 'reading', kind: 'reading', status: 'failed', message: 'portfolio.json could not be read' }]);
+  assert.deepEqual([none.status, none.unread[0].label], ['The last reading failed', 'The last reading: portfolio.json could not be read']);
 });
 
 test('many changes at once are not many notifications', () => {

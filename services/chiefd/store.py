@@ -16,6 +16,18 @@ class HistoryStore:
         self.path = path.resolve()
         self.path.parent.mkdir(parents=True, exist_ok=True)
         self._lock = threading.Lock()
+        try:
+            self._prepare()
+        except sqlite3.DatabaseError as exc:  # it can be collected again, so a damaged one is set aside
+            if isinstance(exc, sqlite3.OperationalError):
+                raise
+            for end in ("", "-wal", "-shm"):
+                old = Path(f"{self.path}{end}")
+                if old.exists():
+                    old.replace(f"{self.path}.damaged{end}")
+            self._prepare()
+
+    def _prepare(self) -> None:
         with self._connect() as db:
             db.executescript(
                 """

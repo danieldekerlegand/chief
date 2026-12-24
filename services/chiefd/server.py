@@ -132,6 +132,14 @@ class SnapshotStore:
         }
 
 
+def keep(history: HistoryStore, snapshot: Snapshot, event: dict[str, Any]) -> None:
+    """A gap in the history must neither end the readings nor keep one from being answered."""
+    try:
+        history.record(snapshot.etag, event["observedAt"], snapshot.document, event)
+    except (sqlite3.Error, OSError) as exc:
+        print(f"chiefd: this reading was not kept: {exc}", file=sys.stderr, flush=True)
+
+
 class ChiefdHTTPServer(ThreadingHTTPServer):
     daemon_threads = True
     allow_reuse_address = True
@@ -275,7 +283,7 @@ class ChiefdHandler(BaseHTTPRequestHandler):
     def _record_snapshot(self, snapshot: Snapshot, event: dict[str, Any] | None = None) -> None:
         if self.server.history:
             record = event or self._snapshot_event(snapshot)
-            self.server.history.record(snapshot.etag, record["observedAt"], snapshot.document, record)
+            keep(self.server.history, snapshot, record)
 
     def _snapshot(self) -> None:
         snapshot = self.server.store.load()
@@ -421,9 +429,14 @@ class ChiefdServer:
         bootstrap_config: bool = False,
         collect_interval: float = 30.0,
     ):
+        history = None
+        try:
+            history = HistoryStore(database) if database else None
+        except (sqlite3.Error, OSError) as exc:
+            print(f"chiefd: no history is kept: {exc}", file=sys.stderr, flush=True)
         self.httpd = ChiefdHTTPServer(
             (host, port), SnapshotStore(snapshot), static_root, poll_interval, quiet,
-            HistoryStore(database) if database else None,
+            history,
             PortfolioRefresher(collector_config, snapshot, bootstrap_config) if collector_config else None,
         )
         if self.httpd.refresher:
@@ -448,10 +461,7 @@ class ChiefdServer:
         while not self._collector_stop.wait(self.collect_interval):
             if self.httpd.refresher:
                 self.httpd.refresher.refresh()
-                try:
-                    self._persist_current()
-                except (sqlite3.Error, OSError) as exc:  # a gap in the history must not end the readings
-                    print(f"chiefd: this reading was not kept: {exc}", file=sys.stderr, flush=True)
+                self._persist_current()
 
     def _persist_current(self) -> None:
         snapshot = self.httpd.store.load()
@@ -462,7 +472,7 @@ class ChiefdServer:
                 "source": {"kind": "portfolio-snapshot", "location": str(self.httpd.store.path)},
                 "snapshot": {"etag": snapshot.etag, "generatedAt": snapshot.document.get("generatedAt")},
             }
-            self.httpd.history.record(snapshot.etag, observed_at, snapshot.document, event)
+            keep(self.httpd.history, snapshot, event)
 
     def shutdown(self) -> None:
         self._collector_stop.set()
@@ -503,6 +513,19 @@ def build_parser() -> argparse.ArgumentParser:
 def main(argv: list[str] | None = None) -> None:
     args = build_parser().parse_args(argv)
     static_root = args.static_root if str(args.static_root) else None
+    running: list[ChiefdServer] = []
+    if args.attached:
+        # However the desktop app ends, its end of this pipe closes. A signal would reach only the
+        # launcher that a packaged chiefd runs under, and a crash would send none.
+        # os.read holds no lock on sys.stdin, which Python would want back when a signal ends it.
+        def owner() -> None:
+            while os.read(0, 4096):
+                pass
+            if not running:
+                os._exit(0)  # still at its first reading, which nobody waits for any more
+            running[0].shutdown()
+
+        threading.Thread(target=owner, daemon=True).start()
     service = ChiefdServer(
         snapshot=args.snapshot,
         static_root=static_root,
@@ -515,6 +538,7 @@ def main(argv: list[str] | None = None) -> None:
         bootstrap_config=getattr(sys, "frozen", False),
         collect_interval=args.collect_interval,
     )
+    running.append(service)
     host, port = service.address
     print(f"chiefd {SERVICE_VERSION}: http://{host}:{port}", flush=True)
 
@@ -523,16 +547,6 @@ def main(argv: list[str] | None = None) -> None:
 
     signal.signal(signal.SIGINT, stop)
     signal.signal(signal.SIGTERM, stop)
-    if args.attached:
-        # However the desktop app ends, its end of this pipe closes. A signal would reach only the
-        # launcher that a packaged chiefd runs under, and a crash would send none.
-        # os.read holds no lock on sys.stdin, which Python would want back when a signal ends it.
-        def owner() -> None:
-            while os.read(0, 4096):
-                pass
-            service.shutdown()
-
-        threading.Thread(target=owner, daemon=True).start()
     try:
         service.serve_forever()
     finally:

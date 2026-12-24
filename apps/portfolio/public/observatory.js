@@ -1,4 +1,4 @@
-import { build, GROUPS } from './model.js';
+import { build, GROUPS, PROVIDERS } from './model.js';
 import { ago, axis, badge, chart, climb, DAY, empty, hit, html, icon, judged, link, marks, meter, plural, sentence, short, shot, span, tally, ticks, timeline, when, WORDS } from './parts.js';
 
 // The desktop app serves this page itself, and listens for `chief:model` to keep its menu.
@@ -14,7 +14,6 @@ const key = html`<div class="legend"><b>Rounds</b>${judgedKey}<span><i class="sp
 const colours = (stages, name) => html`<div class="legend">${name ? html`<b>${name}</b>` : ''}${tally(stages).map(([status]) => html`<span class="is-${status}"><i class="swatch"></i>${WORDS[status]}</span>`)}</div>`;
 const head = (title, text, crumb, after) => html`<header class="head">${crumb ? html`<span class="crumb">${crumb}</span>` : ''}<h1>${title}</h1>${text || after ? html`<p>${text}${after}</p>` : ''}</header>${page.notice}`;
 const title = (text, note, end) => html`<div class="title"><h2>${text}</h2>${note?.markup ? note : note ? html`<span class="num">${note}</span>` : ''}${end ? html`<div class="end">${end}</div>` : ''}</div>`;
-const PROVIDERS = { claude: 'Claude Code', codex: 'Codex', opencode: 'OpenCode', chief: 'Chief', cursor: 'Cursor', gemini: 'Gemini' };
 const PHASES = { critic: 'Being judged', judging: 'Being judged', build: 'Being built', building: 'Being built', fix: 'Being fixed' };
 const doing = (phase) => PHASES[phase] || sentence(phase);
 const tool = (name) => PROVIDERS[name] || sentence(name);
@@ -63,14 +62,14 @@ function feed(all, now, whole) {
   return html`<div class="panel list feed">${shown.map(({ e, name }, i) => html`${name !== shown[i - 1]?.name ? html`<div class="group"><strong>${name}</strong>${whole ? html`<b class="num">${plural(shown.filter((one) => one.name === name).length, 'event')}</b>` : ''}</div>` : ''}${row(e)}`)}</div>`;
 }
 show.loops = (m, now) => {
-  const running = m.loops.filter((l) => l.status === 'running' && l.group !== 'quiet').length, quiet = m.loops.filter((l) => l.group === 'quiet').length, waits = m.decisions.length, unread = m.sources.filter((s) => !s.ok).length;
+  const running = m.loops.filter((l) => l.status === 'running' && l.group !== 'quiet').length, quiet = m.loops.filter((l) => l.group === 'quiet').length, waits = m.decisions.length, unread = m.gaps.length;
   const today = m.happened.filter((e) => e.round && now - e.at < DAY);
-  const says = `${running ? `${plural(running, 'loop')} ${stale(m, now) ? 'were running' : 'running'}` : stale(m, now) ? 'Nothing was running' : 'Nothing is running'}${waits ? `, ${plural(waits, 'decision')} waiting on you` : running ? ', nothing waiting on you' : ''}`;
+  const says = !m.loops.length && m.gaps.length ? 'No loops could be read' : `${running ? `${plural(running, 'loop')} ${stale(m, now) ? 'were running' : 'running'}` : stale(m, now) ? 'Nothing was running' : 'Nothing is running'}${waits ? `, ${plural(waits, 'decision')} waiting on you` : running ? ', nothing waiting on you' : ''}`;
   const soon = !stale(m, now) && m.loops.filter((l) => l.next !== null && !l.overdue).sort((a, b) => a.next - b.next)[0];
-  return html`${head(says, [quiet ? `${plural(quiet, 'loop')} went quiet more than a day ago.` : '', soon ? `Next to wake: ${soon.title}, in ${span(Math.max(0, soon.next - now))}.` : '', today.length ? `In the last 24 hours ${plural(today.length, 'round')} ran${today.some((e) => hit(e.round)) ? `, and ${today.filter((e) => hit(e.round)).length} met the bar` : ''}.` : ''].filter(Boolean).join(' '), '', unread ? html` <a class="unread" href="${to('sources')}">${icon('waiting')}${plural(unread, 'source')} not fully read</a>` : '')}
+  return html`${head(says, [quiet ? `${plural(quiet, 'loop')} went quiet more than a day ago.` : '', soon ? `Next to wake: ${soon.title}, in ${span(Math.max(0, soon.next - now))}.` : '', today.length ? `In the last 24 hours ${plural(today.length, 'round')} ran${today.some((e) => hit(e.round)) ? `, and ${today.filter((e) => hit(e.round)).length} met the bar` : ''}.` : ''].filter(Boolean).join(' '), '', unread && !m.failed ? html` <a class="unread" href="${to('sources')}">${icon('waiting')}${unread === 1 ? m.gaps[0].title : plural(unread, 'source')} not fully read</a>` : '')}
     ${waits ? html`<section>${title('Waiting on you', '', waits > 3 ? html`<a href="${to('decisions')}">All ${waits} decisions</a>` : '')}<div class="asks">${m.decisions.slice(0, 3).map((d) => ask(d, now))}</div></section>` : ''}
     <section>${title('Loops', '', html`<details class="key" id="key"><summary>Key</summary><div class="panel keys">${colours(m.loops.flatMap(stagesOf), 'Progress')}${key}</div></details><div class="toggle" role="group" aria-label="Time shown">${[[1, '24 hours'], [7, '7 days']].map(([days, name]) => html`<button type="button" id="range-${days}" data-range="${days}" aria-pressed="${String(page.range === days)}">${name}</button>`)}</div>`)}
-      ${m.loops.length ? table(m.loops, now) : empty('No loops yet', 'A loop appears here once a repository has a roadmap tracker, or a session sets itself a timer.')}</section>
+      ${m.loops.length ? table(m.loops, now) : m.gaps.length ? empty('No loops to show', 'Some may be missing. Sources says what could not be read, and why.') : empty('No loops yet', 'A loop appears here once a repository has a roadmap tracker, or a session sets itself a timer.')}</section>
     ${m.happened.length ? html`<section>${title('Lately', '', html`<a href="${to('history')}">All activity</a>`)}${feed(m.happened.slice(0, 6), now)}</section>` : ''}`;
 };
 
@@ -196,11 +195,9 @@ show.library = (m) => {
   const parts = [block('Proposed loops', 'None starts without your approval. To start one, name it in any session', m.proposed), block('Research', '', m.research), block('Ideas', '', m.ideas), block('Alternatives', '', m.competitors)].filter(Boolean);
   return html`${head('Library', 'Loops you could start next, and what was read along the way.')}${parts.length ? parts : empty('The library is empty', 'Proposed loops and research come from the private workspace named in the configuration.')}`;
 };
-const SOURCES = { 'git-workspace': 'Git repositories', 'readme-tracker': 'Roadmap tracker', 'loop-run': 'Loop records', 'vibe-trackers': 'Loop pages' };
-const sourceName = (s) => { const id = String(s.id || ''), who = Object.keys(PROVIDERS).find((p) => id.includes(p)); return s.kind === 'native-observer' && who ? `${PROVIDERS[who]} sessions` : SOURCES[s.kind] || sentence((id || s.kind).replace(/[-_:]/g, ' ')); };
 show.sources = (m, now) => {
   const bad = m.sources.filter((s) => !s.ok), good = m.sources.filter((s) => s.ok);
-  const rows = (all) => list('sources', ['State', 'Source', 'What it said'], all.map((s) => html`<div class="row"><div>${s.ok ? badge('passed', 'Read') : badge(s.status === 'degraded' ? 'waiting' : 'failed', { degraded: 'Partly read', missing: 'Not found', unavailable: 'Not available' }[s.status] || sentence(s.status))}</div><div><h3>${sourceName(s)}</h3><small class="clip" title="${s.location}">${s.location.split('/').length > 5 ? `…/${s.location.split('/').slice(-4).join('/')}` : s.location}</small></div><div>${String(s.message).startsWith('invalid:') ? plain(s.message) : html`<small>${s.message || (s.ok ? 'Read in full' : 'No reason given')}</small>`}</div></div>`));
+  const rows = (all) => list('sources', ['State', 'Source', 'What it said'], all.map((s) => html`<div class="row"><div>${s.ok ? badge('passed', 'Read') : badge(s.status === 'degraded' ? 'waiting' : 'failed', { degraded: 'Partly read', missing: 'Not found', unavailable: 'Not available' }[s.status] || sentence(s.status))}</div><div><h3>${s.name}</h3><small class="clip" title="${s.location}">${s.location.split('/').length > 5 ? `…/${s.location.split('/').slice(-4).join('/')}` : s.location}</small></div><div>${String(s.message).startsWith('invalid:') ? plain(s.message) : html`<small>${s.message || (s.ok ? 'Read in full' : 'No reason given')}</small>`}</div></div>`));
   return html`${head(bad.length ? `${bad.length} of ${plural(m.sources.length, 'source')} not fully read` : 'Every source was read', `Chief reads these and writes to none of them. Last read ${ago(m.collected, now).toLowerCase()}.`)}${bad.length ? html`<section>${title('Needs a look')}${rows(bad)}</section>` : ''}${good.length ? html`<section>${bad.length ? title('Read in full') : ''}${rows(good)}</section>` : ''}`;
 };
 
@@ -213,7 +210,7 @@ show.find = (m) => {
     hits('Stages and roadmap items', [...m.loops.filter((l) => l.kind === 'run').flatMap((l) => stagesOf(l).map((s) => [to('loop', l.id, s.id), s, l.title])), ...m.projects.flatMap((p) => p.items.map((s) => [to('project', p.id, s.id), s, p.name]))].filter(([, s]) => has(s.id, s.title)).map(([href, s, from]) => [href, s.title, from, badge(s.status)])),
     hits('Projects', m.projects.filter((p) => has(p.name, p.description)).map((p) => [to('project', p.id), p.name, p.description])),
     hits('Sessions', m.sessions.filter((s) => has(s.title, s.project, s.branch, s.provider)).map((s) => [s.loop || s.likely ? to('loop', s.loop || s.likely) : to('sessions'), s.title, [tool(s.provider), s.project].filter(Boolean).join(' · '), badge(s.status)])),
-    hits('Library and sources', [...[...m.proposed, ...m.research, ...m.ideas, ...m.competitors].filter((r) => has(r.title, r.name, r.project, r.summary)).map((r) => [to('library'), r.title || r.name, r.project || '']), ...m.sources.filter((s) => has(sourceName(s), s.location)).map((s) => [to('sources'), sourceName(s), s.location])]),
+    hits('Library and sources', [...[...m.proposed, ...m.research, ...m.ideas, ...m.competitors].filter((r) => has(r.title, r.name, r.project, r.summary)).map((r) => [to('library'), r.title || r.name, r.project || '']), ...m.sources.filter((s) => has(s.name, s.location)).map((s) => [to('sources'), s.name, s.location])]),
   ].filter(Boolean);
   return html`${head(`Results for “${page.query}”`, parts.length ? 'Enter opens the first one. Esc goes back.' : '')}${parts.length ? parts : empty('Nothing matches', 'Try part of a loop, a project, a stage or a branch.')}`;
 };
@@ -232,7 +229,7 @@ function draw(moved) {
     return;
   }
   const old = stale(m, now);
-  page.notice = at === 'sources' ? '' : old ? html`<p class="notice">${badge('quiet', 'Out of date')}<span>Everything here was read ${ago(m.collected, now)}, on ${when(m.collected)}.</span></p>` : page.live ? '' : html`<p class="notice">${badge('quiet', 'Connection lost')}<span>Chief stopped answering. This is what it said ${ago(m.collected, now).toLowerCase()}. The page connects again by itself.</span></p>`;
+  page.notice = at === 'sources' ? '' : m.failed ? html`<p class="notice">${badge('failed', 'Not read')}<span>The last reading failed, so this may be out of date. ${m.failed}</span></p>` : old ? html`<p class="notice">${badge('quiet', 'Out of date')}<span>Everything here was read ${ago(m.collected, now)}, on ${when(m.collected)}.</span></p>` : page.live ? '' : html`<p class="notice">${badge('quiet', 'Connection lost')}<span>Chief stopped answering. This is what it said ${ago(m.collected, now).toLowerCase()}. The page connects again by itself.</span></p>`;
   const next = show[view](m, now, parts).markup;
   document.title = `${m.decisions.length ? `(${m.decisions.length}) ` : ''}${chosen[1]} · Chief`;
   if (next === page.drawn && !moved) return;
@@ -250,7 +247,7 @@ async function load() {
   let said = 'unavailable';
   for (const url of [`${API}api/v1/snapshot`, 'snapshot.json']) {
     try {
-      const answer = await fetch(url, { cache: 'no-store' });
+      const answer = await fetch(url, { cache: 'no-store', signal: AbortSignal.timeout?.(10e3) });
       if (!answer.ok && answer.status >= 500) said = `Error ${answer.status}`;
       if (answer.ok) { page.snapshot = await answer.json(); page.error = ''; page.live = true; return refresh(); }
     } catch { /* the next address, then the message */ }
@@ -259,7 +256,7 @@ async function load() {
   if (API && !page.model && said === 'unavailable' && performance.now() < 40e3) { setTimeout(load, 600); return; }
   page.error = said; dispatchEvent(new CustomEvent('chief:offline', { detail: said })); draw();
 }
-// A stream the browser gave up on stays closed, so it is opened anew. Until one is open, the page asks by itself.
+// A stream the browser gave up on stays closed, so it is opened anew. The page also asks by itself, because an open one can hang.
 let events = null;
 const listen = () => {
   events = new EventSource(`${API}api/v1/events`);
@@ -314,4 +311,4 @@ const point = (event) => {
 };
 addEventListener('pointerover', point); addEventListener('focusin', (event) => { if (event.target.id !== 'content' && event.target.matches(':focus-visible')) point(event); }); addEventListener('scroll', () => { tip.hidden = true; }, true);
 
-draw(); load(); setInterval(() => (page.snapshot && !page.error && events?.readyState === 1 ? refresh() : load()), 30e3);
+draw(); load(); setInterval(load, 30e3);

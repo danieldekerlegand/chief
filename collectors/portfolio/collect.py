@@ -160,7 +160,10 @@ def parse_ideas(path: Path) -> list[dict[str, Any]]:
     if not path.is_file():
         return []
     data = json.loads(path.read_text())
-    return data.get("ideas", data) if isinstance(data, dict) else data
+    ideas = data.get("ideas", data) if isinstance(data, dict) else data
+    if not isinstance(ideas, list):
+        raise ValueError("the ideas are not a list")
+    return ideas
 
 
 def gauntlet_compendium(path: Path) -> list[dict[str, Any]]:
@@ -393,7 +396,11 @@ def collect(config_path: Path) -> dict[str, Any]:
     competitor_path = private_root / private.get("competitors", "")
     ideas_path = private_root / private.get("ideas", "")
     competitors = parse_competitors(competitor_path)
-    ideas = parse_ideas(ideas_path)
+    try:
+        ideas = parse_ideas(ideas_path)
+    except (OSError, ValueError) as exc:  # one half-written file must not cost every other source
+        ideas = []
+        sources.append({"id": "ideas", "kind": "ideas", "location": str(ideas_path), "status": "degraded", "message": f"unreadable: {exc}"})
     default_gauntlets = "docs/reference/gauntlet-loops/" + "README.md"
     gauntlets = gauntlet_compendium(private_root / private.get("gauntlets", default_gauntlets)) if private else []
     if private:
