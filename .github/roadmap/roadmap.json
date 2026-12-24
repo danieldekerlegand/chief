@@ -3,7 +3,7 @@
   "project": "chief",
   "title": "chief — roadmap and loop tracker",
   "lede": "chief started as a Ralph-loop tasklist runner and is now an observer-first observatory: contracts, collectors, chiefd and a portfolio app. The direction from here: make chief the easy way to follow many long-running gauntlet loops across repos, machines, harnesses (Claude Code, Codex, Antigravity, Devin, OpenCode) and companies — by owning the README tracker this page is drawn with, reading each harness's own state read-only, and using Git and GitHub as the transport and the second display.",
-  "updated": "2026-12-24T09:40:21+00:00",
+  "updated": "2026-12-24T09:43:19+00:00",
   "nextUp": "the three operator decisions in wave 1, then green CI with the Python suites in the gate.",
   "waves": [
     {
@@ -283,17 +283,19 @@
       "wave": 3,
       "id": "tracker-collector",
       "title": "The portfolio collector reads every repo's .github/roadmap/roadmap.json",
-      "status": "todo",
+      "status": "in-progress",
       "category": "feature",
-      "source": "collectors/portfolio/collect.py"
+      "source": "collectors/portfolio/collect.py",
+      "note": "Built. Done when: the snapshot carries every scanned repo's tracker, unreadable ones named, drift reported."
     },
     {
       "wave": 3,
       "id": "portfolio-board",
       "title": "A generated cross-repo board (a README like vibe-trackers') with every repo's bars and live loops",
-      "status": "todo",
+      "status": "in-progress",
       "category": "feature",
-      "source": "~/vibe-trackers README"
+      "source": "~/vibe-trackers README",
+      "note": "Built as npm run portfolio:board, into a Git-ignored directory. Done when: bars, live loops, decisions and shots from every repo on one page."
     },
     {
       "wave": 3,
@@ -556,13 +558,13 @@
     {
       "id": "chief-main",
       "status": "active",
-      "item": "tracker-contract",
+      "item": "portfolio-board",
       "harness": "claude-code",
       "machine": "claude.ai cloud session",
-      "summary": "Wave 2 fixes and chief track pushed; CI running and round 2 out to a fresh critic.",
+      "summary": "Contract, chief track, collector and cross-repo board are built; critics and CI are judging them.",
       "title": "Backlog and observatory UI",
-      "round": 2,
-      "updatedAt": "2026-12-24T09:40:21+00:00",
+      "round": 1,
+      "updatedAt": "2026-12-24T09:43:19+00:00",
       "stage": "critic"
     }
   ]

@@ -11,7 +11,7 @@ without taking control of those native harnesses.
 
 chief started as a Ralph-loop tasklist runner and is now an observer-first observatory: contracts, collectors, chiefd and a portfolio app. The direction from here: make chief the easy way to follow many long-running gauntlet loops across repos, machines, harnesses (Claude Code, Codex, Antigravity, Devin, OpenCode) and companies — by owning the README tracker this page is drawn with, reading each harness's own state read-only, and using Git and GitHub as the transport and the second display.
 
-**7 of 56 items done** — 29 todo · 13 in-progress · 5 decision owed · 1 blocked · 1 parked · 7 done. *Updated 2026-12-24 09:40.*
+**7 of 56 items done** — 27 todo · 15 in-progress · 5 decision owed · 1 blocked · 1 parked · 7 done. *Updated 2026-12-24 09:43.*
 
 <img src=".github/roadmap/overall.svg" width="640" alt="7 of 56 items done">
 
@@ -21,7 +21,7 @@ chief started as a Ralph-loop tasklist runner and is now an observer-first obser
 
 | Loop lane | Status | Working on | Round | Harness · machine | Updated | Latest |
 |---|---|---|---|---|---|---|
-| Backlog and observatory UI | ▶ active | `tracker-contract` · critic | 2 | claude-code · claude.ai cloud session | 2026-12-24 09:40 | Wave 2 fixes and chief track pushed; CI running and round 2 out to a fresh critic. |
+| Backlog and observatory UI | ▶ active | `portfolio-board` · critic | 1 | claude-code · claude.ai cloud session | 2026-12-24 09:43 | Contract, chief track, collector and cross-repo board are built; critics and CI are judging them. |
 
 **Waiting on the operator:** `decide-option0` Approve Option 0: per-run chief.loop-run/v1 sidecars, Git as transport, opt-in read-only collection · `decide-chief-cloud-future` chief-cloud: a read-only multi-machine sync and hosted view, or archive · `decide-option-ab-separate` Keep Option A/B (moving tracker data or loop management) a separate quiet-time decision · `decide-active-seconds` Unmeasured runtime.activeSeconds: change the contract or keep a generic observation · `decide-adapter-sources` Adapter source policy: documented sources only, or best-effort reads of SQLite/undocumented files
 
@@ -70,8 +70,8 @@ chief started as a Ralph-loop tasklist runner and is now an observer-first obser
 | 3 | `tracker-contract` | packages/contracts/readme-tracker.schema.json, validated like the others<br>*Schema, fixture and validator landed. Done when: this repo's state validates and a malformed one is refused with its path.* | in-progress | feature | decide-tracker-contract |
 | 3 | `tracker-renderer-home` | chief owns the renderer; repos vendor it under a byte-identical drift gate<br>*Done when: one original, vendored copies compared byte for byte, drift fails --check.* | in-progress | feature | scripts/roadmap-tracker.mjs |
 | 3 | `chief-track-cli` | chief track set\|round\|loop\|shot: one CLI for every repo's tracker<br>*Done when: every subcommand works from any repo and a refused one changes nothing.* | in-progress | feature | backlog scan 2026-12-23 |
-| 3 | `tracker-collector` | The portfolio collector reads every repo's .github/roadmap/roadmap.json | todo | feature | collectors/portfolio/collect.py |
-| 3 | `portfolio-board` | A generated cross-repo board (a README like vibe-trackers') with every repo's bars and live loops | todo | feature | ~/vibe-trackers README |
+| 3 | `tracker-collector` | The portfolio collector reads every repo's .github/roadmap/roadmap.json<br>*Built. Done when: the snapshot carries every scanned repo's tracker, unreadable ones named, drift reported.* | in-progress | feature | collectors/portfolio/collect.py |
+| 3 | `portfolio-board` | A generated cross-repo board (a README like vibe-trackers') with every repo's bars and live loops<br>*Built as npm run portfolio:board, into a Git-ignored directory. Done when: bars, live loops, decisions and shots from every repo on one page.* | in-progress | feature | ~/vibe-trackers README |
 | 3 | `vibe-trackers-adapter` | Project vibe-trackers and cuneiform-loops state into the same board, read-only | todo | feature | rosetta tracking-source-survey |
 | 3 | `shots-pipeline` | Before/after screenshots: resize, commit, caption, show on the board | todo | feature | argos .github/ux-progress |
 | 4 | `claude-hooks-sidecar` | Claude Code hooks (Stop, SubagentStop) write loop-run sidecars and tracker rows | todo | feature | gap: attribution 'hook' exists, nothing uses it |
