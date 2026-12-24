@@ -5,6 +5,101 @@ owned by Claude Code, Codex, file-based gauntlet trackers, Git worktrees, and le
 then presents loops, lanes, stages, critic rounds, decisions, evidence, history, and roadmap context
 without taking control of those native harnesses.
 
+<!-- roadmap:start -->
+<!-- Rendered from .github/roadmap/roadmap.json by scripts/roadmap-tracker.mjs; do not edit by hand. -->
+## chief — roadmap and loop tracker
+
+chief started as a Ralph-loop tasklist runner and is now an observer-first observatory: contracts, collectors, chiefd and a portfolio app. The direction from here: make chief the easy way to follow many long-running gauntlet loops across repos, machines, harnesses (Claude Code, Codex, Antigravity, Devin, OpenCode) and companies — by owning the README tracker this page is drawn with, reading each harness's own state read-only, and using Git and GitHub as the transport and the second display.
+
+**6 of 52 items done** — 36 todo · 2 in-progress · 6 decision owed · 1 blocked · 1 parked · 6 done. *Updated 2026-12-23 23:30.*
+
+<img src=".github/roadmap/overall.svg" width="640" alt="6 of 52 items done">
+
+*One segment per item: green done · striped blue in progress · purple in review · amber decision owed · red blocked · light grey parked · grey not started.*
+
+### Where things stand
+
+*No loop is running on this repo.* Next up: the three operator decisions in wave 1, then green CI with the Python suites in the gate.
+
+**Waiting on the operator:** `decide-option0` Approve Option 0: per-run chief.loop-run/v1 sidecars, Git as transport, opt-in read-only collection · `decide-chief-cloud-future` chief-cloud: a read-only multi-machine sync and hosted view, or archive · `decide-option-ab-separate` Keep Option A/B (moving tracker data or loop management) a separate quiet-time decision · `decide-active-seconds` Unmeasured runtime.activeSeconds: change the contract or keep a generic observation · `decide-adapter-sources` Adapter source policy: documented sources only, or best-effort reads of SQLite/undocumented files · `decide-tracker-contract` Adopt chief.readme-tracker as a contract (the roadmap.json this page renders)
+
+**Recently done:** `readme-tracker-v0` (2026-12-23) · `portable-observation-doc` (2026-10-24) · `observer-first` (2026-10-21)
+
+| Wave | Theme | Focus | Progress |
+|---|---|---|---|
+| 0 | Shipped | Observer-first: contracts, collectors, chiefd, portfolio | <img src=".github/roadmap/wave-0.svg" width="220" alt="6 of 6"> 6 / 6 |
+| 1 | Decisions owed | The rosetta survey's questions and the adapter source policy | <img src=".github/roadmap/wave-1.svg" width="220" alt="0 of 6"> 0 / 6 |
+| 2 | Truth and green | Red CI, the Python suites outside the gate, stale records | <img src=".github/roadmap/wave-2.svg" width="220" alt="0 of 8"> 0 / 8 |
+| 3 | README trackers as a chief capability | The renderer, contract and portfolio board behind every repo's tracker | <img src=".github/roadmap/wave-3.svg" width="220" alt="0 of 7"> 0 / 7 |
+| 4 | Harness adapters | Each harness's own state, read-only, into chief.* records | <img src=".github/roadmap/wave-4.svg" width="220" alt="0 of 9"> 0 / 9 |
+| 5 | Loop kit | What a /loop or workflow needs to report itself | <img src=".github/roadmap/wave-5.svg" width="220" alt="0 of 4"> 0 / 4 |
+| 6 | GitHub as the second display | Checks, PR comments, issues and Projects | <img src=".github/roadmap/wave-6.svg" width="220" alt="0 of 3"> 0 / 3 |
+| 7 | UI gauntlet | The observatory and desktop app, until the judge is wowed | <img src=".github/roadmap/wave-7.svg" width="220" alt="0 of 2"> 0 / 2 |
+| 8 | Later | Imports, extraction and upkeep | <img src=".github/roadmap/wave-8.svg" width="220" alt="0 of 7"> 0 / 7 |
+
+<details><summary><b>Every item, by wave</b></summary>
+
+| Wave | Item | What | Status | Category | Comes from |
+|---|---|---|---|---|---|
+| 0 | `observer-first` | Observer-first ADR: chief observes native harnesses; the runner becomes compatibility | done | unblock | docs/decisions/native-harness-observer-first.md |
+| 0 | `contracts-v1` | Ten chief.* contracts (loop-run, lane, stage, round, finding, evidence…) and a validator | done | feature | packages/contracts |
+| 0 | `observers` | Observers for Claude agents, Codex index, chief runs, Git and trackers | done | feature | collectors/observers |
+| 0 | `portfolio-chiefd` | Portfolio collector, chiefd (SSE, SQLite history) and the observatory app | done | feature | collectors/portfolio, services/chiefd |
+| 0 | `portable-observation-doc` | Provider-neutral observation design | done | feature | PR #1 |
+| 0 | `readme-tracker-v0` | README tracker v0: roadmap.json → SVG bars and a README section, in ten repos<br>*This page. Seeds wave 3.* | done | feature | scripts/roadmap-tracker.mjs |
+| 1 | `decide-option0` | Approve Option 0: per-run chief.loop-run/v1 sidecars, Git as transport, opt-in read-only collection | decision | unblock | rosetta tracking-source-survey Q1 |
+| 1 | `decide-chief-cloud-future` | chief-cloud: a read-only multi-machine sync and hosted view, or archive | decision | unblock | rosetta tracking-source-survey Q2 |
+| 1 | `decide-option-ab-separate` | Keep Option A/B (moving tracker data or loop management) a separate quiet-time decision | decision | unblock | rosetta tracking-source-survey Q3 |
+| 1 | `decide-active-seconds` | Unmeasured runtime.activeSeconds: change the contract or keep a generic observation | decision | unblock | portable-gauntlet-observation Q2 |
+| 1 | `decide-adapter-sources` | Adapter source policy: documented sources only, or best-effort reads of SQLite/undocumented files<br>*Codex, OpenCode and Antigravity keep their state in SQLite* | decision | unblock | native-harness-observer-first ADR |
+| 1 | `decide-tracker-contract` | Adopt chief.readme-tracker as a contract (the roadmap.json this page renders) | decision | unblock | backlog scan 2026-12-23 |
+| 2 | `ci-green-timing-tests` | Fix red CI: activity-line (ubuntu) and verify-stream (macOS) timing tests | todo | fix | CI run 40150582644 |
+| 2 | `gate-python-packages` | Run the portfolio/observers/chiefd/gauntlet Python suites in verify.sh and CI | todo | fix | .chief/verify.sh vs CLAUDE.md gate table |
+| 2 | `roadmap-truth-refresh` | ROADMAP header, tasklist counts (55 merged, 129 live), the 'CLI-only' thread | todo | fix | ROADMAP.md |
+| 2 | `claude-md-refresh` | CLAUDE.md: observer-first framing, co-author line, apps/collectors/services layout | todo | fix | CLAUDE.md |
+| 2 | `update-installed-runner` | Installed runner ~/.chief/src is 0.9.22; the repo is 0.9.42 | todo | fix | ~/.chief/src/VERSION |
+| 2 | `observatory-followups` | loopRuns globs; surface invalid manifests; nav.json href; ADR banners; multi-lens rounds | todo | fix | ROADMAP observatory follow-ups |
+| 2 | `prune-stale-branches` | Delete merged wip/phase1-observation-design, docs/console-runs, chief/89 | todo | fix | git branch -a |
+| 2 | `competitor-retriage` | Read sentinel, chipping-orchestrator, zerofactory, Spec Kit, Gastown (untriaged since 2026-08-17) | todo | fix | rosetta COMPETITORS |
+| 3 | `tracker-contract` | packages/contracts/readme-tracker.schema.json, validated like the others | todo | feature | decide-tracker-contract |
+| 3 | `tracker-renderer-home` | chief owns the renderer; repos vendor it under a byte-identical drift gate | todo | feature | scripts/roadmap-tracker.mjs |
+| 3 | `chief-track-cli` | chief track set\|round\|loop\|shot: one CLI for every repo's tracker | todo | feature | backlog scan 2026-12-23 |
+| 3 | `tracker-collector` | The portfolio collector reads every repo's .github/roadmap/roadmap.json | todo | feature | collectors/portfolio/collect.py |
+| 3 | `portfolio-board` | A generated cross-repo board (a README like vibe-trackers') with every repo's bars and live loops | todo | feature | ~/vibe-trackers README |
+| 3 | `vibe-trackers-adapter` | Project vibe-trackers and cuneiform-loops state into the same board, read-only | todo | feature | rosetta tracking-source-survey |
+| 3 | `shots-pipeline` | Before/after screenshots: resize, commit, caption, show on the board | todo | feature | argos .github/ux-progress |
+| 4 | `claude-hooks-sidecar` | Claude Code hooks (Stop, SubagentStop) write loop-run sidecars and tracker rows | todo | feature | gap: attribution 'hook' exists, nothing uses it |
+| 4 | `claude-transcript-adapter` | Read ~/.claude/projects JSONL, sessions and todos read-only | todo | feature | gap analysis |
+| 4 | `claude-loop-schedule` | Observe /loop iterations, wakeups, scheduled tasks and cloud sessions | todo | feature | gap analysis |
+| 4 | `codex-rollout-adapter` | Codex: read session rollouts and goals for status, turns and liveness | todo | feature | native-observation-adapters.md |
+| 4 | `opencode-adapter` | OpenCode native-session adapter (already in the contract enum) | todo | feature | portable-gauntlet-observation.md |
+| 4 | `devin-adapter` | Devin native-session adapter (already in the contract enum) | todo | feature | portable-gauntlet-observation.md |
+| 4 | `antigravity-adapter` | Add antigravity to the provider enum and read ~/.gemini/antigravity | todo | feature | gap analysis |
+| 4 | `session-correlation` | Correlate native sessions to loop lanes by cwd, worktree, branch and sidecar links | todo | feature | ADR stable observation model |
+| 4 | `gauntlet-scores` | Record critic scores (the 1–10 rubric) as chief.round measurements | todo | feature | owner's gauntlet practice |
+| 5 | `loop-sidecar-kit` | A reusable writer (script + skill) so /loop and workflow scripts emit loop-run/v1 | todo | feature | portable-gauntlet-observation Phase 2 |
+| 5 | `loop-init` | chief loop init: drop LOOP.md, roadmap.json and the renderer into a repo | todo | feature | backlog scan 2026-12-23 |
+| 5 | `rubric-library` | A rubric library: UI 'wowed' rubric, code-quality rubric, research rubric | todo | feature | cuneiform-loops RUBRIC.md |
+| 5 | `gauntlet-runner-129` | Agent SDK gauntlet runner apps/console-run (US-1…7) | todo | feature | tasks/chief/129-chief-console.json |
+| 6 | `github-checks` | Publish loop status as GitHub check runs / commit statuses | todo | feature | gap analysis |
+| 6 | `github-pr-comment` | A sticky PR comment with the item's rounds, scores and shots | todo | feature | gap analysis |
+| 6 | `github-issues-projects` | Map tracker items to issues and a Projects board, both ways | todo | feature | gap analysis |
+| 7 | `observatory-ui-wow` | Observatory redesign: bars, loop drill-down, timelines, shots, until the judge is wowed<br>*Today: hand-minified vanilla JS, numbers without bars, no drill-down.* | todo | feature | owner request 2026-12-23 |
+| 7 | `desktop-native-shell` | Desktop app: a native tray summary, deep links, per-loop notifications instead of an iframe | todo | feature | apps/desktop |
+| 8 | `import-chief-cloud` | Import chief-cloud behind event/account seams (migration inventory first)<br>*Waits on decide-chief-cloud-future* | blocked | replace | portfolio-monorepo ADR |
+| 8 | `rosetta-watch-extract` | Extract rosetta's competitor watch into chief; keep strategy private | todo | replace | ROADMAP monorepo row |
+| 8 | `evidence-manifests` | First-class evidence: screenshots, video, logs, hashes, object storage | todo | feature | ROADMAP monorepo row |
+| 8 | `otel-signals` | OpenTelemetry-compatible run signals | todo | feature | ROADMAP monorepo row |
+| 8 | `provider-breadth` | Keep the provider roster and model lists current | in-progress | feature | ROADMAP |
+| 8 | `bash32-upkeep` | Hold the bash-3.2 and shellcheck bar | in-progress | fix | ROADMAP |
+| 8 | `conflict-predictor` | Conflict-predictor binding behind touches | parked | feature | ROADMAP open threads |
+
+</details>
+
+*Loops: update `.github/roadmap/roadmap.json` with `node scripts/roadmap-tracker.mjs set|round|loop …`, re-render, and commit the state, the SVGs and this README together. `--check` fails when this section is stale.*
+<!-- roadmap:end -->
+
+
 Chief also retains its autonomous **tasklist runner** for compatible workflows. Existing users can
 still ask Chief to drive a provider through implement → verify → commit → merge. That runner is a
 supported execution path rather than the default architecture for native gauntlet loops.

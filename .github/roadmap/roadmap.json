@@ -1,0 +1,483 @@
+{
+  "schemaVersion": "chief.readme-tracker/v0",
+  "project": "chief",
+  "title": "chief — roadmap and loop tracker",
+  "lede": "chief started as a Ralph-loop tasklist runner and is now an observer-first observatory: contracts, collectors, chiefd and a portfolio app. The direction from here: make chief the easy way to follow many long-running gauntlet loops across repos, machines, harnesses (Claude Code, Codex, Antigravity, Devin, OpenCode) and companies — by owning the README tracker this page is drawn with, reading each harness's own state read-only, and using Git and GitHub as the transport and the second display.",
+  "updated": "2026-12-23T23:30:00-06:00",
+  "nextUp": "the three operator decisions in wave 1, then green CI with the Python suites in the gate.",
+  "waves": [
+    {
+      "id": 0,
+      "theme": "Shipped",
+      "focus": "Observer-first: contracts, collectors, chiefd, portfolio"
+    },
+    {
+      "id": 1,
+      "theme": "Decisions owed",
+      "focus": "The rosetta survey's questions and the adapter source policy"
+    },
+    {
+      "id": 2,
+      "theme": "Truth and green",
+      "focus": "Red CI, the Python suites outside the gate, stale records"
+    },
+    {
+      "id": 3,
+      "theme": "README trackers as a chief capability",
+      "focus": "The renderer, contract and portfolio board behind every repo's tracker"
+    },
+    {
+      "id": 4,
+      "theme": "Harness adapters",
+      "focus": "Each harness's own state, read-only, into chief.* records"
+    },
+    {
+      "id": 5,
+      "theme": "Loop kit",
+      "focus": "What a /loop or workflow needs to report itself"
+    },
+    {
+      "id": 6,
+      "theme": "GitHub as the second display",
+      "focus": "Checks, PR comments, issues and Projects"
+    },
+    {
+      "id": 7,
+      "theme": "UI gauntlet",
+      "focus": "The observatory and desktop app, until the judge is wowed"
+    },
+    {
+      "id": 8,
+      "theme": "Later",
+      "focus": "Imports, extraction and upkeep"
+    }
+  ],
+  "items": [
+    {
+      "wave": 0,
+      "id": "observer-first",
+      "title": "Observer-first ADR: chief observes native harnesses; the runner becomes compatibility",
+      "status": "done",
+      "category": "unblock",
+      "source": "docs/decisions/native-harness-observer-first.md",
+      "doneAt": "2026-10-21"
+    },
+    {
+      "wave": 0,
+      "id": "contracts-v1",
+      "title": "Ten chief.* contracts (loop-run, lane, stage, round, finding, evidence…) and a validator",
+      "status": "done",
+      "category": "feature",
+      "source": "packages/contracts"
+    },
+    {
+      "wave": 0,
+      "id": "observers",
+      "title": "Observers for Claude agents, Codex index, chief runs, Git and trackers",
+      "status": "done",
+      "category": "feature",
+      "source": "collectors/observers"
+    },
+    {
+      "wave": 0,
+      "id": "portfolio-chiefd",
+      "title": "Portfolio collector, chiefd (SSE, SQLite history) and the observatory app",
+      "status": "done",
+      "category": "feature",
+      "source": "collectors/portfolio, services/chiefd"
+    },
+    {
+      "wave": 0,
+      "id": "portable-observation-doc",
+      "title": "Provider-neutral observation design",
+      "status": "done",
+      "category": "feature",
+      "source": "PR #1",
+      "doneAt": "2026-10-24"
+    },
+    {
+      "wave": 0,
+      "id": "readme-tracker-v0",
+      "title": "README tracker v0: roadmap.json → SVG bars and a README section, in ten repos",
+      "status": "done",
+      "category": "feature",
+      "source": "scripts/roadmap-tracker.mjs",
+      "note": "This page. Seeds wave 3.",
+      "doneAt": "2026-12-23"
+    },
+    {
+      "wave": 1,
+      "id": "decide-option0",
+      "title": "Approve Option 0: per-run chief.loop-run/v1 sidecars, Git as transport, opt-in read-only collection",
+      "status": "decision",
+      "category": "unblock",
+      "source": "rosetta tracking-source-survey Q1"
+    },
+    {
+      "wave": 1,
+      "id": "decide-chief-cloud-future",
+      "title": "chief-cloud: a read-only multi-machine sync and hosted view, or archive",
+      "status": "decision",
+      "category": "unblock",
+      "source": "rosetta tracking-source-survey Q2"
+    },
+    {
+      "wave": 1,
+      "id": "decide-option-ab-separate",
+      "title": "Keep Option A/B (moving tracker data or loop management) a separate quiet-time decision",
+      "status": "decision",
+      "category": "unblock",
+      "source": "rosetta tracking-source-survey Q3"
+    },
+    {
+      "wave": 1,
+      "id": "decide-active-seconds",
+      "title": "Unmeasured runtime.activeSeconds: change the contract or keep a generic observation",
+      "status": "decision",
+      "category": "unblock",
+      "source": "portable-gauntlet-observation Q2"
+    },
+    {
+      "wave": 1,
+      "id": "decide-adapter-sources",
+      "title": "Adapter source policy: documented sources only, or best-effort reads of SQLite/undocumented files",
+      "status": "decision",
+      "category": "unblock",
+      "source": "native-harness-observer-first ADR",
+      "note": "Codex, OpenCode and Antigravity keep their state in SQLite"
+    },
+    {
+      "wave": 1,
+      "id": "decide-tracker-contract",
+      "title": "Adopt chief.readme-tracker as a contract (the roadmap.json this page renders)",
+      "status": "decision",
+      "category": "unblock",
+      "source": "backlog scan 2026-12-23"
+    },
+    {
+      "wave": 2,
+      "id": "ci-green-timing-tests",
+      "title": "Fix red CI: activity-line (ubuntu) and verify-stream (macOS) timing tests",
+      "status": "todo",
+      "category": "fix",
+      "source": "CI run 40150582644"
+    },
+    {
+      "wave": 2,
+      "id": "gate-python-packages",
+      "title": "Run the portfolio/observers/chiefd/gauntlet Python suites in verify.sh and CI",
+      "status": "todo",
+      "category": "fix",
+      "source": ".chief/verify.sh vs CLAUDE.md gate table"
+    },
+    {
+      "wave": 2,
+      "id": "roadmap-truth-refresh",
+      "title": "ROADMAP header, tasklist counts (55 merged, 129 live), the 'CLI-only' thread",
+      "status": "todo",
+      "category": "fix",
+      "source": "ROADMAP.md"
+    },
+    {
+      "wave": 2,
+      "id": "claude-md-refresh",
+      "title": "CLAUDE.md: observer-first framing, co-author line, apps/collectors/services layout",
+      "status": "todo",
+      "category": "fix",
+      "source": "CLAUDE.md"
+    },
+    {
+      "wave": 2,
+      "id": "update-installed-runner",
+      "title": "Installed runner ~/.chief/src is 0.9.22; the repo is 0.9.42",
+      "status": "todo",
+      "category": "fix",
+      "source": "~/.chief/src/VERSION"
+    },
+    {
+      "wave": 2,
+      "id": "observatory-followups",
+      "title": "loopRuns globs; surface invalid manifests; nav.json href; ADR banners; multi-lens rounds",
+      "status": "todo",
+      "category": "fix",
+      "source": "ROADMAP observatory follow-ups"
+    },
+    {
+      "wave": 2,
+      "id": "prune-stale-branches",
+      "title": "Delete merged wip/phase1-observation-design, docs/console-runs, chief/89",
+      "status": "todo",
+      "category": "fix",
+      "source": "git branch -a"
+    },
+    {
+      "wave": 2,
+      "id": "competitor-retriage",
+      "title": "Read sentinel, chipping-orchestrator, zerofactory, Spec Kit, Gastown (untriaged since 2026-08-17)",
+      "status": "todo",
+      "category": "fix",
+      "source": "rosetta COMPETITORS"
+    },
+    {
+      "wave": 3,
+      "id": "tracker-contract",
+      "title": "packages/contracts/readme-tracker.schema.json, validated like the others",
+      "status": "todo",
+      "category": "feature",
+      "source": "decide-tracker-contract"
+    },
+    {
+      "wave": 3,
+      "id": "tracker-renderer-home",
+      "title": "chief owns the renderer; repos vendor it under a byte-identical drift gate",
+      "status": "todo",
+      "category": "feature",
+      "source": "scripts/roadmap-tracker.mjs"
+    },
+    {
+      "wave": 3,
+      "id": "chief-track-cli",
+      "title": "chief track set|round|loop|shot: one CLI for every repo's tracker",
+      "status": "todo",
+      "category": "feature",
+      "source": "backlog scan 2026-12-23"
+    },
+    {
+      "wave": 3,
+      "id": "tracker-collector",
+      "title": "The portfolio collector reads every repo's .github/roadmap/roadmap.json",
+      "status": "todo",
+      "category": "feature",
+      "source": "collectors/portfolio/collect.py"
+    },
+    {
+      "wave": 3,
+      "id": "portfolio-board",
+      "title": "A generated cross-repo board (a README like vibe-trackers') with every repo's bars and live loops",
+      "status": "todo",
+      "category": "feature",
+      "source": "~/vibe-trackers README"
+    },
+    {
+      "wave": 3,
+      "id": "vibe-trackers-adapter",
+      "title": "Project vibe-trackers and cuneiform-loops state into the same board, read-only",
+      "status": "todo",
+      "category": "feature",
+      "source": "rosetta tracking-source-survey"
+    },
+    {
+      "wave": 3,
+      "id": "shots-pipeline",
+      "title": "Before/after screenshots: resize, commit, caption, show on the board",
+      "status": "todo",
+      "category": "feature",
+      "source": "argos .github/ux-progress"
+    },
+    {
+      "wave": 4,
+      "id": "claude-hooks-sidecar",
+      "title": "Claude Code hooks (Stop, SubagentStop) write loop-run sidecars and tracker rows",
+      "status": "todo",
+      "category": "feature",
+      "source": "gap: attribution 'hook' exists, nothing uses it"
+    },
+    {
+      "wave": 4,
+      "id": "claude-transcript-adapter",
+      "title": "Read ~/.claude/projects JSONL, sessions and todos read-only",
+      "status": "todo",
+      "category": "feature",
+      "source": "gap analysis"
+    },
+    {
+      "wave": 4,
+      "id": "claude-loop-schedule",
+      "title": "Observe /loop iterations, wakeups, scheduled tasks and cloud sessions",
+      "status": "todo",
+      "category": "feature",
+      "source": "gap analysis"
+    },
+    {
+      "wave": 4,
+      "id": "codex-rollout-adapter",
+      "title": "Codex: read session rollouts and goals for status, turns and liveness",
+      "status": "todo",
+      "category": "feature",
+      "source": "native-observation-adapters.md"
+    },
+    {
+      "wave": 4,
+      "id": "opencode-adapter",
+      "title": "OpenCode native-session adapter (already in the contract enum)",
+      "status": "todo",
+      "category": "feature",
+      "source": "portable-gauntlet-observation.md"
+    },
+    {
+      "wave": 4,
+      "id": "devin-adapter",
+      "title": "Devin native-session adapter (already in the contract enum)",
+      "status": "todo",
+      "category": "feature",
+      "source": "portable-gauntlet-observation.md"
+    },
+    {
+      "wave": 4,
+      "id": "antigravity-adapter",
+      "title": "Add antigravity to the provider enum and read ~/.gemini/antigravity",
+      "status": "todo",
+      "category": "feature",
+      "source": "gap analysis"
+    },
+    {
+      "wave": 4,
+      "id": "session-correlation",
+      "title": "Correlate native sessions to loop lanes by cwd, worktree, branch and sidecar links",
+      "status": "todo",
+      "category": "feature",
+      "source": "ADR stable observation model"
+    },
+    {
+      "wave": 4,
+      "id": "gauntlet-scores",
+      "title": "Record critic scores (the 1–10 rubric) as chief.round measurements",
+      "status": "todo",
+      "category": "feature",
+      "source": "owner's gauntlet practice"
+    },
+    {
+      "wave": 5,
+      "id": "loop-sidecar-kit",
+      "title": "A reusable writer (script + skill) so /loop and workflow scripts emit loop-run/v1",
+      "status": "todo",
+      "category": "feature",
+      "source": "portable-gauntlet-observation Phase 2"
+    },
+    {
+      "wave": 5,
+      "id": "loop-init",
+      "title": "chief loop init: drop LOOP.md, roadmap.json and the renderer into a repo",
+      "status": "todo",
+      "category": "feature",
+      "source": "backlog scan 2026-12-23"
+    },
+    {
+      "wave": 5,
+      "id": "rubric-library",
+      "title": "A rubric library: UI 'wowed' rubric, code-quality rubric, research rubric",
+      "status": "todo",
+      "category": "feature",
+      "source": "cuneiform-loops RUBRIC.md"
+    },
+    {
+      "wave": 5,
+      "id": "gauntlet-runner-129",
+      "title": "Agent SDK gauntlet runner apps/console-run (US-1…7)",
+      "status": "todo",
+      "category": "feature",
+      "source": "tasks/chief/129-chief-console.json"
+    },
+    {
+      "wave": 6,
+      "id": "github-checks",
+      "title": "Publish loop status as GitHub check runs / commit statuses",
+      "status": "todo",
+      "category": "feature",
+      "source": "gap analysis"
+    },
+    {
+      "wave": 6,
+      "id": "github-pr-comment",
+      "title": "A sticky PR comment with the item's rounds, scores and shots",
+      "status": "todo",
+      "category": "feature",
+      "source": "gap analysis"
+    },
+    {
+      "wave": 6,
+      "id": "github-issues-projects",
+      "title": "Map tracker items to issues and a Projects board, both ways",
+      "status": "todo",
+      "category": "feature",
+      "source": "gap analysis"
+    },
+    {
+      "id": "observatory-ui-wow",
+      "title": "Observatory redesign: bars, loop drill-down, timelines, shots, until the judge is wowed",
+      "status": "todo",
+      "category": "feature",
+      "source": "owner request 2026-12-23",
+      "note": "Today: hand-minified vanilla JS, numbers without bars, no drill-down.",
+      "target": 9,
+      "wave": 7
+    },
+    {
+      "id": "desktop-native-shell",
+      "title": "Desktop app: a native tray summary, deep links, per-loop notifications instead of an iframe",
+      "status": "todo",
+      "category": "feature",
+      "source": "apps/desktop",
+      "target": 9,
+      "wave": 7
+    },
+    {
+      "wave": 8,
+      "id": "import-chief-cloud",
+      "title": "Import chief-cloud behind event/account seams (migration inventory first)",
+      "status": "blocked",
+      "category": "replace",
+      "source": "portfolio-monorepo ADR",
+      "note": "Waits on decide-chief-cloud-future"
+    },
+    {
+      "wave": 8,
+      "id": "rosetta-watch-extract",
+      "title": "Extract rosetta's competitor watch into chief; keep strategy private",
+      "status": "todo",
+      "category": "replace",
+      "source": "ROADMAP monorepo row"
+    },
+    {
+      "wave": 8,
+      "id": "evidence-manifests",
+      "title": "First-class evidence: screenshots, video, logs, hashes, object storage",
+      "status": "todo",
+      "category": "feature",
+      "source": "ROADMAP monorepo row"
+    },
+    {
+      "wave": 8,
+      "id": "otel-signals",
+      "title": "OpenTelemetry-compatible run signals",
+      "status": "todo",
+      "category": "feature",
+      "source": "ROADMAP monorepo row"
+    },
+    {
+      "wave": 8,
+      "id": "provider-breadth",
+      "title": "Keep the provider roster and model lists current",
+      "status": "in-progress",
+      "category": "feature",
+      "source": "ROADMAP"
+    },
+    {
+      "wave": 8,
+      "id": "bash32-upkeep",
+      "title": "Hold the bash-3.2 and shellcheck bar",
+      "status": "in-progress",
+      "category": "fix",
+      "source": "ROADMAP"
+    },
+    {
+      "wave": 8,
+      "id": "conflict-predictor",
+      "title": "Conflict-predictor binding behind touches",
+      "status": "parked",
+      "category": "feature",
+      "source": "ROADMAP open threads"
+    }
+  ],
+  "loops": []
+}
