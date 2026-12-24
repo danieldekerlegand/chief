@@ -3,7 +3,7 @@
   "project": "chief",
   "title": "chief — roadmap and loop tracker",
   "lede": "chief started as a Ralph-loop tasklist runner and is now an observer-first observatory: contracts, collectors, chiefd and a portfolio app. The direction from here: make chief the easy way to follow many long-running gauntlet loops across repos, machines, harnesses (Claude Code, Codex, Antigravity, Devin, OpenCode) and companies — by owning the README tracker this page is drawn with, reading each harness's own state read-only, and using Git and GitHub as the transport and the second display.",
-  "updated": "2026-12-24T09:26:21+00:00",
+  "updated": "2026-12-24T09:29:37+00:00",
   "nextUp": "the three operator decisions in wave 1, then green CI with the Python suites in the gate.",
   "waves": [
     {
@@ -202,9 +202,10 @@
       "wave": 2,
       "id": "observatory-followups",
       "title": "loopRuns globs; surface invalid manifests; nav.json href; ADR banners; multi-lens rounds",
-      "status": "todo",
+      "status": "in-progress",
       "category": "fix",
-      "source": "ROADMAP observatory follow-ups"
+      "source": "ROADMAP observatory follow-ups",
+      "note": "Done when: each of the five defects ROADMAP.md lists has a fix and a test that fails without it (the ADR banners: a match with the standard's fields)."
     },
     {
       "wave": 2,

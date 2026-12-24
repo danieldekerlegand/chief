@@ -11,7 +11,7 @@ without taking control of those native harnesses.
 
 chief started as a Ralph-loop tasklist runner and is now an observer-first observatory: contracts, collectors, chiefd and a portfolio app. The direction from here: make chief the easy way to follow many long-running gauntlet loops across repos, machines, harnesses (Claude Code, Codex, Antigravity, Devin, OpenCode) and companies — by owning the README tracker this page is drawn with, reading each harness's own state read-only, and using Git and GitHub as the transport and the second display.
 
-**6 of 54 items done** — 34 todo · 6 in-progress · 6 decision owed · 1 blocked · 1 parked · 6 done. *Updated 2026-12-24 09:26.*
+**6 of 54 items done** — 33 todo · 7 in-progress · 6 decision owed · 1 blocked · 1 parked · 6 done. *Updated 2026-12-24 09:29.*
 
 <img src=".github/roadmap/overall.svg" width="640" alt="6 of 54 items done">
 
@@ -60,7 +60,7 @@ chief started as a Ralph-loop tasklist runner and is now an observer-first obser
 | 2 | `roadmap-truth-refresh` | ROADMAP header, tasklist counts (55 merged, 129 live), the 'CLI-only' thread<br>*Done when: header, counts and the desktop thread match the tree, shipped rows sit under a shipped heading, and doc-sync fails when the merged count drifts.* | in-progress | fix | ROADMAP.md |
 | 2 | `claude-md-refresh` | CLAUDE.md: observer-first framing, co-author line, apps/collectors/services layout<br>*Done when: CLAUDE.md opens with the observer-first boundary, names no pinned model in the commit trailer, and its layout covers apps, collectors, services and packages.* | in-progress | fix | CLAUDE.md |
 | 2 | `update-installed-runner` | Installed runner ~/.chief/src is 0.9.22; the repo is 0.9.42 | todo | fix | ~/.chief/src/VERSION |
-| 2 | `observatory-followups` | loopRuns globs; surface invalid manifests; nav.json href; ADR banners; multi-lens rounds | todo | fix | ROADMAP observatory follow-ups |
+| 2 | `observatory-followups` | loopRuns globs; surface invalid manifests; nav.json href; ADR banners; multi-lens rounds<br>*Done when: each of the five defects ROADMAP.md lists has a fix and a test that fails without it (the ADR banners: a match with the standard's fields).* | in-progress | fix | ROADMAP observatory follow-ups |
 | 2 | `prune-stale-branches` | Delete merged wip/phase1-observation-design, docs/console-runs, chief/89 | todo | fix | git branch -a |
 | 2 | `competitor-retriage` | Read sentinel, chipping-orchestrator, zerofactory, Spec Kit, Gastown (untriaged since 2026-08-17) | todo | fix | rosetta COMPETITORS |
 | 2 | `reap-proc-noise` | Linux: reap prints '/proc/N/environ: No such process' for every process that exits mid-scan or is a kernel thread | todo | fix | found by chief-main; engine/reap.sh chief_pids_env_marked |
