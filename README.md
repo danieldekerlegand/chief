@@ -11,7 +11,7 @@ without taking control of those native harnesses.
 
 chief started as a Ralph-loop tasklist runner and is now an observer-first observatory: contracts, collectors, chiefd and a portfolio app. The direction from here: make chief the easy way to follow many long-running gauntlet loops across repos, machines, harnesses (Claude Code, Codex, Antigravity, Devin, OpenCode) and companies — by owning the README tracker this page is drawn with, reading each harness's own state read-only, and using Git and GitHub as the transport and the second display.
 
-**7 of 56 items done** — 20 todo · 19 in-progress · 5 decision owed · 4 blocked · 1 parked · 7 done. *Updated 2026-12-24 09:56.*
+**7 of 56 items done** — 19 todo · 20 in-progress · 5 decision owed · 4 blocked · 1 parked · 7 done. *Updated 2026-12-24 09:58.*
 
 <img src=".github/roadmap/overall.svg" width="640" alt="7 of 56 items done">
 
@@ -21,7 +21,7 @@ chief started as a Ralph-loop tasklist runner and is now an observer-first obser
 
 | Loop lane | Status | Working on | Round | Harness · machine | Updated | Latest |
 |---|---|---|---|---|---|---|
-| Backlog and observatory UI | ▶ active | `chief-track-cli` · critic | 3 | claude-code · claude.ai cloud session | 2026-12-24 09:52 | Round 2 found a blocker and eight majors across eleven items; all are fixed and a third critic is next. |
+| Backlog and observatory UI | ▶ active | `session-correlation` · build | 1 | claude-code · claude.ai cloud session | 2026-12-24 09:58 | Waves 2 and 3 are with a third critic and CI is running; the UI track opens when both CI items pass. |
 
 **Waiting on the operator:** `decide-option0` Approve Option 0: per-run chief.loop-run/v1 sidecars, Git as transport, opt-in read-only collection · `decide-chief-cloud-future` chief-cloud: a read-only multi-machine sync and hosted view, or archive · `decide-option-ab-separate` Keep Option A/B (moving tracker data or loop management) a separate quiet-time decision · `decide-active-seconds` Unmeasured runtime.activeSeconds: change the contract or keep a generic observation · `decide-adapter-sources` Adapter source policy: documented sources only, or best-effort reads of SQLite/undocumented files
 
@@ -81,7 +81,7 @@ chief started as a Ralph-loop tasklist runner and is now an observer-first obser
 | 4 | `opencode-adapter` | OpenCode native-session adapter (already in the contract enum) | todo | feature | portable-gauntlet-observation.md |
 | 4 | `devin-adapter` | Devin native-session adapter (already in the contract enum) | todo | feature | portable-gauntlet-observation.md |
 | 4 | `antigravity-adapter` | Add antigravity to the provider enum and read ~/.gemini/antigravity | todo | feature | gap analysis |
-| 4 | `session-correlation` | Correlate native sessions to loop lanes by cwd, worktree, branch and sidecar links | todo | feature | ADR stable observation model |
+| 4 | `session-correlation` | Correlate native sessions to loop lanes by cwd, worktree, branch and sidecar links<br>*Done when: each native session carries its project and branch, and its loop when the session's id, worktree or branch names exactly one lane. A tie stays unlinked and says so.* | in-progress | feature | ADR stable observation model |
 | 4 | `gauntlet-scores` | Record critic scores (the 1–10 rubric) as chief.round measurements<br>*Done when: score, target, blockers and majors have fixed names in chief.round/v1, a tracker's critic rounds appear in the snapshot in that shape, and a missing number stays unknown.* | in-progress | feature | owner's gauntlet practice |
 | 5 | `loop-sidecar-kit` | A reusable writer (script + skill) so /loop and workflow scripts emit loop-run/v1 | todo | feature | portable-gauntlet-observation Phase 2 |
 | 5 | `loop-init` | chief loop init: drop LOOP.md, roadmap.json and the renderer into a repo | todo | feature | backlog scan 2026-12-23 |

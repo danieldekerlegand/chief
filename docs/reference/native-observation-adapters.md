@@ -65,7 +65,10 @@ python3 -m collectors.observers.collect \
 The result contains each adapter batch plus a flattened `observations` array for ingestion.
 `nativeSessions` and `events` are portable projections using `chief.native-session/v1` and
 `chief.normalized-event/v1`. A newly discovered session has an empty `links` array until a tracker
-or operator manifest correlates it; the adapter never invents a lane or stage. Paths, thresholds
+or operator manifest correlates it; the adapter never invents a lane or stage. The portfolio collector
+adds `extensions.correlation` to each session: its project and branch, from the checkout that holds its
+directory, and its loop run when the session's id, worktree or branch names exactly one lane of one.
+A session that fits two lanes stays unlinked and says how many it fitted. Paths, thresholds
 and sources are explicit inputs so tests and private installations do not depend on the developer
 account running Chief.
 

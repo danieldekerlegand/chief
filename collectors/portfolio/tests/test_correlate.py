@@ -1,0 +1,88 @@
+import copy
+import json
+import subprocess
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[3]
+sys.path.insert(0, str(ROOT))
+from collectors.gauntlet.validate_observation import validate_schema
+from collectors.portfolio.collect import scan_projects
+from collectors.portfolio.correlate import correlate
+
+CONTRACTS = ROOT / "packages" / "contracts"
+
+
+def session(name, **fields):
+    return {"schemaVersion": "chief.native-session/v1", "id": f"claude:{name}", "provider": "claude", "externalId": name,
+            "status": "active", "observedAt": "2026-01-02T03:04:05Z", "attribution": "provider-cli", "links": [],
+            "extensions": {"projectPath": fields.pop("cwd", None)}, **fields}
+
+
+class CorrelateTests(unittest.TestCase):
+    def setUp(self):
+        self.projects = [
+            {"id": "orchard", "activity": {"checkouts": [{"path": "/w/orchard", "branch": "main"}, {"path": "/elsewhere/pear", "branch": "pear"}]}},
+            {"id": "or", "activity": {"checkouts": [{"path": "/w/or", "branch": "main"}, {"path": "/w/orchard/vendor/or", "branch": "main"}]}},
+        ]
+        run = json.loads((CONTRACTS / "fixtures/insimul-current-lanes.json").read_text())
+        self.assets, self.ui = run["nativeSessions"]
+        run["project"] = "orchard"
+        self.runs = [run]
+
+    def result(self, item):
+        before = copy.deepcopy(self.runs)
+        correlate([item], self.projects, self.runs)
+        self.assertEqual(self.runs, before)
+        schema = CONTRACTS / "native-session.schema.json"
+        self.assertEqual(validate_schema(item, json.loads(schema.read_text()), schema_path=schema), [])
+        return item["extensions"]["correlation"]
+
+    def test_the_innermost_checkout_names_the_project(self):
+        for cwd, project, branch in [("/w/orchard/src", "orchard", "main"), ("/elsewhere/pear", "orchard", "pear"),
+                                     ("/w/orchard/vendor/or/x", "or", "main"), ("/w/orchards", None, None), (None, None, None)]:
+            found = self.result(session("a", cwd=cwd))
+            self.assertEqual((found["project"], found["branch"], found["loopRunId"]), (project, branch, None), cwd)
+            self.assertEqual(found["basis"], "directory" if project else None)
+
+    def test_the_same_session_takes_the_stage_it_was_recorded_on(self):
+        self.assets["externalId"] = "abc"
+        item = session("abc")
+        self.assertEqual(self.result(item)["basis"], "session")
+        self.assertEqual(item["links"], self.assets["links"])
+        other = session("abc", id="codex:abc", provider="codex")
+        self.assertIsNone(self.result(other)["loopRunId"])
+
+    def test_a_worktree_or_branch_proves_the_lane_and_no_more(self):
+        self.assets["worktree"] = "/elsewhere/pear"
+        self.ui["branch"] = "main"
+        item = session("a", cwd="/elsewhere/pear")
+        self.assertEqual(self.result(item)["basis"], "worktree")
+        self.assertEqual(item["links"], [{"laneId": "assets"}])
+        item = session("b", cwd="/w/orchard")
+        self.assertEqual(self.result(item)["basis"], "branch")
+        self.assertEqual(item["links"], [{"laneId": "unreal-ui"}])
+        # The same branch name in another repository is a different branch.
+        self.assertIsNone(self.result(session("c", cwd="/w/or"))["loopRunId"])
+
+    def test_two_lanes_that_fit_leave_it_unlinked(self):
+        self.assets["branch"] = self.ui["branch"] = "main"
+        item = session("a", cwd="/w/orchard")
+        found = self.result(item)
+        self.assertEqual((item["links"], found["loopRunId"], found["candidates"], found["basis"]), ([], None, 2, "directory"))
+
+    def test_a_scanned_project_lists_its_checkouts(self):
+        with tempfile.TemporaryDirectory() as d:
+            root = Path(d).resolve(); repo = root / "ws" / "orchard"; repo.mkdir(parents=True)
+            def git(*args): subprocess.run(["git", "-c", "user.name=t", "-c", "user.email=t@t", *args], cwd=repo, check=True, capture_output=True)
+            git("init", "-q", "-b", "main"); git("commit", "-q", "--allow-empty", "-m", "x")
+            git("worktree", "add", "-q", "-b", "pear", str(root / "pear")); git("worktree", "add", "-q", "--detach", str(root / "loose"))
+            activity = scan_projects(root / "ws", set(), ["ROADMAP.md"])[0][0]["activity"]
+            self.assertEqual(activity["worktrees"], 3)
+            self.assertEqual({x["path"]: x["branch"] for x in activity["checkouts"]}, {str(repo): "main", str(root / "pear"): "pear", str(root / "loose"): None})
+
+
+if __name__ == "__main__":
+    unittest.main()

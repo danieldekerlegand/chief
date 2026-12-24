@@ -25,6 +25,7 @@ from collectors.observers.codex import CodexAdapter
 from collectors.observers.collect import collect as collect_observations
 from collectors.observers.git import GitAdapter
 from collectors.observers.tracker import TrackerAdapter
+from collectors.portfolio.correlate import correlate
 from collectors.portfolio.tracker_sites import read_site
 from collectors.gauntlet.validate_observation import validate as validate_loop_run
 from collectors.gauntlet.validate_tracker import VERSION as TRACKER_VERSION, critic_rounds, validate as validate_readme_tracker
@@ -97,7 +98,9 @@ def scan_projects(root: Path, exclude: set[str], roadmap_names: list[str]) -> tu
         last = run_git(repo, "log", "-1", "--format=%cI%x00%h%x00%s").split("\0")
         dirty_lines = run_git(repo, "status", "--short").splitlines()
         tasks = active_tasklists(repo)
-        worktrees = run_git(repo, "worktree", "list", "--porcelain").count("worktree ")
+        checkouts = [{"path": block.split("\n", 1)[0].removeprefix("worktree "), "branch": next((line.removeprefix("branch refs/heads/") for line in block.splitlines() if line.startswith("branch ")), None)}
+                     for block in run_git(repo, "worktree", "list", "--porcelain").split("\n\n") if block.startswith("worktree ")]
+        worktrees = len(checkouts)
         latest_when = last[0] if len(last) == 3 else ""
         recent = False
         if latest_when:
@@ -108,7 +111,7 @@ def scan_projects(root: Path, exclude: set[str], roadmap_names: list[str]) -> tu
         projects.append({
             "id": name, "name": name, "path": str(repo), "description": last[2] if len(last) == 3 else "",
             "tags": [],
-            "activity": {"branch": run_git(repo, "branch", "--show-current"), "lastCommitAt": latest_when, "lastCommit": last[1] if len(last) == 3 else "", "dirtyFiles": len(dirty_lines), "activeTasklists": len(tasks), "worktrees": worktrees, "iterating": bool(tasks or worktrees > 1 or recent)},
+            "activity": {"branch": run_git(repo, "branch", "--show-current"), "lastCommitAt": latest_when, "lastCommit": last[1] if len(last) == 3 else "", "dirtyFiles": len(dirty_lines), "activeTasklists": len(tasks), "worktrees": worktrees, "checkouts": checkouts, "iterating": bool(tasks or worktrees > 1 or recent)},
             "roadmap": {"source": roadmap_path or "", "total": len(items), "complete": sum(x["status"] == "complete" for x in items), "active": sum(x["status"] == "active" for x in items), "planned": sum(x["status"] in {"planned", "unknown", "blocked"} for x in items)},
         })
     return projects, roadmap
@@ -375,6 +378,7 @@ def collect(config_path: Path) -> dict[str, Any]:
         sources.append({"id": f"tracker-{index}", "kind": kind, "location": str(tracker_root), "status": "missing" if not tracker_root.exists() else "degraded" if issues else "ok", "message": "; ".join([f"{len(found)} runs", *issues])})
     link_gauntlet_runs(gauntlets, runs)
     observed = native_observations(config.get("observers", {}))
+    correlate(observed["nativeSessions"], projects, loop_runs)
     for batch in observed["adapters"]:
         sources.append({"id": f"observer-{batch['adapter']}", "kind": "native-observer", "location": batch["adapter"], "status": batch["status"], "message": "; ".join(batch.get("issues", []))})
     return {"schemaVersion": "chief.portfolio/v1", "generatedAt": datetime.now(timezone.utc).isoformat(), "workspace": {"name": workspace.get("name", root.name), "root": str(root)}, "projects": projects, "roadmap": roadmap, "trackers": trackers, "competitors": competitors, "ideas": ideas, "runs": runs, "loopRuns": loop_runs, "nativeSessions": observed["nativeSessions"], "observations": observed["observations"], "events": observed["events"], "research": research, "gauntlets": gauntlets, "sources": sources}
