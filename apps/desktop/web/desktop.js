@@ -11,9 +11,10 @@ addEventListener('chief:model', async ({ detail: model }) => {
   if (text !== shown) await core.invoke('set_menu', { menu: now }).then(() => { shown = text; }, () => { shown = ''; });
   for (const note of news(model)) await core.invoke('notify', note).catch(() => {});
 });
-addEventListener('chief:offline', () => { shown = ''; core.invoke('set_menu', { menu: { status: 'The observer is not answering', waiting: 0, decisions: [], loops: [] } }); });
+addEventListener('chief:offline', ({ detail }) => { shown = ''; core.invoke('set_menu', { menu: { status: detail === 'unavailable' ? 'The observer is not answering' : 'The observer answered with an error', waiting: 0, decisions: [], loops: [], unread: [] } }); });
 event.listen('open', take).then(take);
-event.listen('refresh', () => fetch(`${window.CHIEF_API}api/v1/refresh`, { method: 'POST' }).catch(() => {}));
+event.listen('refresh', () => fetch(`${window.CHIEF_API}api/v1/refresh`, { method: 'POST' }).then((answer) => answer.ok, () => false)
+  .then((ok) => ok || core.invoke('notify', { title: 'The sources were not read', body: 'The Sources page may say why.' })));
 // A link out of the app belongs in the browser.
 addEventListener('click', (click) => {
   const out = click.target.closest('a[target="_blank"]');

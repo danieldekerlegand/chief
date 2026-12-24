@@ -14,6 +14,7 @@ import mimetypes
 import os
 import platform
 import signal
+import sqlite3
 import sys
 import threading
 import time
@@ -40,7 +41,7 @@ def user_snapshot_path() -> Path:
     if platform.system() == "Darwin":
         data_home = Path.home() / "Library" / "Application Support" / "Chief Observatory"
     else:
-        data_home = Path(os.environ.get("XDG_DATA_HOME", Path.home() / ".local" / "share")) / "chief-observatory"
+        data_home = Path(os.environ.get("XDG_DATA_HOME") or Path.home() / ".local" / "share") / "chief-observatory"
     return data_home / "snapshot.json"
 
 
@@ -447,7 +448,10 @@ class ChiefdServer:
         while not self._collector_stop.wait(self.collect_interval):
             if self.httpd.refresher:
                 self.httpd.refresher.refresh()
-                self._persist_current()
+                try:
+                    self._persist_current()
+                except (sqlite3.Error, OSError) as exc:  # a gap in the history must not end the readings
+                    print(f"chiefd: this reading was not kept: {exc}", file=sys.stderr, flush=True)
 
     def _persist_current(self) -> None:
         snapshot = self.httpd.store.load()

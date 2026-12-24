@@ -173,7 +173,7 @@ export function build(snapshot, now = Date.now()) {
   ].filter((e) => e.at !== null && e.at <= now).sort((a, b) => b.at - a.at);
   const seen = new Set();
   return {
-    happened, read: trackers.map((t) => t.project),
+    happened, read: trackers.map((t) => t.project), unread: unread.map((t) => t.project),
     workspace: snapshot.workspace?.name || 'Workspace', collected: time(snapshot.generatedAt), loops, decisions, sessions, projects,
     shots: shots.filter((s) => { const key = `${s.before}|${s.after}`; return !seen.has(key) && seen.add(key); }).sort((a, b) => (b.at ?? 0) - (a.at ?? 0)),
     proposed: (snapshot.gauntlets || []).filter((g) => g.kind === 'proposed'), past: (snapshot.gauntlets || []).filter((g) => g.kind !== 'proposed'), research: snapshot.research || [], ideas: snapshot.ideas || [], competitors: snapshot.competitors || [],

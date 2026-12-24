@@ -11,7 +11,7 @@ without taking control of those native harnesses.
 
 chief started as a Ralph-loop tasklist runner and is now an observer-first observatory: contracts, collectors, chiefd and a portfolio app. The direction from here: make chief the easy way to follow many long-running gauntlet loops across repos, machines, harnesses (Claude Code, Codex, Antigravity, Devin, OpenCode) and companies — by owning the README tracker this page is drawn with, reading each harness's own state read-only, and using Git and GitHub as the transport and the second display.
 
-**23 of 57 items done** — 10 todo · 3 in-progress · 10 review · 4 decision owed · 6 blocked · 1 parked · 23 done. *Updated 2026-12-24 15:29.*
+**23 of 57 items done** — 10 todo · 3 in-progress · 10 review · 4 decision owed · 6 blocked · 1 parked · 23 done. *Updated 2026-12-24 15:52.*
 
 <img src=".github/roadmap/overall.svg" width="640" alt="23 of 57 items done">
 
@@ -21,7 +21,7 @@ chief started as a Ralph-loop tasklist runner and is now an observer-first obser
 
 | Loop lane | Status | Working on | Round | Harness · machine | Updated | Latest |
 |---|---|---|---|---|---|---|
-| Backlog and observatory UI | ▶ active | `desktop-native-shell` · critic | 3 | claude-code · claude.ai cloud session | 2026-12-24 15:29 | The observatory is in review after five rounds. The desktop app is with its third critic. |
+| Backlog and observatory UI | ▶ active | `desktop-native-shell` · critic | 4 | claude-code · claude.ai cloud session | 2026-12-24 15:52 | The observatory is in review after five rounds. The desktop app is with its fourth critic. |
 
 **Waiting on the operator:** `decide-option0` Approve Option 0: per-run chief.loop-run/v1 sidecars, Git as transport, opt-in read-only collection · `decide-chief-cloud-future` chief-cloud: a read-only multi-machine sync and hosted view, or archive · `decide-option-ab-separate` Keep Option A/B (moving tracker data or loop management) a separate quiet-time decision · `decide-active-seconds` Unmeasured runtime.activeSeconds: change the contract or keep a generic observation
 
@@ -99,7 +99,7 @@ chief started as a Ralph-loop tasklist runner and is now an observer-first obser
 | 6 | `github-pr-comment` | A sticky PR comment with the item's rounds, scores and shots | todo | feature | gap analysis |
 | 6 | `github-issues-projects` | Map tracker items to issues and a Projects board, both ways | todo | feature | gap analysis |
 | 7 | `observatory-ui-wow` | Observatory redesign: bars, loop drill-down, timelines, shots, until the judge is wowed<br>*Five rounds: 6, 6, 7, 6, 6 (each the lower of two blind judges; the old page scored 3 every time). Both majors of round 5 are fixed since and not judged again: the sidebar now stays, and the loop timeline fits a phone. Left, all minor: seven days of rounds still crowd, proposed loops and decision options give nothing to copy, Activity has no filter.* · rounds 6 → 6 → 7 → 6 → 6 (target 9) | review | feature | owner request 2026-12-23 |
-| 7 | `desktop-native-shell` | Desktop app: a native tray summary, deep links, per-loop notifications instead of an iframe<br>*Done when: the app opens the observatory from its own bundle, not in a frame; its menu leads with waiting decisions and running loops, and each opens its page; a new decision and a finished loop each notify once; chief:// links open the running copy; chiefd stops with the app even after a crash; the native side has tests and the README is true.* · rounds 5 → 7 (target 9) | in-progress | feature | apps/desktop |
+| 7 | `desktop-native-shell` | Desktop app: a native tray summary, deep links, per-loop notifications instead of an iframe<br>*Done when: the app opens the observatory from its own bundle, not in a frame; its menu leads with waiting decisions and running loops, and each opens its page; a new decision and a finished loop each notify once; chief:// links open the running copy; chiefd stops with the app even after a crash; the native side has tests and the README is true.* · rounds 5 → 7 → 6 (target 9) | in-progress | feature | apps/desktop |
 | 7 | `observatory-first-run` | A first start says what to do, not that nine sources failed<br>*On a machine with nothing configured, every tool that is not installed counts as a source not fully read. Done when: a tool nobody has is told apart from a source that failed, and the empty first screen names the next step.* | todo | feature | found by chief-main |
 | 8 | `import-chief-cloud` | Import chief-cloud behind event/account seams (migration inventory first)<br>*Waits on decide-chief-cloud-future* | blocked | replace | portfolio-monorepo ADR |
 | 8 | `rosetta-watch-extract` | Extract rosetta's competitor watch into chief; keep strategy private | todo | replace | ROADMAP monorepo row |
@@ -496,7 +496,7 @@ tree at once.
 
 ## Status
 
-**v0.9.66** (current version: [`VERSION`](VERSION)) — extracted from a production setup where it drives real multi-tasklist
+**v0.9.67** (current version: [`VERSION`](VERSION)) — extracted from a production setup where it drives real multi-tasklist
 programs, then generalized: self-installing/updating, a cross-repo run monitor,
 hardened merge safety (no-work guard, verify-failure re-engagement, mid-merge
 crash recovery), and offline end-to-end tests. Known limit: parallel drivers rely on the

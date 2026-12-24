@@ -12,6 +12,7 @@ from urllib.error import HTTPError
 from urllib.parse import quote
 from urllib.request import Request, urlopen
 
+from services.chiefd.collector import PortfolioRefresher
 from services.chiefd.server import ChiefdServer
 from services.chiefd.store import HistoryStore
 
@@ -162,6 +163,14 @@ class MissingSnapshotTest(unittest.TestCase):
 
 
 class CollectorBootstrapTest(unittest.TestCase):
+    def test_a_configuration_of_the_wrong_shape_is_reported_and_not_fatal(self) -> None:
+        with tempfile.TemporaryDirectory() as temporary:
+            config = Path(temporary) / "portfolio.json"
+            config.write_text(json.dumps({"workspace": "~/Development"}))
+            refresher = PortfolioRefresher(config, Path(temporary) / "snapshot.json")
+            self.assertFalse(refresher.refresh())
+            self.assertTrue(refresher.last_error)
+
     def test_configured_service_builds_and_refreshes_snapshot(self) -> None:
         with tempfile.TemporaryDirectory() as temporary:
             root = Path(temporary)

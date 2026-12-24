@@ -58,6 +58,7 @@ class PortfolioRefresher:
                 os.replace(temporary, self.snapshot_path)
                 self.last_error = None
                 return True
-            except (OSError, ValueError, KeyError) as exc:
-                self.last_error = str(exc)
+            # Any fault: a configuration of the wrong shape must leave the service up to say so.
+            except Exception as exc:  # noqa: BLE001
+                self.last_error = f"{type(exc).__name__}: {exc}"
                 return False

@@ -36,6 +36,7 @@ struct Summary {
     waiting: usize,
     decisions: Vec<Line>,
     loops: Vec<Line>,
+    unread: Vec<Line>,
 }
 
 /// Bring the window forward, on a page if one is named.
@@ -82,7 +83,7 @@ fn mark(waiting: bool) -> Image<'static> {
 fn build_menu(app: &AppHandle, summary: &Summary) -> tauri::Result<Menu<Wry>> {
     let word = |id: &str, text: &str, enabled: bool| MenuItem::with_id(app, id, text, enabled, None::<&str>);
     let mut lines: Vec<Box<dyn IsMenuItem<Wry>>> = vec![Box::new(word("status", &summary.status, false)?)];
-    for (title, group) in [("Waiting on you", &summary.decisions), ("Running", &summary.loops)] {
+    for (title, group) in [("Waiting on you", &summary.decisions), ("Running", &summary.loops), ("Not read", &summary.unread)] {
         if group.is_empty() {
             continue;
         }

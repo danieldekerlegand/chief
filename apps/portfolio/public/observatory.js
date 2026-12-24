@@ -257,14 +257,17 @@ async function load() {
   }
   // The app starts chiefd beside this page, so silence at first is a start and not a fault.
   if (API && !page.model && said === 'unavailable' && performance.now() < 40e3) { setTimeout(load, 600); return; }
-  page.error = said; dispatchEvent(new Event('chief:offline')); draw();
+  page.error = said; dispatchEvent(new CustomEvent('chief:offline', { detail: said })); draw();
 }
-if (window.EventSource && (API || location.protocol.startsWith('http'))) {
-  const events = new EventSource(`${API}api/v1/events`);
+// A stream the browser gave up on stays closed, so it is opened anew. Until one is open, the page asks by itself.
+let events = null;
+const listen = () => {
+  events = new EventSource(`${API}api/v1/events`);
   events.addEventListener('snapshot.updated', load);
   events.onopen = () => { page.live = true; draw(); };
-  events.onerror = () => { page.live = events.readyState !== EventSource.CONNECTING; if (events.readyState === EventSource.CLOSED) setTimeout(load, 15e3); draw(); };
-}
+  events.onerror = () => { page.live = false; if (events.readyState === EventSource.CLOSED) setTimeout(listen, 5e3); draw(); };
+};
+if (window.EventSource && (API || location.protocol.startsWith('http'))) listen();
 const theme = (name) => { document.documentElement.dataset.theme = name; $('#theme').textContent = name === 'dark' ? 'Use light theme' : 'Use dark theme'; };
 const dark = matchMedia('(prefers-color-scheme: dark)'), kept = () => { try { return localStorage.getItem('theme'); } catch { return null; } };
 theme(kept() || (dark.matches ? 'dark' : 'light'));
@@ -311,4 +314,4 @@ const point = (event) => {
 };
 addEventListener('pointerover', point); addEventListener('focusin', (event) => { if (event.target.id !== 'content' && event.target.matches(':focus-visible')) point(event); }); addEventListener('scroll', () => { tip.hidden = true; }, true);
 
-draw(); load(); setInterval(() => (page.snapshot && page.live && !page.error ? refresh() : load()), 30e3);
+draw(); load(); setInterval(() => (page.snapshot && !page.error && events?.readyState === 1 ? refresh() : load()), 30e3);

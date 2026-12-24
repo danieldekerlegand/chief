@@ -4,7 +4,8 @@ The [observatory](../portfolio/README.md) as an app for macOS and Linux (Tauri 2
 cannot do by itself:
 
 - **A menu in the menu bar or tray.** It leads with the decisions waiting on you, then the running loops
-  and how far each one is. Every line opens its own page. On macOS the number waiting stands beside the mark.
+  and how far each one is. Every line opens its own page. What could
+  not be read is listed too, so that a broken roadmap never looks like an idle one. On macOS the number waiting stands beside the mark.
 - **A notification for each change**: a new decision, or a loop that finished, paused, was blocked, failed or
   was stopped. Each change is told once. Of more than four together, three are told and the rest counted.
   Starting the app tells nothing, and neither does a status nobody can read. Clicking a notification opens

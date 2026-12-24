@@ -53,6 +53,13 @@ test('a reading that misses a source repeats nothing and hides nothing', () => {
   assert.deepEqual([joins(-5), joins(5)], [[], ['pier is waiting on you']], 'a loop first seen now: its old question, then a new one');
 });
 
+test('a roadmap that could not be read is said, not shown as no loops', () => {
+  const said = menu(read([], [], { generatedAt: stamp, trackers: [{ project: 'pier', path: '/w/pier', source: 's', state: null, rounds: {}, counts: {}, issue: 'invalid: status' }],
+    sources: [{ kind: 'readme-tracker', status: 'degraded' }, { kind: 'loop-run', status: 'degraded' }, { kind: 'native-observer', status: 'missing' }, { kind: 'native-observer', id: 'observer-git', status: 'degraded' }] }), NOW);
+  assert.equal(said.status, '0 loops running, 2 not read');
+  assert.deepEqual(said.unread, [{ label: 'The roadmap of pier', to: '#/project/pier' }, { label: '1 other source', to: '#/sources' }]);
+});
+
 test('many changes at once are not many notifications', () => {
   const news = teller(), ids = Array.from({ length: 9 }, (_, i) => `l${i}`);
   news(read(ids.map((id) => [id, 'active'])));
