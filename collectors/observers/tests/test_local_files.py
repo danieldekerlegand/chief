@@ -75,10 +75,10 @@ class LocalFilesTest(unittest.TestCase):
         self.assertEqual(look(), before)
 
     def test_codex_says_how_the_last_turn_went_and_never_trusts_an_old_open_one(self):
-        ids = {name: f"00000000-0000-0000-0000-00000000000{n}" for n, name in enumerate(("done", "exec", "open", "killed", "goal", "old", "bare", "cut", "limit"))}
+        ids = {name: f"00000000-0000-0000-0000-0000000000{n:02}" for n, name in enumerate(("done", "exec", "open", "killed", "goal", "old", "bare", "cut", "limit", "aide"))}
         event = lambda kind, minutes, **more: {"timestamp": ago(minutes), "type": "event_msg", "payload": {"type": kind, **more}}
-        for name, last, minutes in (("done", "task_complete", 60), ("exec", "task_complete", 60), ("cut", "turn_aborted", 30), ("open", "task_started", 2), ("killed", "task_started", 300), ("goal", "turn_aborted", 30), ("old", "task_complete", 90000)):
-            meta = {"timestamp": ago(minutes + 5), "type": "session_meta", "payload": {"id": ids[name], "timestamp": ago(minutes + 5), "cwd": "/w/pier", "source": "exec" if name in ("exec", "cut") else "cli", "git": {"branch": "pear"}, "base_instructions": "secret"}}
+        for name, last, minutes in (("done", "task_complete", 60), ("exec", "task_complete", 60), ("cut", "turn_aborted", 30), ("aide", "turn_aborted", 30), ("open", "task_started", 2), ("killed", "task_started", 300), ("goal", "turn_aborted", 30), ("old", "task_complete", 90000)):
+            meta = {"timestamp": ago(minutes + 5), "type": "session_meta", "payload": {"id": ids[name], "timestamp": ago(minutes + 5), "cwd": "/w/pier", "source": {"subagent": {"thread_spawn": {"parent_thread_id": ids["cut"], "depth": 1}}} if name == "aide" else "exec" if name in ("exec", "cut") else "cli", "git": {"branch": "pear"}, "base_instructions": "secret"}}
             lines(self.root / f"sessions/2026/01/09/rollout-2026-01-09T00-00-00-{ids[name]}.jsonl", [meta, event("task_started", minutes + 4), event(last, minutes)], minutes)
         lines(self.root / f"sessions/2026/01/09/rollout-2026-01-09T00-00-00-{ids['limit']}.jsonl", [event("task_started", 40), event("task_complete", 39, error={"message": "secret", "codex_error_info": "usage_limit_exceeded"})], 39)
         # A long turn writes megabytes after the line that opened it.
@@ -91,7 +91,8 @@ class LocalFilesTest(unittest.TestCase):
         self.database("goals_1.sqlite", ["create table thread_goals (thread_id, status, objective, tokens_used, token_budget)"], ["insert into thread_goals values (?, 'blocked', 'secret', 5, 10)", (ids["goal"],)])
         batch, found = self.read(CodexAdapter(self.root))
         self.assertEqual({name: found[ids[name]].status for name in ids if name != "old"},
-                         {"done": "waiting", "exec": "complete", "open": "active", "killed": "unknown", "goal": "blocked", "bare": "unknown", "cut": "gone", "limit": "failed"})
+                         {"done": "waiting", "exec": "complete", "open": "active", "killed": "unknown", "goal": "blocked", "bare": "unknown", "cut": "gone", "aide": "gone", "limit": "failed"})
+        self.assertEqual((found[ids["aide"]].attributes["sessionKind"], found[ids["aide"]].attributes["parentId"]), ("subagent", ids["cut"]))
         self.assertEqual(found[ids["limit"]].attributes["error"], "usage_limit_exceeded")
         self.assertNotIn(ids["old"], found)
         self.assertIn("1 sessions older", batch.issues[-1])
