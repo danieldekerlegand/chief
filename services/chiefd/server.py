@@ -522,7 +522,13 @@ def main(argv: list[str] | None = None) -> None:
     if args.attached:
         # However the desktop app ends, its end of this pipe closes. A signal would reach only the
         # launcher that a packaged chiefd runs under, and a crash would send none.
-        threading.Thread(target=lambda: (sys.stdin.buffer.read(), service.shutdown()), daemon=True).start()
+        # os.read holds no lock on sys.stdin, which Python would want back when a signal ends it.
+        def owner() -> None:
+            while os.read(0, 4096):
+                pass
+            service.shutdown()
+
+        threading.Thread(target=owner, daemon=True).start()
     try:
         service.serve_forever()
     finally:

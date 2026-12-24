@@ -252,9 +252,11 @@ async function load() {
     try {
       const answer = await fetch(url, { cache: 'no-store' });
       if (!answer.ok && answer.status >= 500) said = `Error ${answer.status}`;
-      if (answer.ok) { page.snapshot = await answer.json(); page.error = ''; return refresh(); }
+      if (answer.ok) { page.snapshot = await answer.json(); page.error = ''; page.live = true; return refresh(); }
     } catch { /* the next address, then the message */ }
   }
+  // The app starts chiefd beside this page, so silence at first is a start and not a fault.
+  if (API && !page.model && said === 'unavailable' && performance.now() < 40e3) { setTimeout(load, 600); return; }
   page.error = said; dispatchEvent(new Event('chief:offline')); draw();
 }
 if (window.EventSource && (API || location.protocol.startsWith('http'))) {

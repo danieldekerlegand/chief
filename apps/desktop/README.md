@@ -6,11 +6,14 @@ cannot do by itself:
 - **A menu in the menu bar or tray.** It leads with the decisions waiting on you, then the running loops
   and how far each one is. Every line opens its own page. On macOS the number waiting stands beside the mark.
 - **A notification for each change**: a new decision, or a loop that finished, paused, was blocked, failed or
-  was stopped. Each change is told once, and more than four together become one. Starting the app tells nothing,
-  and neither does a status nobody can read. Clicking a notification opens nothing: the menu does.
-- **Links.** `chief://loop/ID`, `chief://decision/ID` and the other pages of the observatory open the app there, once it is installed: an AppImage and
-  `npm run dev` do not register the links.
+  was stopped. Each change is told once. Of more than four together, three are told and the rest counted.
+  Starting the app tells nothing, and neither does a status nobody can read. Clicking a notification opens
+  nothing: the menu does.
+- **Links.** `chief://loop/ID`, `chief://decision/ID` and the other pages of the observatory open the app
+  there. Write a slash inside an ID as `%2F`, as the address of its page does. Links work once the app is
+  installed: an AppImage and `npm run dev` do not register them.
 - **One copy.** Starting it again brings the running one forward. Closing the window keeps the menu.
+  On a desktop that shows no tray, such as plain GNOME, start the app again to get the window back.
 
 The page itself comes with the app: `scripts/build_web.py` copies the observatory's own files beside
 `web/desktop.js`, which tells the native side what the menu says. There is one reading of a snapshot, in

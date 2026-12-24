@@ -3,7 +3,7 @@
   "project": "chief",
   "title": "chief — roadmap and loop tracker",
   "lede": "chief started as a Ralph-loop tasklist runner and is now an observer-first observatory: contracts, collectors, chiefd and a portfolio app. The direction from here: make chief the easy way to follow many long-running gauntlet loops across repos, machines, harnesses (Claude Code, Codex, Antigravity, Devin, OpenCode) and companies — by owning the README tracker this page is drawn with, reading each harness's own state read-only, and using Git and GitHub as the transport and the second display.",
-  "updated": "2026-12-24T15:15:21+00:00",
+  "updated": "2026-12-24T15:29:30+00:00",
   "nextUp": "the three operator decisions in wave 1, then green CI with the Python suites in the gate.",
   "waves": [
     {
@@ -1161,6 +1161,13 @@
           "blockers": 0,
           "majors": 5,
           "note": "Round 1: an unreadable reading told old news again and hid real news; a link that starts the app was lost; macOS would suspend the hidden page; the README build fails at the AppImage; a chiefd that dies stays dead under a menu that looks current."
+        },
+        {
+          "at": "2026-12-24T15:28:43+00:00",
+          "score": 7,
+          "blockers": 0,
+          "majors": 1,
+          "note": "Round 2: every start opened on an error while chiefd was still starting. All five faults of round 1 hold up as fixed on Linux."
         }
       ]
     },
@@ -1345,6 +1352,15 @@
         }
       ],
       "doneAt": "2026-12-24T10:43:12+00:00"
+    },
+    {
+      "id": "observatory-first-run",
+      "status": "todo",
+      "category": "feature",
+      "source": "found by chief-main",
+      "wave": 7,
+      "title": "A first start says what to do, not that nine sources failed",
+      "note": "On a machine with nothing configured, every tool that is not installed counts as a source not fully read. Done when: a tool nobody has is told apart from a source that failed, and the empty first screen names the next step."
     }
   ],
   "loops": [
@@ -1354,10 +1370,10 @@
       "item": "desktop-native-shell",
       "harness": "claude-code",
       "machine": "claude.ai cloud session",
-      "summary": "The observatory is in review after five rounds. The desktop app is with its second critic.",
+      "summary": "The observatory is in review after five rounds. The desktop app is with its third critic.",
       "title": "Backlog and observatory UI",
-      "round": 2,
-      "updatedAt": "2026-12-24T15:15:21+00:00",
+      "round": 3,
+      "updatedAt": "2026-12-24T15:29:30+00:00",
       "stage": "critic"
     }
   ]

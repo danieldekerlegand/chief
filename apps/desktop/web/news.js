@@ -30,13 +30,13 @@ const text = (words, size) => clip(words.replace(/</g, '‹').replace(/>/g, '›
 /** Tells each change once. It remembers the last thing every source said that could be read, because a loop
     rewrites its files while it runs: a reading that misses one neither ends a loop nor answers a question. */
 export function teller() {
-  const status = new Map(), asked = new Map(), unread = new Set();
-  let begun = false;
-  return (model) => {
+  const status = new Map(), asked = new Map(), met = new Set();
+  let begun = null;
+  return (model, now = Date.now()) => {
     const told = [], from = (d) => (d.path ? `tracker ${d.project}` : `loop ${d.loop}`), read = new Set([...model.read.map((project) => `tracker ${project}`), ...model.loops.map((l) => `loop ${l.id}`)]);
     for (const d of model.decisions) {
-      // What a source already asked before it could first be read is not new.
-      if (begun && !asked.has(d.id) && !unread.has(from(d))) told.push({ title: `${text(d.project, 60)} is waiting on you`, body: text(d.title, 140) });
+      // A source read for the first time brings its old questions with it. Only one asked since the start is new.
+      if (begun !== null && !asked.has(d.id) && (met.has(from(d)) || d.at > begun)) told.push({ title: `${text(d.project, 60)} is waiting on you`, body: text(d.title, 140) });
       asked.set(d.id, from(d));
     }
     for (const [id, source] of asked) if (read.has(source) && !model.decisions.some((d) => d.id === id)) asked.delete(id);
@@ -45,9 +45,8 @@ export function teller() {
       if (was && was !== loop.status && ENDS[loop.status]) told.push({ title: `${text(loop.title, 60)} ${ENDS[loop.status]}`, body: text(loop.summary || loop.project, 140) });
       status.set(loop.id, loop.status);
     }
-    for (const source of read) unread.delete(source);
-    if (!begun) for (const project of model.unread) unread.add(`tracker ${project}`);
-    begun = true;
+    for (const source of read) met.add(source);
+    begun ??= now;
     return told.length > 4 ? [...told.slice(0, 3), { title: `${told.length - 3} more changes`, body: 'The menu and the Activity page have them all.' }] : told;
   };
 }

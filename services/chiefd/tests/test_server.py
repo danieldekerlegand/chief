@@ -229,6 +229,10 @@ class AttachedTests(unittest.TestCase):
                 self.assertIsNone(service.poll())
                 service.stdin.close()
                 self.assertEqual(service.wait(timeout=20), 0)
+            with subprocess.Popen(argv, stdin=subprocess.PIPE, stdout=subprocess.PIPE, cwd=Path(__file__).resolve().parents[3]) as service:
+                service.stdout.readline()
+                service.terminate()
+                self.assertEqual(service.wait(timeout=20), 0, "a signal ends it cleanly while its owner lives")
 
 
 if __name__ == "__main__":

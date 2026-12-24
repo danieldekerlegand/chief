@@ -33,7 +33,7 @@ test('the menu says what it leaves out, and when it is out of date', () => {
 const titles = (notes) => notes.map((n) => n.title);
 test('a change is told once, and a first reading tells nothing', () => {
   const news = teller(), after = read([['a', 'complete'], ['b', 'cooking'], ['new', 'failed']], [['fee', 'decision']]);
-  assert.deepEqual(news(read([['a', 'active'], ['b', 'active'], ['gone', 'active']])), []);
+  assert.deepEqual(news(read([['a', 'active'], ['b', 'active'], ['gone', 'active']], [['fee', 'todo']])), []);
   assert.deepEqual(titles(news(after)), ['pier is waiting on you', 'a finished'], 'an unreadable status is no news');
   assert.deepEqual(news(after), []);
 });
@@ -48,6 +48,9 @@ test('a reading that misses a source repeats nothing and hides nothing', () => {
   const late = teller();
   late(read([], [], broken));
   assert.deepEqual(late(read([], [['fee', 'decision']])), [], 'an old question, first read late');
+  const run = (minutes) => ({ id: 'r', title: 'R', project: 'pier', status: 'active', observedAt: stamp, runtime: { summary: '' }, nativeSessions: [], lanes: [], operatorDecisions: [{ id: 'q', title: 'Q?', question: '', status: 'pending', options: [], requestedAt: new Date(NOW + minutes * 60e3).toISOString() }] });
+  const joins = (minutes) => { const one = teller(); one(read([]), NOW); return titles(one(read([], [], { loopRuns: [run(minutes)] }), NOW + 600e3)); };
+  assert.deepEqual([joins(-5), joins(5)], [[], ['pier is waiting on you']], 'a loop first seen now: its old question, then a new one');
 });
 
 test('many changes at once are not many notifications', () => {

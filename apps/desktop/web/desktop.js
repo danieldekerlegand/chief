@@ -7,8 +7,9 @@ let shown = '';
 
 addEventListener('chief:model', async ({ detail: model }) => {
   const now = menu(model), text = JSON.stringify(now);
-  if (text !== shown) { shown = text; await core.invoke('set_menu', { menu: now }); }
-  for (const note of news(model)) await core.invoke('notify', note);
+  // One that fails is tried again with the next reading, and never keeps the rest from being told.
+  if (text !== shown) await core.invoke('set_menu', { menu: now }).then(() => { shown = text; }, () => { shown = ''; });
+  for (const note of news(model)) await core.invoke('notify', note).catch(() => {});
 });
 addEventListener('chief:offline', () => { shown = ''; core.invoke('set_menu', { menu: { status: 'The observer is not answering', waiting: 0, decisions: [], loops: [] } }); });
 event.listen('open', take).then(take);
