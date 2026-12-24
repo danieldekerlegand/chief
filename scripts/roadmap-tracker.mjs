@@ -385,6 +385,7 @@ function home(sha) {
     url = git('remote', 'get-url', holds.includes('origin') ? 'origin' : holds[0]);
   }
   const [, scheme, named, repo] = url.match(/^(?:([\w+]+):\/\/)?(?:[^@/]+@)?(?:([^/:]+)(?::\d+)?[/:]\/?)??([\w-]+\/[\w.-]+?)(?:\.git)?\/?$/) ?? die(`cannot tell the GitHub repository from ${url.replace(/\/\/[^@/]*@/, '//')}; name it as GH_REPO=owner/repo`);
+  if (!named && url !== GH_REPO) die(`${url} is a folder; name the repository as GH_REPO=owner/repo`);
   let host = named?.replace(/^www\./, '') ?? (GH_HOST || 'github.com');
   // Over SSH the name may be an alias, as someone with two accounts or a key per repository has.
   if (named && !GH_REPO && !/^http/.test(scheme)) host = spawnSync('ssh', ['-G', '--', named], { encoding: 'utf8' }).stdout?.match(/^hostname (\S+)$/m)?.[1] ?? named;
@@ -411,13 +412,13 @@ function reports(s, committed) {
     return {
       name: `loop/${l.id}`,
       done: l.status === 'complete',
-      title: [`${LOOP_ICON[l.status]} ${l.status}`, l.item, l.stage, l.round != null && `round ${l.round}`, scored != null && `last score ${scored}`].filter(Boolean).join(' · '),
+      title: [`${LOOP_ICON[l.status]} ${l.status}`, l.item, l.round != null && `round ${l.round}`, scored != null && `last score ${scored}`, l.stage].filter(Boolean).join(' · '),
       when: utc(l.updatedAt),
       summary: [
         `**${cell(l.title || l.id)}**${l.summary ? `: ${prose(l.summary)}` : ''}`,
         it && `Working on \`${it.id}\`: ${cell(it.title)}`,
         `Last reported ${utc(l.updatedAt)}${l.harness || l.machine ? ` by ${cell([l.harness, l.machine].filter(Boolean).join(' · '))}` : ''}. This is what the loop said then; it does not show that it still runs.`,
-        rows.length && ['| Round | Score | Blockers | Majors | Note |', '|---|---|---|---|---|', ...rows.slice(-10)].join('\n'),
+        rows.length && ['| Round | Score | Blockers | Majors | Note |', '|---|---|---|---|---|', ...rows.slice(-10).reverse()].join('\n'),
       ].filter(Boolean).join('\n\n').slice(0, 60000),
     };
   });

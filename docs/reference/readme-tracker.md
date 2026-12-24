@@ -60,11 +60,12 @@ committed is not shown, and the commit has to be pushed first. It goes through t
 
 It publishes to the repository whose remote holds the commit, `origin` before any other, so a fork's loops stay
 on the fork. With several remotes, it has to know which one holds the commit: a shallow clone may not.
-`GH_REPO=owner/repo` (or `host/owner/repo`) names the repository and decides over all of this. Every line it prints says which it was.
+`GH_REPO=owner/repo` (or `host/owner/repo`) names the repository and decides over all of this, except in Actions, which publishes to
+its own repository. Every line it prints says which it was.
 
 | Run | Makes | A `complete` loop | Every other status |
 |---|---|---|---|
-| In GitHub Actions | A check run `loop/<lane>`, with the summary and the last ten rounds | success | neutral |
+| In GitHub Actions | A check run `loop/<lane>`, with the summary and the last ten rounds, newest first | success | neutral |
 | Anywhere else | A commit status `loop/<lane>`, one line | success | pending |
 
 No loop makes a commit red, a blocked one included. A pending status leaves the commit's dot yellow. A

@@ -71,14 +71,22 @@ cigate_label() {
 
 # --- what the repo DECLARES (offline, textual) -------------------------------
 
+# cigate_only_reports < FILE — is showing loops on GitHub (docs/reference/readme-tracker.md)
+# all this workflow does? Then it gates nothing. One more command in it, and it counts.
+cigate_only_reports() {
+  awk '{ sub(/\r$/, "") }
+    /^[ \t]*(- )?[ \t]*run:/ { runs++; if (/run: node scripts\/roadmap-tracker\.mjs checks$/) shows++ }
+    /^[ \t]*(- )?[ \t]*uses:/ && !/actions\/checkout@/ { runs++ }
+    END { exit !(shows == 1 && runs == 1) }'
+}
+
 # cigate_workflows REPO — the workflow files this repo declares, one per line.
 # Empty output = no CI declared, which is a legitimate state and never a finding.
-# loops.yml as docs/reference/readme-tracker.md gives it only shows loops on GitHub: it gates nothing.
 cigate_workflows() {
   local f
   for f in "$1/$CIGATE_WORKFLOW_DIR"/*.yml "$1/$CIGATE_WORKFLOW_DIR"/*.yaml; do
     [ -f "$f" ] || continue
-    case "$f" in */loops.y*ml) grep -q 'roadmap-tracker.mjs checks$' "$f" && continue ;; esac
+    cigate_only_reports < "$f" && continue
     printf '%s\n' "$f"
   done
   return 0
@@ -693,6 +701,7 @@ cigate_tree_verdicts_set() {
   tab="$(printf '\t')"
   while IFS= read -r b; do
     case "$b" in *.yml|*.yaml) ;; *) continue ;; esac
+    git -C "$repo" show "$tree:$b" 2>/dev/null | cigate_only_reports && continue
     mm="$(git -C "$repo" show "$tree:$b" 2>/dev/null | cigate_trigger_check - "$branch")"; rc=$?
     case "$rc" in
       1) out="$out$CIGATE_DEAD$tab$b$tab$mm

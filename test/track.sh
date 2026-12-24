@@ -234,15 +234,15 @@ jq -c --arg to "$3/$4" '{to: $to, body: .}' "$GH_LOG.body" >> "$GH_LOG"
 SH
 cat > "$GHB/ssh" <<'SH'
 #!/usr/bin/env bash
-case "$*" in '-G -- work'|'-G -- github.com-work') echo 'user git'; echo 'hostname github.com' ;; *) echo "hostname $3" ;; esac
+case "$*" in '-G -- work'|'-G -- github.com-work') echo 'user git'; echo 'hostname github.com' ;; *nossh.test) exit 127 ;; *) echo "hostname $3" ;; esac
 SH
 chmod +x "$GHB/gh" "$GHB/ssh"
 now="$(date -u +%Y-%m-%dT%H:%M:%SZ)"; old=2019-12-31T16:00:00-08:00
 jq -n --arg now "$now" --arg old "$old" --arg long "$(printf 'x%.0s' $(seq 200))" '{schemaVersion: "chief.readme-tracker/v1", waves: [{id: 1}],
   items: [{id: "one", wave: 1, title: "A | B", status: "in-progress", rounds: ([range(1; 12) | {score: 6, blockers: 0, majors: 2, note: "gap \(.)"}] + [{score: 8}, {note: "unscored"}])},
           {id: $long, wave: 1, title: "Long", status: "todo", rounds: [{note: ($long * 400)}]}],
-  loops: [{id: "main", status: "active", item: "one", stage: "build", round: 14, summary: "Going <b>on</b>", harness: "codex", updatedAt: $old}, {id: "stuck", status: "blocked", item: $long}, {id: "ended", status: "complete", updatedAt: $now},
-          {id: "old", status: "complete", updatedAt: $old}, {id: "gone", status: "cancelled", updatedAt: $old}]}' > "$HUB/.github/roadmap/roadmap.json"
+  loops: [{id: "main", status: "active", item: "one", stage: "build", round: 14, summary: "Going <b>on</b>", harness: "codex", updatedAt: $old}, {id: "stuck", status: "blocked", item: $long, stage: ("🚢" * 150)}, {id: "ended", status: "complete", updatedAt: $now},
+          {id: "undated", status: "complete"}, {id: "old", status: "complete", updatedAt: $old}, {id: "gone", status: "cancelled", updatedAt: $old}]}' > "$HUB/.github/roadmap/roadmap.json"
 hub() { git -C "$HUB" -c user.name=t -c user.email=t@t "$@"; }
 echo '# hub' > "$HUB/README.md"; hub add -A; hub commit -qm one; SHA="$(hub rev-parse HEAD)"
 checks() { ( cd "$HUB" && export PATH="$GHB:$PATH" GH_LOG="$WORK/gh.log" && : > "$GH_LOG" && env -u GITHUB_ACTIONS -u GITHUB_REPOSITORY -u GH_REPO "$@" ); }
@@ -255,16 +255,17 @@ for remote in base origin; do hub update-ref "refs/remotes/$remote/main" "$SHA";
 echo broken > "$HUB/.github/roadmap/roadmap.json"        # not committed, so not what is published
 track_checks >"$WORK/out" 2>/dev/null || fail "PART I · statuses"
 grep -q 'on github.com/me/r@' "$WORK/out" || fail "PART I · it does not say where it published: $(cat "$WORK/out")"
-[ "$(logged '[.[].body | .context + "=" + .state] | join(" ")')" = 'loop/main=pending loop/stuck=pending loop/ended=success' ] || fail "PART I · the statuses: $(cat "$WORK/gh.log")"
-[ "$(logged '.[0] | .to + " " + .body.description + " " + .body.target_url')" = "github.com/repos/me/r/statuses/$SHA ▶ active · one · build · round 14 · last score 8 · reported 2020-01-01 00:00 UTC https://github.com/me/r/blob/$SHA/README.md" ] || fail "PART I · a status reads $(logged '.[0]')"
-[ "$(logged '.[1].body.description | length')" = 140 ] && logged '.[1].body.description' | grep -q 'reported at an unknown time$' || fail "PART I · a long description: $(logged '.[1].body.description')"
+[ "$(logged '[.[].body | .context + "=" + .state] | join(" ")')" = 'loop/main=pending loop/stuck=pending loop/ended=success loop/undated=success' ] || fail "PART I · the statuses: $(cat "$WORK/gh.log")"
+[ "$(logged '.[0] | .to + " " + .body.description + " " + .body.target_url')" = "github.com/repos/me/r/statuses/$SHA ▶ active · one · round 14 · last score 8 · build · reported 2020-01-01 00:00 UTC https://github.com/me/r/blob/$SHA/README.md" ] || fail "PART I · a status reads $(logged '.[0]')"
+[ "$(logged '.[1].body.description | length')" = 140 ] && ! logged '.[1].body.description' | grep -q $'\xef\xbf\xbd' && logged '.[1].body.description' | grep -q 'reported at an unknown time$' || fail "PART I · a long description: $(logged '.[1].body.description')"
 checks GITHUB_ACTIONS=true GITHUB_REPOSITORY=team/app GITHUB_SERVER_URL=https://ghe.test "$ROOT/bin/chief" track checks >/dev/null 2>&1 || fail "PART I · check runs"
-[ "$(logged '[.[].body | .name + "=" + .status + "/" + .conclusion] | join(" ")')" = 'loop/main=completed/neutral loop/stuck=completed/neutral loop/ended=completed/success' ] || fail "PART I · the check runs: $(cat "$WORK/gh.log")"
-[ "$(logged '.[0] | .to + " " + .body.head_sha + " " + .body.output.title')" = "ghe.test/repos/team/app/check-runs $SHA ▶ active · one · build · round 14 · last score 8 · reported 2020-01-01 00:00 UTC" ] || fail "PART I · the check run: $(logged '.[0]')"
+[ "$(logged '[.[].body | .name + "=" + .status + "/" + .conclusion] | join(" ")')" = 'loop/main=completed/neutral loop/stuck=completed/neutral loop/ended=completed/success loop/undated=completed/success' ] || fail "PART I · the check runs: $(cat "$WORK/gh.log")"
+[ "$(logged '.[0] | .to + " " + .body.head_sha + " " + .body.output.title')" = "ghe.test/repos/team/app/check-runs $SHA ▶ active · one · round 14 · last score 8 · build · reported 2020-01-01 00:00 UTC" ] || fail "PART I · the check run: $(logged '.[0]')"
 logged '.[0].body.output.summary' > "$WORK/summary"
 for said in 'Going &lt;b>on' 'Working on `one`: A \| B' 'Last reported 2020-01-01 00:00 UTC by codex' 'does not show that it still runs' '| 11 | 6 | 0 | 2 | gap 11 |' '| 12 | 8 | – | – |' "(https://ghe.test/team/app/blob/$SHA/README.md)"; do
   grep -qF -- "$said" "$WORK/summary" || fail "PART I · the summary lacks '$said': $(cat "$WORK/summary")"
 done
+grep '^| 1' "$WORK/summary" | head -1 | grep -q '^| 13 ' || fail "PART I · the newest round is not first"
 grep -q '^| 3 ' "$WORK/summary" && fail "PART I · more than the last ten rounds"
 [ "$(logged '.[1].body.output.summary | length')" -lt 65000 ] || fail "PART I · a summary longer than GitHub takes"
 # Where it goes, for each way a remote is written; a repository name decides over all of them.
@@ -279,18 +280,20 @@ git@github.com-work:me/r.git github.com/repos/me/r
 git@ghe.test:/me/r.git ghe.test/repos/me/r
 https://ghe/me/r/ ghe/repos/me/r
 https://www.github.com/me/.github github.com/repos/me/.github
+git@nossh.test:me/r nossh.test/repos/me/r
 URLS
-for url in /srv/git/r ../r; do
+for url in /srv/git/r ../r o/r https://me:hush@github.com/a/b/c; do
   hub remote set-url origin "$url"; track_checks >"$WORK/out" 2>&1 && fail "PART I · published to a folder, $url"
   grep -q GH_REPO "$WORK/out" || fail "PART I · a folder: $(cat "$WORK/out")"
+  grep -q hush "$WORK/out" && fail "PART I · a remote's credential was printed"
 done
 checks GH_REPO=named/r GH_HOST=ghe.test "$ROOT/bin/chief" track checks >/dev/null 2>&1 && [ "$(logged '.[0].to')" = "ghe.test/repos/named/r/statuses/$SHA" ] || fail "PART I · GH_HOST"
 checks GH_REPO=work/named/r "$ROOT/bin/chief" track checks >/dev/null 2>&1 && [ "$(logged '.[0].to')" = "work/repos/named/r/statuses/$SHA" ] || fail "PART I · GH_REPO with a host"
 checks GH_REPO=named/r "$ROOT/bin/chief" track checks >/dev/null 2>&1 && [ "$(logged '.[0].to')" = "github.com/repos/named/r/statuses/$SHA" ] || fail "PART I · GH_REPO"
-hub update-ref -d refs/remotes/origin/main; track_checks >/dev/null 2>&1; [ "$(logged '.[0].to')" = "github.com/repos/parent/r/statuses/$SHA" ] || fail "PART I · the one remote that holds it"
+hub update-ref -d refs/remotes/origin/main; track_checks >/dev/null 2>&1 || true; [ "$(logged '.[0].to')" = "github.com/repos/parent/r/statuses/$SHA" ] || fail "PART I · the one remote that holds it"
 # A shallow clone keeps no ref for a branch it pushed. With one remote, GitHub is asked.
 hub remote remove origin; hub update-ref -d refs/remotes/base/main
-track_checks >/dev/null 2>&1; [ "$(logged '.[0].to')" = "github.com/repos/parent/r/statuses/$SHA" ] || fail "PART I · a pushed branch of a shallow clone"
+track_checks >/dev/null 2>&1 || true; [ "$(logged '.[0].to')" = "github.com/repos/parent/r/statuses/$SHA" ] || fail "PART I · a pushed branch of a shallow clone"
 mkdir -p "$WORK/nogh"; for tool in bash node git jq dirname cat ps; do ln -sf "$(command -v "$tool")" "$WORK/nogh/$tool"; done
 ( cd "$HUB" && PATH="$WORK/nogh" ROADMAP_ROOT="$HUB" node "$ROOT/scripts/roadmap-tracker.mjs" checks ) >"$WORK/out" 2>&1 && fail "PART I · no gh read as published"
 grep -q 'needs the gh CLI' "$WORK/out" || fail "PART I · no gh: $(cat "$WORK/out")"
@@ -303,15 +306,19 @@ for where in x=x GITHUB_ACTIONS=true; do
 done
 checks GH_FAILS=loop/stuck "$ROOT/bin/chief" track checks >"$WORK/out" 2>&1 && fail "PART I · GitHub's refusal read as published"
 grep -q 'loop/stuck was not published on github.com/parent/r@.*No commit found' "$WORK/out" || fail "PART I · GitHub's reason was not passed on"
-[ "$(logged '[.[].body.context] | join(" ")')" = 'loop/main loop/ended' ] || fail "PART I · one refusal stopped the rest"
+[ "$(logged '[.[].body.context] | join(" ")')" = 'loop/main loop/ended loop/undated' ] || fail "PART I · one refusal stopped the rest"
 for bad in "--sha nothing" "--sha --output=x" "--when now" "main"; do
   # shellcheck disable=SC2086
   track_checks $bad >/dev/null 2>&1 && fail "PART I · accepted: checks $bad"
 done
 GIT_COMMITTER_DATE=2020-01-01T12:00:00Z hub commit -q --allow-empty -m then; hub update-ref refs/remotes/base/main HEAD
 track_checks 2>/dev/null | grep -q loop/old || fail "PART I · a finished loop's day is counted from now, not from the commit"
-jq '.loops[0].item = "nobody"' <(hub show HEAD:.github/roadmap/roadmap.json) > "$HUB/.github/roadmap/roadmap.json"; hub commit -qam unsound; hub update-ref refs/remotes/base/main HEAD
-track_checks >/dev/null 2>&1 && fail "PART I · an unsound state was published"
+hub show HEAD:.github/roadmap/roadmap.json > "$WORK/sound"
+for unsound in '.loops[0].item = "nobody"' '.items[0].rounds = [null]'; do
+  jq "$unsound" "$WORK/sound" > "$HUB/.github/roadmap/roadmap.json"; hub commit -qam unsound; hub update-ref refs/remotes/base/main HEAD
+  track_checks >"$WORK/out" 2>&1 && fail "PART I · published a state with $unsound"
+  grep -q '^roadmap-tracker: ' "$WORK/out" || fail "PART I · $unsound: $(cat "$WORK/out")"
+done
 mkdir -p "$HUB/my app#1/.github"; hub show "$SHA:.github/roadmap/roadmap.json" > "$HUB/state"; mkdir "$HUB/my app#1/.github/roadmap"; mv "$HUB/state" "$HUB/my app#1/.github/roadmap/roadmap.json"; hub add -A; hub commit -qm sub
 checks ROADMAP_ROOT="$HUB/my app#1" node "$ROOT/scripts/roadmap-tracker.mjs" checks >/dev/null 2>&1 && logged '.[0].body.target_url' | grep -q '/my%20app%231/README.md$' || fail "PART I · a tracker in a subdirectory: $(logged '.[0]')"
 hub rm -qrf .github; hub commit -qm two; hub update-ref refs/remotes/base/main HEAD

@@ -128,7 +128,10 @@ expect() {  # $1 = label, $2 = expected token, $3 = repo, $4 = sha (may be empty
 }
 
 # The workflow that shows loops on GitHub is no gate, so having only that one is having none.
-mkdir -p "$R_NOCI/.github/workflows"; cp "$ROOT/.github/workflows/loops.yml" "$R_NOCI/.github/workflows/"
+mkdir -p "$R_NOCI/.github/workflows"; sed "s/\$/$(printf '\r')/" "$ROOT/.github/workflows/loops.yml" > "$R_NOCI/.github/workflows/loops.yml"
+for more in '      - run: npm test' '      - uses: acme/test@v1'; do
+  { cat "$ROOT/.github/workflows/loops.yml"; echo "$more"; } | cigate_only_reports && fail "a loops.yml with '$more' in it was not taken for a gate"
+done
 rows_noci="$(expect  'no workflows at all'          "$CIGATE_NONE"    "$R_NOCI")"
 rows_green="$(expect 'a recent green run'           "$CIGATE_PASSED"  "$R_GREEN")"
 rows_dead="$(expect  'runs that never started'      "$CIGATE_DEAD"    "$R_DEAD")"
@@ -339,6 +342,7 @@ cp "$FX" "$R_REC/.github/workflows/ci.yml" 2>/dev/null || {
 git -C "$R_REC" add -A; git -C "$R_REC" commit -qm vita-shape
 REC_DEAD_SHA="$(git -C "$R_REC" rev-parse --short HEAD)"
 mkwf "$R_REC" CI                                   # a reachable `on: push` workflow
+cp "$ROOT/.github/workflows/loops.yml" "$R_REC/.github/workflows/"
 git -C "$R_REC" add -A; git -C "$R_REC" commit -qm reachable
 REC_LIVE_SHA="$(git -C "$R_REC" rev-parse --short HEAD)"
 rec() {  # $1 = stem, $2 = merge sha  -> an UNSTAMPED completed record
@@ -357,6 +361,7 @@ cigate_stamp_merge_record "$R_REC/tasks/chief/completed/73-something-later.json"
   || fail "a merge gated by a real verify hook was not recorded as RAN AND PASSED"
 [ "$(gates 73-something-later '.gates.ci[0].state')" = "$CIGATE_UNKNOWN" ] \
   || fail "whether CI RAN is not measurable on the merge path — it must be recorded UNKNOWN, not passed"
+[ "$(gates 73-something-later '.gates.ci | length')" = 1 ] || fail "a merge record counts the workflow that only shows loops as a gate"
 [ "$(gates 73-something-later '.userStories | length')" = 0 ] \
   || fail "stamping the gates rewrote the rest of the record"
 
