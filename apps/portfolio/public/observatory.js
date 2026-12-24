@@ -1,3 +1,4 @@
+import { example } from './example.js';
 import { build, GROUPS, PROVIDERS } from './model.js';
 import { ago, axis, badge, chart, climb, DAY, empty, hit, html, icon, judged, link, marks, meter, plural, sentence, short, shot, span, tally, ticks, timeline, when, WORDS } from './parts.js';
 
@@ -62,17 +63,20 @@ function feed(all, now, whole) {
   return html`<div class="panel list feed">${shown.map(({ e, name }, i) => html`${name !== shown[i - 1]?.name ? html`<div class="group"><strong>${name}</strong>${whole ? html`<b class="num">${plural(shown.filter((one) => one.name === name).length, 'event')}</b>` : ''}</div>` : ''}${row(e)}`)}</div>`;
 }
 const tilde = (path) => String(path).replace(/(^|\s)\/(?:Users|home)\/[^/\s]+/g, '$1~');
-/* Nothing has ever run here: the two ways to begin, and what is being watched for them */
-function start(m) {
-  const ways = [['Give a project a roadmap', `Run this in a repository${m.root ? ` under ${tilde(m.root)}` : ' of your workspace'}. Its items, scores and open questions then show here as loops work through them.`, 'chief track init'],
-    ['Let a session repeat a prompt', 'Type this in Claude Code, with your own interval and prompt. Each wakeup and what comes next then show here.', '/loop 30m check the build']];
-  const watched = m.sources.filter((s) => s.id !== 'observer-git').sort((a, b) => b.ok - a.ok);
-  return html`${head('Start your first loop', 'Nothing has run in this workspace yet. There are two ways to begin, and nothing to connect: Chief reads your files and writes to none of them.')}
-    <section class="starts">${ways.map(([name, text, command], i) => html`<div class="panel"><h3>${name}</h3><p>${text}</p><div class="run"><code>${command}</code><button type="button" id="run-${i}" data-copy="${command}">Copy</button></div></div>`)}</section>
-    <section>${title('Watching for them', '', html`<a href="${to('sources')}">All sources</a>`)}<div class="panel watched">${watched.map((s) => html`<div>${badge(s.ok ? 'passed' : 'todo', s.name)}<small>${s.ok ? (s.kind === 'git-workspace' ? tilde(s.location) : 'Found') : 'Nothing yet'}</small></div>`)}</div></section>`;
+/* Nothing has ever run here: the next step for this machine, and what will be here after it */
+function start(m, now) {
+  const repo = m.projects[0], ready = m.read[0], inside = repo?.path ? `cd ${quote(repo.path)} && ` : '';
+  const roadmap = ready ? ['Start a loop on your roadmap', `${ready} has a roadmap now. Type this in Claude Code there. The loop works through the items and has each one judged.`, m.projects.find((p) => p.id === ready)?.items.length ? '/loop Follow .github/roadmap/LOOP.md. Lane: main' : '/loop Add this project’s next items to .github/roadmap, then follow LOOP.md there. Lane: main']
+    : ['Give a project a roadmap', `${repo ? `Start with ${repo.name}, your latest repository.` : `Run this in a repository${m.root ? ` under ${tilde(m.root)}` : ''}.`} It adds a roadmap and a brief for the loop that works through it.`, 'chief track init', inside];
+  const ways = [roadmap, ['Repeat a prompt', 'For a check that comes round again. Type this in Claude Code, with your own interval and prompt.', '/loop 30m check the build', '']];
+  return html`${head('Start your first loop', 'This page only reads. It picks up a loop by itself, usually within a minute.', '', m.gaps.length ? html` <a class="unread" href="${to('sources')}">${icon('waiting')}${m.gaps.length === 1 ? m.gaps[0].title : plural(m.gaps.length, 'tool')} could not be read, so a loop there would not show</a>` : '')}
+    <section class="starts">${ways.map(([name, text, command, before = ''], i) => html`<div class="panel"><h3>${name}${i ? '' : html`<span class="tag">Start here</span>`}</h3><p>${text}</p><div class="run"><code>${command}</code><button type="button" id="run-${i}" data-copy="${before}${command}" ${before ? html`data-tip="Goes to ${tilde(repo.path)} first"` : ''}>Copy</button></div></div>`)}</section>
+    <section>${title('What you will see here', '', html`<span class="tag">Example</span>`)}<div class="example" inert aria-hidden="true">${table(build(example(now), now).loops, now)}</div></section>
+    <section>${title('Where Chief looks', '', html`<a href="${to('sources')}">All ${m.sources.length} sources →</a>`)}<div class="panel watched">${m.sources.filter((s) => s.id !== 'observer-git').sort((a, b) => b.ok - a.ok).map((s) => html`<div>${badge(s.ok ? 'passed' : s.status === 'unavailable' ? 'todo' : 'failed', s.name)}<small>${s.kind === 'git-workspace' ? tilde(s.location) : s.ok ? 'Found' : s.status === 'unavailable' ? 'Nothing yet' : 'Not read'}</small></div>`)}</div></section>`;
 }
 show.loops = (m, now) => {
-  if (!m.loops.length && !m.gaps.length && !m.decisions.length && !m.happened.length) return start(m);
+  // One tool that cannot be read hides only its own sessions. A workspace or a roadmap may hide everything.
+  if (!m.loops.length && m.gaps.every((g) => g.kind === 'native-observer') && !m.decisions.length && !m.happened.length) { page.began = true; return start(m, now); }
   const running = m.loops.filter((l) => l.status === 'running' && l.group !== 'quiet').length, quiet = m.loops.filter((l) => l.group === 'quiet').length, waits = m.decisions.length, unread = m.gaps.length;
   const today = m.happened.filter((e) => e.round && now - e.at < DAY);
   const says = !m.loops.length && m.gaps.length ? 'No loops could be read' : `${running ? `${plural(running, 'loop')} ${stale(m, now) ? 'were running' : 'running'}` : stale(m, now) ? 'Nothing was running' : 'Nothing is running'}${waits ? `, ${plural(waits, 'decision')} waiting on you` : running ? ', nothing waiting on you' : ''}`;
@@ -206,11 +210,16 @@ show.library = (m) => {
   const parts = [block('Proposed loops', 'None starts without your approval. To start one, name it in any session', m.proposed), block('Research', '', m.research), block('Ideas', '', m.ideas), block('Alternatives', '', m.competitors)].filter(Boolean);
   return html`${head('Library', 'Loops you could start next, and what was read along the way.')}${parts.length ? parts : empty('The library is empty', 'Proposed loops and research come from the private workspace named in the configuration.')}`;
 };
+const said = (s, m) => {
+  const message = tilde(s.message || '').replace(/^the adapter failed: (\w+Error: )?/, 'could not be read: '), place = message.match(/[~/]\S*[^\s:;,.]/)?.[0];
+  if (s.status === 'unavailable' && place && /not found|^no /i.test(message)) return `No ${s.name.replace('sessions', 'sessions yet')}. Looked in ${place}`;
+  return sentence(message) || (s.ok ? (s.kind === 'git-workspace' || s.id === 'observer-git' ? plural(m.projects.length, 'repository', 'repositories') : 'Read in full') : 'No reason given');
+};
 show.sources = (m, now) => {
   // A tool that left nothing on this machine is not a source that failed.
   const none = m.sources.filter((s) => s.status === 'unavailable'), bad = m.sources.filter((s) => !s.ok && !none.includes(s)), good = m.sources.filter((s) => s.ok);
-  const rows = (all) => list('sources', ['State', 'Source', 'What it said'], all.map((s) => html`<div class="row"><div>${s.ok ? badge('passed', 'Read') : badge({ degraded: 'waiting', unavailable: 'todo' }[s.status] || 'failed', { degraded: 'Partly read', missing: 'Not found', unavailable: 'Nothing here', failed: 'Not read' }[s.status] || sentence(s.status))}</div><div><h3>${s.name}</h3>${s.location.includes('/') ? html`<small class="clip" title="${s.location}">${tilde(s.location).split('/').length > 5 ? `…/${s.location.split('/').slice(-4).join('/')}` : tilde(s.location)}</small>` : ''}</div><div>${String(s.message).startsWith('invalid:') ? plain(s.message) : html`<small>${sentence(tilde(s.message || '')) || (s.ok ? 'Read in full' : 'No reason given')}</small>`}</div></div>`));
-  return html`${head(bad.length ? `${bad.length} of ${plural(m.sources.length, 'source')} not fully read` : none.length ? 'Every source that is here was read' : 'Every source was read', `Chief reads these and writes to none of them. Last read ${ago(m.collected, now).toLowerCase()}.`)}${bad.length ? html`<section>${title('Needs a look')}${rows(bad)}</section>` : ''}${good.length ? html`<section>${bad.length || none.length ? title('Read in full') : ''}${rows(good)}</section>` : ''}${none.length ? html`<section>${title('Nothing on this machine')}${rows(none)}</section>` : ''}`;
+  const rows = (all) => list('sources', ['State', 'Source', 'What it said'], all.map((s) => html`<div class="row"><div>${s.ok ? badge('passed', 'Read') : badge({ degraded: 'waiting', unavailable: 'todo' }[s.status] || 'failed', { degraded: 'Partly read', missing: 'Not found', unavailable: 'Nothing yet', failed: 'Not read' }[s.status] || sentence(s.status))}</div><div><h3>${s.name}</h3>${s.location.includes('/') ? html`<small class="clip" title="${s.location}">${tilde(s.location).split('/').length > 5 ? `…/${s.location.split('/').slice(-4).join('/')}` : tilde(s.location)}</small>` : ''}</div><div>${String(s.message).startsWith('invalid:') ? plain(s.message) : html`<small>${said(s, m)}</small>`}</div></div>`));
+  return html`${head(bad.length ? `${bad.length} of ${plural(m.sources.length, 'source')} not fully read` : none.length ? `${plural(good.length, 'source')} read, ${none.length} not used yet` : 'Every source was read', `Chief reads these and writes to none of them. Last read ${ago(m.collected, now).toLowerCase()}.`)}${bad.length ? html`<section>${title('Needs a look')}${rows(bad)}</section>` : ''}${good.length ? html`<section>${bad.length || none.length ? title('Read in full') : ''}${rows(good)}</section>` : ''}${none.length ? html`<section>${title('Not used yet', 'Nothing to do. Each one appears here once you use the tool.')}${rows(none)}</section>` : ''}`;
 };
 
 /* Everything a word matches, whatever screen it was typed on */
@@ -235,13 +244,16 @@ const INSIDE = { loop: 'loops', project: 'projects', decision: 'decisions' };
 function draw(moved) {
   const parts = route(), now = Date.now(), m = page.model, at = INSIDE[parts[0]] || parts[0], chosen = VIEWS.find((v) => v?.[0] === at) || VIEWS[0], view = page.query ? 'find' : INSIDE[parts[0]] ? parts[0] : chosen[0], content = $('#content');
   $('#nav').innerHTML = VIEWS.map((v) => (v ? html`<a href="${to(v[0])}" ${v === chosen ? html`aria-current="page"` : ''}>${v[1]}${m && v[2](m) ? html`<b class="${v[0] === 'decisions' ? 'hot' : ''}">${v[2](m)}</b>` : ''}</a>` : html`<hr>`).markup).join('');
+  const nav = $('#nav'), here = $('#nav a[aria-current]');
+  if (here && page.shown !== here.hash) nav.scrollLeft = here.offsetLeft - nav.offsetLeft - (nav.clientWidth - here.offsetWidth) / 2;
+  page.shown = here?.hash;
   $('#link').innerHTML = html`<i class="link-dot ${page.live && m && !stale(m, now) ? '' : !m && !page.error ? 'idle' : 'off'}"></i>${!m ? (page.error ? 'Not connected' : 'Connecting') : page.live ? `Read ${ago(m.collected, now).toLowerCase()}` : 'Reconnecting'}`.markup;
   if (!m) {
     content.innerHTML = (page.error ? page.error !== 'unavailable' ? html`${head('Chief answered with an error', '')}${empty(page.error, 'The observer is running and could not give its snapshot. This page tries again by itself.')}` : html`${head('Chief is not answering', '')}${empty('The observer is not running', API ? 'Chief starts it again by itself, which can take half a minute.' : html`Start it from the chief folder with <code>npm run chiefd</code>. This page connects by itself.`)}` : html`<div aria-label="Loading" role="status">${head('Reading your workspace', '')}${Array(6).fill(html`<div class="ghost"></div>`)}</div>`).markup;
     return;
   }
   const old = stale(m, now);
-  page.notice = at === 'sources' ? '' : m.failed ? html`<p class="notice">${badge('failed', 'Not read')}<span>The last reading failed, so this may be out of date. ${m.failed}</span></p>` : old ? html`<p class="notice">${badge('quiet', 'Out of date')}<span>Everything here was read ${ago(m.collected, now)}, on ${when(m.collected)}.</span></p>` : page.live ? '' : html`<p class="notice">${badge('quiet', 'Connection lost')}<span>Chief stopped answering. This is what it said ${ago(m.collected, now).toLowerCase()}. The page connects again by itself.</span></p>`;
+  page.notice = at === 'sources' ? '' : page.began && m.loops.length ? html`<p class="notice is-good">${badge('passed', 'It is running')}<span>${m.loops[0].title} is your first loop. Open it to follow every round.</span></p>` : m.failed ? html`<p class="notice">${badge('failed', 'Not read')}<span>The last reading failed, so this may be out of date. ${m.failed}</span></p>` : old ? html`<p class="notice">${badge('quiet', 'Out of date')}<span>Everything here was read ${ago(m.collected, now)}, on ${when(m.collected)}.</span></p>` : page.live ? '' : html`<p class="notice">${badge('quiet', 'Connection lost')}<span>Chief stopped answering. This is what it said ${ago(m.collected, now).toLowerCase()}. The page connects again by itself.</span></p>`;
   const next = show[view](m, now, parts).markup;
   document.title = `${m.decisions.length ? `(${m.decisions.length}) ` : ''}${chosen[1]} · Chief`;
   if (next === page.drawn && !moved) return;
@@ -285,7 +297,7 @@ $('#theme').addEventListener('click', () => { const next = document.documentElem
 
 $('#search').addEventListener('input', (event) => { page.query = event.target.value.trim().toLowerCase(); draw(true); });
 $('#search').addEventListener('keydown', (event) => { if (event.key === 'Enter') $('.found a')?.click(); });
-addEventListener('hashchange', () => { page.query = ''; $('#search').value = ''; draw(true); scrollTo(0, 0); $('#content').focus({ preventScroll: true }); });
+addEventListener('hashchange', () => { page.query = ''; page.began = false; $('#search').value = ''; draw(true); scrollTo(0, 0); $('#content').focus({ preventScroll: true }); });
 $('#content').addEventListener('click', (event) => {
   const range = event.target.closest('[data-range]'), stage = event.target.closest('[data-stage]'), copy = event.target.closest('[data-copy]');
   if (copy) navigator.clipboard.writeText(copy.dataset.copy).then(() => { copy.textContent = 'Copied'; }, () => { copy.textContent = 'Select it to copy'; });
