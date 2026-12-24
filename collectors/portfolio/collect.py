@@ -27,7 +27,7 @@ from collectors.observers.git import GitAdapter
 from collectors.observers.tracker import TrackerAdapter
 from collectors.portfolio.tracker_sites import read_site
 from collectors.gauntlet.validate_observation import validate as validate_loop_run
-from collectors.gauntlet.validate_tracker import VERSION as TRACKER_VERSION, validate as validate_readme_tracker
+from collectors.gauntlet.validate_tracker import VERSION as TRACKER_VERSION, critic_rounds, validate as validate_readme_tracker
 
 STATUS = {
     "✅": "complete", "done": "complete", "complete": "complete", "completed": "complete",
@@ -304,7 +304,7 @@ def readme_trackers(projects: list[dict[str, Any]]) -> list[dict[str, Any]]:
         path = Path(project["path"]) / ".github" / "roadmap" / "roadmap.json"
         if not path.is_file():
             continue
-        entry: dict[str, Any] = {"project": project["id"], "path": project["path"], "source": str(path), "state": None, "counts": None, "renderer": renderer_state(Path(project["path"])), "issue": None}
+        entry: dict[str, Any] = {"project": project["id"], "path": project["path"], "source": str(path), "state": None, "counts": None, "rounds": {}, "renderer": renderer_state(Path(project["path"])), "issue": None}
         try:
             state = json.loads(path.read_text(encoding="utf-8"))
         except (ValueError, OSError) as exc:
@@ -317,6 +317,7 @@ def readme_trackers(projects: list[dict[str, Any]]) -> list[dict[str, Any]]:
             else:
                 entry["state"] = {**state, "schemaVersion": TRACKER_VERSION}
                 entry["counts"] = dict(Counter(item["status"] for item in state["items"]))
+                entry["rounds"] = {item["id"]: critic_rounds(item) for item in state["items"] if item.get("rounds")}
         trackers.append(entry)
     return trackers
 

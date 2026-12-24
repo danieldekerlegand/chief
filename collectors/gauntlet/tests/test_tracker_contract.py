@@ -7,7 +7,8 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[3]
 sys.path.insert(0, str(ROOT))
-from collectors.gauntlet.validate_tracker import SCHEMA, validate
+from collectors.gauntlet.validate_tracker import SCHEMA, critic_rounds, validate
+from collectors.gauntlet.validate_observation import validate_schema
 
 FIXTURE = ROOT / "packages" / "contracts" / "fixtures" / "readme-tracker.json"
 
@@ -69,6 +70,26 @@ class TrackerContractTests(unittest.TestCase):
             self.assertEqual(re.findall(r"'([^']+)'", words), definitions[name]["properties"]["status"]["enum"])
         lane = json.loads((SCHEMA.parent / "lane.schema.json").read_text())["properties"]["status"]["enum"]
         self.assertLessEqual(set(definitions["loop"]["properties"]["status"]["enum"]), set(lane))
+
+    def test_critic_rounds_are_chief_rounds_and_an_unknown_stays_unknown(self):
+        def status(item=None, **record):
+            found = critic_rounds({"id": "one", **({"target": 9} if item is None else item), "rounds": [{"at": "2026-01-02", **record}]})
+            self.assertEqual(validate_schema(found, {"type": "array", "items": {"$ref": "round.schema.json"}}, schema_path=SCHEMA), [])
+            return found[0]["status"]
+        full = {"score": 9, "blockers": 0, "majors": 0}
+        self.assertEqual(status(**full), "passed")
+        self.assertEqual(status(**{**full, "score": 8}), "failed")
+        self.assertEqual(status(**{**full, "majors": 1}), "failed")
+        self.assertEqual(status(majors=1), "failed")
+        self.assertEqual(status(score=9), "unknown")
+        self.assertEqual(status(item={}, **full), "unknown")
+        self.assertEqual(status(), "unknown")
+        bare = critic_rounds({"id": "one", "rounds": [{"at": "2026-01-02"}]})[0]
+        self.assertEqual(bare["measurements"], {})
+        self.assertNotIn("summary", bare)
+        self.assertEqual(critic_rounds({"id": "one"}), [])
+        over = {**bare, "measurements": {"score": 11}}
+        self.assertTrue(validate_schema(over, json.loads((SCHEMA.parent / "round.schema.json").read_text())))
 
 
 if __name__ == "__main__":

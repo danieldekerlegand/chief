@@ -13,7 +13,7 @@ an existing value.
 | [`loop-run.schema.json`](loop-run.schema.json) | `chief.loop-run/v1` | One execution of a loop, including lane topology and runtime accounting |
 | [`lane.schema.json`](lane.schema.json) | `chief.lane/v1` | Concurrent or sequential stream of stages within a run |
 | [`stage.schema.json`](stage.schema.json) | `chief.stage/v1` | Stage lifecycle, dependencies, round cap, and outcome |
-| [`round.schema.json`](round.schema.json) | `chief.round/v1` | One builder/critic attempt and its measurements |
+| [`round.schema.json`](round.schema.json) | `chief.round/v1` | One builder/critic attempt. `score`, `scoreBar`, `blockers` and `majors` are its shared measurement names |
 | [`native-session.schema.json`](native-session.schema.json) | `chief.native-session/v1` | Provider-owned session correlated to observed work |
 | [`finding.schema.json`](finding.schema.json) | `chief.finding/v1` | Critic defect, gap, blocker, risk, or observation |
 | [`operator-decision.schema.json`](operator-decision.schema.json) | `chief.operator-decision/v1` | A choice reserved for the operator |

@@ -65,6 +65,32 @@ def validate(data: Any) -> list[str]:
     return validate_schema(data, _load_schema(SCHEMA), schema_path=SCHEMA) or validate_semantics(data)
 
 
+def critic_rounds(item: dict) -> list[dict]:
+    """An item's critic rounds as `chief.round/v1`, so a score reads the same from any source.
+
+    Only what was recorded is carried over. A round is `passed` when its score reaches the
+    item's target with no blocker or major, `failed` when one of them says otherwise, and
+    `unknown` when a missing number leaves it open.
+    """
+    rounds = []
+    for number, record in enumerate(item.get("rounds", []), 1):
+        measured = {key: record[key] for key in ("score", "blockers", "majors") if key in record}
+        if "target" in item:
+            measured["scoreBar"] = item["target"]
+        score, bar = measured.get("score"), measured.get("scoreBar")
+        found = [measured.get("blockers"), measured.get("majors")]
+        if any(found) or (score is not None and bar is not None and score < bar):
+            status = "failed"
+        elif None in (score, bar, *found):
+            status = "unknown"
+        else:
+            status = "passed"
+        rounds.append({"schemaVersion": "chief.round/v1", "id": f"{item['id']}-r{number}", "number": number,
+                       "status": status, "phase": "critic", "completedAt": record["at"],
+                       "measurements": measured, **({"summary": record["note"]} if record.get("note") else {})})
+    return rounds
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("tracker", type=Path)

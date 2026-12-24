@@ -26,7 +26,7 @@ no `.chief/config`. The vendored copy takes the same commands, except `vendor` a
 | `chief track set <id> <status> [--note …]` | Move an item |
 | `chief track round <id> [--score N] [--blockers N] [--majors N] [--note …]` | Record a critic's round |
 | `chief track loop <lane> [--status …] [--item <id>] [--round N] [--stage …] [--harness …] [--machine …] [--summary …] [--title …]` | Report what a loop is doing |
-| `chief track shot <id> --before <path> --after <path> [--caption …]` | Show a before/after pair |
+| `chief track shot <id> --before <path> --after <path> [--caption …]` | Show a before/after pair. The images may be anywhere: they are copied in, shrunk to 1400 px wide (with `sips`, ImageMagick or ffmpeg) |
 | `chief track add <id> --wave N --title … [--status …] [--category …] [--source …] [--note …] [--target N]` | Add an item |
 
 A command that would leave the state unsound (an unknown status, a wave or item that does not exist, an
@@ -54,7 +54,10 @@ and the next command that writes the file updates the version.
 ## Every repository on one page
 
 The portfolio collector reads the tracker of each repository it scans into the snapshot's `trackers`, and
-`npm run portfolio:board` renders them as one page. Both only read.
+`npm run portfolio:board` renders them as one page. Both only read. Each item's critic rounds are also
+there as [`chief.round/v1`](../../packages/contracts/round.schema.json) records, under `rounds`, so a score
+reads the same whether a README tracker or a loop run reported it. A round whose score, target, blocker or
+major count was not recorded is `unknown` unless one of the others already fails it.
 See [the portfolio console](../../apps/portfolio/README.md).
 
 ## Validating

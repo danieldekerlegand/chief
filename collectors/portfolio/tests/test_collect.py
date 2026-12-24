@@ -114,6 +114,8 @@ class CollectorTests(unittest.TestCase):
             self.assertEqual(found["good"]["counts"], {"done": 1, "decision": 1, "in-progress": 1})
             self.assertEqual({name: entry["renderer"] for name, entry in found.items()}, {"good": "identical", "drifted": "drifted", "invalid": "absent", "broken": "absent"})
             self.assertIsNone(found["good"]["issue"])
+            scored = [item["id"] for item in good["items"] if item.get("rounds")]
+            self.assertTrue(scored); self.assertEqual(list(found["good"]["rounds"]), scored)
             for name in ("invalid", "broken"):
                 self.assertIsNone(found[name]["state"]); self.assertIsNone(found[name]["counts"])
                 self.assertTrue(found[name]["issue"])
