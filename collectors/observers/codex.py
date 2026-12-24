@@ -64,7 +64,28 @@ class CodexAdapter:
         older = 0
         for session_id, row in threads.items():
             rollout = Path(row["rollout_path"]) if row.get("rollout_path") else None
-            meta, turn, turn_at = self._rollout(rollout) if rollout else ({}, None, None)
+            meta, turn, turn_at, lines = {}, None, None, []
+            try:
+                if rollout:
+                    with rollout.open("rb") as handle:
+                        lines = [handle.readline()]
+                        # Rollouts grow to many megabytes, and only the end says how the last turn went.
+                        handle.seek(max(len(lines[0]), rollout.stat().st_size - TAIL_BYTES))
+                        lines += handle.read().splitlines()
+            except OSError as exc:
+                batch.issues.append(f"cannot read {rollout}: {exc}")
+            for line in lines:
+                if not any(mark in line for mark in (b'"session_meta"', b'"task_', b'"turn_aborted"')):
+                    continue
+                try:
+                    event = json.loads(line)
+                    payload = event["payload"]
+                    if event["type"] == "session_meta":
+                        meta = meta or dict(payload)
+                    elif event["type"] == "event_msg" and payload["type"] in ("task_started", "task_complete", "turn_aborted"):
+                        turn, turn_at = payload["type"], parse_time(event.get("timestamp"))
+                except (ValueError, KeyError, TypeError):
+                    continue  # a line still being written, or a shape this reader does not know
             wrote = file_time(rollout) if rollout else None
             updated = max(filter(None, (wrote, turn_at, parse_time(row.get("updated_at_ms") or row.get("updated_at") or row.get("updatedAt")))), default=None)
             if updated and observed_at - updated > timedelta(days=self.days):
@@ -78,7 +99,7 @@ class CodexAdapter:
                 status, reason = "unknown", "no rollout says how its last turn went"
             else:
                 # A finished `codex exec` is over; an interactive thread waits for its next prompt.
-                status, reason = turn_status(turn == "task_started", "complete" if source == "exec" else "waiting", updated, observed_at)
+                status, reason = turn_status(turn == "task_started", "waiting" if source != "exec" else "gone" if turn == "turn_aborted" else "complete", updated, observed_at)
                 if status == "waiting" and goal.get("status") in GOAL_STATUS and goal["status"] != "active":
                     status, reason = GOAL_STATUS[goal["status"]], f"its goal is {goal['status'].replace('_', ' ')}"
             git = meta.get("git") if isinstance(meta.get("git"), dict) else {}
@@ -99,29 +120,3 @@ class CodexAdapter:
         if older:
             batch.issues.append(f"{older} sessions older than {self.days} days are not listed")
         return batch
-
-    @staticmethod
-    def _rollout(path: Path) -> tuple[dict[str, Any], str | None, datetime | None]:
-        """What a rollout says of its session, its last turn event and when that was."""
-        meta, turn, at = {}, None, None
-        try:
-            with path.open("rb") as handle:
-                first = handle.readline()
-                # Rollouts grow to many megabytes, and only the end says how the last turn went.
-                handle.seek(max(len(first), path.stat().st_size - TAIL_BYTES))
-                lines = handle.read().splitlines()
-        except OSError:
-            return meta, turn, at
-        for line in [first, *lines]:
-            if b'"session_meta"' not in line and b'"task_' not in line and b'"turn_aborted"' not in line:
-                continue
-            try:
-                row = json.loads(line)
-                payload = row["payload"]
-                if row["type"] == "session_meta":
-                    meta = meta or dict(payload)
-                elif row["type"] == "event_msg" and payload["type"] in ("task_started", "task_complete", "turn_aborted"):
-                    turn, at = payload["type"], parse_time(row.get("timestamp"))
-            except (ValueError, KeyError, TypeError):
-                continue
-        return meta, turn, at

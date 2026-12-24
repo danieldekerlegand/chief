@@ -69,10 +69,10 @@ class LocalFilesTest(unittest.TestCase):
         self.assertEqual(look(), before)
 
     def test_codex_says_how_the_last_turn_went_and_never_trusts_an_old_open_one(self):
-        ids = {name: f"00000000-0000-0000-0000-00000000000{n}" for n, name in enumerate(("done", "exec", "open", "killed", "goal", "old", "bare"))}
+        ids = {name: f"00000000-0000-0000-0000-00000000000{n}" for n, name in enumerate(("done", "exec", "open", "killed", "goal", "old", "bare", "cut"))}
         event = lambda kind, minutes: {"timestamp": ago(minutes), "type": "event_msg", "payload": {"type": kind}}
-        for name, last, minutes in (("done", "task_complete", 60), ("exec", "task_complete", 60), ("open", "task_started", 2), ("killed", "task_started", 300), ("goal", "turn_aborted", 30), ("old", "task_complete", 90000)):
-            meta = {"timestamp": ago(minutes + 5), "type": "session_meta", "payload": {"id": ids[name], "timestamp": ago(minutes + 5), "cwd": "/w/pier", "source": "exec" if name == "exec" else "cli", "git": {"branch": "pear"}, "base_instructions": "secret"}}
+        for name, last, minutes in (("done", "task_complete", 60), ("exec", "task_complete", 60), ("cut", "turn_aborted", 30), ("open", "task_started", 2), ("killed", "task_started", 300), ("goal", "turn_aborted", 30), ("old", "task_complete", 90000)):
+            meta = {"timestamp": ago(minutes + 5), "type": "session_meta", "payload": {"id": ids[name], "timestamp": ago(minutes + 5), "cwd": "/w/pier", "source": "exec" if name in ("exec", "cut") else "cli", "git": {"branch": "pear"}, "base_instructions": "secret"}}
             lines(self.root / f"sessions/2026/01/09/rollout-2026-01-09T00-00-00-{ids[name]}.jsonl", [meta, event("task_started", minutes + 4), event(last, minutes)], minutes)
         self.database("state_4.sqlite", ["create table threads (id, title)"], ["insert into threads values (?, 'superseded')", (ids["done"],)])
         self.database("state_12.sqlite", ["create table threads (id, title, name, first_user_message, updated_at_ms, archived, tokens_used)"],
@@ -80,7 +80,7 @@ class LocalFilesTest(unittest.TestCase):
         self.database("goals_1.sqlite", ["create table thread_goals (thread_id, status, objective, tokens_used, token_budget)"], ["insert into thread_goals values (?, 'blocked', 'secret', 5, 10)", (ids["goal"],)])
         batch, found = self.read(CodexAdapter(self.root))
         self.assertEqual({name: found[ids[name]].status for name in ids if name != "old"},
-                         {"done": "waiting", "exec": "complete", "open": "active", "killed": "unknown", "goal": "blocked", "bare": "unknown"})
+                         {"done": "waiting", "exec": "complete", "open": "active", "killed": "unknown", "goal": "blocked", "bare": "unknown", "cut": "gone"})
         self.assertNotIn(ids["old"], found)
         self.assertIn("1 sessions older", batch.issues[-1])
         done = found[ids["done"]]

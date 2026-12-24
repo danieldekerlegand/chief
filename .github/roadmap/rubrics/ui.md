@@ -6,7 +6,8 @@ For a design judge scoring screens. You see screenshots, never the code, and bef
 order without labels. Score on the scale in [LOOP.md](../LOOP.md): a 9 means you were wowed.
 
 **You are given** each screen at every size the repository names, in light and dark, with realistic data. Ask
-for a capture you are missing. A screen shown only empty cannot score above 6.
+for a capture you are missing. A screen shown only empty cannot score above 6,
+unless the empty state is what is being judged.
 
 **Look at**
 
@@ -30,6 +31,9 @@ the repository names. Say which one a screen falls short of, and in what.
 | Blocker | The reader cannot do what they came for, or is told something false |
 | Major | You notice it unprompted and it lowers your opinion of the product, or it fails AA |
 | Minor | Polish you would mention only when asked |
+
+**Severity and score.** Any blocker means 4 or less. Any major means 7 or less. Minors worth fixing before it
+ships mean 8. A 9 has trivial minors at most.
 
 **Report**, per screen and then for the item: the score, the findings by severity, and which of the pair you
 prefer. If you are not wowed, name the one change that would do it.

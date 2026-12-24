@@ -3,7 +3,7 @@
   "project": "chief",
   "title": "chief — roadmap and loop tracker",
   "lede": "chief started as a Ralph-loop tasklist runner and is now an observer-first observatory: contracts, collectors, chiefd and a portfolio app. The direction from here: make chief the easy way to follow many long-running gauntlet loops across repos, machines, harnesses (Claude Code, Codex, Antigravity, Devin, OpenCode) and companies — by owning the README tracker this page is drawn with, reading each harness's own state read-only, and using Git and GitHub as the transport and the second display.",
-  "updated": "2026-12-24T10:52:47+00:00",
+  "updated": "2026-12-24T10:56:37+00:00",
   "nextUp": "the three operator decisions in wave 1, then green CI with the Python suites in the gate.",
   "waves": [
     {
@@ -420,7 +420,7 @@
       "wave": 3,
       "id": "tracker-renderer-home",
       "title": "chief owns the renderer; repos vendor it under a byte-identical drift gate",
-      "status": "in-progress",
+      "status": "done",
       "category": "feature",
       "source": "scripts/roadmap-tracker.mjs",
       "note": "Done when: one original, vendored copies compared byte for byte, drift fails --check.",
@@ -452,14 +452,22 @@
           "blockers": 0,
           "majors": 0,
           "note": "Done when: one original, vendored copies compared byte for byte, drift fails --check. One more 9 needed."
+        },
+        {
+          "at": "2026-12-24T10:56:36+00:00",
+          "score": 9,
+          "blockers": 0,
+          "majors": 0,
+          "note": "One original, vendored copies compared byte for byte, drift fails --check."
         }
-      ]
+      ],
+      "doneAt": "2026-12-24T10:56:37+00:00"
     },
     {
       "wave": 3,
       "id": "chief-track-cli",
       "title": "chief track set|round|loop|shot: one CLI for every repo's tracker",
-      "status": "in-progress",
+      "status": "review",
       "category": "feature",
       "source": "backlog scan 2026-12-23",
       "note": "Done when: every subcommand works from any repo and a refused one changes nothing.",
@@ -491,6 +499,13 @@
           "blockers": 0,
           "majors": 0,
           "note": "Done when: every subcommand works from any repo and a refused one changes nothing. Round 4's five minors fixed."
+        },
+        {
+          "at": "2026-12-24T10:56:37+00:00",
+          "score": 9,
+          "blockers": 0,
+          "majors": 0,
+          "note": "Round 5 of 5 (5, 8, 7, 8, 9). Would ship, with four small minors, all fixed since. Your call: accept it, or allow another round."
         }
       ]
     },
@@ -523,6 +538,13 @@
           "blockers": 0,
           "majors": 0,
           "note": "Done when: the snapshot carries every scanned repo's tracker, unreadable ones named. A checkout with a separate git directory had gone missing; fixed."
+        },
+        {
+          "at": "2026-12-24T10:56:37+00:00",
+          "score": 9,
+          "blockers": 0,
+          "majors": 0,
+          "note": "Done when: the snapshot carries every scanned repo's tracker, unreadable ones named. One more 9 needed."
         }
       ]
     },
@@ -555,6 +577,13 @@
           "blockers": 0,
           "majors": 1,
           "note": "Done when: one page shows every repo, and nothing unread looks quiet. A missing workspace folder looked quiet; fixed."
+        },
+        {
+          "at": "2026-12-24T10:56:37+00:00",
+          "score": 7,
+          "blockers": 0,
+          "majors": 1,
+          "note": "Done when: one page shows every repo, and nothing unread looks quiet. A broken run file looked quiet; fixed."
         }
       ]
     },
@@ -562,7 +591,7 @@
       "wave": 3,
       "id": "vibe-trackers-adapter",
       "title": "Project vibe-trackers and cuneiform-loops state into the same board, read-only",
-      "status": "in-progress",
+      "status": "done",
       "category": "feature",
       "source": "rosetta tracking-source-survey",
       "note": "Read against the real sites, tested on invented ones. Done when: every open row is on the board once, with its own status, and nothing unknown reads as zero or done.",
@@ -587,8 +616,16 @@
           "blockers": 0,
           "majors": 0,
           "note": "Done when: every open row shows once and nothing unknown reads as zero or done. One more 9 needed."
+        },
+        {
+          "at": "2026-12-24T10:56:37+00:00",
+          "score": 9,
+          "blockers": 0,
+          "majors": 0,
+          "note": "Every open row shows once with its own status, and nothing unknown reads as zero or done."
         }
-      ]
+      ],
+      "doneAt": "2026-12-24T10:56:37+00:00"
     },
     {
       "wave": 3,
@@ -619,6 +656,13 @@
           "blockers": 0,
           "majors": 0,
           "note": "Done when: a screenshot from anywhere lands in the repo at 1400px or less, captioned, and none replaces another. One more 9 needed."
+        },
+        {
+          "at": "2026-12-24T10:56:37+00:00",
+          "score": 7,
+          "blockers": 0,
+          "majors": 1,
+          "note": "Done when: a screenshot from anywhere lands in the repo at 1400px or less, captioned, and none replaces another. Following the brief's own example replaced one; fixed."
         }
       ]
     },
@@ -706,6 +750,13 @@
           "blockers": 0,
           "majors": 0,
           "note": "Done when: each session shows its project, and its loop only where one is proven. A finished loop could claim later work; fixed."
+        },
+        {
+          "at": "2026-12-24T10:56:37+00:00",
+          "score": 7,
+          "blockers": 0,
+          "majors": 1,
+          "note": "Done when: each session shows its project, and its loop only where one is proven. A submodule was given its parent's branch; fixed."
         }
       ]
     },
@@ -758,6 +809,13 @@
           "blockers": 0,
           "majors": 0,
           "note": "Done when: one command gives a repo a valid state, the loop brief and the renderer, and a second run replaces nothing."
+        },
+        {
+          "at": "2026-12-24T10:56:37+00:00",
+          "score": 8,
+          "blockers": 0,
+          "majors": 0,
+          "note": "Done when: one command gives a repo a valid state, the loop brief and the renderer, and a second run replaces nothing."
         }
       ]
     },
@@ -768,7 +826,16 @@
       "status": "in-progress",
       "category": "feature",
       "source": "cuneiform-loops RUBRIC.md",
-      "note": "Built as .github/roadmap/rubrics, which chief track init copies. Done when: a fresh critic can score a code, UI or research item from one file, with severity defined, and the loop brief hands it out."
+      "note": "Built as .github/roadmap/rubrics, which chief track init copies. Done when: a fresh critic can score a code, UI or research item from one file, with severity defined, and the loop brief hands it out.",
+      "rounds": [
+        {
+          "at": "2026-12-24T10:56:37+00:00",
+          "score": 8,
+          "blockers": 0,
+          "majors": 0,
+          "note": "Done when: a fresh critic can score a code, UI or research item from one file, with severity defined, and the loop brief hands it out. Severity is now tied to the score."
+        }
+      ]
     },
     {
       "wave": 5,
@@ -1011,10 +1078,10 @@
       "item": "shots-pipeline",
       "harness": "claude-code",
       "machine": "claude.ai cloud session",
-      "summary": "Round 6 is with the critic. The operator accepted gate-python-packages, so only a green macOS run keeps the UI track closed, and GitHub has had no macOS machine free.",
+      "summary": "Round 6: two more done, three majors fixed. chief-track-cli used its five rounds and waits for the operator. Claude Code, Codex and OpenCode adapters are built and go to the critic now. macOS CI has had no free machine.",
       "title": "Backlog and observatory UI",
-      "round": 6,
-      "updatedAt": "2026-12-24T10:47:26+00:00",
+      "round": 7,
+      "updatedAt": "2026-12-24T10:56:37+00:00",
       "stage": "critic"
     }
   ]

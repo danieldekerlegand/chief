@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import os
 from datetime import datetime, timezone
+from pathlib import Path
 from typing import Any
 
 from collectors.observers.base import parse_time
@@ -38,6 +39,12 @@ def correlate(sessions: list[dict[str, Any]], projects: list[dict[str, Any]], lo
         directory = _real(session.get("worktree") or extensions.get("projectPath"))
         # The innermost checkout that holds the directory names the project.
         top, project, branch, shared = max((found for found in checkouts if f"{directory}{os.sep}".startswith(found[0])), key=lambda found: len(found[0]), default=("", None, None, True))
+        # A repository inside this one, a submodule say, has a branch of its own that nobody asked it for.
+        inner = Path(directory or os.sep)
+        while project and f"{inner}{os.sep}" != top and inner != inner.parent:
+            if (inner / ".git").exists():
+                branch = None
+            inner = inner.parent
         branch = session.get("branch") or branch
         began, last = (parse_time(extensions.get(key) or extensions.get("updatedAt")) for key in ("startedAt", "endedAt"))
         # Strongest first. A weaker fact is consulted only when no stronger one matched anything.

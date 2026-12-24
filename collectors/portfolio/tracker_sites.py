@@ -17,7 +17,7 @@ STATUS = {
     "blocked": "blocked", "queued": "queued", "paused": "paused", "failed": "failed",
     "complete": "complete", "completed": "complete", "done": "complete", "finished": "complete",
     "landed": "complete", "capped": "complete", "passed": "complete", "pass": "complete",
-    "closed": "complete", "merged": "complete", "retired": "cancelled", "cancelled": "cancelled",
+    "closed": "complete", "merged": "complete", "retired": "cancelled", "archived": "cancelled", "cancelled": "cancelled",
 }
 # The status a page takes from its rows: the first of these any row has.
 LIVELIEST = ("active", "blocked", "paused", "queued", "failed")
@@ -39,7 +39,7 @@ def status_word(text: Any) -> str:
         return word
     after = re.match(r"([a-z]*)", opening[2])[1]
     # "Done by Friday, still building" is not done yet.
-    unfinished = re.search(r"\b(still|pending|in[ -]progress|not yet|remaining)\b", opening[2])
+    unfinished = re.search(r"\b(still|pending|in[ -]progress|not yet|remaining|blocked|failing|red)\b|(?<!\d)(?!100)\d+ ?%", opening[2])
     short = unfinished or any(int(done) < int(total) for done, total in re.findall(r"(\d+)\s*(?:of|/)\s*(\d+)", opening[2]))
     return word if not short and (after in FOLLOWS if after else re.match(r"$|[;,.(—–-]", opening[2])) else "unknown"
 
@@ -82,26 +82,6 @@ def progress_of(state: dict[str, Any]) -> tuple[float | None, str]:
     return None, ""
 
 
-def _page(path: Path, state: dict[str, Any], nav: dict[str, Any], project: str, site: str) -> dict[str, Any]:
-    key = path.parent.name
-    percent, counted = progress_of(state)
-    prose = state.get("status", state.get("summary", ""))
-    rows = {status_word(row.get("status")) for row in _dicts(state.get("runs"))}
-    if nav.get("group") == "finished":
-        status = "complete"
-    elif rows:
-        status = next((word for word in LIVELIEST if word in rows), "unknown" if "unknown" in rows else "complete" if "complete" in rows else "cancelled")
-    else:
-        status = status_word(prose)
-    return {
-        "id": f"{site}:{key}", "project": state.get("project", project), "title": state.get("title", key),
-        "status": status, "progress": percent, "progressLabel": counted, "updated": max((when(state.get(key)) for key in ("updatedAt", "updated")), key=_instant),
-        "summary": re.sub(r"\s+", " ", str(prose)).strip()[:1000], "source": str(path),
-        "url": nav.get("url") or nav.get("href") or "",
-        "media": [{"kind": "image", "uri": str((path.parent / str(shot["file"])).resolve()), "caption": str(shot.get("caption", ""))} for shot in _dicts(state.get("shots")) if shot.get("file")],
-    }
-
-
 def read_site(root: Path, project: str, site: str = "vibe") -> tuple[list[dict[str, Any]], list[str]]:
     """Every page and loop row below ``root``, and every file that could not be read.
 
@@ -130,7 +110,24 @@ def read_site(root: Path, project: str, site: str = "vibe") -> tuple[list[dict[s
         if not isinstance(state, dict):
             issues.append(f"{path}: not a tracker state: a JSON {type(state).__name__}")
             continue
-        page = _page(path, state, nav.get(path.parent.name, {}), project, site)
+        entry = nav.get(path.parent.name, {})
+        key = path.parent.name
+        percent, counted = progress_of(state)
+        prose = state.get("status", state.get("summary", ""))
+        rows = {status_word(row.get("status")) for row in _dicts(state.get("runs"))}
+        if entry.get("group") == "finished":
+            status = "complete"
+        elif rows:
+            status = next((word for word in LIVELIEST if word in rows), "unknown" if "unknown" in rows else "complete" if "complete" in rows else "cancelled")
+        else:
+            status = status_word(prose)
+        page = {
+            "id": f"{site}:{key}", "project": state.get("project", project), "title": state.get("title", key),
+            "status": status, "progress": percent, "progressLabel": counted, "updated": max((when(state.get(field)) for field in ("updatedAt", "updated")), key=_instant),
+            "summary": re.sub(r"\s+", " ", str(prose)).strip()[:1000], "source": str(path),
+            "url": entry.get("url") or entry.get("href") or "",
+            "media": [{"kind": "image", "uri": str((path.parent / str(shot["file"])).resolve()), "caption": str(shot.get("caption", ""))} for shot in _dicts(state.get("shots")) if shot.get("file")],
+        }
         pages.append(page)
         rows = [row for row in _dicts(state.get("runs")) if row.get("id")]
         listed = state.get("runs")

@@ -26,5 +26,8 @@ none of the sources, 6 is the highest score you may give.
 | Major | A claim the conclusion rests on has no source, is out of date, or hides a doubt the author had |
 | Minor | A gap or a loose sentence that changes nothing the reader would do |
 
+**Severity and score.** Any blocker means 4 or less. Any major means 7 or less. Minors worth fixing before it
+ships mean 8. A 9 has trivial minors at most.
+
 **Report** the score and the findings, each with the sentence it concerns and the source you checked. List the
 claims you verified and the ones you did not.

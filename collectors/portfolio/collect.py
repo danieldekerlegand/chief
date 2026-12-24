@@ -28,7 +28,7 @@ from collectors.observers.collect import collect as collect_observations
 from collectors.observers.git import GitAdapter
 from collectors.observers.tracker import TrackerAdapter
 from collectors.portfolio.correlate import correlate
-from collectors.portfolio.tracker_sites import read_site
+from collectors.portfolio.tracker_sites import read_site, status_word
 from collectors.gauntlet.validate_observation import validate as validate_loop_run
 from collectors.gauntlet.validate_tracker import VERSION as TRACKER_VERSION, critic_rounds, validate as validate_readme_tracker
 
@@ -90,7 +90,7 @@ def active_tasklists(repo: Path) -> list[Path]:
 
 
 def scan_projects(root: Path, exclude: set[str], roadmap_names: list[str]) -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:
-    projects, roadmap = [], []
+    projects, roadmap, stores = [], [], set()
     for git_dir in sorted(root.glob("*/.git")):
         repo, name = git_dir.parent, git_dir.parent.name
         if name in exclude:
@@ -99,11 +99,19 @@ def scan_projects(root: Path, exclude: set[str], roadmap_names: list[str]) -> tu
         dirty_lines = run_git(repo, "status", "--short").splitlines()
         tasks = active_tasklists(repo)
         checkouts = [{"path": block.split("\n", 1)[0].removeprefix("worktree "), "branch": next((line.removeprefix("branch refs/heads/") for line in block.splitlines() if line.startswith("branch ")), None)}
-                     for block in run_git(repo, "worktree", "list", "--porcelain").split("\n\n") if block.startswith("worktree ")]
+                     for block in run_git(repo, "worktree", "list", "--porcelain").split("\n\n") if block.startswith("worktree ") and "\nbare" not in block]
+        # A repository whose Git directory lies elsewhere is listed by that directory, not by its files.
+        if checkouts and not (Path(checkouts[0]["path"]) / ".git").exists() and (repo / ".git").exists() and not any(Path(item["path"]).resolve() == repo.resolve() for item in checkouts):
+            checkouts[0]["path"] = str(repo)
         # A linked worktree beside its main checkout is that repository again, not another one.
         main = Path(checkouts[0]["path"]) if checkouts else repo
         if main.resolve() != repo.resolve() and main.resolve().parent == root.resolve() and (main / ".git").exists() and main.name not in exclude:
             continue
+        # So is a second worktree of a repository whose main checkout is not here, or a link to one.
+        store = os.path.realpath(repo / (run_git(repo, "rev-parse", "--git-common-dir") or ".git"))
+        if store in stores:
+            continue
+        stores.add(store)
         worktrees = len(checkouts)
         items, roadmap_path = roadmap_items(repo, name, roadmap_names)
         roadmap.extend(items)
@@ -189,22 +197,33 @@ def gauntlet_compendium(path: Path) -> list[dict[str, Any]]:
     return loops
 
 
-def external_runs(private_root: Path, pattern: str) -> list[dict[str, Any]]:
-    runs = []
+def external_runs(private_root: Path, pattern: str) -> tuple[list[dict[str, Any]], list[str]]:
+    """Every run in the matching files, and every file or entry that could not be used."""
+    runs, issues = [], []
     for path in sorted(private_root.glob(pattern)):
         try:
             data = json.loads(path.read_text())
-        except (ValueError, OSError):
+            entries = data["runs"]
+            if not isinstance(entries, list):
+                raise TypeError
+        except (ValueError, OSError) as exc:
+            issues.append(f"{path}: unreadable: {exc}")
             continue
-        for run in data.get("runs", []) if isinstance(data, dict) else []:
-            if not isinstance(run, dict):
+        except (KeyError, TypeError):
+            issues.append(f'{path}: no list of "runs"')
+            continue
+        for position, run in enumerate(entries):
+            if not isinstance(run, dict) or not run.get("id"):
+                issues.append(f"{path}: run {position} has no id")
                 continue
-            item = dict(run)
+            item = {**run, "status": status_word(run.get("status"))}
+            if run.get("status") and item["status"] != run["status"]:
+                item["nativeStatus"] = run["status"]
             item.setdefault("progress", None)
             item.setdefault("updated", str(data.get("updated", "")))
             item.setdefault("media", [])
             runs.append(item)
-    return runs
+    return runs, issues
 
 
 def loop_run_manifests(private_root: Path, patterns: str | list[str]) -> tuple[list[dict[str, Any]], list[str]]:
@@ -371,7 +390,10 @@ def collect(config_path: Path) -> dict[str, Any]:
     gauntlets = gauntlet_compendium(private_root / private.get("gauntlets", default_gauntlets)) if private else []
     if private:
         sources.append({"id": "private", "kind": "private-workspace", "location": str(private_root), "status": "ok" if private_root.exists() else "missing"})
-    runs = external_runs(private_root, private.get("runs", "portfolio/runs/*.json")) if private else []
+    run_pattern = private.get("runs", "portfolio/runs/*.json")
+    runs, run_issues = external_runs(private_root, run_pattern) if private else ([], [])
+    if run_issues:
+        sources.append({"id": "runs", "kind": "external-runs", "location": run_pattern, "status": "degraded", "message": "; ".join([f"{len(runs)} imported", *run_issues])})
     loop_runs: list[dict[str, Any]] = []
     if private:
         loop_patterns = private.get("loopRuns", "portfolio/loop-runs/*.json")

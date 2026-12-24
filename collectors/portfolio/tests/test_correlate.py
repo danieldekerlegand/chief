@@ -95,6 +95,24 @@ class CorrelateTests(unittest.TestCase):
             for args in (["init", "-q"], ["commit", "-q", "--allow-empty", "-m", "x"], ["worktree", "add", "-q", str(root / "a-feature")]):
                 subprocess.run(["git", "-c", "user.name=t", "-c", "user.email=t@t", *args], cwd=repo, check=True, capture_output=True)
             self.assertEqual([project["name"] for project in scan_projects(root, set(), ["ROADMAP.md"])[0]], ["orchard"])
+            self.assertEqual([project["name"] for project in scan_projects(root, {"orchard"}, ["ROADMAP.md"])[0]], ["a-feature"])
+
+    def test_every_layout_is_one_project_and_holds_its_own_sessions(self):
+        with tempfile.TemporaryDirectory() as d:
+            root = Path(d).resolve() / "ws"; root.mkdir()
+            git = lambda cwd, *args: subprocess.run(["git", "-c", "user.name=t", "-c", "user.email=t@t", *args], cwd=cwd, check=True, capture_output=True)
+            seed = root.parent / "seed"; seed.mkdir(); git(seed, "init", "-q", "-b", "main"); git(seed, "commit", "-q", "--allow-empty", "-m", "x")
+            git(root, "clone", "-q", "--bare", str(seed), "bare.git")
+            for name in ("bare-a", "bare-b"): git(root / "bare.git", "worktree", "add", "-q", "-b", name, str(root / name))
+            for name in ("away-a", "away-b"): git(seed, "worktree", "add", "-q", "-b", name, str(root / name))
+            git(root, "clone", "-q", "--separate-git-dir", str(root.parent / "store"), str(seed), "apart")
+            (root / "linked").symlink_to(root / "apart")
+            git(root / "apart", "clone", "-q", str(seed), "engine")
+            projects = scan_projects(root, set(), ["ROADMAP.md"])[0]
+            self.assertEqual([project["name"] for project in projects], ["apart", "away-a", "bare-a"])
+            for cwd, project, branch in ((root / "apart/src", "apart", "main"), (root / "apart/engine/src", "apart", None), (root / "bare-b", "bare-a", "bare-b")):
+                item = session("a", cwd=str(cwd)); correlate([item], projects, [])
+                self.assertEqual((item["extensions"]["correlation"]["project"], item["extensions"]["correlation"]["branch"]), (project, branch), cwd)
 
     def test_a_scanned_project_lists_its_checkouts(self):
         with tempfile.TemporaryDirectory() as d:

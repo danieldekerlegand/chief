@@ -46,7 +46,7 @@ const LOOP_ICON = { queued: '⏳', active: '▶', paused: '⏸', blocked: '⛔',
 
 function die(msg) { console.error(`roadmap-tracker: ${msg}`); process.exit(2); }
 function load() {
-  if (!existsSync(STATE)) die(`no state file at ${STATE}`);
+  if (!existsSync(STATE)) die(`no state file at ${STATE}; 'chief track init' starts one`);
   let s;
   try { s = JSON.parse(readFileSync(STATE, 'utf8')); } catch (e) { die(`${STATE} is not valid JSON: ${e.message}`); }
   if (!VERSIONS.includes(s?.schemaVersion)) die(`schemaVersion is ${JSON.stringify(s?.schemaVersion)}; this renderer reads ${VERSIONS.join(' and ')}`);
@@ -89,7 +89,7 @@ function lock() {
       if (take(breaking)) { if (dead()) rmSync(file, { force: true }); rmSync(breaking, { force: true }); continue; }
       try { if (Date.now() - statSync(breaking).mtimeMs > 10000) rmSync(breaking, { force: true }); } catch { /* cleared */ }
     }
-    if (tries > 1200) die(`${file} has been held for 30 seconds`);
+    if (tries > 1200) die(`${file} has been held for 30 seconds. If no tracker command is running, delete it`);
     Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 25);
   }
   process.on('exit', () => rmSync(file, { force: true }));
@@ -158,7 +158,8 @@ function esc(t) { return String(t ?? '').replace(/&/g, '&amp;').replace(/</g, '&
 // A code span already shows everything as typed, an entity included, so what is in one stays as it is.
 export const CODE = '(?<![`\\\\])(`+)(?!`)[^\\n]*?[^`\\n]\\1(?!`)';
 function prose(t) { return String(t ?? '').replace(new RegExp(`${CODE}|<(?=[a-z/!?])`, 'gi'), (m) => (m === '<' ? '&lt;' : m)); }
-function cell(t) { return prose(t).replace(/\\(?=\|)/g, '\\\\').replace(/\|/g, '\\|').replace(/\r?\n/g, '<br>'); }
+// A backtick that opens no span is escaped, or it would pair with one in the value beside it.
+function cell(t) { return prose(t).replace(new RegExp(`${CODE}|(?<!\\\\)\`+`, 'g'), (m, span) => (span ? m : m.replace(/`/g, '\\`'))).replace(/\\(?=\|)/g, '\\\\').replace(/\|/g, '\\|').replace(/\r?\n/g, '<br>'); }
 
 // ---------- SVG ----------
 function bar(items, width) {
@@ -329,7 +330,9 @@ function compose(s) {
   }
   const { files, section } = render(s);
   const page = Object.fromEntries(Object.entries(files).map(([f, body]) => [join(OUT, f), body]));
-  page[README] = spliceReadme(existsSync(README) ? readFileSync(README, 'utf8') : '', section);
+  const own = existsSync(README) ? readFileSync(README) : Buffer.alloc(0), text = own.toString('utf8');
+  if (!Buffer.from(text).equals(own)) die('README.md is not UTF-8, and rendering would damage it. Nothing was changed.');
+  page[README] = spliceReadme(text, section);
   return page;
 }
 // Whole or not at all: every new file is written beside its target first, and only then are they all
@@ -409,13 +412,12 @@ const COMMANDS = {
     }
     mkdirSync(dir, { recursive: true });
     for (const { which, from, type, width, small } of shots) {
-      let to = from, n = 1;
-      if (!small || relative(dir, from).startsWith('..')) {
-        // Several shots of one item can land in the same second, and none may replace another.
-        do to = join(dir, `${stamp}${n > 1 ? `-${n}` : ''}-${which}.${small ? type : 'jpg'}`); while (n++ && existsSync(to));
-        leftovers.add(to);   // until the state names it
-        if (small) copyFileSync(from, to); else shrink(from, to, width);
-      }
+      // Always a new name, wherever the image lay: the next capture may be saved over this one, and
+      // several shots of one item can land in the same second.
+      let to, n = 1;
+      do to = join(dir, `${stamp}${n > 1 ? `-${n}` : ''}-${which}.${small ? type : 'jpg'}`); while (n++ && existsSync(to));
+      leftovers.add(to);   // until the state names it
+      if (small) copyFileSync(from, to); else shrink(from, to, width);
       o[which] = relative(ROOT, to);
     }
     const sh = { ...o, at };

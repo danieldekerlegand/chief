@@ -25,7 +25,7 @@ class CollectorTests(unittest.TestCase):
             root = Path(d); (root / "runs").mkdir(); (root / "sources").mkdir()
             (root / "runs" / "one.json").write_text(json.dumps({"updated":"now","runs":[{"id":"r","title":"Run","status":"paused","source":"x"}]}))
             (root / "sources" / "one.json").write_text(json.dumps({"id":"s","coverage":{"discovered":3,"analyzed":1},"items":[{"id":"v","title":"Video","analysis":{"status":"reviewed","lessons":["L"],"actions":["A"]}}]}))
-            self.assertIsNone(external_runs(root, "runs/*.json")[0]["progress"])
+            self.assertIsNone(external_runs(root, "runs/*.json")[0][0]["progress"])
             sources, research = research_sources(root, "sources/*.json")
             self.assertIn("discovered=3", sources[0]["message"])
             self.assertEqual(research[0]["actions"], ["A"])

@@ -1252,11 +1252,17 @@ cmd_track() {
     # A linked worktree is named after its branch; the repository is the one that holds the .git.
     name="$(cd "$repo" && cd "$(git rev-parse --git-common-dir)" && pwd)"
     case "$name" in */.git) name="$(basename "${name%/.git}")" ;; *) name="$(basename "$repo")" ;; esac
+    command -v jq >/dev/null 2>&1 || { echo "chief track: init needs jq on PATH" >&2; return 2; }
+    if [ ! -e "$repo/README.md" ]; then
+      for name in "$repo"/[Rr][Ee][Aa][Dd][Mm][Ee]*; do
+        [ ! -e "$name" ] || { echo "chief track: the tracker is written into README.md, and this repo's is $(basename "$name") — rename it first" >&2; return 2; }
+      done
+    fi
     mkdir -p "$dir" "$repo/scripts" || return 1
     if [ -e "$dir/roadmap.json" ]; then echo "  keep  .github/roadmap/roadmap.json (exists)"
     else
       jq -n --arg name "$name" '{schemaVersion: "chief.readme-tracker/v1", project: $name, title: "Roadmap", waves: [{id: 1, theme: "First"}], items: [], loops: []}' \
-        > "$dir/roadmap.json" || return 1
+        > "$dir/roadmap.json.new" && mv "$dir/roadmap.json.new" "$dir/roadmap.json" || return 1
       echo "  init  .github/roadmap/roadmap.json"
     fi
     # The brief is chief's own, minus its last section, which is the part a repository writes itself.

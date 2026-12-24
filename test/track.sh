@@ -104,6 +104,12 @@ for _ in 1 2; do ( cd "$FENCED" && "$ROOT/bin/chief" track >/dev/null 2>&1 ) || 
 grep -qx 'KEEP ME' "$FENCED/README.md" && [ "$(grep -cx '<!-- roadmap:start -->' "$FENCED/README.md")" = 2 ] || fail "PART D · an example was taken for the section"
 grep -qF 'Run `track set <id>` in &lt;b>' "$FENCED/README.md" || fail "PART D · a code span is not shown as typed"
 [ ! -e "$FENCED/README.md.999003.part" ] || fail "PART D · a killed writer's part file was left for good"
+grep -qF 'Tick \`' "$FENCED/README.md" && fail "PART D · fixture"
+jq '.items[0] += {title: "Tick ` here", note: "`<id>`"}' "$STATE" > "$FENCED/.github/roadmap/roadmap.json"; ( cd "$FENCED" && "$ROOT/bin/chief" track >/dev/null 2>&1 )
+grep -qF 'Tick \` here<br>*`<id>`*' "$FENCED/README.md" || fail "PART D · a stray backtick paired with the note's"
+printf '# M\374ller\n' > "$FENCED/README.md"; n="$(cksum < "$FENCED/README.md")"
+( cd "$FENCED" && "$ROOT/bin/chief" track >/dev/null 2>&1 ) && fail "PART D · rendered into a README that is not UTF-8"
+[ "$n" = "$(cksum < "$FENCED/README.md")" ] || fail "PART D · a README that is not UTF-8 was damaged"
 # A bar that cannot be written leaves the state, the README and the directory as they were.
 mv "$REPO/.github/roadmap/overall.svg" "$WORK/overall.svg"; mkdir "$REPO/.github/roadmap/overall.svg"; before="$(cksum < "$STATE")"
 ( refused set one todo ) || exit 1
@@ -156,6 +162,10 @@ cp "$REPO/README.md" "$WORK/readme"; sed '/^<!-- roadmap:end/d' "$WORK/readme" >
 ( refused shot two --after "$WORK/small.png" ) || exit 1
 [ "$(files)" = "$n" ] || fail "PART F · a shot the README refused was copied in anyway"
 cp "$WORK/readme" "$REPO/README.md"
+# The next round's capture is saved over the last one, even inside the repo: the shot must not change.
+mkdir -p "$REPO/.github/roadmap/shots/two"; IN="$REPO/.github/roadmap/shots/two/after.png"
+for c in a b; do cp "$WORK/$c.png" "$IN"; track shot two --after "$IN" --caption "$c" >/dev/null || fail "PART F · a capture inside the repo"; done
+for n in -2:a -1:b; do cmp -s "$REPO/$(state ".items[1].shots[${n%:*}].after")" "$WORK/${n#*:}.png" || fail "PART F · a later capture changed an earlier shot"; done
 echo "  ok   PART F — a wide screenshot is shrunk, and a failed resize records nothing"
 
 # ── PART G ── starting one ───────────────────────────────────────────────────
@@ -176,6 +186,9 @@ echo mine >> "$NEW/.github/roadmap/LOOP.md"
 ( cd "$NEW" && "$ROOT/bin/chief" track add one --wave 1 --title One >/dev/null && "$ROOT/bin/chief" track init >/dev/null ) || fail "PART G · a second init"
 [ "$(tail -1 "$NEW/.github/roadmap/LOOP.md")" = mine ] && [ "$(jq '.items | length' "$NEW/.github/roadmap/roadmap.json")" = 1 ] || fail "PART G · a second init replaced what was there"
 ( cd "$ROOT" && "$ROOT/bin/chief" track init >/dev/null 2>&1 ) && fail "PART G · init ran on chief's own tracker"
+OTHER="$WORK/other"; mkdir -p "$OTHER"; git -C "$OTHER" init -q; : > "$OTHER/README.rst"
+( cd "$OTHER" && "$ROOT/bin/chief" track init >/dev/null 2>&1 ) && fail "PART G · init beside a README of another kind"
+[ ! -e "$OTHER/.github" ] && [ ! -e "$OTHER/README.md" ] || fail "PART G · a refused init left files"
 echo "  ok   PART G — init starts a valid tracker, keeps what exists, and leaves chief's own alone"
 
 # ── PART C ───────────────────────────────────────────────────────────────────

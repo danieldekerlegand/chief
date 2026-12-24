@@ -27,5 +27,10 @@ Without a gate you can run, 6 is the highest score you may give.
 
 A case you can only build by hand, that harms nothing and that nobody would meet, is a minor however neat it is.
 
+A defect older than the change counts when the done-when fails because of it. Otherwise report it apart, unscored.
+
+**Severity and score.** Any blocker means 4 or less. Any major means 7 or less. Minors worth fixing before it
+ships mean 8. A 9 has trivial minors at most.
+
 **Report**, per item: the score, blockers, majors and minors. Each finding has a file and line, what goes
-wrong for whom, and how you confirmed it. Say what you did not check. If you would ship it as it is, say so.
+wrong for whom, and how you confirmed it. Say what you did not check.
