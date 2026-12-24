@@ -3,7 +3,7 @@
   "project": "chief",
   "title": "chief — roadmap and loop tracker",
   "lede": "chief started as a Ralph-loop tasklist runner and is now an observer-first observatory: contracts, collectors, chiefd and a portfolio app. The direction from here: make chief the easy way to follow many long-running gauntlet loops across repos, machines, harnesses (Claude Code, Codex, Antigravity, Devin, OpenCode) and companies — by owning the README tracker this page is drawn with, reading each harness's own state read-only, and using Git and GitHub as the transport and the second display.",
-  "updated": "2026-12-24T23:03:17+00:00",
+  "updated": "2026-12-24T23:11:17+00:00",
   "nextUp": "the three operator decisions in wave 1, then green CI with the Python suites in the gate.",
   "waves": [
     {
@@ -1645,6 +1645,13 @@
           "blockers": 0,
           "majors": 2,
           "note": "480 made-up histories gave no wrong verdict, but under load an answered question could read as unanswered (a closed pipe), and a short --sha never found its run. Two workflows of one name shared their runs."
+        },
+        {
+          "at": "2026-12-24T23:10:56+00:00",
+          "score": 8,
+          "blockers": 0,
+          "majors": 0,
+          "note": "540 histories, no wrong verdict. A workflow whose name had changed read as never run in a quiet repository, a run in flight did not say whose it was, and no test asked for the newest of two runs."
         }
       ]
     },
@@ -1664,10 +1671,10 @@
       "item": "cigate-run-window",
       "harness": "claude-code",
       "machine": "claude.ai cloud session",
-      "summary": "Critics on chief gen's dependency check (the last) and chief cigate's own runs (the second). The observatory, the desktop app and the first-start screen wait for the operator.",
+      "summary": "chief cigate asks about each workflow by its own runs: third critic next. chief gen's dependency check (9), the observatory, the desktop app and the first-start screen wait for the operator.",
       "title": "Backlog and observatory UI",
-      "round": 2,
-      "updatedAt": "2026-12-24T23:02:06+00:00",
+      "round": 3,
+      "updatedAt": "2026-12-24T23:11:17+00:00",
       "stage": "build"
     }
   ]

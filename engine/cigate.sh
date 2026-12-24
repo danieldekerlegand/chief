@@ -56,6 +56,7 @@ CIGATE_MISMATCH_TAG="trigger mismatch: "
 
 CIGATE_WORKFLOW_DIR=".github/workflows"
 CIGATE_RUN_LIMIT="${CIGATE_RUN_LIMIT:-100}"   # how far back one `gh run list` looks
+case "$CIGATE_RUN_LIMIT" in 0*|*[!0-9]*) CIGATE_RUN_LIMIT=100 ;; esac
 
 # cigate_label TOKEN — the operator-facing name of a state.
 cigate_label() {
@@ -99,11 +100,13 @@ cigate_workflows() {
 cigate_workflow_name() {
   local n
   n="$(LC_ALL=C sed -n 's/^name:[[:space:]]*//p' "$1" 2>/dev/null | head -1)"
-  case "$n" in
-    \"*) n="${n#\"}"; n="${n%%\"*}" ;;
-    \'*) n="${n#\'}"; n="${n%%\'*}" ;;
-    *)   n="${n%%[[:space:]]#*}" ;;      # a comment behind it
-  esac
+  # what is between the quotes, or all there is before a comment
+  n="$(printf '%s\n' "$n" | LC_ALL=C sed -E "
+    /^\"/{s/^\"(([^\"\\]|\\\\.)*)\".*/\\1/;s/\\\\(.)/\\1/g;b
+    }
+    /^'/{s/^'(([^']|'')*)'.*/\\1/;s/''/'/g;b
+    }
+    s/[[:space:]]#.*//")"
   n="${n%"${n##*[![:space:]]}"}"
   if [ -n "$n" ]; then printf '%s\n' "$n"
   else printf '%s/%s\n' "$CIGATE_WORKFLOW_DIR" "$(basename "$1")"; fi
@@ -122,7 +125,7 @@ cigate_slug() {
   esac
 }
 
-# --- what actually happened (one network call, off every critical path) -------
+# --- what actually happened (network calls, off every critical path) -------
 
 # cigate_run_records SLUG [FILTER…] — the recent runs as TSV, NEWEST FIRST:
 #   workflowName<TAB>runId<TAB>status<TAB>conclusion<TAB>headSha<TAB>createdAt
@@ -144,8 +147,9 @@ cigate_run_records() {
 # no run of it at all. Non-zero = COULD NOT MEASURE.
 #
 # RUNS is the last CIGATE_RUN_LIMIT of the whole repository, so a busy workflow can
-# push another one's out of it. Only a full list can have lost anything, and only
-# then is GitHub asked about this workflow alone.
+# push another one's out of it, and GitHub may still know this one by an older name.
+# Where the list does not show it, or is full and does not show SHA, GitHub is asked
+# about this workflow alone; so "it has no run" is always GitHub's own answer.
 #
 # Match on the declared name OR the file path, because GitHub reports BOTH: a run
 # whose workflow file it could not parse at that ref is reported under
@@ -162,7 +166,7 @@ cigate_own_record() {
     s != "" && $5 == s && !own   { own = NR; line = $0 }
     first == ""                  { first = $0 }
     END { if (own) print line; else if (first != "") print first }')"
-  if [ -n "$shared" ] || [ "$(printf '%s\n' "$runs" | grep -c .)" -ge "$CIGATE_RUN_LIMIT" ]; then
+  if [ -z "$rec" ] || [ "$(printf '%s\n' "$runs" | grep -c .)" -ge "$CIGATE_RUN_LIMIT" ]; then
     case "$rec" in ?*"$sha"*) printf '%s\n' "$rec"; return 0 ;; esac   # settled; so is any run when no SHA is asked about
     if [ -n "$sha" ]; then
       own="$(cigate_ask_workflow "$slug" "$file" --commit "$sha")" || return 1
@@ -422,24 +426,27 @@ cigate_classify() {
   local slug="$1" rec="$2" sha="$3"
   local _wf id status concl head created
   if [ -z "$rec" ]; then
-    printf '%s\tno run recorded for it, by its name or by its file\n' "$CIGATE_DEAD"
+    printf '%s\tno run recorded — GitHub has none for this workflow\n' "$CIGATE_DEAD"
     return 0
   fi
   IFS="$(printf '\t')" read -r _wf id status concl head created <<EOF
 $rec
 EOF
-  local when="${created%%T*}" which="its most recent run"
-  [ -z "$sha" ] || [ "$head" != "$sha" ] || which="the run of this commit"
+  local when="${created%%T*}" which="its most recent run" none=""
+  if [ -n "$sha" ]; then
+    if [ "$head" = "$sha" ]; then which="the run of this commit"
+    else none=" — the commit here (${sha:0:7}) has no run of its own"; fi
+  fi
   case "$status" in
     completed) ;;
-    *) printf '%s\ta run is still in flight (%s, %s) — no verdict yet\n' "$CIGATE_UNKNOWN" "$status" "$when"
+    *) printf '%s\t%s, on %s, is still in flight (%s, %s) — no verdict yet%s\n' \
+         "$CIGATE_UNKNOWN" "$which" "${head:0:7}" "$status" "$when" "$none"
        return 0 ;;
   esac
   case "$concl" in
     success)
-      if [ -n "$sha" ] && [ "$head" != "$sha" ]; then
-        printf '%s\tits most recent run passed on %s (%s) — the commit here (%s) has no run of its own\n' \
-          "$CIGATE_DEAD" "${head:0:7}" "$when" "${sha:0:7}"
+      if [ -n "$none" ]; then
+        printf '%s\t%s passed on %s (%s)%s\n' "$CIGATE_DEAD" "$which" "${head:0:7}" "$when" "$none"
       else
         printf '%s\t%s passed on %s (%s)\n' "$CIGATE_PASSED" "$which" "${head:0:7}" "$when"
       fi ;;

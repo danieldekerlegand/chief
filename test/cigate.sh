@@ -112,7 +112,7 @@ R_NOREMOTE="$(mkrepo cg-noremote no)"; mkwf "$R_NOREMOTE" CI
 GREEN_SHA="$(git -C "$R_GREEN" rev-parse HEAD)"
 run_json cg-green   success  "$GREEN_SHA" 11
 run_json cg-dead    failure  deadbeefdeadbeefdeadbeefdeadbeefdeadbeef 22
-printf '[]\n' > "$FIX/acme/cg-norun.runs.json"
+printf '[]\n' > "$FIX/acme/cg-norun.runs.json"; printf '[]\n' > "$FIX/acme/cg-norun.runs.ci.yml.json"
 # The billing shape, verbatim: jobs present, conclusion failure, `steps: []` on
 # every one of them. Nothing executed; GitHub still calls the run "completed".
 jq -n '{jobs:[{name:"build",status:"completed",conclusion:"failure",steps:[]},
@@ -218,16 +218,30 @@ busy "a newer run on another commit" "$CIGATE_PASSED" "$BUSY" "passed on ${BUSY:
 runs "CI success $OTHER 3" "Nightly success $OTHER 2" > "$FIX/acme/cg-busy.runs.json"
 busy "a list that is not full holds every run" "$CIGATE_DEAD" "$BUSY" "has no run of its own" 1
 runs "Nightly success $OTHER 2" > "$FIX/acme/cg-busy.runs.json"
-busy "and one without the workflow says it never ran" "$CIGATE_DEAD" "$BUSY" "no run recorded" 1
+printf '[]\n' > "$FIX/acme/cg-busy.runs.ci.yml.json"
+busy "and one without the workflow has GitHub say that it never ran" "$CIGATE_DEAD" "$BUSY" "no run recorded" 3
+runs "CI success $BUSY 2" | jq '.[0].workflowName = "Old name"' > "$FIX/acme/cg-busy.runs.ci.yml.json"
+busy "a workflow GitHub still knows by an older name" "$CIGATE_PASSED" "$BUSY" "the run of this commit passed" 2; rm "$FIX/acme/cg-busy.runs.ci.yml.json"
+# Of two runs the newer one counts, on this commit and without one.
+runs "CI success $OTHER 5" "CI success $BUSY 4" "CI cancelled $BUSY 3" > "$FIX/acme/cg-busy.runs.json"; busy "run again on this commit" "$CIGATE_PASSED" "$BUSY" "the run of this commit passed" 1
+runs "CI success $OTHER 5" "CI cancelled $BUSY 4" > "$FIX/acme/cg-busy.runs.json"; busy "the newest of all" "$CIGATE_PASSED" "" "passed on 1111111" 1
 
-busy "a commit given by its first seven" "$CIGATE_DEAD" "${BUSY:0:7}" "no run recorded" 1
 busy "a commit that is not here" "$CIGATE_UNKNOWN" abcdef1 "no commit of this checkout" 0
 runs "CI failure $OTHER 3" "CI success $BUSY 2" > "$FIX/acme/cg-busy.runs.json"
 busy "seven characters, behind a newer run" "$CIGATE_PASSED" "${BUSY:0:7}" "the run of this commit passed on ${BUSY:0:7}" 1
 busy "HEAD" "$CIGATE_PASSED" HEAD "the run of this commit passed" 1
 runs ".github/workflows/ci.yml success $BUSY 2" > "$FIX/acme/cg-busy.runs.json"
 busy "a run that is reported under its file" "$CIGATE_PASSED" "$BUSY" "passed on" 1
-sed -i.bak 's/^name:.*/name: CI   # the main gate/' "$R_BUSY/.github/workflows/ci.yml"; [ "$(cigate_workflow_name "$R_BUSY/.github/workflows/ci.yml")" = CI ] || fail "a comment behind the name was taken for a part of it"; mkwf "$R_BUSY" CI
+while IFS='|' read -r written name; do
+  printf 'name: %s\non: push\n' "$written" > "$WORK/named.yml"; [ "$(cigate_workflow_name "$WORK/named.yml")" = "$name" ] || fail "name: $written was read as $(cigate_workflow_name "$WORK/named.yml")"
+done <<'N'
+CI   # the main gate|CI
+"CI" # the main gate|CI
+'CI'|CI
+C# build|C# build
+'it''s # ok'|it's # ok
+"say \"hi\""|say "hi"
+N
 # Another file of the same name: neither answers for the other.
 cp "$R_BUSY/.github/workflows/ci.yml" "$R_BUSY/.github/workflows/docs.yml"; runs "CI success $BUSY 2" > "$FIX/acme/cg-busy.runs.json"
 runs "CI success $BUSY 2" > "$FIX/acme/cg-busy.runs.ci.yml.json"; printf '[]\n' > "$FIX/acme/cg-busy.runs.docs.yml.json"
@@ -240,6 +254,7 @@ jq 'map(.workflowName = "CI")' "$FIX/acme/cg-busy.runs.json" > "$FIX/acme/cg-bus
 rm "$FIX/acme/cg-busy.runs.ci.yml.json"; runs "CI success $OTHER 3" > "$FIX/acme/cg-busy.runs.json"
 jq '.[0] |= (.workflowName = "CI" | .status = "in_progress" | .conclusion = "")' "$FIX/acme/cg-busy.runs.json" > "$WORK/j"; mv "$WORK/j" "$FIX/acme/cg-busy.runs.json"
 busy "a run that has not finished" "$CIGATE_UNKNOWN" "" "(in_progress, 2026-08-25)" 1
+busy "another commit's unfinished run" "$CIGATE_UNKNOWN" "$BUSY" "1111111, is still in flight (in_progress, 2026-08-25) — no verdict yet — the commit here (${BUSY:0:7}) has no run of its own" 1
 
 # ── the CLI: reports, counts, and exits 0 on a finding ───────────────────────
 out="$(bash "$ROOT/bin/chief" cigate "$R_DEAD" "$R_GREEN" "$R_NOCI" 2>&1)"; rc=$?
