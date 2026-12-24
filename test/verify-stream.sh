@@ -322,7 +322,7 @@ backdate() { # backdate FILE AGE
 # flight, and re-asserting until the record stays aged is bounded. One aged read-back is
 # NOT proof: a tick is a read-modify-write, and one that began before the backdate still
 # lands after it. So it must stay aged for a second, and the render that depends on it
-# checks again afterwards (`aged_row`). Also covers the quieter form of the clobber — a tick landing between
+# checks again afterwards (`phase_probe`). Also covers the quieter form of the clobber — a tick landing between
 # `backdate`'s own `live_get` and its `sed` leaves the pattern unmatched and the file
 # untouched, which looks identical to success.
 backdate_settled() { # backdate_settled FILE AGE
@@ -336,17 +336,6 @@ backdate_settled() { # backdate_settled FILE AGE
 is_aged() { # is_aged FILE AGE
   local v; v="$(live_get "$1" heartbeat)"
   [ "$(( $(date +%s) - ${v:-0} ))" -ge "$(( $2 / 2 ))" ]
-}
-# aged_row FILE AGE LABEL PID REPO STATE — PS_ROW, rendered from a record that was aged
-# both before and after the render. If a late tick lands in between, render again.
-aged_row() {
-  local deadline; deadline=$(( $(date +%s) + 120 ))
-  while [ "$(date +%s)" -lt "$deadline" ]; do
-    backdate_settled "$1" "$2" || return 1
-    PS_ROW="$(ps_row "$3" "$4" "$5" "$6")"
-    is_aged "$1" "$2" && return 0
-  done
-  return 1
 }
 
 # await_tick FILE FLOOR — wait for the heartbeat to rise past FLOOR, rather than
@@ -439,8 +428,13 @@ phase_probe() {
     if [ -n "$hb_before" ] && await_tick "$live" "$(( hb_before + 100 ))"; then HB_TICKED=1; fi
     # …and now what `chief ps` says about it at 40m of quiet. The second line's tick
     # has landed by here and the hook is blocked on $GO2, so the record is quiescent.
-    aged_row "$live" "$STALE_AGE" "$label" "$apid" "$repo" "$st" \
-      || fail "PART D/E: the record would not stay aged to ${STALE_AGE}s for the render"
+    # Aged before the render AND after it, or a late tick landed in between: render again.
+    for _ in 1 2 3 4 5; do
+      backdate_settled "$live" "$STALE_AGE" \
+        || fail "PART D/E: the record would not stay aged to ${STALE_AGE}s for the render"
+      PS_ROW="$(ps_row "$label" "$apid" "$repo" "$st")"
+      is_aged "$live" "$STALE_AGE" && break
+    done
   fi
   : > "$GO2"
   AGENT_RC=0; wait "$apid" || AGENT_RC=$?
