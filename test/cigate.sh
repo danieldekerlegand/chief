@@ -72,6 +72,7 @@ done
 case "$mode" in
   list) f="$GH_FIX/$slug.runs$one.json"; echo "$slug$one $sha" >> "$GH_FIX/calls"
         [ ! -f "$f.gone" ] || { echo "HTTP 404: workflow ${one#.} not found on the default branch" >&2; exit 1; }
+        [ ! -f "$f.gone2" ] || { echo "could not find any workflows named ${one#.}" >&2; exit 1; }
         [ -z "$sha" ] || [ ! -f "$f" ] || { jq --arg s "$sha" 'map(select(.headSha == $s))' "$f"; exit; } ;;
   view) f="$GH_FIX/$slug.jobs.$id.json" ;;
   *)    exit 1 ;;
@@ -209,7 +210,8 @@ busy "crowded out by others, and never ran" "$CIGATE_DEAD" "$BUSY" "no run recor
 rm "$FIX/acme/cg-busy.runs.ci.yml.json"
 busy "a second question that is not answered" "$CIGATE_UNKNOWN" "$BUSY" "GitHub did not answer" 3
 : > "$FIX/acme/cg-busy.runs.ci.yml.json.gone"
-busy "a workflow GitHub does not know" "$CIGATE_DEAD" "" "no run recorded" 3; rm "$FIX/acme/cg-busy.runs.ci.yml.json.gone"
+busy "a workflow GitHub does not know" "$CIGATE_DEAD" "" "no run recorded" 3; mv "$FIX/acme/cg-busy.runs.ci.yml.json.gone" "$FIX/acme/cg-busy.runs.ci.yml.json.gone2"
+busy "the same, in gh's other words" "$CIGATE_DEAD" "" "no run recorded" 3; rm "$FIX/acme/cg-busy.runs.ci.yml.json.gone2"
 # A newer run of another branch does not hide this commit's own, and where the list holds the answer nothing more is asked.
 runs "CI failure $OTHER 3" "CI success $BUSY 2" "Nightly success $OTHER 1" > "$FIX/acme/cg-busy.runs.json"
 busy "a newer run on another commit" "$CIGATE_PASSED" "$BUSY" "passed on ${BUSY:0:7}" 1
@@ -218,6 +220,24 @@ busy "a list that is not full holds every run" "$CIGATE_DEAD" "$BUSY" "has no ru
 runs "Nightly success $OTHER 2" > "$FIX/acme/cg-busy.runs.json"
 busy "and one without the workflow says it never ran" "$CIGATE_DEAD" "$BUSY" "no run recorded" 1
 
+busy "a commit given by its first seven" "$CIGATE_DEAD" "${BUSY:0:7}" "no run recorded" 1
+busy "a commit that is not here" "$CIGATE_UNKNOWN" abcdef1 "no commit of this checkout" 0
+runs "CI failure $OTHER 3" "CI success $BUSY 2" > "$FIX/acme/cg-busy.runs.json"
+busy "seven characters, behind a newer run" "$CIGATE_PASSED" "${BUSY:0:7}" "the run of this commit passed on ${BUSY:0:7}" 1
+busy "HEAD" "$CIGATE_PASSED" HEAD "the run of this commit passed" 1
+runs ".github/workflows/ci.yml success $BUSY 2" > "$FIX/acme/cg-busy.runs.json"
+busy "a run that is reported under its file" "$CIGATE_PASSED" "$BUSY" "passed on" 1
+sed -i.bak 's/^name:.*/name: CI   # the main gate/' "$R_BUSY/.github/workflows/ci.yml"; [ "$(cigate_workflow_name "$R_BUSY/.github/workflows/ci.yml")" = CI ] || fail "a comment behind the name was taken for a part of it"; mkwf "$R_BUSY" CI
+# Another file of the same name: neither answers for the other.
+cp "$R_BUSY/.github/workflows/ci.yml" "$R_BUSY/.github/workflows/docs.yml"; runs "CI success $BUSY 2" > "$FIX/acme/cg-busy.runs.json"
+runs "CI success $BUSY 2" > "$FIX/acme/cg-busy.runs.ci.yml.json"; printf '[]\n' > "$FIX/acme/cg-busy.runs.docs.yml.json"
+[ "$(cigate_scan "$R_BUSY" | cut -f1 | tr '\n' ' ')" = "$CIGATE_PASSED $CIGATE_DEAD " ] || fail "a gate that never ran passed on the run of its namesake: $(cigate_scan "$R_BUSY")"
+rm "$R_BUSY/.github/workflows/docs.yml" "$FIX/acme/cg-busy.runs.docs.yml.json"
+# An answer is an answer, however long the list and however busy the machine: no pipe is closed early.
+jq -n --arg o "$OTHER" '[range(4000) | {workflowName: "Nightly", databaseId: ., status: "completed", conclusion: "success", headSha: $o, createdAt: "2026-08-25T04:00:00Z"}]' > "$FIX/acme/cg-busy.runs.json"
+jq 'map(.workflowName = "CI")' "$FIX/acme/cg-busy.runs.json" > "$FIX/acme/cg-busy.runs.ci.yml.json"
+[ "$(CIGATE_RUN_LIMIT=4000 cigate_scan "$R_BUSY" | cut -f1)" = "$CIGATE_PASSED" ] || fail "a long list read as no answer: $(CIGATE_RUN_LIMIT=4000 cigate_scan "$R_BUSY")"
+rm "$FIX/acme/cg-busy.runs.ci.yml.json"; runs "CI success $OTHER 3" > "$FIX/acme/cg-busy.runs.json"
 jq '.[0] |= (.workflowName = "CI" | .status = "in_progress" | .conclusion = "")' "$FIX/acme/cg-busy.runs.json" > "$WORK/j"; mv "$WORK/j" "$FIX/acme/cg-busy.runs.json"
 busy "a run that has not finished" "$CIGATE_UNKNOWN" "" "(in_progress, 2026-08-25)" 1
 
