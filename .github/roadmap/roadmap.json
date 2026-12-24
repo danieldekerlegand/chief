@@ -3,7 +3,7 @@
   "project": "chief",
   "title": "chief — roadmap and loop tracker",
   "lede": "chief started as a Ralph-loop tasklist runner and is now an observer-first observatory: contracts, collectors, chiefd and a portfolio app. The direction from here: make chief the easy way to follow many long-running gauntlet loops across repos, machines, harnesses (Claude Code, Codex, Antigravity, Devin, OpenCode) and companies — by owning the README tracker this page is drawn with, reading each harness's own state read-only, and using Git and GitHub as the transport and the second display.",
-  "updated": "2026-12-24T20:36:36+00:00",
+  "updated": "2026-12-24T20:51:59+00:00",
   "nextUp": "the three operator decisions in wave 1, then green CI with the Python suites in the gate.",
   "waves": [
     {
@@ -1172,6 +1172,13 @@
           "blockers": 0,
           "majors": 1,
           "note": "GitHub starts no pull request workflow while there is a conflict, and trackers conflict often. Added items had no title, a broken base passed for an empty one, three gaps in the tests."
+        },
+        {
+          "at": "2026-12-24T20:51:01+00:00",
+          "score": 8,
+          "blockers": 0,
+          "majors": 0,
+          "note": "A test could fail on a loaded machine; a note opening a code fence swallowed what followed; a fork's contributor was not told about GH_REPO; two behaviours had no test."
         }
       ]
     },
@@ -1553,10 +1560,10 @@
       "item": "github-pr-comment",
       "harness": "claude-code",
       "machine": "claude.ai cloud session",
-      "summary": "The comment on the pull request: third critic next. GitHub checks, the gauntlet runner, the observatory, the desktop app and the first-start screen wait for the operator.",
+      "summary": "The comment on the pull request: fourth critic next. GitHub checks, the gauntlet runner, the observatory, the desktop app and the first-start screen wait for the operator.",
       "title": "Backlog and observatory UI",
-      "round": 3,
-      "updatedAt": "2026-12-24T20:36:36+00:00",
+      "round": 4,
+      "updatedAt": "2026-12-24T20:51:59+00:00",
       "stage": "build"
     }
   ]

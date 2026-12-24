@@ -446,7 +446,7 @@ function reports(s, committed) {
 
 // Text on a pull request notifies people and shows up on the issues it names. A tracker's notes do neither,
 // written plainly or as an entity. What is in a code span or an address does nothing, and is left alone.
-const quiet = (text) => text.replace(new RegExp(`${CODE}|(?:https?://|www\\.)[^\\s<>")\`]+|&(?=#|commat;|num;)|(?:(?<![a-z0-9])@(?=\\w)|#(?=\\d)|(?<![a-z0-9])GH-(?=\\d))`, 'gi'),
+const quiet = (text) => text.replace(new RegExp(`${CODE}|(?:https?://|www\\.)(?=[a-z0-9])[^\\s<>")\\]\`]+|&(?=#|commat;|num;)|(?:(?<![a-z0-9])@(?=\\w)|#(?=\\d)|(?<![a-z0-9])GH-(?=\\d))`, 'gi'),
   (m, span) => (span || /^(http|www)/i.test(m) ? m : m === '&' ? '&amp;' : `${m}\u200b`));
 // The comment: what the tracker says after a pull request and did not say before it.
 function digest(was, now, at, sha, home) {
@@ -457,14 +457,14 @@ function digest(was, now, at, sha, home) {
   const loops = now.loops.filter((l) => !same(l, was.loops.find((x) => x.id === l.id)));
   const web = `https://${at.host}/${at.repo}`, list = (all) => all.slice(0, 20).map((it) => `\`${it.id}\``).join(', ') + (all.length > 20 ? ` and ${all.length - 20} more` : '');
   const image = (path) => (path ? `<img src="${esc(/^https?:/.test(path) ? path : `${web}/raw/${sha}/${encoded(home + path)}`)}" width="400">` : '—');
+  // A note stands in the middle of a line, where it cannot open a code block and swallow the rest.
   const parts = changed.filter((it) => !fresh.includes(it)).sort((a, b) => Boolean(b.rounds?.length) - Boolean(a.rounds?.length)).map((it) => {
     const old = before(it), shot = it.shots?.filter((sh) => !old?.shots?.some((x) => same(x, sh))).at(-1);
     return [
       `#### \`${it.id}\` ${line(clip(it.title, 200))}`,
-      `**${it.status}**${old && old.status !== it.status ? ` (was ${old.status})` : ''}${scoreTrail(it)}`,
-      line(clip(it.note)),
+      `**${it.status}**${old && old.status !== it.status ? ` (was ${old.status})` : ''}${scoreTrail({ ...it, rounds: it.rounds?.slice(-10) })}${it.note ? `<br>${line(clip(it.note))}` : ''}`,
       roundTable(it.rounds ?? [], 5),
-      shot && `${line(clip(shot.caption || 'Before and after', 200))}\n\n| Before | After |\n|---|---|\n| ${image(shot.before)} | ${image(shot.after)} |`,
+      shot && `Before and after${shot.caption ? `: ${line(clip(shot.caption, 200))}` : ''}\n\n| Before | After |\n|---|---|\n| ${image(shot.before)} | ${image(shot.after)} |`,
     ].filter(Boolean).join('\n\n');
   });
   const c = counts(now.items), d = c.done - counts(was.items).done;
@@ -619,14 +619,17 @@ const COMMANDS = {
     const [dry, rest] = command(args), [o] = parse(rest, '', ['pr']);
     const at = home(git('rev-parse', '--verify', 'HEAD')), where = prefix();
     const event = process.env.GITHUB_ACTIONS && JSON.parse(readFileSync(process.env.GITHUB_EVENT_PATH, 'utf8')).pull_request?.number;
-    let all = [o.pr === undefined ? event : number('pr', o.pr, 1)];
-    if (!all[0]) {
+    const named = o.pr === undefined ? event : number('pr', o.pr, 1);
+    let all = [[at, named]];
+    if (!named) {
       const sha = git('rev-parse', 'HEAD'), none = `no open pull request has ${sha.slice(0, 7)} on ${at.repo}`;
-      all = ask(at, `commits/${sha}/pulls`).filter((p) => p.state === 'open').map((p) => p.number);
+      all = ask(at, `commits/${sha}/pulls`).filter((p) => p.state === 'open').map((p) => [{ ...at, repo: p.base.repo.full_name }, p.number]);
+      // Asked about a fork's commit, GitHub may name the parent's pull request, where the fork's own workflow may not write.
+      if (process.env.GITHUB_ACTIONS) all = all.filter(([to]) => to.repo === at.repo);
       // A push to a branch that has none is nothing wrong.
-      if (!all.length) return process.env.GITHUB_ACTIONS ? console.log(none) : die(`${none}; push it, or name one with --pr`);
+      if (!all.length) return process.env.GITHUB_ACTIONS ? console.log(none) : die(`${none}. Push it, or name one with --pr; from a fork, name the repository too, as GH_REPO=owner/repo`);
     }
-    for (const pr of all) remark(at, where, pr, dry);
+    for (const [to, pr] of all) remark(to, where, pr, dry);
   },
 };
 

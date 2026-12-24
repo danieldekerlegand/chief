@@ -89,7 +89,7 @@ GitHub, prints the comment and sends nothing.
 
 The workflow below runs it on every push that changes the state, and when a pull request is opened. It leaves out
 pull requests from forks, and one that has conflicts when it is opened, until the next such push. Run the command by
-hand for those.
+hand for those; from a fork, as `GH_REPO=owner/repo chief track comment --pr <number>`.
 
 ### On every report
 
