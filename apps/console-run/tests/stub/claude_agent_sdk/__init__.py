@@ -1,7 +1,7 @@
 """A stand-in for the Agent SDK that answers from a script and calls nothing.
 
 It takes the options claude-agent-sdk 0.2.205 takes, and refuses any other. $STUB is a JSON file:
-`rules`, tried in order, each {match, answer?, usd?, error?, raises?, seconds?, commit?, leave?, change?, lock?, times?}, where
+`rules`, tried in order, each {match, answer?, usd?, error?, raises?, seconds?, commit?, leave?, change?, lock?, lingers?, times?}, where
 `match` is searched for in the prompt; `log`, where each call is written down with its environment.
 """
 import asyncio
@@ -81,3 +81,6 @@ async def query(*, prompt, options):
     answer = rule.get("answer", next((text for start, text in DEFAULTS if start in prompt), ""))
     error = rule.get("error")
     yield ResultMessage("success", bool(error), 3, f"session-{sum(used.values())}-{os.urandom(4).hex()}", rule.get("usd", 0.5), {"input_tokens": 1200, "output_tokens": 300, "service_tier": "standard"}, error or (answer if isinstance(answer, str) else json.dumps(answer)))
+    if "lingers" in rule:
+        (Path(script["log"]).parent / "answered").touch()
+        await asyncio.sleep(rule["lingers"])

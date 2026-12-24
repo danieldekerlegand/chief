@@ -41,6 +41,9 @@ calls nothing. Each run prints its directory; name it to go on:
 uv run --project apps/console-run gauntlet-runner --run-dir ~/code/shop/.chief/gauntlet-runner/2026-12-24T101500
 ```
 
+To leave a long run alone, start it with `nohup`. Ctrl-C or a closed terminal stops it, and `--run-dir` goes on.
+A run whose judging ends at the cap with findings open says NOT PASSED, and still exits 0.
+
 A phase whose file is there is not run again, so you can correct a file by hand and go on from it. `--from plan`
 runs that phase and the later ones again, and moves what they had written to `earlier/`. `--from gauntlet`
 judges the plan as it stands, corrections included. More `--rounds` on a finished run go on judging, and a
@@ -55,13 +58,14 @@ revision answers a judgement. `--to gauntlet` stops before a revision.
 | `--mode plan`, `execute`, `plan+execute` | plan is the default; the other two need `--tasklist NN` |
 | `--budget 50` | the most the whole run may spend, in dollars |
 | `--phase-budget map=3,plan=15` | the most one call of a phase may spend |
+| `--turns build=300` | the most turns one call of a phase may take |
 | `--models critic=sonnet` | another model for a phase |
-| `--subsystems cart,pay=src/pay:lib/pay` | what to map, one call each; otherwise the first repository's top folders |
+| `--subsystems cart,pay=src/pay:lib/pay` | what to map, one call each; otherwise the first repository's top folders. Files that lie beside them are then mapped by nobody: name them, as `root=main.py:setup.py` |
 | `--lenses security,what-breaks` | which lenses judge; otherwise all of `templates/console/lenses/` |
 | `--lens-file money.md` | a lens of your own |
 | `--rounds 3` | the most rounds of judging |
 | `--from`, `--to` | `map`, `synthesize`, `plan`, `gauntlet`, `revise`, `final`; `--from execute` builds again on the same branch |
-| `--base main` | execute: the branch to build from; otherwise the one checked out when it builds |
+| `--base main` | execute: the branch to build from; otherwise the one checked out when it builds. The run remembers it for the next tasklist |
 | `--allow 'npm test:*'` | execute: a command the builder and its critic may run, once per command |
 | `--lock ./heavy.sh` | execute: those commands are allowed only through this wrapper |
 | `--keychain NAME` | an API key from this macOS Keychain item, in place of the sign-in; the run remembers the name |
@@ -83,6 +87,8 @@ that is not there stops the run before it starts.
   options that write a file or start a program refused (and with them any `git grep` for a capital O). The Claude CLI enforces that list; it is not a sandbox.
 - **The builder** edits in a worktree of its own, and runs git, `.chief/verify.sh` and what you `--allow`. Those
   commands run with your rights and are not sandboxed: a test you allow can do whatever a test can do.
+- **Its worktree holds what is committed**, so nothing that is installed, such as `node_modules`. Allow the command
+  that installs it too, as `--allow 'npm ci'`.
 - **Execute mode never merges** and refuses a branch it did not make. The branch stays; the worktree goes, and
   what the builder left uncommitted, ignored files apart, is kept as `build/<tasklist>/left-<n>.patch`, and the
   next builder is told of it.

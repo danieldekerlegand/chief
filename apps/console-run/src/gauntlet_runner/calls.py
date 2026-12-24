@@ -94,7 +94,7 @@ def make(phase: str, stage: str, label: str, values: dict[str, Any], settings: d
         "allowed_tools": allowed,
         "disallowed_tools": [*NEVER, f"Read(/{credential.home()}/**)"],
         "permission_mode": "acceptEdits" if builds else "default",
-        "max_turns": kind.turns,
+        "max_turns": settings["turns"].get(phase, kind.turns),
         "max_budget_usd": settings["caps"].get(phase, kind.usd),
         "cwd": str(cwd),
         "add_dirs": [] if builds else [str(path) for path in dirs if path != cwd],

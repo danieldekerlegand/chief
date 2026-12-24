@@ -50,7 +50,7 @@ class Run:
         os.replace(temporary, path)
 
     def has(self, name: str) -> bool:
-        return (self.dir / name).is_file()
+        return (self.dir / name).exists()
 
     def log(self, text: str) -> None:
         line = self.credential.hide(text.encode("utf-8", "replace")).decode()
@@ -133,8 +133,10 @@ class Run:
             problem = "the SDK gave no result"
         problem = self.credential.hide(problem.encode("utf-8", "replace")).decode()   # before it is cut short: half a key is no longer found
         self.enter({**record, "seconds": round(time.monotonic() - clock, 1), "ended": now(), "error": problem[:600]}, open_call)
-        if cut:
+        if cut and problem:
             raise cut
+        if cut:   # the answer was whole and is paid for: it is kept, and nothing starts after it
+            self.ended = Stop("Interrupted", "paused", call.stage)
         if problem:
             if CREDIT.search(problem):
                 raise Stop(f"API credit exhausted {now()[:16].replace('T', ' ')} UTC", "paused", call.stage)
@@ -154,6 +156,7 @@ class Run:
         except (Stop, ValueError, RecursionError) as exc:
             self.write(f"unusable/{call.label.replace('/', '-')}.txt", answer)
             raise Stop(f"{call.label}: {exc}. The answer is in unusable/", stage=call.stage) from None
+        self.away([target for target in names.values() if target != "decisions.md"])   # one of them may be a person's correction
         for name, target in names.items():
             before = (self.dir / target).read_text() if target == "decisions.md" and self.has(target) else ""
             self.write(target, before + found[name])
@@ -223,23 +226,26 @@ class Run:
 
     async def gauntlet(self) -> None:
         for number in range(1, self.settings["rounds"] + 1):
+            if not self.has(f"judged/plan-r{number}.md"):   # the plan this round judges, whatever becomes of plan.md
+                self.write(f"judged/roadmap-r{number}.json", (self.dir / "roadmap.json").read_bytes())
+                self.write(f"judged/plan-r{number}.md", (self.dir / "plan.md").read_bytes())
             await self.together([self.judge(lens, number) for lens in self.settings["lenses"] if not self.has(f"critic/{lens}-r{number}.json")])
             verdicts = [manifest.read(self.dir / f"critic/{lens}-r{number}.json") for lens in self.settings["lenses"]]
             counts = [sum(finding["severity"] == severity for verdict in verdicts for finding in verdict["findings"]) for severity in SEVERITIES]
             passed = all(manifest.passes(verdict) for verdict in verdicts)
             self.log(f"round {number}: {sum(map(manifest.passes, verdicts))} of {len(verdicts)} lenses pass, {counts[0]} blockers, {counts[1]} majors, {counts[2]} minors")
             if passed or number == self.settings["rounds"]:
+                if not passed:
+                    self.log(f"NOT PASSED: judging stopped at {number} rounds, with {counts[0]} blockers and {counts[1]} majors open")
                 return
-            if self.settings["to"] == "gauntlet" and not self.has(f"judged/plan-r{number}.md"):
+            if self.settings["to"] == "gauntlet" and not self.has(f"revised/plan-r{number}.md"):
                 self.log("the next step is a revision, which --to gauntlet leaves out")
                 return
-            # The plan this round judged is kept, and its copy is written last: it says the revision is whole.
-            if not self.has(f"judged/plan-r{number}.md"):
-                self.away(["final"])   # it was made from the plan this replaces
-                judged, items = (self.dir / "plan.md").read_text(), (self.dir / "roadmap.json").read_text()
+            if not self.has(f"revised/plan-r{number}.md"):
+                if self.has("final") or self.has("build"):
+                    self.aside("final")   # they were made from the plan this replaces
                 await self.document(self.revise_call(number), {"PLAN": "plan.md", "ROADMAP": "roadmap.json", "DECISIONS": "decisions.md"})
-                self.write(f"judged/roadmap-r{number}.json", items)
-                self.write(f"judged/plan-r{number}.md", judged)
+                self.write(f"revised/plan-r{number}.md", (self.dir / "plan.md").read_bytes())   # written last: it says the revision is whole
 
     async def judge(self, lens: str, number: int) -> None:
         answer = await self.ask(self.critic_call(lens, number))
@@ -299,7 +305,7 @@ class Run:
 
     def aside(self, stage: str) -> None:
         """--from: this phase and the later ones run again. Judging again judges the plan as it stands now."""
-        made = {"map": ["map"], "synthesize": ["architecture.md"], "plan": ["plan.md", "roadmap.json"], "gauntlet": ["critic", "judged", "decisions.md"], "revise": [], "final": ["final"], "execute": ["build"]}
+        made = {"map": ["map"], "synthesize": ["architecture.md"], "plan": ["plan.md", "roadmap.json"], "gauntlet": ["critic", "judged", "revised", "decisions.md"], "revise": [], "final": ["final"], "execute": ["build"]}
         again = calls.STAGES[calls.STAGES.index("gauntlet" if stage == "revise" else stage):]
         if stage == "execute":   # of the tasklists it has built, the one that is asked for
             wanted = self.settings["tasklist"]

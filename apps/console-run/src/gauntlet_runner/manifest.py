@@ -25,7 +25,7 @@ def read(path: Path) -> dict[str, Any]:
     try:
         data = json.loads(path.read_text())
         findings = [{"evidence": "", "suggested_change": "", **finding, "severity": finding["severity"], "claim": finding["claim"], "id": finding["id"]} for finding in data["findings"]]
-        return {**data, "verdict": data["verdict"], "round": data["round"], "findings": findings}
+        return {**data, "lens": data.get("lens") or path.stem.rsplit("-r", 1)[0], "verdict": data["verdict"], "round": data["round"], "findings": findings}
     except (ValueError, KeyError, TypeError) as exc:
         raise Stop(f"{path} is not a verdict: {type(exc).__name__}: {exc}") from None
 
@@ -76,10 +76,10 @@ def build(folder: Path, observed: str) -> dict[str, Any]:
 
     latest = last_round(folder)
     for number in range(1, latest + 1):
-        answered = f"judged/plan-r{number}.md" in held
+        answered = f"revised/plan-r{number}.md" in held
         rounds["gauntlet"] += [judged("gauntlet", f"gauntlet/{verdict['lens']}-r{number}", verdict, verdict["lens"], f"critic/{verdict['lens']}-r{number}.json", answered) for verdict in verdicts(folder, number)]
         if answered:
-            rounds["revise"].append({"schemaVersion": "chief.round/v1", "id": f"revise/r{number}", "number": number, "status": "passed", "phase": "revise", "completedAt": stamp(folder / f"judged/plan-r{number}.md"), "builderSessionIds": [], "criticSessionIds": [], "findingIds": [], "evidenceIds": [f"judged/plan-r{number}.md"]})
+            rounds["revise"].append({"schemaVersion": "chief.round/v1", "id": f"revise/r{number}", "number": number, "status": "passed", "phase": "revise", "completedAt": stamp(folder / f"revised/plan-r{number}.md"), "builderSessionIds": [], "criticSessionIds": [], "findingIds": [], "evidenceIds": [f"revised/plan-r{number}.md"]})
     built = sorted(folder.glob("build/*/round-*/verdict.json"), key=lambda path: (path.parts[-3], int(path.parts[-2][6:])))
     for index, path in enumerate(built):
         verdict, stem = read(path), path.parts[-3]
@@ -93,7 +93,7 @@ def build(folder: Path, observed: str) -> dict[str, Any]:
     for index, cost in enumerate(ledger, 1):
         name, stage = f"call-{index}", cost["stage"]
         key = {"critic": f"gauntlet/{cost['lens']}-r{cost['round']}", "revise": f"revise/r{cost['round']}"}.get(cost["phase"]) or (f"execute/{cost['label'].split('/')[1]}-r{cost['round']}" if stage == "execute" else None)
-        if index <= settings["again"].get(f"build/{cost['label'].split('/')[1]}" if stage == "execute" else stage, 0):
+        if index <= max(settings["again"].get(stage, 0), settings["again"].get("build/" + cost["label"].split("/")[1], 0) if stage == "execute" else 0):
             key = None
         item = next((item for item in rounds.get(stage, []) if item["id"] == key), None)
         if cost["error"] and key:

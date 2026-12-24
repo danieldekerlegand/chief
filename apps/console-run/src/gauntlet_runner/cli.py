@@ -7,7 +7,6 @@ import fcntl
 import json
 import os
 import re
-import shutil
 import signal
 import subprocess
 import sys
@@ -26,7 +25,7 @@ def pairs(text: str, number: bool = False) -> dict[str, Any]:
             raise argparse.ArgumentTypeError(f"{part!r} is not <phase>=<value>; the phases are {', '.join(calls.PHASES)}")
         found[name] = float(value) if number else value
         if number and not 0 < found[name] < 1e6:
-            raise argparse.ArgumentTypeError(f"{part!r} is not an amount in dollars")
+            raise argparse.ArgumentTypeError(f"{part!r} is not a number above zero")
     return found
 
 
@@ -43,6 +42,7 @@ def options() -> argparse.ArgumentParser:
     parser.add_argument("--budget", type=float, metavar="USD", help="the most the whole run may spend (default 50)")
     parser.add_argument("--phase-budget", type=lambda text: pairs(text, True), metavar="PHASE=USD,...", help="the most one call of a phase may spend")
     parser.add_argument("--models", type=pairs, metavar="PHASE=MODEL,...")
+    parser.add_argument("--turns", type=lambda text: pairs(text, True), metavar="PHASE=N,...", help="the most turns one call of a phase may take")
     parser.add_argument("--subsystems", metavar="A,B=PATH:PATH", help="what to map, one call each (default: the first repository's top folders)")
     parser.add_argument("--lenses", help="which of the lenses judge (default: all)")
     parser.add_argument("--lens-file", action="append", type=Path, metavar="FILE", help="a lens of your own")
@@ -91,29 +91,34 @@ def lenses(chosen: str | None, files: list[Path]) -> dict[str, str]:
     return found
 
 
+def text(path: Path) -> str:
+    try:
+        return path.read_text(encoding="utf-8")
+    except (OSError, UnicodeDecodeError) as exc:
+        raise Stop(f"{path} cannot be read: {exc}") from None
+
+
 def settle(args: argparse.Namespace) -> tuple[Path, dict[str, Any]]:
     """The run's directory and settings: those it has, with what this command line says over them."""
     old = args.run_dir and args.run_dir.expanduser().resolve()
-    settings = json.loads((old / "run.json").read_text()) if old and (old / "run.json").is_file() else None
+    settings = json.loads(text(old / "run.json")) if old and (old / "run.json").is_file() else None
     repos = [str(repo.expanduser().resolve()) for repo in args.repos] or (settings or {}).get("repos", [])
-    if not repos or not (settings or args.brief):
+    if not repos or not (settings or args.brief or args.mode == "execute"):
         raise Stop("name a repository and a --brief, or the --run-dir of a run to go on with")
     for repo in repos:
         if subprocess.run(["git", "-C", repo, "rev-parse", "HEAD"], capture_output=True).returncode:
             raise Stop(f"{repo} is not a git repository with a commit")
     folder = old or Path(repos[0]) / ".chief" / "gauntlet-runner" / now().replace(":", "").replace("Z", "")
     if settings is None:
-        if not args.brief.is_file():
-            raise Stop(f"no brief at {args.brief}")
-        brief = args.brief.read_text()
+        brief = text(args.brief) if args.brief else f"# Build {args.tasklist}\n"
         # A brief may name its own lens files and the rules that bind the plan, a line each.
-        named = {key: [(args.brief.parent / value).resolve() for value in re.findall(rf"^{key}:[ \t]*(\S.*?)[ \t]*$", brief, re.M)] for key in ("lens-file", "rules")}
+        named = {key: [((args.brief or Path()).parent / value).resolve() for value in re.findall(rf"^{key}:[ \t]*(\S.*?)[ \t]*$", brief, re.M)] for key in ("lens-file", "rules")}
         for path in named["rules"]:
             if not path.is_file():
                 raise Stop(f"the brief's line `rules:` names {path}, and there is no such file. The path is from the brief's folder; write rules that are not a file under another heading")
         heading = re.search(r"^#\s+(.+)$", brief, re.M)
-        settings = {"project": Path(repos[0]).name, "title": heading[1].strip() if heading else args.brief.stem, "brief": str(args.brief.resolve()), "rules": list(map(str, named["rules"])), "mode": "plan", "tasklist": None, "base": None, "keychain": None,
-                    "allow": [], "lock": None, "budget": 50.0, "caps": {}, "models": {}, "rounds": 3, "to": None, "invocations": [], "branches": {}, "again": {},
+        settings = {"project": Path(repos[0]).name, "title": heading[1].strip() if heading else args.brief.stem, "brief": brief, "rules": list(map(str, named["rules"])), "mode": "plan", "tasklist": None, "base": None, "keychain": None,
+                    "allow": [], "lock": None, "budget": 50.0, "caps": {}, "models": {}, "turns": {}, "rounds": 3, "to": None, "invocations": [], "branches": {}, "again": {},
                     "subsystems": subsystems(args.subsystems, [Path(repo) for repo in repos]), "lenses": lenses(args.lenses, [*(args.lens_file or []), *named["lens-file"]])}
     elif args.subsystems or args.lenses or args.lens_file or args.brief:
         raise Stop("the brief, the subsystems and the lenses belong to a run from its start: begin a new one to change them")
@@ -121,13 +126,14 @@ def settle(args: argparse.Namespace) -> tuple[Path, dict[str, Any]]:
     settings.update({key: value for key in ("mode", "tasklist", "base", "keychain", "allow", "lock", "budget", "rounds") if (value := getattr(args, key)) is not None})
     settings["caps"].update(args.phase_budget or {})
     settings["models"].update(args.models or {})
+    settings["turns"].update({phase: int(turns) for phase, turns in (args.turns or {}).items()})
     if not 0 < settings["budget"] < 1e6 or settings["rounds"] < 1:
         raise Stop("--budget is an amount in dollars, and --rounds at least 1")
     if settings["mode"] != "plan" and not settings["tasklist"]:
         raise Stop(f"--mode {settings['mode']} needs --tasklist NN")
-    if settings["mode"] == "execute" and ((args.start or "execute") != "execute" or args.to):   # the run has built since it planned
+    if settings["mode"] == "execute" and ((args.start or "execute") != "execute" or args.to or args.rounds):   # the run has built since it planned
         if args.mode:
-            raise Stop(f"--mode execute only builds: --{'to' if args.to else 'from'} names a phase of a plan")
+            raise Stop(f"--mode execute only builds: --{'to' if args.to else 'rounds' if args.rounds else 'from'} is for a plan")
         settings["mode"] = "plan"
     if settings["mode"] == "plan" and args.start == "execute":
         raise Stop("--from execute needs --mode execute and --tasklist NN")
@@ -168,8 +174,9 @@ def carry(run: Run, start: str | None) -> dict[str, str] | None:
     """Run what is asked, and return why it stopped short, if it did."""
     async def phases() -> None:
         # A signal ends the run like any other stop: the worktree goes and the observation is written.
-        for number in (signal.SIGTERM, signal.SIGHUP):
-            asyncio.get_running_loop().add_signal_handler(number, asyncio.current_task().cancel)
+        for number in (signal.SIGINT, signal.SIGTERM, signal.SIGHUP):
+            if signal.getsignal(number) != signal.SIG_IGN:   # `nohup` means it
+                asyncio.get_running_loop().add_signal_handler(number, asyncio.current_task().cancel)
         if run.settings["mode"] != "execute":
             await run.plan()
         if run.settings["mode"] != "plan" and not run.settings["to"]:
@@ -210,8 +217,8 @@ def main(argv: list[str] | None = None) -> int:
     except ImportError:
         print("gauntlet-runner: claude-agent-sdk is not installed. Start it with: uv run --project apps/console-run gauntlet-runner", file=sys.stderr)
         return 2
-    except Stop as stop:
-        print(f"gauntlet-runner: {stop}", file=sys.stderr)
+    except (Stop, ValueError) as exc:   # ValueError: a run.json that is no longer JSON
+        print(f"gauntlet-runner: {f'{args.run_dir}/run.json: ' if not isinstance(exc, Stop) else ''}{exc}", file=sys.stderr)
         return 2
     folder.mkdir(parents=True, exist_ok=True)
     if folder.parent.name == "gauntlet-runner":   # inside a repository: a run is not part of it
@@ -224,7 +231,7 @@ def main(argv: list[str] | None = None) -> int:
         return 2
     run.recover()
     if not run.has("brief.md"):
-        shutil.copy(settings["brief"], folder / "brief.md")
+        run.write("brief.md", settings.pop("brief", f"# {settings['title']}\n"))
     killed = manifest.stamp(folder / "log.txt")
     for one in settings["invocations"]:
         if one.get("stopped", {}).get("kind") == "open":   # it was killed: the last thing it wrote is as late as it is known to have run

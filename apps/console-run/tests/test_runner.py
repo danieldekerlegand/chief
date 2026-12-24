@@ -1,4 +1,5 @@
 """The gauntlet runner against a stub of the Agent SDK: no test here can spend anything."""
+import hashlib
 import json
 import os
 import re
@@ -22,6 +23,9 @@ def git(where, *arguments):
 
 class Case(unittest.TestCase):
     def setUp(self):
+        # The merge gate runs this with SIGINT ignored, and a runner started here would inherit that.
+        for number, usual in ((signal.SIGINT, signal.default_int_handler), (signal.SIGHUP, signal.SIG_DFL)):
+            signal.signal(number, usual)
         room = tempfile.TemporaryDirectory()
         self.addCleanup(room.cleanup)
         self.room = Path(room.name).resolve()
@@ -99,6 +103,7 @@ class PlanTests(Case):
         self.assertEqual(self.asked().count("CRITIC"), 4)
         self.assertIn("Revised plan", self.text("plan.md"))
         self.assertIn("First plan", self.text("judged/plan-r1.md"))
+        self.assertIn("Revised plan", self.text("revised/plan-r1.md"))
         self.assertTrue((self.run / "judged/roadmap-r1.json").is_file())
         document, stages = self.observed()
         self.assertEqual((stages["gauntlet"]["status"], stages["gauntlet"]["roundSummary"]["observed"], stages["revise"]["status"]), ("passed", 2, "passed"))
@@ -182,6 +187,35 @@ class PlanTests(Case):
         self.start(rules=[{"match": "round 2", "error": CREDIT, "usd": 0}, {"match": "CRITIC", "answer": FAIL}], code=1)
         self.start("--to", "gauntlet", fresh=False)
         self.assertEqual(self.asked(), ["CRITIC", "CRITIC"])
+
+    def test_a_correction_outlives_the_file_beside_it(self):
+        self.start("--to", "final")
+        for folder in ("", "final/"):
+            (self.run / f"{folder}plan.md").write_text(f"By hand in /{folder}\n")
+            (self.run / f"{folder}roadmap.json").unlink()
+            self.start("--to", "final", fresh=False)
+            self.assertIn(f"By hand in /{folder}\n", [path.read_text() for path in self.run.glob(f"earlier/*/{folder}plan.md")])
+
+    def test_a_plan_corrected_before_its_revision_is_not_the_one_judged(self):
+        self.start("--to", "gauntlet", rules=[{"match": "CRITIC", "answer": FAIL}])
+        (self.run / "plan.md").write_text("By hand\n")
+        self.start("--to", "revise", fresh=False)
+        self.assertIn("First plan", self.text("judged/plan-r1.md"))
+        self.assertIn("By hand\n", [path.read_text() for path in self.run.glob("earlier/*/plan.md")])
+
+    def test_a_verdict_to_revise_is_no_pass_whatever_it_found(self):
+        self.start("--rounds", "1", rules=[{"match": "CRITIC", "answer": {**FAIL, "findings": []}}])
+        self.assertIn("NOT PASSED", self.text("log.txt"))
+        self.assertEqual(self.observed()[1]["gauntlet"]["status"], "capped")
+
+    def test_the_evidence_and_the_sessions_can_be_checked(self):
+        self.start("--to", "map")
+        document, _ = self.observed()
+        for item in document["evidence"]:
+            self.assertEqual(item["sha256"], hashlib.sha256(Path(item["uri"]).read_bytes()).hexdigest())
+        ledger = [json.loads(line)["session_id"] for line in self.text("cost.jsonl").splitlines()]
+        self.assertEqual([session["externalId"] for session in document["nativeSessions"]], ledger)
+        self.assertEqual(len(set(ledger)), 2)
 
     def test_a_plan_that_is_taken_away_is_made_and_judged_again(self):
         self.start()
@@ -272,6 +306,7 @@ class PlanTests(Case):
             self.assertEqual(call["options"]["setting_sources"], [])
             self.assertLessEqual(call["options"]["max_turns"], 80)
             self.assertTrue(call["options"]["strict_mcp_config"])
+            self.assertLessEqual({str(self.repo), str(self.run)}, {call["options"]["cwd"], *call["options"]["add_dirs"]})
             self.assertIn(f"Read(/{self.room}/sign-in/**)", call["options"]["disallowed_tools"])
             for rule in ("Bash(git grep *O*)", "Bash(git * --op*)", "Read(~/.ssh/**)"):
                 self.assertIn(rule, call["options"]["disallowed_tools"])
@@ -379,6 +414,28 @@ class SpendTests(Case):
                 self.assertIn("$4.50 of", self.text("log.txt"))
                 self.assertEqual(self.observed()[1]["map"]["status"], "passed")
                 subprocess.run(["rm", "-r", str(self.run)], check=True)
+
+    def test_nohup_is_respected(self):
+        before = signal.signal(signal.SIGHUP, signal.SIG_IGN)
+        try:
+            with self.launch("--to", "map", "--subsystems", "cart", rules=[{"match": "MAPPER", "seconds": 1}]) as process:
+                self.wait(process)
+                process.send_signal(signal.SIGHUP)
+                process.communicate(timeout=60)
+            self.assertEqual(process.returncode, 0)
+        finally:
+            signal.signal(signal.SIGHUP, before)
+
+    def test_an_answer_that_came_before_the_stop_is_kept(self):
+        with self.launch(rules=[{"match": "the SYNTHESIZER", "lingers": 60}]) as process:
+            while not (self.room / "answered").exists() and process.poll() is None:
+                time.sleep(0.05)
+            for _ in range(3):
+                process.send_signal(signal.SIGINT)
+            process.communicate(timeout=60)
+        self.assertTrue((self.run / "architecture.md").is_file())
+        self.assertFalse((self.run / "plan.md").exists())
+        self.assertEqual(self.observed()[0]["status"], "paused")
 
     def test_a_phase_that_was_cut_off_is_not_called_unbegun(self):
         self.cut(signal.SIGHUP, "--to", "map", count=2, rules=[{"match": "MAPPER.*cart", "usd": 1}, {"match": "MAPPER", "seconds": 60}])
@@ -540,6 +597,18 @@ class ExecuteTests(Case):
         self.assertIn("not committed", self.text("build/12-pay/left-1.patch"))
         self.left_alone()
 
+    def test_more_rounds_after_a_build_judge_the_plan(self):
+        self.start("--rounds", "1", rules=[{"match": "CRITIC", "answer": FAIL}])
+        self.start("--mode", "execute", "--tasklist", "12", fresh=False, rules=[{"match": "the BUILDER", "commit": "pay"}])
+        self.start("--rounds", "2", fresh=False)
+        self.assertEqual(self.asked(), ["REVISER", "CRITIC", "CRITIC", "FINALIZER"])
+        self.assertEqual(self.observed()[1]["execute"]["status"], "skipped")
+
+    def test_a_build_needs_no_brief(self):
+        self.start(str(self.repo), "--mode", "execute", "--tasklist", "12", "--turns", "build=300", fresh=False, rules=[{"match": "the BUILDER", "commit": "pay"}])
+        self.assertEqual(self.observed()[0]["title"], "Build 12")
+        self.assertEqual(self.calls()[0]["options"]["max_turns"], 300)
+
     def test_a_second_attempt_does_not_cost_the_first_ones_work(self):
         for number in (1, 2):
             self.execute(rules=[{"match": "the BUILDER", "leave": f"half-{number}", "raises": "cut off"}], fresh=number == 1, code=1)
@@ -598,6 +667,13 @@ class ExecuteTests(Case):
 
 
 class RefusalTests(Case):
+    def test_a_file_that_cannot_be_read_is_named(self):
+        (self.room / "brief.md").write_bytes(b"caf\xe9")
+        self.assertRegex(self.start(code=2), "^gauntlet-runner: .*brief.md cannot be read")
+        self.run.mkdir()
+        (self.run / "run.json").write_text("{")
+        self.assertRegex(self.start(fresh=False, code=2), "^gauntlet-runner: .*run.json: ")
+
     def test_what_cannot_start_says_why(self):
         for arguments, said in ((["--mode", "execute"], "needs --tasklist"), (["--budget", "0"], "amount in dollars"), (["--budget", "nan"], "amount in dollars"), (["--from", "final", "--to", "map"], "comes after"), (["--lens-file", "none.md"], "no such file"), (["--subsystems", "../x"], "cannot name a file")):
             with self.subTest(arguments):
