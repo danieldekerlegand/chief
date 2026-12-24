@@ -3,7 +3,7 @@
   "project": "chief",
   "title": "chief — roadmap and loop tracker",
   "lede": "chief started as a Ralph-loop tasklist runner and is now an observer-first observatory: contracts, collectors, chiefd and a portfolio app. The direction from here: make chief the easy way to follow many long-running gauntlet loops across repos, machines, harnesses (Claude Code, Codex, Antigravity, Devin, OpenCode) and companies — by owning the README tracker this page is drawn with, reading each harness's own state read-only, and using Git and GitHub as the transport and the second display.",
-  "updated": "2026-12-24T21:57:13+00:00",
+  "updated": "2026-12-24T22:05:14+00:00",
   "nextUp": "the three operator decisions in wave 1, then green CI with the Python suites in the gate.",
   "waves": [
     {
@@ -1200,10 +1200,10 @@
       "wave": 6,
       "id": "github-issues-projects",
       "title": "Map tracker items to issues and a Projects board, both ways",
-      "status": "in-progress",
+      "status": "review",
       "category": "feature",
       "source": "gap analysis",
-      "note": "Done when: `chief track link <id>` makes one issue for an item, or ties an existing one, and is safe to run again; `chief track sync` brings a labelled issue in as a to-do item and a card that a person moved in as the item's status, and sends out each linked item's status, closes the issue of a done one and moves its card; no other issue is touched, nothing done on GitHub makes an item done, and when both sides changed the tracker wins and says so; --dry-run sends and writes nothing; tested against a stand-in gh.",
+      "note": "Reached 8 in the fifth round (4, 6, 7, 8, 8), with nothing major; the last critic's findings were closed after it and not judged again. Never run against real issues or a real board: the first run there is the operator's, with --dry-run first. Open: whether GitHub lists archived cards.",
       "rounds": [
         {
           "at": "2026-12-24T21:20:10+00:00",
@@ -1232,6 +1232,13 @@
           "blockers": 0,
           "majors": 0,
           "note": "Every clause holds. A card that a board took out of Done could change an item, two items could end up on one issue unnoticed, and text added to an issue during a sync was lost."
+        },
+        {
+          "at": "2026-12-24T22:05:14+00:00",
+          "score": 8,
+          "blockers": 0,
+          "majors": 0,
+          "note": "Nothing major. A permission check that GitHub refused passed for a no and could make a second item; labelled issues that are left out were not named."
         }
       ]
     },

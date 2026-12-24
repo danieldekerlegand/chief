@@ -86,7 +86,8 @@ track sync && [ "$(state '[.items[-1] | .id, .status, .category, .title, .source
 save; quiet_sync "B · taken in"
 # Anyone can write the line that marks an item's issue. Only somebody who may write here means it.
 change '.issues += [{number: 303, state: "open", title: "Mine now", body: "<!-- chief track item three -->", user: {login: "stranger"}, labels: [{name: "roadmap"}]}]'
-track sync && [ "$(at three .extensions)" = null ] && [ "$(at issue-303 .title)" = 'Mine now' ] || fail "B · a stranger took over an item"
+change '.refuse = "collaborators"'; sed -i.bak "s/refuse('Forbidden (HTTP 403)')/refuse('Bad gateway (HTTP 502)')/" "$WORK/bin/gh"; track sync && fail "B · an unanswered question passed for a no"; git diff --quiet && said 'cannot tell whether' || fail "B · the reason"; mv "$WORK/bin/gh.bak" "$WORK/bin/gh"; change 'del(.refuse)'
+track sync && said '#302 is left out' && said '#304 is left out: one has another issue' && [ "$(at three .extensions)" = null ] && [ "$(at issue-303 .title)" = 'Mine now' ] || fail "B · a stranger took over an item"
 track link three --issue 303 && fail "B · an issue that is another item's"
 change '.issues |= map(select(.number != 303))'; git checkout -q .; track --check || fail "B · the section is stale"
 echo "  ok   B — a labelled open issue becomes an item once, and no other does"
@@ -185,6 +186,7 @@ said 'the board acme/7 was left out: gh: Forbidden' && [ "$(at three .status)" =
 change '.refuse = "PATCH repos"'; track set three done; track sync && fail "F · a refused edit passed"; said 'Forbidden' && [ "$(col "$(at three '.extensions.github.issue | split("/") | last')")" = Done ] || fail "F · one refusal stopped the rest: $(db .cards)"
 change 'del(.refuse) | .issues |= map(select(.number != 5))'; track sync && fail "F · an issue that is gone passed"; said 'two is left as it is, for https://github.com/o/r/issues/5 is not its issue here: gh: Not Found' || fail "F · an issue that is gone"
 change '.refuse = "GET repos/o/r/issues"'; cp .github/roadmap/roadmap.json "$WORK/s"; track sync && fail "F · nothing could be read, and it passed"; cmp -s "$WORK/s" .github/roadmap/roadmap.json || fail "F · a sync that read nothing wrote the state"; change 'del(.refuse)'
+cp "$DB" "$WORK/db"; change '.columns = ["Done"]'; track set late todo; track sync && fail "F · a board without a column passed"; said 'the board has no column for todo' || fail "F · no column: the reason"; cp "$WORK/db" "$DB"
 for bad in '{"board": "acme"}' '{"label": "a,b"}' '{"wave": 9}'; do jq --argjson g "$bad" '.extensions.github = $g' "$WORK/s" > .github/roadmap/roadmap.json; track sync && fail "F · accepted: $bad"; said extensions.github || fail "F · which setting: $bad"; done
 cp "$WORK/s" .github/roadmap/roadmap.json; jq '.items[0].status = "odd"' "$WORK/s" > .github/roadmap/roadmap.json; change '.sent = []'; track sync && fail "F · an unsound state passed"; [ "$(db '.sent | length')" = 0 ] && said 'status must be one of' || fail "F · an unsound state was sent"
 cp "$WORK/s" .github/roadmap/roadmap.json; change '.refuse = "GET repos/o/r/issues/5"'; track sync && fail "F · an issue that could not be read"; said 'issues/5 could not be read: gh: Forbidden' || fail "F · a refusal passed for a lost issue"

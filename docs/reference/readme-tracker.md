@@ -153,7 +153,7 @@ tracker is yours to commit. Other issues are never touched.
 
 | In the tracker | On GitHub |
 |---|---|
-| The status, scores or note of a linked item change | The first part of an issue that `link` opened is rewritten. What people write above or below it stays |
+| The status, scores or note of a linked item change | The first part of an issue that `link` opened is rewritten. What people write above or below it stays, and so does all of an issue that was there before |
 | An item is `done` | Its issue is closed, once: when somebody opens it again, `sync` says so and leaves it |
 | An item has another status | Its card moves to that column; an issue without a card gets one. A card that you archive or take off the board is left alone until the item changes. Then one that is gone comes back, and one that GitHub still lists as archived stays so, and `sync` says it |
 
@@ -163,7 +163,7 @@ first such move of a card that `sync` made is put back; the sync after that one 
 
 `sync` runs on one branch, the default one, and only when it holds what GitHub has: two branches with two states of
 an item would undo each other. Commit and push what it changed, since it remembers there what both sides last
-agreed on. `link` works on any branch. An issue it opened is found again by its label, so an item may be linked on a branch
+agreed on. `link` works on any branch. An issue it opened is found again by its label, when who opened it may write to the repository, so an item may be linked on a branch
 that is not merged yet. In a fork, name the repository that is meant, as `GH_REPO=owner/repo chief track link …`; `--dry-run`
 says which it would be.
 
@@ -174,7 +174,7 @@ The board is optional. Name it, or another label, wave or branch, in `.github/ro
 ```
 
 `octocat/7` is the Projects board at `github.com/users/octocat/projects/7` or `github.com/orgs/octocat/projects/7`.
-`gh` needs leave for it once: `gh auth refresh -s project`. Columns are the options of the board's *Status* field. Each
+`gh` needs leave for it once: `gh auth refresh -s project`; the token that Actions hands out never has it. Columns are the options of the board's *Status* field. Each
 status goes to the first of these that the board has, whatever the case, and needs one of them:
 
 | Status | Column |

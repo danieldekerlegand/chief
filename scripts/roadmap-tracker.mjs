@@ -494,7 +494,13 @@ function digest(was, now, at, sha, home) {
 
 // Who is signed in: an app has no user, and is a bot itself. And who may write to the repository.
 const me = (at) => { const { out } = process.env.GITHUB_ACTIONS ? {} : gh(at, '/user'); return out && JSON.parse(out).login; };
-const may = (at, { type, login }) => type === 'Bot' || ['admin', 'write'].includes(JSON.parse(gh(at, `collaborators/${login}/permission`).out ?? '{}').permission);
+function may(at, user) {
+  if (user?.type === 'Bot' || !user?.login) return user?.type === 'Bot';
+  const { out, wrong } = gh(at, `collaborators/${user.login}/permission`);
+  // Who may not write may not ask either. Any other refusal is no answer.
+  if (wrong && (!/HTTP 40[34]/.test(wrong) || /rate limit/i.test(wrong))) die(`cannot tell whether ${user.login} may write to ${at.repo}: ${wrong}`);
+  return Boolean(out) && ['admin', 'write'].includes(JSON.parse(out).permission);
+}
 // Writes or edits the comment on one pull request.
 function remark(at, where, pr, dry) {
   // An open one is compared with its base as it is now: the commit GitHub noted may be from before a merge.
@@ -531,6 +537,7 @@ function remark(at, where, pr, dry) {
 // that both sides agreed on last.
 function settings(s) {
   const { label = 'roadmap', wave = s.waves.at(-1)?.id, board, branch } = s.extensions?.github ?? {};
+  if (!s.waves.length) die('the tracker has no wave yet; add one to "waves" first');
   if (typeof label !== 'string' || !label.trim() || label.includes(',')) die('extensions.github.label must name one label');
   if (!s.waves.some((w) => String(w.id) === String(wave))) die(`extensions.github.wave: unknown wave ${wave}`);
   if (board !== undefined && !/^[\w-]+\/[1-9]\d*$/.test(board)) die(`extensions.github.board must be <owner>/<number>, as in github.com/users/<owner>/projects/<number>, not ${JSON.stringify(board)}`);
@@ -565,7 +572,11 @@ function locate(at) {
   return (url) => {
     const [, host, repo, n] = String(url).match(/^https:\/\/([^/]+)\/([^/]+\/[^/]+)\/issues\/(\d+)$/) ?? [], key = repo?.toLowerCase();
     if (host !== at.host) return undefined;
-    if (!same.has(key)) same.set(key, JSON.parse(gh(at, `/repos/${repo}`).out ?? '{}').full_name === at.repo);
+    if (!same.has(key)) {
+      const { out, wrong } = gh(at, `/repos/${repo}`);
+      if (wrong && !/HTTP 404/.test(wrong)) die(`cannot tell whether ${repo} is ${at.repo}: ${wrong}`);
+      same.set(key, Boolean(out) && JSON.parse(out).full_name === at.repo);
+    }
     return same.get(key) ? Number(n) : undefined;
   };
 }
@@ -589,7 +600,7 @@ function labelled(at, label) {
 }
 // A board's columns are the options of its Status field, whatever they are called there. A status goes to the first
 // of these that the board has, and a column stands for the first status that goes to it.
-const word = (name) => String(name ?? '').toLowerCase().replace(/[^a-z]/g, '');
+const word = (name) => String(name ?? '').toLowerCase().replace(/[^\p{L}\p{N}]/gu, '');
 const COLUMNS = {
   todo: ['todo', 'backlog', 'ready'], 'in-progress': ['inprogress', 'doing'], review: ['review', 'inreview', 'inprogress', 'doing'], decision: ['decision', 'inprogress', 'doing'],
   blocked: ['blocked', 'inprogress', 'doing'], parked: ['parked', 'todo', 'backlog', 'ready'], done: ['done', 'completed'],
@@ -635,7 +646,7 @@ function syncing(at, where, s, dry) {
 // Labelled issues nobody has linked yet: one made for an item is linked to it, any other becomes an item.
 function bring(run, issues, wave) {
   const { s, at, where } = run;
-  for (const i of issues.values()) {
+  for (const i of [...issues.values()].sort((a, b) => a.number - b.number)) {
     if (s.items.some((it) => run.number(issueOf(it)) === i.number)) continue;
     const id = `issue-${i.number}`, own = s.items.find((it) => it.id === id || made(at, where, it.id, i));
     if (own && !issueOf(own)) {
@@ -645,7 +656,7 @@ function bring(run, issues, wave) {
       const title = clip(i.title.replace(/\s+/g, ' ').replace(/\]\(/g, '] (').trim(), 200) || id, category = i.labels?.some((l) => word(l.name ?? l) === 'bug') ? 'fix' : 'feature';
       run.take((to) => { if (!to.items.some((x) => x.id === id)) to.items.push({ id, status: 'todo', category, source: web(at, i.number), wave, title, extensions: { github: { issue: web(at, i.number) } } }); });
       run.took(`#${i.number} is new here: ${id}, ${title}`);
-    }
+    } else if (i.state === 'open') run.say(`#${i.number} is left out: ${own ? `${own.id} has another issue` : 'its text says that it was made for an item that is not here'}`);
   }
 }
 // The card of one item. Each side is held against what both last agreed on: a card that moved counts, unless the
@@ -851,7 +862,7 @@ const COMMANDS = {
     }]);
     if (o.issue === 'none') {
       if (!dry) tie();
-      return console.log(`${dry ? 'would untie ' : ''}${id}${dry ? '' : ' is tied to no issue'}${has ? `. Take the label ${label} off ${has}, or the next sync ties it again` : ''}`);
+      return console.log(`${dry ? 'would untie ' : ''}${id}${dry ? '' : ' is tied to no issue'}${has ? `. Take the label ${label} off ${has}, or the next sync takes it in again` : ''}`);
     }
     const at = present(), where = prefix(), local = locate(at);
     let n = o.issue === undefined ? undefined : number('issue', o.issue, 1);
@@ -865,7 +876,7 @@ const COMMANDS = {
     if (!n) {
       const i = ask(at, 'issues', { title: clip(it.title, 250), body: about(it, at, where), labels: [label] });
       n = i.number;
-      if (!i.labels?.some((l) => (l.name ?? l).toLowerCase() === label.toLowerCase())) console.error(`roadmap-tracker: ${at.repo} did not let you label #${n}. Commit this link: without it or the label, nothing finds the issue again`);
+      if (!i.labels?.some((l) => (l.name ?? l).toLowerCase() === label.toLowerCase())) console.error(`roadmap-tracker: ${at.repo} did not let you label #${n}. Commit this link: nothing else finds an issue again when who opened it may not write here`);
     }
     tie(web(at, n));
     console.log(`${id} is ${web(at, n)}`);
