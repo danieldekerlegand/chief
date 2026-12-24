@@ -22,17 +22,24 @@ STATUS = {
 # The status a page takes from its rows: the first of these any row has.
 LIVELIEST = ("active", "blocked", "paused", "queued", "failed")
 # What may follow a word that says a thing is over, for it to be a status rather than an adjective.
-FOLLOWS = {None, "after", "and", "at", "by", "except", "for", "in", "on", "since", "to", "with", "without"}
+FOLLOWS = {"after", "and", "at", "by", "except", "for", "in", "on", "since", "to", "with", "without"}
+# Words for a milestone nobody has finished, beyond the ones a loop uses.
+OPEN = {"todo", "pending", "planned", "next", "open", "upcoming", "waiting", "started", "not started"}
 ZONES = {"UTC": "+00:00", "GMT": "+00:00", "CST": "-06:00", "CDT": "-05:00", "EST": "-05:00", "EDT": "-04:00", "MST": "-07:00", "MDT": "-06:00", "PST": "-08:00", "PDT": "-07:00"}
 
 
 def status_word(text: Any) -> str:
     """The status a value opens with ("landed (3 rows)"), or unknown. A status named later
     in a sentence is about something else: "Unreal is done; Godot is active". So is an opening
-    word that only describes the next one: "Complete rewrite of the parser"."""
-    opening = re.match(r"(in[ -]progress|[a-z]+)\b(?!-)(?:\s+([a-z]+))?", str(text or "").strip().lower())
+    word that only describes the next one ("Complete rewrite of the parser"), and so is a count
+    that has not been reached ("Completed 3 of 7 rounds")."""
+    opening = re.match(r"(in[ -]progress|[a-z]+)\b(?!-)\s*(.*)", str(text or "").strip().lower(), re.DOTALL)
     word = STATUS.get(opening[1].replace("-", " "), "unknown") if opening else "unknown"
-    return "unknown" if word == "complete" and opening[2] not in FOLLOWS else word
+    if word != "complete":
+        return word
+    after = re.match(r"([a-z]*)", opening[2])[1]
+    short = any(int(done) < int(total) for done, total in re.findall(r"(\d+)\s*(?:of|/)\s*(\d+)", opening[2]))
+    return word if not short and (after in FOLLOWS if after else re.match(r"$|[;,.(—–-]", opening[2])) else "unknown"
 
 
 def when(value: Any) -> str:
@@ -64,12 +71,16 @@ def progress_of(state: dict[str, Any]) -> tuple[float | None, str]:
         return round(ledger["done"] * 100 / ledger["total"]), f"{ledger['done']} of {ledger['total']} checkpoints"
     milestones = _dicts(state.get("milestones"))
     if milestones:
-        done = sum(status_word(item.get("state") or item.get("status")) == "complete" for item in milestones)
+        said = [str(item.get("state") or item.get("status") or "").strip().lower() for item in milestones]
+        done = sum(status_word(word) == "complete" for word in said)
+        unknown = sum(status_word(word) == "unknown" and word not in OPEN for word in said)
+        if unknown:  # a percentage would count them as not done
+            return None, f"{done} of {len(milestones)} milestones, {unknown} unreported"
         return round(done * 100 / len(milestones)), f"{done} of {len(milestones)} milestones"
     return None, ""
 
 
-def _page(path: Path, state: dict[str, Any], nav: dict[str, Any], project: str) -> dict[str, Any]:
+def _page(path: Path, state: dict[str, Any], nav: dict[str, Any], project: str, site: str) -> dict[str, Any]:
     key = path.parent.name
     percent, counted = progress_of(state)
     prose = state.get("status", state.get("summary", ""))
@@ -81,7 +92,7 @@ def _page(path: Path, state: dict[str, Any], nav: dict[str, Any], project: str) 
     else:
         status = status_word(prose)
     return {
-        "id": f"vibe:{key}", "project": state.get("project", project), "title": state.get("title", key),
+        "id": f"{site}:{key}", "project": state.get("project", project), "title": state.get("title", key),
         "status": status, "progress": percent, "progressLabel": counted, "updated": max((when(state.get(key)) for key in ("updatedAt", "updated")), key=_instant),
         "summary": re.sub(r"\s+", " ", str(prose)).strip()[:1000], "source": str(path),
         "url": nav.get("url") or nav.get("href") or "",
@@ -89,8 +100,10 @@ def _page(path: Path, state: dict[str, Any], nav: dict[str, Any], project: str) 
     }
 
 
-def read_site(root: Path, project: str) -> tuple[list[dict[str, Any]], list[str]]:
+def read_site(root: Path, project: str, site: str = "vibe") -> tuple[list[dict[str, Any]], list[str]]:
     """Every page and loop row below ``root``, and every file that could not be read.
+
+    ``site`` opens every id: two sites may each have a page called "server".
 
     Pages repeat each other's rows. The newest report of a row wins, filed under the page
     that repeats the fewest, which is the loop's own rather than an overview of them all.
@@ -115,7 +128,7 @@ def read_site(root: Path, project: str) -> tuple[list[dict[str, Any]], list[str]
         if not isinstance(state, dict):
             issues.append(f"{path}: not a tracker state: a JSON {type(state).__name__}")
             continue
-        page = _page(path, state, nav.get(path.parent.name, {}), project)
+        page = _page(path, state, nav.get(path.parent.name, {}), project, site)
         pages.append(page)
         rows = [row for row in _dicts(state.get("runs")) if row.get("id")]
         listed = state.get("runs")

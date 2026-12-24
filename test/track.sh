@@ -89,6 +89,19 @@ track >/dev/null; track --check 2>/dev/null || fail "PART D · a title holding t
 grep -cx '<!-- roadmap:end -->' "$REPO/README.md" | grep -qx 1 || fail "PART D · a value closed the section"
 grep -F '| `trap` |' "$REPO/README.md" | sed 's/\\|//g' | tr -cd '|' | grep -qx '|||||||' || fail "PART D · a value added a table column"
 grep -c '</details>' "$REPO/README.md" | grep -qx 1 || fail "PART D · a value closed the item list"
+# A first render never lands inside a code block.
+FENCED="$WORK/fenced"; mkdir -p "$FENCED"; git -C "$FENCED" init -q
+for readme in '<h1>Tool</h1>\n\n```bash\n# Install it\nnpm i\n```\n' '# Tool\n```bash\nnpm i\n\nnpm start\n```\n'; do
+  rm -rf "$FENCED/.github"; mkdir -p "$FENCED/.github/roadmap"; cp "$STATE" "$FENCED/.github/roadmap/"; printf "$readme" > "$FENCED/README.md"
+  ( cd "$FENCED" && "$ROOT/bin/chief" track >/dev/null 2>&1 ) || fail "PART D · a first render"
+  sed '/^<!-- roadmap:start/,/^<!-- roadmap:end/d' "$FENCED/README.md" | grep -A9 '^```bash$' | grep -v '^$' | tail -n +2 | grep -q '```' || fail "PART D · no fence left"
+  awk '/^```/ { f = !f } /^<!-- roadmap:start/ { exit f }' "$FENCED/README.md" || fail "PART D · the section landed inside a code block"
+done
+# A bar that cannot be written leaves the state, the README and the directory as they were.
+mv "$REPO/.github/roadmap/overall.svg" "$WORK/overall.svg"; mkdir "$REPO/.github/roadmap/overall.svg"; before="$(cksum < "$STATE")"
+( refused set one todo ) || exit 1
+[ -z "$(find "$REPO" -name '*.part')" ] || fail "PART D · a failed write left a part file"
+rmdir "$REPO/.github/roadmap/overall.svg"; mv "$WORK/overall.svg" "$REPO/.github/roadmap/overall.svg"
 echo "  ok   PART D — text outside the section survives, and values stay values"
 
 # ── PART E ── several lanes, one file ────────────────────────────────────────
@@ -117,6 +130,10 @@ n="$(files)"; ( refused shot two --before "$WORK/small.png" --after missing.png 
 [ "$(files)" = "$n" ] || fail "PART F · a refused shot left its first image behind"
 for c in a b c; do png '\001\000' > "$WORK/$c.png"; printf %s "$c" >> "$WORK/$c.png"; track shot two --after "$WORK/$c.png" --caption "$c" >/dev/null || fail "PART F · shot $c"; done
 [ "$(state '[.items[1].shots[-3:][].after] | unique | length')" = 3 ] || fail "PART F · shots taken in one second replaced each other"
+cp "$REPO/README.md" "$WORK/readme"; sed '/^<!-- roadmap:end/d' "$WORK/readme" > "$REPO/README.md"; before="$(cksum < "$STATE")"; n="$(files)"
+( refused shot two --after "$WORK/small.png" ) || exit 1
+[ "$(files)" = "$n" ] || fail "PART F · a shot the README refused was copied in anyway"
+cp "$WORK/readme" "$REPO/README.md"
 echo "  ok   PART F — a wide screenshot is shrunk, and a failed resize records nothing"
 
 # ── PART G ── starting one ───────────────────────────────────────────────────

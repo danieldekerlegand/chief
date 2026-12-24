@@ -66,6 +66,18 @@ render "$OUT" >/dev/null || fail "PART D · render"
 has 'No loop is open in the sources that could be read.' "PART D · unread sources"
 has "\`$WORK/site\`: degraded" "PART D · a half-written page"
 has "\`$WORK/unmounted\`: missing" "PART D · a site that is not there"
+# Two sites may each have a page of one name, and two shots one second: neither hides the other.
+rm -rf "$WORK/site"; mkdir -p "$WORK/site/pier" "$WORK/site2/pier"
+printf '{"runs": [{"id": "r", "title": "finished", "status": "done"}]}' > "$WORK/site/pier/state.json"
+printf '{"title": "Second pier", "status": "running"}' > "$WORK/site2/pier/state.json"
+printf '{"workspace": {"root": "%s"}, "trackers": [{"root": "%s"}, {"root": "%s"}]}' "$DEV" "$WORK/site" "$WORK/site2" > "$WORK/portfolio.json"
+jq '.items[0].shots = [{"at": "2026-12-01", "after": ".github/roadmap/shots/after.jpg"}, {"at": "2026-12-01", "after": ".github/roadmap/shots/b.jpg"}]' \
+  "$DEV/beta/.github/roadmap/roadmap.json" > "$WORK/b" && cp "$WORK/b" "$DEV/beta/.github/roadmap/roadmap.json"
+printf 'other' > "$DEV/beta/.github/roadmap/shots/b.jpg"
+python3 "$ROOT/collectors/portfolio/collect.py" --config "$WORK/portfolio.json" --output "$WORK/snapshot.json" >/dev/null || fail "PART D · collect two sites"
+render "$OUT" >/dev/null || fail "PART D · render two sites"
+has 'Second pier' "PART D · a page of the same name on another site"
+[ "$(cat "$OUT"/board-assets/shot-beta-* | tr -d '\n' | wc -c | tr -d ' ')" = 10 ] || fail "PART D · one shot replaced another"
 echo "  ok   PART D — a source that could not be read is named, not shown as quiet"
 
 mkdir -p "$WORK/theirs/board-assets"; echo '# Mine' > "$WORK/theirs/README.md"; echo keep > "$WORK/theirs/board-assets/f"

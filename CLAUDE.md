@@ -102,8 +102,10 @@ apps/
 collectors/
   observers/         #   one read-only adapter per source (chief · claude · codex · git · tracker), each
                      #   returning records plus an explicit ok/degraded/unavailable status
-  portfolio/         #   merges projects, roadmaps, runs and observations into one snapshot
-  gauntlet/          #   validate_observation.py, the gate for every chief.* record, and format.py
+  portfolio/         #   merges projects, roadmaps, runs and observations into one snapshot;
+                     #   tracker_sites.py reads loop pages, correlate.py joins sessions to loops
+  gauntlet/          #   validate_observation.py gates the observed chief.* records,
+                     #   validate_tracker.py the README tracker's state, and format.py
 services/chiefd/     # local API, SSE updates, SQLite history
 packages/contracts/  # the chief.*/v1 JSON Schemas and their fixtures
 scripts/             # repo checks and generators; roadmap-tracker.mjs is the ORIGINAL other repos vendor

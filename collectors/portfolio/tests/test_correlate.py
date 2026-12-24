@@ -55,23 +55,40 @@ class CorrelateTests(unittest.TestCase):
         other = session("abc", id="codex:abc", provider="codex")
         self.assertIsNone(self.result(other)["loopRunId"])
 
-    def test_a_worktree_or_branch_proves_the_lane_and_no_more(self):
+    def used(self, name, cwd, began="2026-10-18T00:00:00Z", ended=None):
+        item = session(name, cwd=cwd)
+        item["extensions"].update(startedAt=began, endedAt=ended, updatedAt=ended or began)
+        return item
+
+    def test_a_worktree_the_lane_used_proves_it_and_no_more(self):
         self.assets["worktree"] = "/elsewhere/pear"
-        self.ui["branch"] = "main"
-        item = session("a", cwd="/elsewhere/pear")
+        item = self.used("a", "/elsewhere/pear/src")
         self.assertEqual(self.result(item)["basis"], "worktree")
         self.assertEqual(item["links"], [{"laneId": "assets"}])
-        item = session("b", cwd="/w/orchard")
-        self.assertEqual(self.result(item)["basis"], "branch")
-        self.assertEqual(item["links"], [{"laneId": "unreal-ui"}])
-        # The same branch name in another repository is a different branch.
-        self.assertIsNone(self.result(session("c", cwd="/w/or"))["loopRunId"])
+        # Over before the loop opened, or with no time at all: the same place proves nothing.
+        self.assertIsNone(self.result(self.used("b", "/elsewhere/pear", "2026-01-01T00:00:00Z", "2026-01-02T00:00:00Z"))["loopRunId"])
+        self.assertIsNone(self.result(session("c", cwd="/elsewhere/pear"))["loopRunId"])
+        # A finished loop does not claim what used its worktree afterwards.
+        self.runs[0]["status"] = "complete"
+        self.assertIsNone(self.result(self.used("d", "/elsewhere/pear", "2026-12-01T00:00:00Z"))["loopRunId"])
+
+    def test_neither_a_branch_nor_the_main_checkout_proves_a_lane(self):
+        self.assets["worktree"] = "/w/orchard"; self.assets["branch"] = "main"
+        found = self.result(self.used("a", "/w/orchard"))
+        self.assertEqual((found["branch"], found["loopRunId"], found["basis"]), ("main", None, "directory"))
 
     def test_two_lanes_that_fit_leave_it_unlinked(self):
-        self.assets["branch"] = self.ui["branch"] = "main"
-        item = session("a", cwd="/w/orchard")
+        self.assets["worktree"] = self.ui["worktree"] = "/elsewhere/pear"
+        item = self.used("a", "/elsewhere/pear")
         found = self.result(item)
         self.assertEqual((item["links"], found["loopRunId"], found["candidates"], found["basis"]), ([], None, 2, "directory"))
+
+    def test_a_worktree_beside_its_repository_is_not_another_one(self):
+        with tempfile.TemporaryDirectory() as d:
+            root = Path(d).resolve(); repo = root / "orchard"; repo.mkdir()
+            for args in (["init", "-q"], ["commit", "-q", "--allow-empty", "-m", "x"], ["worktree", "add", "-q", str(root / "a-feature")]):
+                subprocess.run(["git", "-c", "user.name=t", "-c", "user.email=t@t", *args], cwd=repo, check=True, capture_output=True)
+            self.assertEqual([project["name"] for project in scan_projects(root, set(), ["ROADMAP.md"])[0]], ["orchard"])
 
     def test_a_scanned_project_lists_its_checkouts(self):
         with tempfile.TemporaryDirectory() as d:

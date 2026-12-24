@@ -264,6 +264,9 @@ git add -A >/dev/null && git commit -qm 'grow ruby'
 printf '// writes out/*.svg\nfunction one() {\n  return 1; /* a real one */\n}\n' > "$REPO/glob.js"
 [ "$(cd "$REPO" && bash "$ROOT/engine/quality.sh" measure -q --no-lint glob.js | jq '.totals.functions')" = 1 ] \
   || fail "a glob in a line comment hid the functions below it"
+printf 'const u = "http://x"; /* a note\nfunction gone() {\n}\n*/\nfunction one() {\n  return 1; // see x/*.y\n}\n' > "$REPO/glob.js"
+[ "$(cd "$REPO" && bash "$ROOT/engine/quality.sh" measure -q --no-lint glob.js | jq '.totals.functions')" = 1 ] \
+  || fail "a URL in a string hid the block comment after it"
 rm -f "$REPO/glob.js"
 
 rec="$WORK/ruby.json"

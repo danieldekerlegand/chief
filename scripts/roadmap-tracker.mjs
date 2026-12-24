@@ -58,16 +58,7 @@ function load() {
 function commit(s, at = nowIso()) {
   s.schemaVersion = VERSIONS.at(-1);
   s.updated = at;
-  const page = compose(s);
-  save(STATE, JSON.stringify(s, null, 2) + '\n');
-  publish(s, page);
-}
-// Whole or not at all: a reader, or a second writer, never sees half a file.
-function save(path, body) {
-  const to = existsSync(path) ? realpathSync(path) : path, part = `${to}.${process.pid}.part`;
-  mkdirSync(dirname(to), { recursive: true });
-  writeFileSync(part, body);
-  renameSync(part, to);
+  publish(s, { [STATE]: JSON.stringify(s, null, 2) + '\n', ...compose(s) });
 }
 // One writer per repository at a time. Several lanes report to one file, and a command that read it
 // before another wrote it would put the old state back.
@@ -79,14 +70,17 @@ function lock() {
   const take = (path) => { try { linkSync(mine, path); return true; } catch (e) { if (e.code === 'EEXIST') return false; die(`cannot lock: ${e.message}`); } };
   // The pid holding the lock, if that process is gone. A lock is linked whole, so it always names one.
   const dead = () => {
-    try { const pid = Number(readFileSync(file, 'utf8')); try { process.kill(pid, 0); } catch (e) { return e.code === 'ESRCH' && pid; } } catch { /* released meanwhile */ }
-    return false;
+    let pid;
+    try { pid = Number(readFileSync(file, 'utf8')); } catch { return false; }   // released meanwhile
+    try { process.kill(pid, 0); } catch (e) { return e.code === 'ESRCH'; }
+    // A killed writer nobody has waited for still answers a signal.
+    return /^\s*Z/.test(spawnSync('ps', ['-o', 'stat=', '-p', String(pid)], { encoding: 'utf8' }).stdout ?? '');
   };
   process.on('exit', () => rmSync(mine, { force: true }));
   try { writeFileSync(mine, String(process.pid)); } catch (e) { die(`cannot lock: ${e.message}`); }
   for (let tries = 0; !take(file); tries++) {
     // Only one waiter clears a dead writer's lock, and it looks again first: another may already hold a new one.
-    if (dead()) {
+    if (tries % 20 === 1 && dead()) {
       if (take(breaking)) { if (dead()) rmSync(file, { force: true }); rmSync(breaking, { force: true }); continue; }
       try { if (Date.now() - statSync(breaking).mtimeMs > 10000) rmSync(breaking, { force: true }); } catch { /* cleared */ }
     }
@@ -154,10 +148,10 @@ function shrink(from, to, width) {
   }
   die(`${from} is wider than ${MAX_WIDTH}px or larger than 2 MB, and there is nothing here to shrink it with; install ImageMagick, or resize it first`);
 }
-function esc(t) { return String(t ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;'); }
+function esc(t) { return String(t ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'); }
 // Text from the state is Markdown, never HTML: a `<` that would open a tag or a comment is shown as typed.
 function prose(t) { return String(t ?? '').replace(/<(?=[a-z/!?])/gi, '&lt;'); }
-function cell(t) { return prose(t).replace(/\|/g, '\\|').replace(/\r?\n/g, '<br>'); }
+function cell(t) { return prose(t).replace(/\\(?=\|)/g, '\\\\').replace(/\|/g, '\\|').replace(/\r?\n/g, '<br>'); }
 
 // ---------- SVG ----------
 function bar(items, width) {
@@ -257,7 +251,7 @@ function render(s) {
       L.push('');
       L.push('| Before | After |');
       L.push('|---|---|');
-      L.push(`| ${sh.before ? `<img src="${sh.before}" width="400" alt="before">` : '—'} | ${sh.after ? `<img src="${sh.after}" width="400" alt="after">` : '—'} |`);
+      L.push(`| ${sh.before ? `<img src="${esc(sh.before)}" width="400" alt="before">` : '—'} | ${sh.after ? `<img src="${esc(sh.after)}" width="400" alt="after">` : '—'} |`);
       L.push('');
     }
   }
@@ -287,14 +281,21 @@ function spliceReadme(text, section) {
   if (starts.length === 1 && ends.length === 1 && starts[0] < ends[0]) return [...all.slice(0, starts[0]), section, ...all.slice(ends[0] + 1)].join('\n');
   if (starts.length || ends.length) die(`README.md needs exactly one ${START} line above one ${END} line; it has ${starts.length} and ${ends.length}. Nothing was changed.`);
   // First render: insert after the first H1 and the block that follows it (a status banner, a
-  // tagline or the one-paragraph intro), so the title still opens the page.
-  const lines = text.split('\n');
-  let at = lines.findIndex((l) => /^# /.test(l));
+  // tagline or the one-paragraph intro), so the title still opens the page. A line in a code fence
+  // is neither a heading nor a place to insert.
+  let fence = '';
+  const fenced = all.map((l) => {
+    const mark = l.match(/^ {0,3}(`{3,}|~{3,})(.*)$/), was = fence;
+    if (mark && !fence) fence = mark[1];
+    else if (mark && mark[1].startsWith(fence) && !mark[2].trim()) fence = '';
+    return Boolean(was || fence);
+  });
+  let at = all.findIndex((l, n) => !fenced[n] && /^# /.test(l));
   if (at < 0) return section + '\n\n' + text;
   let j = at + 1;
-  while (j < lines.length && lines[j].trim() === '') j++;
-  if (j < lines.length && !/^#/.test(lines[j])) { while (j < lines.length && lines[j].trim() !== '') j++; at = j - 1; }
-  return [...lines.slice(0, at + 1), '', section, '', ...lines.slice(at + 1)].join('\n');
+  while (j < all.length && all[j].trim() === '') j++;
+  if (j < all.length && !fenced[j] && !/^#/.test(all[j])) { while (j < all.length && !fenced[j] && all[j].trim() !== '') j++; at = j - 1; }
+  return [...all.slice(0, at + 1), '', section, '', ...all.slice(at + 1)].join('\n');
 }
 
 // Every file a state renders to, path → text. Everything that can fail fails here, before a write.
@@ -321,9 +322,25 @@ function compose(s) {
   page[README] = spliceReadme(existsSync(README) ? readFileSync(README, 'utf8') : '', section);
   return page;
 }
+// Whole or not at all: every new file is written beside its target first, and only then are they all
+// moved into place, so a reader never sees half a file and a failed write changes none of them.
+const leftovers = new Set();
+process.on('exit', () => { for (const path of leftovers) rmSync(path, { force: true }); });
 function publish(s, page) {
-  for (const [path, body] of Object.entries(page)) save(path, body);
-  console.log(`roadmap-tracker: ${counts(s.items).done}/${s.items.length} done; README and ${Object.keys(page).length - 1} SVGs written`);
+  const moves = [];
+  try {
+    for (const [path, body] of Object.entries(page)) {
+      const to = existsSync(path) ? realpathSync(path) : path, part = `${to}.${process.pid}.part`;
+      if (existsSync(to) && !statSync(to).isFile()) throw new Error(`${to} is not a file`);
+      mkdirSync(dirname(to), { recursive: true });
+      leftovers.add(part);
+      writeFileSync(part, body);
+      moves.push([part, to]);
+    }
+    for (const [part, to] of moves) renameSync(part, to);
+  } catch (e) { die(`cannot write: ${e.message}`); }
+  leftovers.clear();
+  console.log(`roadmap-tracker: ${counts(s.items).done}/${s.items.length} done; README and ${Object.keys(page).filter((path) => path.endsWith('.svg')).length} SVGs written`);
 }
 const COMMANDS = {
   render(args) {
@@ -384,6 +401,7 @@ const COMMANDS = {
       if (!small || relative(dir, from).startsWith('..')) {
         // Several shots of one item can land in the same second, and none may replace another.
         do to = join(dir, `${stamp}${n > 1 ? `-${n}` : ''}-${which}.${small ? type : 'jpg'}`); while (n++ && existsSync(to));
+        leftovers.add(to);   // until the state names it
         if (small) copyFileSync(from, to); else shrink(from, to, width);
       }
       o[which] = relative(ROOT, to);

@@ -67,7 +67,8 @@ The result contains each adapter batch plus a flattened `observations` array for
 `chief.normalized-event/v1`. A newly discovered session has an empty `links` array until a tracker
 or operator manifest correlates it; the adapter never invents a lane or stage. The portfolio collector
 adds `extensions.correlation` to each session: its project and branch, from the checkout that holds its
-directory, and its loop run when the session's id, worktree or branch names exactly one lane of one.
+directory, and its loop run when the session's id, or a linked worktree it used while the loop was open,
+names exactly one lane. A branch alone never links one, and neither does the main checkout.
 A session that fits two lanes stays unlinked and says how many it fitted. Paths, thresholds
 and sources are explicit inputs so tests and private installations do not depend on the developer
 account running Chief.

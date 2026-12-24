@@ -30,7 +30,7 @@ function slug(t) { return String(t).replace(/[^A-Za-z0-9._-]+/g, '-').replace(/^
 // "3h ago" beside a status, because a loop that died still says `active` in its last report.
 function age(iso, now) {
   const at = Date.parse(iso);
-  if (Number.isNaN(at)) return 'never reported';
+  if (Number.isNaN(at)) return iso ? `“${text(iso)}”` : 'never reported';
   const minutes = Math.floor((now - at) / 60000);
   if (minutes < 0) return `${fmtDate(iso)} (in the future)`;
   if (minutes < 60) return `${minutes}m ago`;
@@ -75,6 +75,8 @@ function image(tracker, path) {
 
 export function board(snapshot, now = Date.now()) {
   const files = {}, images = {};
+  // Two projects or shots can reduce to one file name, and neither may stand in for the other.
+  const unused = (stem, ext) => { let n = 1, name; do name = `${ASSETS}/${stem}${n > 1 ? `-${n}` : ''}${ext}`; while (n++ && (name in files || name in images)); return name; };
   const all = snapshot.trackers || [];
   const read = all.filter((t) => t.state);
   const items = read.flatMap((t) => t.state.items.map((i) => ({ ...i, project: t.project })));
@@ -110,7 +112,7 @@ export function board(snapshot, now = Date.now()) {
   L.push('## Repositories', '');
   if (all.length) L.push('| Repository | Progress | Done | In progress | Waiting on you | Blocked | State updated |', '|---|---|---|---|---|---|---|');
   for (const t of [...read].sort((a, b) => String(b.state.updated || '').localeCompare(String(a.state.updated || '')))) {
-    const own = t.state.items, svg = `${ASSETS}/${slug(t.project)}.svg`;
+    const own = t.state.items, svg = unused(slug(t.project), '.svg');
     files[svg] = bar(own, 320);
     L.push(`| **${text(t.project)}** | <img src="${svg}" width="320" alt="${n(own, 'done')} of ${own.length} done"> | ${n(own, 'done')} / ${own.length} | ${n(own, 'in-progress') + n(own, 'review')} | ${n(own, 'decision')} | ${n(own, 'blocked')} | ${t.state.updated ? age(t.state.updated, now) : 'not recorded'} |`);
   }
@@ -136,7 +138,7 @@ export function board(snapshot, now = Date.now()) {
         if (!shot[which]) return '—';
         const file = image(shot.tracker, shot[which]);
         if (!file) return '*image not found*';
-        const name = `${ASSETS}/shot-${slug(shot.tracker.project)}-${slug(shot.item.id)}-${slug(shot.at)}-${which}${extname(file).toLowerCase()}`;
+        const name = unused(`shot-${slug(shot.tracker.project)}-${slug(shot.item.id)}-${slug(shot.at)}-${which}`, extname(file).toLowerCase());
         images[name] = file;
         return `<img src="${name}" width="400" alt="${which}">`;
       };

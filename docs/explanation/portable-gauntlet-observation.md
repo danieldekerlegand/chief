@@ -72,8 +72,8 @@ finding, session, and evidence contracts.
 The portfolio collector separately reads configured loop-run manifests and validates them before
 including them in a snapshot. The portfolio app is a read-only view of that projection. The
 collector does not rewrite the portfolio workspace or the observed source. Existing
-`ROADMAP.md` “Observatory follow-ups” describe known collector and validator gaps; this proposal
-does not close those rows or change their code.
+`ROADMAP.md` “Observatory follow-ups” described collector and validator gaps known when this was
+proposed. They have since been fixed, outside this proposal.
 
 ## Adoption and transport
 

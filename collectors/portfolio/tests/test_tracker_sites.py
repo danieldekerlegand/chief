@@ -29,7 +29,7 @@ class TrackerSiteTests(unittest.TestCase):
 
     def test_a_status_is_read_from_the_opening_word_only(self):
         for text, word in {"done": "complete", "landed (3 rows)": "complete", "passed; notes requested": "complete", "In progress since noon": "active",
-                           "PAUSED by the operator": "paused", "Not completed": "unknown", "in-progress": "active", "Complete rewrite of the parser is in progress": "unknown", "done-ish": "unknown", "CLOSED and landed": "complete", "The harbor is done; the pier is active": "unknown", "": "unknown", None: "unknown"}.items():
+                           "PAUSED by the operator": "paused", "Not completed": "unknown", "in-progress": "active", "Complete rewrite of the parser is in progress": "unknown", "done-ish": "unknown", "Completed 3 of 7 rounds": "unknown", "pass 2 running": "unknown", "Pass 4": "unknown", "done: 0/4": "unknown", "Done (2 of 5)": "unknown", "done (5 of 5)": "complete", "done — notes": "complete", "done.": "complete", "CLOSED and landed": "complete", "The harbor is done; the pier is active": "unknown", "": "unknown", None: "unknown"}.items():
             self.assertEqual(status_word(text), word, text)
 
     def test_a_page_takes_its_status_from_its_rows_not_its_prose(self):
@@ -65,6 +65,8 @@ class TrackerSiteTests(unittest.TestCase):
 
     def test_progress_says_what_it_counted_and_nothing_counted_is_not_zero(self):
         self.assertEqual(progress_of({"milestones": [{"state": "landed"}, {"status": "done"}, {"state": "queued"}]}), (67, "2 of 3 milestones"))
+        self.assertEqual(progress_of({"milestones": [{"name": "a"}, {"state": "done"}]}), (None, "1 of 2 milestones, 1 unreported"))
+        self.assertEqual(progress_of({"milestones": [{"state": "simmering"}, {"state": "todo"}]}), (None, "0 of 2 milestones, 1 unreported"))
         self.assertEqual(progress_of({"ledger": {"done": 1, "total": 4}}), (25, "1 of 4 checkpoints"))
         self.assertEqual(progress_of({"progress": 40}), (40, ""))
         self.assertEqual(progress_of({"progress": {"label": "Milestones"}}), (None, ""))

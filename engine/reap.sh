@@ -160,7 +160,8 @@ chief_pid_alive() {    # $1 = pid
     ?*) return 0 ;;
     # No answer is not "dead": a slim container image may have no ps at all, and reading
     # that as dead would hand a live driver's lock to a second one.
-    *)  kill -0 "$1" 2>/dev/null ;;
+    # /proc answers for a process this user may not signal.
+    *)  [ -d "/proc/$1" ] || kill -0 "$1" 2>/dev/null ;;
   esac
 }
 

@@ -93,14 +93,18 @@ def scan_projects(root: Path, exclude: set[str], roadmap_names: list[str]) -> tu
         repo, name = git_dir.parent, git_dir.parent.name
         if name in exclude:
             continue
-        items, roadmap_path = roadmap_items(repo, name, roadmap_names)
-        roadmap.extend(items)
         last = run_git(repo, "log", "-1", "--format=%cI%x00%h%x00%s").split("\0")
         dirty_lines = run_git(repo, "status", "--short").splitlines()
         tasks = active_tasklists(repo)
         checkouts = [{"path": block.split("\n", 1)[0].removeprefix("worktree "), "branch": next((line.removeprefix("branch refs/heads/") for line in block.splitlines() if line.startswith("branch ")), None)}
                      for block in run_git(repo, "worktree", "list", "--porcelain").split("\n\n") if block.startswith("worktree ")]
+        # A linked worktree beside its main checkout is that repository again, not another one.
+        main = Path(checkouts[0]["path"]) if checkouts else repo
+        if main.resolve() != repo.resolve() and main.resolve().parent == root.resolve() and main.name not in exclude:
+            continue
         worktrees = len(checkouts)
+        items, roadmap_path = roadmap_items(repo, name, roadmap_names)
+        roadmap.extend(items)
         latest_when = last[0] if len(last) == 3 else ""
         recent = False
         if latest_when:
@@ -372,7 +376,7 @@ def collect(config_path: Path) -> dict[str, Any]:
     for index, tracker in enumerate(config.get("trackers", [])):
         tracker_root = Path(tracker["root"]).expanduser()
         kind = tracker.get("kind", "tracker")
-        found, issues = read_site(tracker_root, tracker.get("project") or ("insimul" if kind == "vibe-trackers" else kind))
+        found, issues = read_site(tracker_root, tracker.get("project") or ("insimul" if kind == "vibe-trackers" else kind), "site-" + hashlib.sha256(str(tracker_root).encode()).hexdigest()[:8])
         runs.extend(found)
         sources.append({"id": f"tracker-{index}", "kind": kind, "location": str(tracker_root), "status": "missing" if not tracker_root.exists() else "degraded" if issues else "ok", "message": "; ".join([f"{len(found)} runs", *issues])})
     link_gauntlet_runs(gauntlets, runs)
