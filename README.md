@@ -11,7 +11,7 @@ without taking control of those native harnesses.
 
 chief started as a Ralph-loop tasklist runner and is now an observer-first observatory: contracts, collectors, chiefd and a portfolio app. The direction from here: make chief the easy way to follow many long-running gauntlet loops across repos, machines, harnesses (Claude Code, Codex, Antigravity, Devin, OpenCode) and companies — by owning the README tracker this page is drawn with, reading each harness's own state read-only, and using Git and GitHub as the transport and the second display.
 
-**23 of 57 items done** — 9 todo · 2 in-progress · 12 review · 4 decision owed · 6 blocked · 1 parked · 23 done. *Updated 2026-12-24 17:02.*
+**23 of 57 items done** — 8 todo · 3 in-progress · 12 review · 4 decision owed · 6 blocked · 1 parked · 23 done. *Updated 2026-12-24 17:14.*
 
 <img src=".github/roadmap/overall.svg" width="640" alt="23 of 57 items done">
 
@@ -21,7 +21,7 @@ chief started as a Ralph-loop tasklist runner and is now an observer-first obser
 
 | Loop lane | Status | Working on | Round | Harness · machine | Updated | Latest |
 |---|---|---|---|---|---|---|
-| Backlog and observatory UI | ▶ active | `gauntlet-runner-129` · plan | 1 | claude-code · claude.ai cloud session | 2026-12-24 17:02 | The first-start screen reached 8 and 8 and waits for the operator, as do the observatory and the desktop app. Next: scored rounds as a chief run mode. |
+| Backlog and observatory UI | ▶ active | `gauntlet-runner-129` · gate | 1 | claude-code · claude.ai cloud session | 2026-12-24 17:14 | The gauntlet runner is built and tested against a stub of the Agent SDK; a fresh critic is next. |
 
 **Waiting on the operator:** `decide-option0` Approve Option 0: per-run chief.loop-run/v1 sidecars, Git as transport, opt-in read-only collection · `decide-chief-cloud-future` chief-cloud: a read-only multi-machine sync and hosted view, or archive · `decide-option-ab-separate` Keep Option A/B (moving tracker data or loop management) a separate quiet-time decision · `decide-active-seconds` Unmeasured runtime.activeSeconds: change the contract or keep a generic observation
 
@@ -100,7 +100,7 @@ chief started as a Ralph-loop tasklist runner and is now an observer-first obser
 | 5 | `loop-sidecar-kit` | A reusable writer (script + skill) so /loop and workflow scripts emit loop-run/v1 | todo | feature | portable-gauntlet-observation Phase 2 |
 | 5 | `loop-init` | chief loop init: drop LOOP.md, roadmap.json and the renderer into a repo<br>*Built as chief track init. Done when: one command gives a repo a valid state, the loop brief and the renderer, and a second run replaces nothing.* · rounds 8 → 8 → 9 → 7 → 9 | review | feature | backlog scan 2026-12-23 |
 | 5 | `rubric-library` | A rubric library: UI 'wowed' rubric, code-quality rubric, research rubric<br>*Built as .github/roadmap/rubrics, which chief track init copies. Done when: a fresh critic can score a code, UI or research item from one file, with severity defined, and the loop brief hands it out.* · rounds 8 → 8 → 9 → 9 | done | feature | cuneiform-loops RUBRIC.md |
-| 5 | `gauntlet-runner-129` | Agent SDK gauntlet runner apps/console-run (US-1…7) | todo | feature | tasks/chief/129-chief-console.json |
+| 5 | `gauntlet-runner-129` | Agent SDK gauntlet runner apps/console-run (US-1…7)<br>*Done when: every acceptance criterion of tasklist 129 holds against a stub of the Agent SDK (dry run, credential, plan mode, tasklists, manifest, execute mode, spend), and the package stays opt-in. A real run spends API credit, so it is the operator's to start.* | in-progress | feature | tasks/chief/129-chief-console.json |
 | 6 | `github-checks` | Publish loop status as GitHub check runs / commit statuses | todo | feature | gap analysis |
 | 6 | `github-pr-comment` | A sticky PR comment with the item's rounds, scores and shots | todo | feature | gap analysis |
 | 6 | `github-issues-projects` | Map tracker items to issues and a Projects board, both ways | todo | feature | gap analysis |

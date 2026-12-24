@@ -171,5 +171,12 @@ if touches '^(scripts/(roadmap-tracker|portfolio-board)\.mjs|test/(track|portfol
   node scripts/roadmap-tracker.mjs --check || block "this repo's README tracker is stale"
 fi
 
+# ── 7) The gauntlet runner — an opt-in package, tested against a stub of its SDK ──
+if touches '^(apps/console-run|templates/console|collectors)/|^(bin/chief|install\.sh|engine/gen\.sh)$|^test/(console-.*|lib)\.sh$' \
+   && command -v python3 >/dev/null 2>&1; then
+  say "gauntlet runner — the rehearsal, the credential, the observation"
+  for t in console-dry-run console-credential console-observed; do bash "test/$t.sh" || block "$t is broken"; done
+fi
+
 say "OK (allowing merge)"
 exit 0

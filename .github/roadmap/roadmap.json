@@ -3,7 +3,7 @@
   "project": "chief",
   "title": "chief — roadmap and loop tracker",
   "lede": "chief started as a Ralph-loop tasklist runner and is now an observer-first observatory: contracts, collectors, chiefd and a portfolio app. The direction from here: make chief the easy way to follow many long-running gauntlet loops across repos, machines, harnesses (Claude Code, Codex, Antigravity, Devin, OpenCode) and companies — by owning the README tracker this page is drawn with, reading each harness's own state read-only, and using Git and GitHub as the transport and the second display.",
-  "updated": "2026-12-24T17:02:30+00:00",
+  "updated": "2026-12-24T17:14:55+00:00",
   "nextUp": "the three operator decisions in wave 1, then green CI with the Python suites in the gate.",
   "waves": [
     {
@@ -1062,9 +1062,10 @@
       "wave": 5,
       "id": "gauntlet-runner-129",
       "title": "Agent SDK gauntlet runner apps/console-run (US-1…7)",
-      "status": "todo",
+      "status": "in-progress",
       "category": "feature",
-      "source": "tasks/chief/129-chief-console.json"
+      "source": "tasks/chief/129-chief-console.json",
+      "note": "Done when: every acceptance criterion of tasklist 129 holds against a stub of the Agent SDK (dry run, credential, plan mode, tasklists, manifest, execute mode, spend), and the package stays opt-in. A real run spends API credit, so it is the operator's to start."
     },
     {
       "wave": 6,
@@ -1436,11 +1437,11 @@
       "item": "gauntlet-runner-129",
       "harness": "claude-code",
       "machine": "claude.ai cloud session",
-      "summary": "The first-start screen reached 8 and 8 and waits for the operator, as do the observatory and the desktop app. Next: scored rounds as a chief run mode.",
+      "summary": "The gauntlet runner is built and tested against a stub of the Agent SDK; a fresh critic is next.",
       "title": "Backlog and observatory UI",
       "round": 1,
-      "updatedAt": "2026-12-24T17:02:30+00:00",
-      "stage": "plan"
+      "updatedAt": "2026-12-24T17:14:55+00:00",
+      "stage": "gate"
     }
   ]
 }

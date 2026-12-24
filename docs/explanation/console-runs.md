@@ -1,6 +1,6 @@
 # The gauntlet runner — an opt-in Agent SDK package that Chief observes
 
-> **Status:** Draft · **Updated:** 2026-10-23 · **Owner:** chief
+> **Status:** Current · **Updated:** 2026-12-24 · **Owner:** chief
 
 The **gauntlet runner** is an **opt-in package** in this monorepo, `apps/console-run`, that runs on its
 own on the **Claude Agent SDK**. It drives a planning (and optionally building) pipeline through fixed
@@ -17,7 +17,8 @@ that work read-only through the [observation contracts](../../packages/contracts
 owns its phases, budgets and prompts. Chief supplies the prompt templates (`templates/console/`) and the
 contract the runner emits (below). **There is no `chief console` subcommand**, compatibility launcher or
 otherwise: `bin/chief` does not know the package exists, and installing Chief does not install it.
-Built by `129-chief-console` (not yet run; the stem keeps its original name).
+Built from the tasklist `129-chief-console` (the stem keeps its original name) and tested against a stub of
+the SDK; its commands and its limits are in [the package's README](../../apps/console-run/README.md).
 
 > **Naming.** The package is the **gauntlet runner**. Its path, `apps/console-run`, and the template
 > directory `templates/console/` keep the older name, after the Claude **Console**, the organization

@@ -1,0 +1,110 @@
+"""Execute mode: a builder and a critic on one tasklist, in worktrees of their own. It never merges."""
+from __future__ import annotations
+
+import json
+import re
+import shutil
+import subprocess
+import tempfile
+from pathlib import Path
+from typing import Any
+
+from . import Stop, calls, manifest
+from .run import Run, verdict
+
+ROUNDS = 5
+
+
+def git(where: Path, *arguments: str, check: bool = True) -> str:
+    done = subprocess.run(["git", "-C", str(where), *arguments], capture_output=True, text=True)
+    if check and done.returncode:
+        raise Stop(f"git {arguments[0]}: {done.stderr.strip()[:300]}", stage="execute")
+    return done.stdout.strip()
+
+
+def gates(settings: dict[str, Any]) -> list[str]:
+    """The commands a builder and its critic may run besides git. With a lock, only through it."""
+    allowed = [".chief/verify.sh:*", *settings["allow"]]
+    return [f"{settings['lock']} {command}" for command in allowed] if settings["lock"] else allowed
+
+
+def requests(run: Run, stem: str, branch: str, number: int, builder: Path, judge: Path) -> tuple[calls.Call, calls.Call]:
+    record = run.dir / "build" / stem
+    seen = [run.dir, *run.repos]
+    note = f"The tasklist is `{record}/tasklist.json`."
+    values = {"TASKLIST": stem, "BRANCH": branch, "ROUND": number}
+    made = run.call("build", "execute", f"build/{stem}/r{number}", {**values, "WORKTREE": builder}, cwd=builder, dirs=seen, gates=gates(run.settings), extra=note, round=number, branch=branch)
+    note += f" Compare with the base branch `{run.settings['base']}`."
+    judged = run.call("build-critic", "execute", f"build-critic/{stem}/r{number}", {**values, "WORKTREE": judge}, cwd=judge, dirs=seen, gates=gates(run.settings), extra=note, round=number, branch=branch)
+    return made, judged
+
+
+def tasklist(run: Run) -> tuple[str, dict[str, Any]]:
+    """The one `--tasklist NN` names: as it stands in the repository, or as the final roadmap generates it."""
+    wanted = run.settings["tasklist"]
+    match = lambda name: name == wanted or name.startswith(f"{wanted}-")  # noqa: E731
+    config = run.repos[0] / ".chief" / "config"
+    place = re.search(r"""^\s*(?:export\s+)?CHIEF_TASKS_DIR=["']?([^"'\s#]+)""", config.read_text() if config.is_file() else "", re.M)
+    found = {path.stem: json.loads(path.read_text()) for path in sorted((run.repos[0] / (place[1] if place else "tasks/chief")).glob("*.json")) if match(path.stem)}
+    if not found and run.has("final/roadmap.json"):
+        found = {item["name"]: item["tasklist"] for item in run.generate() if match(item["name"])}
+    if len(found) != 1:
+        raise Stop(f"--tasklist {wanted} names {len(found) or 'no'} tasklist{'s' if len(found) > 1 else ''}{': ' + ', '.join(found) if found else ''}", stage="execute")
+    return next(iter(found.items()))
+
+
+def clear(run: Run, room: Path, patch: str) -> None:
+    """Take a room's worktrees away. What the builder left uncommitted goes with them, so it is kept as a patch."""
+    repo, builder = run.repos[0], room / "builder"
+    if builder.is_dir():
+        git(builder, "add", "-A", check=False)
+        left = git(builder, "diff", "--cached", "--binary", check=False)
+        if left:
+            run.write(patch, left + "\n")
+    for tree in (builder, room / "critic"):
+        git(repo, "worktree", "remove", "--force", str(tree), check=False)
+    shutil.rmtree(room, ignore_errors=True)
+    git(repo, "worktree", "prune", check=False)
+
+
+async def execute(run: Run) -> None:
+    stem, wanted = tasklist(run)
+    repo, base, branch = run.repos[0], run.settings["base"], wanted.get("branchName") or f"chief/{stem}"
+    if branch == base:
+        raise Stop(f"{stem} names the base branch {base} as its own", stage="execute")
+    git(repo, "rev-parse", "--verify", f"refs/heads/{base}")
+    record = f"build/{stem}"
+    exists = bool(git(repo, "rev-parse", "--verify", "--quiet", f"refs/heads/{branch}", check=False))
+    if exists and not run.has(f"{record}/tasklist.json"):
+        raise Stop(f"the branch {branch} is there already, and this run did not make it", stage="execute")
+    run.write(f"{record}/tasklist.json", json.dumps(wanted, indent=2) + "\n")
+    # A runner that was killed left its room behind, and its worktree still holds the branch.
+    for tree in re.findall(r"^worktree (.+/gauntlet-runner-[^/]+)/builder$(?=\nHEAD .*\nbranch refs/heads/" + re.escape(branch) + "$)", git(repo, "worktree", "list", "--porcelain"), re.M):
+        clear(run, Path(tree), f"{record}/killed.patch")
+    room = Path(tempfile.mkdtemp(prefix="gauntlet-runner-")).resolve()
+    builder, judge = room / "builder", room / "critic"
+    number = 1
+    try:
+        git(repo, "worktree", "add", *([] if exists else ["-b", branch]), str(builder), *([branch] if exists else [base]))
+        for number in range(1, ROUNDS + 1):
+            place = f"{record}/round-{number}"
+            build, critic = requests(run, stem, branch, number, builder, judge)
+            if not run.has(f"{place}/report.md"):
+                await run.document(build, {"REPORT": f"{place}/report.md"})
+            if not run.has(f"{place}/verdict.json"):
+                if git(repo, "rev-parse", branch) == git(repo, "merge-base", branch, base):
+                    found = verdict(json.dumps({"verdict": "revise", "findings": [{"id": "nothing-committed", "severity": "blocker", "claim": f"The builder committed nothing on {branch}"}]}), "build", number)
+                else:
+                    git(repo, "worktree", "add", "--detach", str(judge), branch)
+                    try:
+                        found = verdict(await run.ask(critic), "build", number)
+                    finally:
+                        git(repo, "worktree", "remove", "--force", str(judge), check=False)
+                run.write(f"{place}/verdict.json", json.dumps(found, indent=2) + "\n")
+            found = json.loads((run.dir / place / "verdict.json").read_text())
+            run.log(f"{stem} round {number}: {'pass' if manifest.passes(found) else 'revise'}, {len(found['findings'])} findings")
+            if manifest.passes(found):
+                break
+        run.log(f"{branch} is left for you: nothing was merged")
+    finally:
+        clear(run, room, f"{record}/round-{number}/uncommitted.patch")
