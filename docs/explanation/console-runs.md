@@ -132,6 +132,8 @@ loops' `ui/bin/heavy.sh`).
   brief.md  run.json  log.txt   # inputs, budget, rounds, lenses, subsystems, start; the runner's log
   map/  architecture.md  plan.md  roadmap.json  critic/  decisions.md
   final/  build/                # build/ in execute mode only
+  judged/  revised/             # the plan each round judged, and the one its revision made
+  earlier/  unusable/           # what a rerun or a new answer replaced; answers that could not be used
   cost.jsonl                    # one line per SDK call: label, model, session_id, usd, tokens, secs
   loop-run.json                 # the chief.loop-run/v1 observation (below)
 ```

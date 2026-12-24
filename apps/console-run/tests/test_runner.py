@@ -103,6 +103,7 @@ class PlanTests(Case):
         self.assertEqual(self.asked().count("CRITIC"), 4)
         self.assertIn("Revised plan", self.text("plan.md"))
         self.assertIn("First plan", self.text("judged/plan-r1.md"))
+        self.assertEqual([re.search(r"judged/plan-r\d", call["prompt"])[0][-1] for call, who in zip(self.calls(), self.asked()) if who == "CRITIC"], list("1122"))
         self.assertIn("Revised plan", self.text("revised/plan-r1.md"))
         self.assertTrue((self.run / "judged/roadmap-r1.json").is_file())
         document, stages = self.observed()
@@ -308,9 +309,9 @@ class PlanTests(Case):
             self.assertTrue(call["options"]["strict_mcp_config"])
             self.assertLessEqual({str(self.repo), str(self.run)}, {call["options"]["cwd"], *call["options"]["add_dirs"]})
             self.assertIn(f"Read(/{self.room}/sign-in/**)", call["options"]["disallowed_tools"])
-            for rule in ("Bash(git grep *O*)", "Bash(git * --op*)", "Read(~/.ssh/**)"):
+            for rule in ("Bash(git grep *O*)", "Bash(git grep *--op*)", "Bash(git diff *--no-in*)", "Read(~/.ssh/**)"):
                 self.assertIn(rule, call["options"]["disallowed_tools"])
-            self.assertIn("Bash(git * --out*)", call["options"]["disallowed_tools"])
+            self.assertIn("Bash(git show *--out*)", call["options"]["disallowed_tools"])
 
 
 class TasklistTests(Case):
@@ -412,6 +413,7 @@ class SpendTests(Case):
                 costs = [json.loads(line) for line in self.text("cost.jsonl").splitlines()]
                 self.assertEqual([(cost["usd"], said in cost["error"]) for cost in costs], [(None, True), (0.5, False)])
                 self.assertIn("$4.50 of", self.text("log.txt"))
+                self.assertEqual(self.observed()[0]["runtime"]["activeApproximate"], number == signal.SIGKILL)
                 self.assertEqual(self.observed()[1]["map"]["status"], "passed")
                 subprocess.run(["rm", "-r", str(self.run)], check=True)
 
@@ -506,6 +508,7 @@ class ExecuteTests(Case):
         self.assertFalse({"Edit", "Write", "Read"} & set(builder["options"]["allowed_tools"]))
         self.assertIn("`./heavy.sh .chief/verify.sh`, `./heavy.sh npm test`", builder["prompt"])
         self.assertIn("major = an acceptance criterion", critic["prompt"])
+        self.assertIn("Bash(./heavy.sh npm test:*)", critic["options"]["allowed_tools"])
         self.assertEqual(critic["at"], git(self.repo, "rev-parse", "chief/12-pay~1"))
         self.assertIn("## chief/12-pay", builder["head"])
         self.assertIn("## HEAD (no branch)", critic["head"])
@@ -588,7 +591,18 @@ class ExecuteTests(Case):
         self.execute(rules=[{"match": "the BUILDER", "commit": "pay"}, {"match": "CRITIC", "answer": FAIL}])
         self.assertEqual(self.asked().count("BUILDER"), 5)
         self.assertEqual(self.observed()[1]["execute"]["status"], "capped")
+        self.assertIn("NOT PASSED", self.text("log.txt"))
         self.left_alone()
+        self.start("--from", "execute", fresh=False, rules=[{"match": "the BUILDER", "commit": "pay"}])
+        self.assertIn(f"last judged in `{self.run}/earlier/1/build/12-pay/round-5/verdict.json`", self.calls()[0]["prompt"])
+
+    def test_a_dependency_that_is_not_merged_is_said(self):
+        (self.repo / "tasks/chief/12-pay.json").write_text('{"dependsOn": ["11-cart", "10-done"]}')
+        (self.repo / "tasks/chief/completed").mkdir()
+        (self.repo / "tasks/chief/completed/10-done.json").write_text("{}")
+        said = self.execute(rules=[{"match": "the BUILDER", "commit": "pay"}])
+        self.assertIn("depends on 11-cart, not merged", said)
+        self.assertIn("from main", said)
 
     def test_nothing_committed_is_a_blocker_no_critic_is_paid_for(self):
         self.execute(rules=[{"match": "the BUILDER", "leave": "half", "times": 5}])

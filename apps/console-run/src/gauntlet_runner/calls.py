@@ -13,7 +13,8 @@ READ = ["Read", "Glob", "Grep"]
 GIT = [f"Bash(git {verb}:*)" for verb in ("show", "log", "ls-tree", "grep", "diff")]
 # Read-only git still has options that write a file or run a program, and takes them cut short (--outp) or joined (-nO).
 # A joined -O cannot be told from a capital O in what is searched for, so `git grep` refuses both; Grep takes either.
-NEVER = ["Bash(git * --out*)", "Bash(git * --op*)", "Bash(git * --ext*)", "Bash(git * --textc*)", "Bash(git grep *O*)",
+# `git diff --no-index` reads any file there is.
+NEVER = [*(f"Bash(git {verb} *{option}*)" for verb in ("show", "log", "ls-tree", "grep", "diff") for option in ("--out", "--op", "--ext", "--textc", "--no-in")), "Bash(git grep *O*)",
          *(f"Read({place}/**)" for place in ("~/.claude", "~/.ssh", "~/.aws", "~/.gnupg", "~/.config/gh"))]
 COMMIT = [f"Bash(git {verb}:*)" for verb in ("status", "add", "commit", "restore", "rm", "mv")]
 

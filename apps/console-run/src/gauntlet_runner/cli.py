@@ -126,7 +126,7 @@ def settle(args: argparse.Namespace) -> tuple[Path, dict[str, Any]]:
     settings.update({key: value for key in ("mode", "tasklist", "base", "keychain", "allow", "lock", "budget", "rounds") if (value := getattr(args, key)) is not None})
     settings["caps"].update(args.phase_budget or {})
     settings["models"].update(args.models or {})
-    settings["turns"].update({phase: int(turns) for phase, turns in (args.turns or {}).items()})
+    settings["turns"].update({phase: max(1, int(turns)) for phase, turns in (args.turns or {}).items()})
     if not 0 < settings["budget"] < 1e6 or settings["rounds"] < 1:
         raise Stop("--budget is an amount in dollars, and --rounds at least 1")
     if settings["mode"] != "plan" and not settings["tasklist"]:

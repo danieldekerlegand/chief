@@ -89,6 +89,8 @@ that is not there stops the run before it starts.
   commands run with your rights and are not sandboxed: a test you allow can do whatever a test can do.
 - **Its worktree holds what is committed**, so nothing that is installed, such as `node_modules`. Allow the command
   that installs it too, as `--allow 'npm ci'`.
+- **A tasklist that depends on another** is built from the base branch alone. The run says so when the other is not
+  merged; merge that first, or name its branch with `--base`.
 - **Execute mode never merges** and refuses a branch it did not make. The branch stays; the worktree goes, and
   what the builder left uncommitted, ignored files apart, is kept as `build/<tasklist>/left-<n>.patch`, and the
   next builder is told of it.
