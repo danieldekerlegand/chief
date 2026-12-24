@@ -31,6 +31,8 @@
 #     `….json` dep is rejected with the correction), and a dep naming a SIBLING item
 #     of the same roadmap by its slug is resolved to that item's generated stem —
 #     the number isn't knowable to the host writing the roadmap.
+#   - A dep that can never be met (a circle, a name that nothing has, work retired
+#     unmerged) is refused before anything is written.
 #   - `mergedToMain` is never emitted (an unmerged tasklist must not claim to be
 #     merged), and every emitted file is re-checked against the tasklist gate
 #     (valid JSON · branchName == chief/<filename stem> · no mergedToMain) before
@@ -80,7 +82,8 @@ user story is a STARTING POINT — review and split it before running.
 A dep is a tasklist name (the filename minus .json), NEVER a branch name; qualify
 another repo as "<repo>:<stem>". A dep that matches a sibling roadmap item's slug is
 rewritten to that item's generated "NN-slug" stem, so a roadmap can order its own
-items without knowing the band in advance.
+items without knowing the band in advance. A dep that can never be met (a circle, or
+a name that nothing has) is refused before anything is written.
 Contract + worked example: docs/reference/roadmap-input.md   Schema: docs/reference/tasklist-schema.md
 EOF
 }
@@ -93,6 +96,9 @@ die() { echo "chief gen: $*" >&2; exit 1; }
 # edit anyway.
 # shellcheck source=engine/criteria.sh
 . "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/criteria.sh"
+# Where a named tasklist lives, by the lookup the driver and `chief lint` use.
+# shellcheck source=engine/crossrepo.sh
+. "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/crossrepo.sh"
 
 # ── argv ─────────────────────────────────────────────────────────────────────
 roadmap=""; dry=0; force=0; outdir=""; project=""; allow_unknown=0
@@ -291,10 +297,12 @@ PLAN="$(jq -c \
     | gsub("^-+|-+$"; "");
   def pad2: tostring | if length < 2 then "0" + . else . end;
 
-  [ .phases[] | .name as $phase | .items[] | {phase: $phase, item: .} ]
+  [ .phases | to_entries[] | .key as $pi | .value.name as $phase
+    | .value.items | to_entries[]
+    | {phase: $phase, item: .value, at: "phases[\($pi)].items[\(.key)]"} ]
   | to_entries
   | map(
-      .key as $i | .value.item as $it | .value.phase as $phase
+      .key as $i | .value as $entry | .value.item as $it | .value.phase as $phase
       | ($start + $i) as $n
       | ($it.title | trim | slugify) as $slug
       | "\($n|pad2)-\($slug)" as $name
@@ -304,6 +312,9 @@ PLAN="$(jq -c \
           name: $name,
           slug: $slug,
           phase: $phase,
+          # what each dep was written as, for the check below
+          refs: [($it.deps // []) | to_entries[] | (.value | trim) as $dep
+                 | {at: "\($entry.at).deps[\(.key)]", dep: $dep, slug: ($dep | slugify)}],
           # `crossRepo` is emitted ONLY when the item declares it: the escape hatch for
           # criteria that name another repo is meant to be a visible, deliberate line
           # in the record, not a field every tasklist carries empty.
@@ -349,6 +360,82 @@ if [ -n "$empty_slugs" ]; then
   { echo "chief gen: cannot derive a slug from these titles (no letters or digits):"
     printf '%s\n' "$empty_slugs" | sed 's/^/  - /' ; } >&2
   exit 2
+fi
+
+# ── dependencies that can never be met ───────────────────────────────────────
+# An item that waits for itself, for a name nobody has, or for work that was retired
+# unmerged is blocked for good, and a run would be the first to say so. A repository
+# that cannot be found from here is no evidence either way: that is noted, not refused.
+#
+# First the circles. Items that wait for nothing left are taken away until none is;
+# of the rest, a dep is part of a circle when its target leads back to its own item,
+# and the shortest way back is shown.
+stuck="$(jq -r '
+  def way($from; $to; $next):
+    {seen: {($from): true}, ends: [[$from]]}
+    | until((.ends | length) == 0 or any(.ends[]; .[-1] == $to);
+        reduce (.ends[] as $p | $next[$p[-1]][] | {p: $p, n: .}) as $e ({seen, ends: []};
+          if .seen[$e.n] then . else .seen[$e.n] = true | .ends += [$e.p + [$e.n]] end))
+    | first(.ends[] | select(.[-1] == $to)) // null;
+
+  (map({key: .name, value: true}) | from_entries) as $made
+  | (map({key: .name, value: [.tasklist.dependsOn[] | select($made[.])]}) | from_entries) as $all
+  | ({left: $all, went: true}
+     | until(.went | not;
+         .left as $left
+         | ($left | with_entries(select(any(.value[]; $left[.])))) as $rest
+         | {left: $rest, went: (($rest | length) < ($left | length))})
+     | .left) as $left
+  | ($left | map_values(map(select($left[.])))) as $next
+  | .[] | select($next[.name]) | .name as $name | . as $item
+  | .tasklist.dependsOn | to_entries[] | select($next[.value])
+  | .value as $dep | $item.refs[.key] as $ref
+  | if $dep == $name then "\($ref.at): \"\($ref.dep)\" — is this item itself"
+    else way($dep; $name; $next)
+      | select(.) | "\($ref.at): \"\($ref.dep)\" — waits for this item in turn: \([$name] + . | join(" → "))"
+    end
+' <<<"$PLAN")" || die "could not check the dependencies"
+
+# Then the names that no item of this roadmap has. An earlier batch may still be staged.
+unchecked=""
+while IFS= read -r dep; do
+  [ -n "$dep" ] || continue
+  case "$dep" in *:*) ;; *) [ ! -f "$outdir/$dep.json" ] || continue ;; esac
+  found="$(crossrepo_locate "$dep")"
+  case "$found" in
+    norepo)  unchecked="$unchecked  - $dep
+"; continue ;;
+    missing) case "$dep" in
+               *:*) why="$(crossrepo_no_such_tasklist_msg "$(resolve_repo "$(dep_repo "$dep")")" "$dep")" ;;
+               *)   why="" ;;
+             esac ;;
+    filed*)  why="was retired without being merged (${found#filed }), so whatever waits for it waits for good. Name what replaced it, or leave the dep out" ;;
+    *)       continue ;;
+  esac
+  more="$(jq -r --arg dep "$dep" --arg why "$why" '
+    (map(.slug) | unique) as $slugs
+    | .[].refs[] | select(.dep == $dep)
+    | .slug as $slug
+    | (if $why != "" then $why
+       else "names no item of this roadmap and no tasklist of this repository"
+         + (if ($slugs | index($slug)) then "; did you mean \"\($slug)\"?"
+            else "; a dep is the slug of another item, or the filename of a tasklist minus .json" end)
+       end) as $say
+    | "\(.at): \"\($dep)\" — \($say)"' <<<"$PLAN")"
+  stuck="$stuck${stuck:+
+}$more"
+done <<EOF
+$(jq -r '(map({key: .name, value: true}) | from_entries) as $made
+         | [.[].tasklist.dependsOn[] | select($made[.] | not)] | unique[]' <<<"$PLAN")
+EOF
+if [ -n "$stuck" ]; then
+  { echo "chief gen: these dependencies can never be met, so the items that have them would never start:"
+    printf '%s\n' "$stuck" | sed 's/^/  - /' ; } >&2
+  exit 2
+fi
+if [ -n "$unchecked" ]; then
+  { echo "chief gen: note — not checked, for the repository was not found from here:"
+    printf '%s' "$unchecked" ; } >&2
 fi
 
 # ── audit the plan against the tasklist gate (docs/reference/tasklist-schema.md) ───────

@@ -91,9 +91,27 @@ in another repo as `<repo>:<stem>`; the repo half may be a path
 A host writing a roadmap cannot know which band its items will land in, so **a dep that
 matches a sibling item's slug is rewritten to that sibling's generated stem**:
 `"deps": ["widget-store-schema"]` becomes `"dependsOn": ["42-widget-store-schema"]`. If two
-titles slug identically, the first item wins. A `<repo>:`-qualified dep is never
+titles slug identically, the first item wins. A slug is cut back to a whole word at 48
+characters; `--dry-run` shows the names. A `<repo>:`-qualified dep is never
 rewritten — it names work in another repo. A dep that matches no sibling is passed through
 verbatim (that is how you point at an existing tasklist like `41-old-thing`).
+
+**A dep that can never be met is refused**, with exit 2 and before anything is written, for
+the items that have it would never start:
+
+```
+chief gen: these dependencies can never be met, so the items that have them would never start:
+  - phases[0].items[0].deps[0]: "widget-read-api" — waits for this item in turn: 42-widget-store-schema → 43-widget-read-api → 42-widget-store-schema
+  - phases[0].items[1].deps[0]: "Widget store schema" — names no item of this roadmap and no tasklist of this repository; did you mean "widget-store-schema"?
+```
+
+| The dep | What happens |
+|---|---|
+| Is the item itself, or waits for it in turn, over any number of items | Refused, and the circle is shown |
+| Has no `<repo>:`, and is no item of the roadmap and no tasklist of this repo, pending, merged, or staged in `--out` | Refused |
+| Names a tasklist that was retired without being merged, here or in another repo | Refused: such a record never satisfies a dependency |
+| Names another repo that is found from here and has no such tasklist | Refused |
+| Names another repo that is not found from here | Kept, with a note on stderr that it was not checked |
 
 ### The seeded user story
 
@@ -136,7 +154,7 @@ instead of one error per round-trip.
 | `--project NAME` | the emitted `project` field; defaults to the repo directory name, resolved through the git common dir so a run inside a worktree still reports the repo |
 
 Exit codes: `0` generated (or dry-run emitted), `2` the roadmap does not match the
-contract (or the flags were wrong), `1` a refusal or failure (an existing file without
+contract, or has a dep that can never be met (or the flags were wrong), `1` a refusal or failure (an existing file without
 `--force`, a missing roadmap file, an unwritable output dir).
 
 Before it writes anything, the generator **audits its own output** against the tasklist

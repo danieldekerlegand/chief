@@ -202,6 +202,32 @@ reject "a document with no phases" \
   '{"items":[]}' \
   'phases'
 
+# ── 9. Dependencies that can never be met ────────────────────────────────────
+items() { jq -nc --args '{phases: [{name: "P", items: [$ARGS.positional[] | split("|") | {title: .[0], description: "d"} + (if .[1] then {deps: (.[1] | split(","))} else {} end)]}]}' -- "$@"; }
+mkdir -p "$WORK/up/.chief" "$WORK/up/tasks/chief/completed"; : > "$WORK/up/.chief/config"
+echo '{"mergedToMain":"abc"}' > "$WORK/up/tasks/chief/completed/10-there.json"; echo '{}' > "$WORK/up/tasks/chief/completed/11-gone.json"; echo '{}' > "$WORK/up/tasks/chief/12-soon.json"
+echo '{"branchName":"chief/40-dropped"}' > tasks/chief/completed/40-dropped.json
+reject "an item that waits for itself"  "$(items 'One|one')"                       'items\[0\].deps\[0\]: "one" — is this item itself'
+reject "two items that wait for each other" "$(items 'One|two' 'Two|one' 'Three|one')" '45-one → 46-two → 45-one'
+[ "$(grep -c 'phases\[0\]' <<<"$out")" = 2 ] || fail "only the two deps of the circle are to be named: $out"
+reject "circles and names nobody has, all at once" "$(items 'One|41-old-thing,three' 'Two|one' 'Three|two' 'Four|five' 'Five|six,four' 'Six|nobody,Two')" '45-one → 47-three → 46-two → 45-one'
+[ "$(grep -c 'phases\[0\]' <<<"$out")" = 7 ] && grep -q '"four" — waits' <<<"$out" && grep -q 'items\[5\].deps\[0\]: "nobody" — names no item' <<<"$out" && grep -q '"Two" — .*did you mean "two"' <<<"$out" \
+  || fail "not every dep that can never be met was named once: $out"
+reject "a tasklist that was retired unmerged"  "$(items 'One|40-dropped')"         'retired without being merged'
+reject "a tasklist another repo does not have" "$(items "One|$WORK/up:13-typo")"   'has no tasklist "13-typo"'
+reject "one that another repo retired"         "$(items "One|../up:11-gone")"      'retired without being merged'
+items 'One|two' 'Two|one' > "$WORK/bad.json"; before="$(ls tasks/chief)"
+"$CHIEF" gen "$WORK/bad.json" >/dev/null 2>&1; [ "$?" = 2 ] && [ "$(ls tasks/chief)" = "$before" ] || fail "a circle was written"
+
+# What can be met passes: a chain, a diamond, an item that comes later, the full name, pending and merged work.
+items 'One|three, 07-early-work' 'Two|one,41-old-thing' 'Three' 'Four|two,one,46-two' "Five|../up:10-there,../up:12-soon,nowhere:1-x" > "$WORK/good.json"
+out="$("$CHIEF" gen "$WORK/good.json" --dry-run 2>"$WORK/warn.log")" || { cat "$WORK/warn.log"; fail "deps that can be met were refused"; }
+[ "$(jq -sc 'map(.tasklist.dependsOn)' <<<"$out")" = '[["47-three","07-early-work"],["45-one","41-old-thing"],[],["46-two","45-one","46-two"],["../up:10-there","../up:12-soon","nowhere:1-x"]]' ] || fail "deps came out changed: $out"
+[ "$(jq -sc 'map(keys) | unique' <<<"$out")" = '[["name","path","tasklist"]]' ] || fail "the dry run emits other keys: $out"
+grep -A1 'not checked' "$WORK/warn.log" | grep -q 'nowhere:1-x' || { cat "$WORK/warn.log"; fail "an unchecked repo was not noted"; }
+items 'One|46-widget-read-api' > "$WORK/good.json"; "$CHIEF" gen "$WORK/good.json" --out "$WORK/stage" --dry-run >/dev/null 2>&1 || fail "a staged tasklist was refused"
+ok "circles and names that nothing has are refused at once, and everything that can be met passes"
+
 # --allow-unknown downgrades exactly that class to a warning and still generates.
 printf '%s' '{"version":1,"phases":[{"name":"P","items":[{"title":"Extra field item","description":"d","touched":["api"]}]}]}' > "$WORK/unknown.json"
 out="$("$CHIEF" gen "$WORK/unknown.json" --dry-run --allow-unknown 2>"$WORK/warn.log")" \
