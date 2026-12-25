@@ -133,9 +133,9 @@ class CorrelateTests(unittest.TestCase):
             self.assertEqual(projects[-1]["path"], str(folder / "tree"))
             # A bare repository has no main checkout, so each of its worktrees may be a lane's own.
             self.assertEqual({Path(x["path"]).name: x["main"] for project in projects for x in project["activity"]["checkouts"]},
-                             {"apart": True, "seed": True, "away-a": False, "away-b": False, "bare-a": False, "bare-b": False, "tree": False})
-            (root / "apart/src").mkdir()
-            for cwd, project, branch in ((root / "apart/src", "apart", "main"), (root / "apart/engine/src", "apart", None), (root / "apart/.claude/worktrees/gone", "apart", None), (root / "bare-b", "bare-a", "bare-b")):
+                             {"apart": True, "seed": True, "away-a": False, "away-b": False, "bare-a": False, "bare-b": False, "tree": False, "folder": True})
+            (root / "apart/src").mkdir(); (root / "apart/engine/src").mkdir()
+            for cwd, project, branch in ((root / "apart/src", "apart", "main"), (root / "apart/engine/src", "apart", None), (root / "apart/.claude/worktrees/gone", "apart", None), (root / "bare-b", "bare-a", "bare-b"), (folder, "folder", None)):
                 item = session("a", cwd=str(cwd)); correlate([item], projects, [])
                 self.assertEqual((item["extensions"]["correlation"]["project"], item["extensions"]["correlation"]["branch"]), (project, branch), cwd)
 

@@ -271,7 +271,7 @@ class LocalFilesTest(unittest.TestCase):
         fired = {"type": "system", "subtype": "scheduled_task_fire", "timestamp": ago(18)}
         copied = [{**row, "requestSessionId": "origin"} if row["type"] == "assistant" else row for row in made]
         held = lambda: {name: item.attributes.get("loop") and (len(item.attributes["loop"]["schedules"]), item.attributes["loop"]["nextWakeupAt"]) for name, item in self.read(ClaudeFilesAdapter(self.root))[1].items()}
-        self.transcript("origin", 15, *made, carried, fired)
+        self.transcript("origin", 2, *made, carried, fired)  # still running when it was forked
         self.transcript("forked", 3, *copied, carried, fired)
         self.assertEqual(held(), {"origin": (1, ago(-17)), "forked": None})
         # Cut before it answered, it has none either; one it sets itself is its own.
@@ -279,8 +279,39 @@ class LocalFilesTest(unittest.TestCase):
         self.assertEqual(held(), {"origin": (1, ago(-17)), "forked": None})
         self.transcript("forked", 3, *copied, carried, *self.timer("ScheduleWakeup", {"reason": "mine"}, {"scheduledFor": ms(-9)}, 8))
         self.assertEqual(held(), {"origin": (1, ago(-17)), "forked": (0, ago(-9))})
+        self.transcript("origin", 15, *made, carried, fired)
         self.transcript("forked", 3, *({**row, "forkedFrom": {"sessionId": "origin"}} for row in [*copied, carried]))
         self.assertEqual(held(), {"origin": (0, None), "forked": (1, ago(-17))})
+        # A tie goes to the branch, whatever its name.
+        (self.root / "projects/-w-pier/forked.jsonl").unlink()
+        self.transcript("a", 15, *({**row, "forkedFrom": {"sessionId": "origin"}} for row in [*made, carried]))
+        self.assertEqual((held()["origin"], held()["a"]), ((0, None), (1, ago(-17))))
+
+    def test_a_fork_takes_the_jobs_of_a_session_that_is_over(self):
+        by = lambda name, rows: [{**row, "requestSessionId": name} if row["type"] == "assistant" else row for row in rows]
+        held = lambda: {name: (len(item.attributes["loop"]["schedules"]), item.attributes["loop"]["nextWakeupAt"]) if "loop" in item.attributes else None for name, item in self.read(ClaudeFilesAdapter(self.root))[1].items()}
+        made = [*self.timer("CronCreate", {"cron": "17 * * * *"}, {"id": "4d73836c"}, 50), *self.timer("ScheduleWakeup", {"reason": "ci"}, {"scheduledFor": ms(-30)}, 49)]
+        began = {"type": "assistant", "timestamp": ago(12), "message": {"content": []}}
+        self.transcript("origin", 40, *made); self.transcript("forked", 3, *by("origin", made), began)
+        self.assertEqual(held(), {"origin": (0, ago(-30)), "forked": (1, ago(-17))})
+        # Its times are its own, and a fork of it takes no more than it held.
+        self.assertEqual(self.read(ClaudeFilesAdapter(self.root))[1]["forked"].started_at, NOW - timedelta(minutes=12))
+        self.transcript("again", 1, *by("origin", made), *by("forked", [began]), {**began, "timestamp": ago(2)})
+        self.assertEqual(held(), {"origin": (0, ago(-30)), "forked": (0, None), "again": (1, ago(-17))})
+        self.transcript("origin", 2, *made); self.transcript("forked", 10, *by("origin", made), began)
+        self.assertEqual(held(), {"origin": (1, ago(-17)), "forked": None, "again": None})
+
+    def test_a_durable_job_is_as_the_project_lists_it(self):
+        jobs = [row for at, key, cron, again in ((50, "once", "20 11 10 1 *", False), (49, "every", "*/5 * * * *", True)) for row in self.timer("CronCreate", {"cron": cron, "recurring": again, "durable": True}, {"id": key}, at)]
+        self.transcript("setter", 48, *({**row, "cwd": str(self.root)} for row in jobs))
+        path = self.root / "projects/-w-pier/setter.jsonl"; path.write_text(path.read_text().replace('"/w/pier"', json.dumps(str(self.root))))
+        os.utime(path, (NOW.timestamp(), NOW.timestamp()))
+        loop = lambda: self.read(ClaudeFilesAdapter(self.root))[1]["setter"].attributes["loop"]
+        self.assertTrue(loop()["overdue"])  # nobody can say what became of them
+        (self.root / ".claude").mkdir(); (self.root / ".claude/scheduled_tasks.json").write_text(json.dumps({"tasks": [{"id": "every", "lastFiredAt": ms(1)}]}))
+        self.assertEqual((len(loop()["schedules"]), loop()["overdue"], loop()["nextWakeupAt"]), (1, False, ago(0)))
+        (self.root / ".claude/scheduled_tasks.json").write_text('{"tasks": []}')
+        self.assertEqual(loop()["schedules"], [])
 
     def test_what_another_session_did_to_a_timer_counts(self):
         cloud = lambda what, given, result, at: self.timer(f"mcp__remote__{what}_trigger", given, result, at)
@@ -306,6 +337,8 @@ class LocalFilesTest(unittest.TestCase):
             time.tzset()
             eve = datetime(2026, 3, 7, 20, 0, tzinfo=timezone.utc)
             self.assertEqual([next_match(cron, eve).astimezone(timezone.utc).hour for cron in ("0 9 * * *", "0 9 9 3 *", "0 17 7 3 *")], [13, 13, 22])
+            # The hour that comes twice does not end with its first half.
+            self.assertEqual(next_match("17 * * * *", datetime(2026, 11, 1, 6, 10, tzinfo=timezone.utc)).astimezone(timezone.utc), datetime(2026, 11, 1, 6, 17, tzinfo=timezone.utc))
             # And a cloud schedule is in UTC wherever this machine is.
             self.transcript("night", 5, *self.timer("mcp__remote__create_trigger", {"name": "Night", "cron_expression": "0 2 * * *"}, {"trigger": {"id": "n"}}, 9))
             self.assertEqual(self.read(ClaudeFilesAdapter(self.root))[1]["night"].attributes["loop"]["nextWakeupAt"], "2026-01-11T02:00:00Z")

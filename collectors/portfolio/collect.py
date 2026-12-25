@@ -112,10 +112,11 @@ def scan_projects(root: Path, exclude: set[str], roadmap_names: list[str]) -> tu
         if store in stores:
             continue
         stores.add(store)
+        worktrees = len(checkouts)
         # A folder that only holds a bare repository and its worktrees has no files of its own.
         if checkouts and run_git(repo, "rev-parse", "--is-inside-work-tree") != "true":
+            checkouts.append({"path": str(repo), "branch": None, "main": True})  # a place to work from all the same
             repo = Path(checkouts[0]["path"])
-        worktrees = len(checkouts)
         items, roadmap_path = roadmap_items(repo, name, roadmap_names)
         roadmap.extend(items)
         latest_when = last[0] if len(last) == 3 else ""

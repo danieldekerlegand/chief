@@ -59,15 +59,19 @@ def next_match(cron: str, after: datetime, zone: tzinfo | None = None) -> dateti
         elif moment.minute not in minutes:
             moment += timedelta(minutes=1)
         else:
-            return moment if moment.tzinfo else moment.astimezone()
+            found = moment if moment.tzinfo else moment.astimezone()
+            # In the hour that comes twice, the first one may be over.
+            return found if found > after else moment.replace(fold=1).astimezone()
     return None
 
 
-def _asked_by_another(line: bytes, session_id: str) -> bool:
+def _asked_by(line: bytes, session_id: str) -> str | None:
+    """The other session this row was first written for, if there is one."""
     try:
-        return json.loads(line).get("requestSessionId") not in (None, session_id)
+        asked = json.loads(line).get("requestSessionId")
+        return str(asked) if asked not in (None, session_id) else None
     except (ValueError, AttributeError):
-        return False
+        return None
 
 
 def timer_keys(name: str, given: dict[str, Any], result: dict[str, Any], folder: Path) -> list[tuple]:
@@ -135,11 +139,24 @@ class ClaudeFilesAdapter:
                 batch.issues.append(f"cannot read {path}: {exc}")
                 continue
             read.append((path, facts))
+        # A fork takes the jobs of a session that is over, and of one that still runs none. Whoever wrote
+        # after the fork had begun was running then. A wakeup and the cloud's timers are never taken.
+        known = {path.stem: facts for path, facts in read}
+        for path, facts in sorted(read, key=lambda item: item[1]["first"].timestamp() if item[1].get("first") else 0):
+            began, of = facts.get("first"), facts.get("fork", {}).get("of")
+            seen = max(filter(None, (known.get(of, {}).get("last"), parse_time(ended.get(of, {}).get("updatedAt")))), default=None)
+            if of and began and of not in live and not (seen and seen > began):
+                # A fork of a fork gets no more than that one held.
+                held = {(name, at) for name, _, _, at in known[of]["calls"]} if of in known else None
+                facts["calls"][:0] = [
+                    (name, {"tasks": given.get("tasks"), "ended": given.get("ended")} if name == "session_cron_carry" else given, result, at)
+                    for name, given, result, at in facts["fork"]["calls"] 
+                    if name in ("CronCreate", "CronDelete", "session_cron_carry") and (held is None or (name, at) in held)]
         # /clear and /branch carry a session's timers into a new transcript, and the old one never says so.
         # Each timer belongs to the last transcript to speak of it. Only a job Claude numbered can be told
         # apart anywhere; a wakeup is known by its time and reason, inside one project.
         jobs, owner = {}, {}
-        for path, facts in sorted(read, key=lambda item: item[1]["last"].timestamp() if item[1].get("last") else 0):
+        for path, facts in sorted(read, key=lambda item: (item[1]["last"].timestamp() if item[1].get("last") else 0, "left" in item[1])):
             for name, given, result, at in facts["calls"]:
                 if name == "CronCreate":
                     jobs[str(result.get("id"))] = result
@@ -165,7 +182,7 @@ class ClaudeFilesAdapter:
         for path, facts in read:
             facts["deleted"] = deleted
             facts["jobs"], facts["moved"] = jobs, {key for key, (_, holder) in owner.items() if holder != path}
-            facts["folder"] = path.parent
+            facts["project"] = path.parent
             batch.observations.append(self._session(path.stem, live.get(path.stem), path.stem in ended, facts, str(path), observed_at))
         for session_id in live.keys() - {path.stem for path, _ in read}:
             batch.observations.append(self._session(session_id, live[session_id], False, {}, str(self.home / "sessions"), observed_at))
@@ -244,7 +261,7 @@ class ClaudeFilesAdapter:
                 # Where another session does the work, this one's silence says nothing about it.
                 cloud[key]["elsewhere"] = bool(given.get("create_new_session_on_fire") or given.get("persistent_session_id") or known.get("elsewhere"))
         crons = {key: item for key, item in crons.items() if ("job", key) not in facts["moved"] and key not in facts["deleted"]}
-        if wakeup and ("wakeup", facts["folder"], wakeup["at"], wakeup["name"]) in facts["moved"]:
+        if wakeup and ("wakeup", facts["project"], wakeup["at"], wakeup["name"]) in facts["moved"]:
             wakeup = None
         # A process that takes a session up arms its jobs again, but not its wakeup.
         if wakeup and started and wakeup["set"] and wakeup["set"] < started:
@@ -253,10 +270,20 @@ class ClaudeFilesAdapter:
         if ended:
             wakeup, crons = None, {key: item for key, item in crons.items() if item["durable"]}
         last = facts.get("last")
-        for item in crons.values():
+        # Any session in the project runs a durable job, and writes that into the project's own list.
+        listed = {}
+        if any(item["durable"] for item in crons.values()):
+            try:
+                tasks = json.loads((Path(facts["folder"]) / ".claude/scheduled_tasks.json").read_text(encoding="utf-8"))["tasks"]
+                listed = {str(task["id"]): task for task in tasks}
+                crons = {key: item for key, item in crons.items() if not item["durable"] or key in listed}
+            except (OSError, ValueError, KeyError, TypeError):
+                pass  # without a list to go by, a job is as its own session left it
+        for key, item in crons.items():
+            fired = parse_time(listed.get(key, {}).get("lastFiredAt"))
             # A one-time job is over once its time has come; a recurring one comes round again. With no
             # process known to run it, it is due from the last sign of life, so it shows as overdue.
-            since = (now if live else last) if item["recurring"] else None
+            since = max(filter(None, (now if live else last, fired)), default=None) if item["recurring"] else None
             given, start = next_match(str(item["cron"]), item["set"] or now), max(filter(None, (item["set"], since)), default=now)
             # Claude shifts each job by a fixed delay, which the time it named for the first run shows.
             shift = item["first"] - given if item["first"] and given else timedelta(0)
@@ -299,18 +326,24 @@ class ClaudeFilesAdapter:
                     final = line
                     whole = line if line.endswith(b"\n") else whole  # the last one may still be being written
                 if b'"type":"assistant"' in line and (copied or b'"requestSessionId":"' in line):
-                    # --fork-session copies what another session said, and arms none of its timers. /branch
-                    # copies too, says so in every line, and takes them along.
-                    was, copied = copied, b'"forkedFrom":{' not in line and _asked_by_another(line, path.stem)
+                    # --fork-session copies what another session said, and what it set is not this one's.
+                    # /branch copies too, says so in every line, and takes the timers along.
+                    was, copied = copied, None if b'"forkedFrom":{' in line else _asked_by(line, path.stem)
                     if was or copied:
+                        facts["fork"] = {"of": copied or was, "calls": [*facts.get("fork", {}).get("calls", []), *done]}
                         done.clear()
                         calls.clear()
+                        facts.pop("first", None)  # it began when it first spoke for itself
                 if not timer and "first" in facts and b'-title"' not in line:
                     continue
                 try:
                     row = json.loads(line)
-                    if "first" not in facts and row.get("cwd"):
+                    if "first" not in facts and row.get("cwd") and "forkedFrom" not in row:
                         facts["first"] = parse_time(row.get("timestamp"))
+                    if "forkedFrom" in row:
+                        facts["left"] = True  # it wins a tie with the session it left
+                    if row.get("cwd"):
+                        facts.setdefault("folder", row["cwd"])
                     if row.get("type") in ("custom-title", "ai-title"):
                         facts["title"] = row.get("customTitle") or row.get("aiTitle") or facts.get("title")
                     if (row.get("attachment") or {}).get("type") == "session_cron_carry":
@@ -333,6 +366,7 @@ class ClaudeFilesAdapter:
                 except (ValueError, KeyError, TypeError, AttributeError):
                     continue  # a line still being written, or a shape this reader does not know
         if copied:  # and has not answered since
+            facts["fork"]["calls"] += done
             done.clear()
         try:
             row = json.loads(whole or final or b"{}")

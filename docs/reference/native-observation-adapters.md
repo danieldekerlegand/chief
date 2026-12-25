@@ -32,7 +32,8 @@ replacement for the versioned public contracts in `packages/contracts/`.
   15 minutes hold for that session too.
 - **A timer counts for the session that holds it now.** `/clear` hands a session's schedules to a new
   transcript and `/exit` stops them, and Claude writes both down.
-  `/branch` takes them along and `--fork-session` leaves them behind. One that another session cancelled or changed
+  `/branch` takes them along and `--fork-session` takes only the jobs of a session that is over. A durable job is read from the project's
+  `.claude/scheduled_tasks.json`, because any session there may run it. One that another session cancelled or changed
   is cancelled or changed for the session that set it. A job in a session that nobody can show to
   be running is listed as Claude last left it, and is overdue once its time has passed. A finished Codex
   helper thread is over, like `codex exec`, and names its `parentId`.
@@ -93,7 +94,7 @@ The result contains each adapter batch plus a flattened `observations` array for
 or operator manifest correlates it; the adapter never invents a lane or stage. The portfolio collector
 adds `extensions.correlation` to each session: its project and branch, from the checkout that holds its
 directory, and its loop run when the session's id, or a linked worktree it used while the loop was open,
-names exactly one lane. A branch alone never links one, and neither does the main checkout.
+names exactly one lane; a run that records the session for two lanes itself links both. A branch alone never links one, and neither does the main checkout.
 A session that fits two lanes stays unlinked and says how many it fitted. Paths, thresholds
 and sources are explicit inputs so tests and private installations do not depend on the developer
 account running Chief.
