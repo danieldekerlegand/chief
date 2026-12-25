@@ -599,26 +599,23 @@ function halted(e) {
   if (e.hook_event_name === 'SessionEnd') return ['stopped', 'Its session ended'];
   if (e.hook_event_name === 'StopFailure') return [e.error === 'rate_limit' ? 'rate-limited' : 'failed', FAILED[e.error] ?? `Claude Code stopped: ${e.error || 'unknown error'}`];
   // The end of a turn is the end of the work only when nothing will wake the session again.
-  if (e.hook_event_name !== 'Stop' || ![e.background_tasks, e.session_crons].every((x) => Array.isArray(x) && !x.length) || wakes(e.transcript_path) !== false) return undefined;
+  if (e.hook_event_name !== 'Stop' || ![e.background_tasks, e.session_crons].every((x) => Array.isArray(x) && !x.length) || beckoned(e.transcript_path) !== false) return undefined;
   return ['waiting', 'Its session stopped with nothing scheduled'];
 }
 // Tools that have something outside the session start it again. The event lists only what the session itself holds.
 const OUTSIDE = ['CronCreate', 'RemoteTrigger', 'send_later', 'create_trigger', 'update_trigger', 'subscribe_pr_activity', 'watch_url', 'create_session', 'send_message'];
-// Whether the session's last turn set itself a wakeup, from its transcript. Undefined when that cannot say.
-function wakes(path) {
-  let all;
-  try { all = readFileSync(path); } catch { return undefined; }
-  if (OUTSIDE.some((tool) => all.includes(`${tool}","input":`))) return undefined;
-  for (const row of all.subarray(-(1 << 23)).toString('utf8').split('\n').reverse()) {
-    let x;
-    try { x = JSON.parse(row); } catch { continue; }
-    if (x.isSidechain) continue;
-    const said = x.message?.content, parts = Array.isArray(said) ? said : [];
-    const call = parts.findLast((p) => p?.type === 'tool_use' && p.name === 'ScheduleWakeup');
-    if (call) return call.input?.stop !== true;
-    if (x.type === 'user' && !x.isMeta && !parts.some((p) => p?.type === 'tool_result')) return false;
-  }
-  return undefined;
+// Whether the session ever used one of them, from its transcript. Undefined when that cannot be read.
+function beckoned(path) {
+  try { const all = readFileSync(path); return OUTSIDE.some((tool) => all.includes(`${tool}","input":`)); } catch { return undefined; }
+}
+// A session that reports on a loop's item is that loop at work. A person who does is not.
+function working(s, id) { if (process.env.CLAUDECODE) for (const l of s.loops) if (l.item === id) takeUp(l); }
+// A loop that a hook put on hold is at work again when it reports.
+function takeUp(l) {
+  if (!l.extensions?.held) return;
+  const { held, ...others } = l.extensions;
+  if (l.status === 'paused') { l.status = 'active'; l.stage = held.stage; l.updatedAt = nowIso(); }
+  if (Object.keys(others).length) l.extensions = others; else delete l.extensions;
 }
 
 // ---------- GitHub ----------
@@ -1063,6 +1060,7 @@ const COMMANDS = {
     it.status = status;
     if (status === 'done') it.doneAt ??= nowIso(); else delete it.doneAt;
     if (o.note) it.note = o.note; else if (o.note === '') delete it.note;
+    working(s, id);
     commit(s);
   },
   round(args) {
@@ -1073,6 +1071,7 @@ const COMMANDS = {
     if (o.note) r.note = o.note;
     (it.rounds ??= []).push(r);
     if (it.status === 'todo') it.status = 'in-progress';
+    working(s, id);
     commit(s, r.at);
   },
   loop(args) {
@@ -1081,12 +1080,7 @@ const COMMANDS = {
     let l = s.loops.find((x) => x.id === id);
     if (!l) { l = { id }; s.loops.push(l); }
     if (o.round !== undefined) o.round = number('round', o.round, 0);
-    // A loop that a hook put on hold is at work again when it reports.
-    if (l.extensions?.held) {
-      const { held, ...others } = l.extensions;
-      if (l.status === 'paused') { l.status = 'active'; l.stage = held.stage; }
-      if (Object.keys(others).length) l.extensions = others; else delete l.extensions;
-    }
+    takeUp(l);
     Object.assign(l, o, { updatedAt: nowIso() });
     commit(s, l.updatedAt);
     mind('loops', id, process.env.CLAUDECODE && process.env.CLAUDE_CODE_SESSION_ID);
@@ -1221,8 +1215,8 @@ const COMMANDS = {
     const mine = minded(), still = (kind) => e.own[kind].filter((lane) => mine[kind][lane]?.session === id), all = still('runs').map(openRun).filter(Boolean), active = all.filter((x) => x.run.status === 'active');
     if (e.hook_event_name === 'SubagentStart') {
       // With one run, and one round open in it, that is what the agent is for. Otherwise nobody has said.
-      if (active.length !== 1) return;
-      const [{ run }] = active, open = run.lanes[0].stages.flatMap((s) => s.rounds.filter((x) => ROUND_OPEN.includes(x.status)).map((x) => ({ stageId: s.id, roundId: x.id })));
+      if (all.length !== 1) return;
+      const [{ run }] = all, open = run.lanes[0].stages.flatMap((s) => s.rounds.filter((x) => ROUND_OPEN.includes(x.status)).map((x) => ({ stageId: s.id, roundId: x.id })));
       return note((m) => { m.agents[agent] = { run: run.id, link: { laneId: run.lanes[0].id, ...(open.length === 1 ? open[0] : { stageId: null, roundId: null }) } }; });
     }
     if (agent) {

@@ -28,7 +28,6 @@ hook() { ( cd "$REPO/src" && printf '%s' "$1" | bash -c "$(jq -r --arg e "$(jq -
 event() { jq -nc --arg e "$1" --arg s "$2" --arg t "$WORK/transcript" --argjson more "${3:-{\}}" '{hook_event_name: $e, session_id: $s, transcript_path: $t} + $more'; }
 says() { printf '%s\n' "$@" > "$WORK/transcript"; }
 ASKED='{"type":"user","message":{"role":"user","content":"go"}}'
-WOKEN='{"type":"assistant","message":{"content":[{"type":"tool_use","name":"ScheduleWakeup","input":{"delaySeconds":60}}]}}'
 RESULT='{"type":"user","message":{"content":[{"type":"tool_result","content":"ok"}]}}'
 QUIET='{"background_tasks":[],"session_crons":[]}'
 run() { jq -r "$1" "$REPO"/.github/loop-runs/web-*.json; }
@@ -46,6 +45,8 @@ hook "$(event StopFailure s1 '{"error":"rate_limit"}')"; held "PART A · a limit
 ok run report web --status paused --summary "Out for lunch"; ok run report web --summary "Still out"; [ "$(run .status)" = paused ] || fail "PART A · a pause that the loop itself reported"; again "PART A · after a pause of its own"
 hook "$(event SessionEnd s1)"; ok loop web --status active --round 3; [ "$(row)" = 'active critic' ] || fail "PART A · the reason outlived the pause: $(row)"
 ok run report web; hook "$(event SessionEnd s1 '{"reason":"other"}')"; held "PART A · the end" 'Its session ended'; ok run report web --summary "Back"; [ "$(run .status)" = active ] || fail "PART A · a report took nothing up"; again "PART A · after the end"
+ok add imp --wave 1 --title Import; ok loop web --item imp
+for report in "round imp --score 7" "set imp review"; do hook "$(event SessionEnd s1)"; ok $report; [ "$(row)" = 'active critic' ] || fail "PART A · $report took nothing up: $(row)"; ok run report web; done
 echo "  ok   PART A — a halted loop is on hold with the reason, and its next report takes it up again"
 
 # ── PART B ───────────────────────────────────────────────────────────────────
@@ -54,11 +55,9 @@ before="$(sums)"; still() { [ "$(sums)" = "$before" ] || fail "PART B · $1"; }
 hook "$(event Stop s1 '{"background_tasks":[{"id":"x"}],"session_crons":[]}')"; still "work in the background"
 hook "$(event Stop s1 '{"background_tasks":[],"session_crons":[{"id":"x"}]}')"; still "a schedule"
 hook "$(event Stop s1)"; still "a Claude Code that does not say what is scheduled"
-says "$ASKED" "$WOKEN" "$RESULT"; hook "$(event Stop s1 "$QUIET")"; still "a wakeup"
 for tool in mcp__claude-code-remote__send_later CronCreate; do
   says "$ASKED" "{\"type\":\"assistant\",\"message\":{\"content\":[{\"type\":\"tool_use\",\"id\":\"t\",\"name\":\"$tool\",\"input\":{}}]}}" "$RESULT" "$ASKED"; hook "$(event Stop s1 "$QUIET")"; still "$tool"
 done
-says "$RESULT"; hook "$(event Stop s1 "$QUIET")"; still "a turn whose beginning is not in the transcript"
 hook "$(event Stop s1 "$QUIET" | jq -c '.transcript_path = "/none"')"; still "no transcript"
 hook "$(event SessionEnd s2)"; still "another session"
 CLAUDE_CODE_SESSION_ID=s2 ok loop web; CLAUDE_CODE_SESSION_ID=s2 ok run stage web map running; before="$(sums)"
@@ -75,6 +74,8 @@ agent Start a7; ok run round web map passed; ok run stage web docs running; ok r
 [ "$(where a7)" = 'complete hook map map/r1 critic' ] || fail "PART C · a round that was over before its critic: $(where a7)"
 ok run round web map running; agent Start a8; agent Stop a8; [ "$(where a8)" = 'complete hook null null critic' ] || fail "PART C · two open rounds: $(where a8)"
 agent Stop a9; [ -z "$(where a9)" ] || fail "PART C · an agent nobody saw start"
+hook "$(event StopFailure s1 '{"error":"rate_limit"}')"; ok run round web map passed; ok run report web --status blocked; agent Start d1; ok run round web docs passed; agent Stop d1
+[ "$(where d1)" = 'complete hook docs docs/r1 critic' ] || fail "PART C · an agent sent while the run was on hold: $(where d1)"; again "PART C · on hold"
 ok run start api --title Api --stages build; agent Start b1; agent Stop b1; [ -z "$(where b1)" ] && [ "$(jq '.nativeSessions | length' "$REPO"/.github/loop-runs/api-*.json)" = 1 ] || fail "PART C · two runs"
 going "PART C · the loop goes on"; hook "$(event SessionEnd s1)"; held "PART C · the session is still the run's" 'Its session ended'; again "PART C"
 hook "$(event SessionEnd s1)"; [ "$(cat "$REPO"/.github/loop-runs/*.json | jq -r .status | tr '\n' ' ')" = 'paused paused ' ] || fail "PART C · one of two runs went on"; ok run finish api cancelled; again "PART C"
