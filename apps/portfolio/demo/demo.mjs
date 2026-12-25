@@ -6,6 +6,7 @@ import { cpSync, mkdirSync, writeFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
+if (process.argv[2]?.startsWith('-')) { console.error('usage: demo.mjs [folder to write the sample workspace in]'); process.exit(2); }
 const out = resolve(process.argv[2] || '.'), here = dirname(fileURLToPath(import.meta.url)), root = join(out, 'harbour');
 const NOW = Date.now(), H = 60, D = 24 * H;
 const ago = (minutes) => new Date(NOW - minutes * 60e3).toISOString();

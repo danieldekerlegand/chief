@@ -96,7 +96,7 @@ test('the page opens on the market, keeps the menu true, and tells a threat once
   const market = (verdict) => ({ market: { schemaVersion: 'chief.market/v1', updated: stamp, competitors: [{ id: 'a/keeper', name: 'keeper', kind: 'open-source', url: '', projects: [{ project: 'pier', verdict, why: 'So', judgedAt: null }] }], scans: [], impacts: [] } });
   const start = async (tag, store, full = false) => {
     const calls = [], on = new Map(), place = { hash: '' };
-    Object.assign(globalThis, { window: { __TAURI__: { core: { invoke: async (name, what) => { calls.push([name, what]); } }, event: { listen: async () => {} } } }, document: { getElementById: () => ({ value: '' }) }, location: place, history: { replaceState: (a, b, to) => { place.hash = to; } },
+    Object.assign(globalThis, { window: { __TAURI__: { core: { invoke: async (name, what) => { calls.push([name, what]); if (name === 'notify' && store.mute) throw new Error('nobody shows it'); } }, event: { listen: async () => {} } } }, document: { getElementById: () => ({ value: '' }) }, location: place, history: { replaceState: (a, b, to) => { place.hash = to; } },
       addEventListener: (name, act) => on.set(name, act), localStorage: { getItem: (key) => store.get(key) ?? null, setItem: (key, value) => { if (full) throw new Error('full'); store.set(key, value); } } });
     await import(`../dist/desktop.js?${tag}`);
     const say = async (name, detail) => { await on.get(name)({ detail }); return calls.splice(0); };
@@ -110,12 +110,25 @@ test('the page opens on the market, keeps the menu true, and tells a threat once
   assert.deepEqual(await two.notes(threat), []);
   store.set(calm.market.key, JSON.stringify(digest(threat.market.record, NOW)));
   assert.equal((await two.say('chief:seen')).find(([name]) => name === 'set_menu')[1].menu.threats.length, 0, 'marked as read');
+  const early = new Map(); await (await start('early', early)).notes(calm); early.mute = true;
+  const mute = await start('mute', early); await Promise.all([mute.notes(threat), mute.notes(threat)]); early.mute = false;
+  assert.deepEqual(await (await start('heard', early)).notes(threat), ['#/rivals/pier/a%2Fkeeper'], 'what nobody could show is told later');
+  const both = await start('both', new Map([...early].filter(([key]) => !key.startsWith('told:'))));
+  await both.notes(calm);
+  assert.equal((await Promise.all([both.notes(threat), both.notes(threat)])).flat().length, 1, 'two readings at once');
+  assert.equal((await two.say('chief:offline', 'unavailable'))[0][1].menu.decisions.length, 0);
   const late = await start('late', new Map());
   await late.notes(read([])); await late.notes(calm);
   assert.equal(late.place.hash, '', 'a record that comes later moves nobody');
   const full = await start('full', new Map(), true);
   assert.deepEqual([await full.notes(calm), await full.notes(threat), await full.notes(threat)], [[], ['#/rivals/pier/a%2Fkeeper'], []], 'nothing can be kept');
   for (const [i, broken] of ['{}', '[]', '5', 'half'].entries()) assert.deepEqual(await (await start(`broken${i}`, new Map([[`told:${threat.market.key}`, broken]]))).notes(threat), [], broken);
+});
+
+test('the menu names the first new threat of every project before the second of any', () => {
+  const news = [{ threats: ['a', 'b', 'c', 'd', 'e'].map((id) => ({ project: 'gull', id, name: id })) }, { threats: [{ project: 'pier', id: 'z', name: 'z' }] }];
+  const said = menu({ ...read([]), market: { work: [] } }, NOW, news).threats;
+  assert.deepEqual([said[0].label, said[1].label, said.at(-1)], ['gull: a', 'pier: z', { label: '1 more…', to: '#/market/feed' }]);
 });
 
 test('many changes at once are not many notifications', () => {

@@ -141,7 +141,10 @@ fn set_menu(app: AppHandle, menu: Summary) -> Result<(), String> {
 }
 
 #[tauri::command]
-fn notify(app: AppHandle, title: String, body: String, to: Option<String>) -> Result<(), String> {
+async fn notify(app: AppHandle, title: String, body: String, to: Option<String>) -> Result<(), String> {
+    // The plugin does not say when nothing is there to show it, as can be at login.
+    #[cfg(target_os = "linux")]
+    tauri::async_runtime::spawn_blocking(notify_rust::get_server_information).await.map_err(|error| error.to_string())?.map_err(|error| error.to_string())?;
     let note = app.notification().builder().title(title).body(body).extra("to", to);
     // macOS reports a click only on a notification that has a button.
     let note = if cfg!(target_os = "macos") { note.action_type_id("page") } else { note };

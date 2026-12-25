@@ -32,7 +32,9 @@ export function threats(market, known) {
 /** The menu: what waits on the operator first, then new threats and what runs. Each line opens its own page.
     `news` is what the market screen counts as new since it was last marked as read. */
 export function menu(model, now = Date.now(), news = []) {
-  const some = (all, size, line, page) => [...all.slice(0, size).map(line), ...(all.length > size ? [{ label: `${all.length - size} more…`, to: way(page) }] : [])];
+  const some = (all, size, line, ...page) => [...all.slice(0, size).map(line), ...(all.length > size ? [{ label: `${all.length - size} more…`, to: way(...page) }] : [])];
+  // The first of every project comes before the second of any.
+  const spread = news.flatMap((c) => c.threats.map((r, nth) => [nth, r])).sort((a, b) => a[0] - b[0]).map(([, r]) => r);
   const age = model.collected === null ? 0 : now - model.collected, gaps = model.gaps, late = age > 10 * 60e3 ? `Out of date: read ${span(age)} ago` : '';
   const running = model.loops.filter((l) => l.status === 'running' && l.group !== 'quiet'), waiting = model.decisions;
   return {
@@ -40,7 +42,7 @@ export function menu(model, now = Date.now(), news = []) {
     unread: some(gaps, 5, (g) => ({ label: clip(g.why ? `${g.title}: ${g.why}` : g.title, 80), to: g.project ? way('project', g.project) : way('sources') }), 'sources'),
     waiting: waiting.length,
     decisions: some(waiting, 5, (d) => ({ label: `${clip(d.project, 24)}: ${clip(d.title)}`, to: way('decision', d.id) }), 'decisions'),
-    threats: some(news.flatMap((c) => c.threats), 5, (r) => ({ label: `${clip(r.project, 24)}: ${clip(r.name)}`, to: told(model.market, r) }), 'market'),
+    threats: some(spread, 5, (r) => ({ label: `${clip(r.project, 24)}: ${clip(r.name)}`, to: told(model.market, r) }), 'market', 'feed'),
     loops: some(running, 8, (l) => ({ label: [clip(l.title, 44), far(l)].filter(Boolean).join(' · '), to: way('loop', l.id) }), 'loops'),
   };
 }
