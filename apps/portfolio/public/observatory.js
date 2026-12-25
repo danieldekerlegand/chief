@@ -217,7 +217,7 @@ const chip = (w, n, word = '') => html`<button type="button" class="no" data-jum
 const answers = (w) => (w.options?.length ? html`<p class="hint" id="hint-${w.id}">Pick an answer to copy it with the question, then paste it into a session.</p><ul class="picks" aria-labelledby="hint-${w.id}">${w.options.map((o, i) => { const best = !i && w.advice, more = best && (w.advice.startsWith(`${o.choice}.`) ? w.advice.slice(o.choice.length + 1).trim() : w.advice); return html`<li><button type="button" id="pick-${w.id}-${i}" data-copy="${asking(w, best && w.advice.startsWith(o.choice) ? w.advice : o.choice)}" data-done="Copied"><b>${o.choice}${best ? html` <span class="tag">Suggested</span>` : ''}</b><small data-say>Copy</small><span>${o.means}${more ? html`<i>${sentence(more)}</i>` : ''}</span></button></li>`; })}</ul>`
   : html`${w.advice ? html`<p><b>Suggested:</b> ${w.advice}</p>` : ''}<button type="button" class="tool" id="copy-${w.id}" data-copy="${asking(w)}" data-done="Copied. Paste it into a session">Copy question</button>`);
 const jobCard = (w, n, all) => { const waits = (w.after || []).map((id) => all.findIndex((one) => one.id === id) + 1).filter(Boolean);
-  return html`<details class="job" id="job-${w.id}" name="job" data-jobs="${n}" ${n === 1 ? html`open` : ''}><summary><i class="no">${n}</i><span><b>${w.ask || w.title}</b><small>${w.operator ? badge('needs', 'Needs your answer') : LEVEL[w.impact]}${waits.length ? html`<span>Waits for ${waits.join(' and ')}</span>` : ''}${w.items.length || !all.some((one) => one.items.length) ? '' : html`<span>Not on the roadmap</span>`}</small></span></summary>
+  return html`<details class="job" id="job-${w.id}" name="job" data-jobs="${n}" ${n === 1 ? html`open` : ''}><summary data-row><i class="no">${n}</i><span><b>${w.ask || w.title}</b><small>${w.operator ? badge('needs', 'Needs your answer') : LEVEL[w.impact]}${waits.length ? html`<span>Waits for ${waits.join(' and ')}</span>` : ''}${w.items.length || !all.some((one) => one.items.length) ? '' : html`<span>Not on the roadmap</span>`}</small></span></summary>
     <div class="story"><p>${w.why}</p>${w.operator ? answers(w) : ''}<a class="link" href="${to('finding', w.id)}">See what it affects</a></div></details>`; };
 // What a project says of itself that a rival, or a missing test, has put in doubt: who did it, what still holds, what mends it.
 const claimCard = (w, n) => html`<div class="panel claim" data-jobs="${n}"><div class="says ${w.claim.standing === 'broken' ? 'is-gone' : ''}"><q>${w.claim.says}</q>${badge(...STANDING[w.claim.standing])}</div>
@@ -225,7 +225,7 @@ const claimCard = (w, n) => html`<div class="panel claim" data-jobs="${n}"><div 
   <div><dt>${w.claim.standing === 'broken' ? 'Corrected by' : 'Settled by'}</dt><dd>${chip(w, n, 'Job ')}</dd></div></dl></div>`;
 // The same rival on its project's own page, where the verdict heads the group: why it matters, and what answers it.
 const rivalCard = (r, fresh, jobs = []) => { const name = html`<h3>${fresh ? html`<i class="fresh-dot" title="New since your last reading"></i>` : ''}${link(r.url) ? html`<a class="link" href="${link(r.url)}" target="_blank" rel="noreferrer">${r.name}<i class="out" title="Opens its own site">↗</i></a>` : r.name}<small>${facts(r)}</small></h3>`, why = sentence(r.why) || (r.about ? `It calls itself: ${r.about}` : 'No reason written down');
-  return html`<div class="rival" id="rival-${r.id}" tabindex="-1" data-jobs="${jobs.map(([, n]) => n).join(' ')}">${name}${jobs.length ? html`<span class="chips"><small>${jobs.length === 1 ? 'Job' : 'Jobs'}</small>${jobs.map(([w, n]) => chip(w, n))}</span>` : ''}<p>${why}</p></div>`; };
+  return html`<div class="rival" id="rival-${r.id}" tabindex="-1" data-row data-jobs="${jobs.map(([, n]) => n).join(' ')}">${name}${jobs.length ? html`<span class="chips"><small>${jobs.length === 1 ? 'Job' : 'Jobs'}</small>${jobs.map(([w, n]) => chip(w, n))}</span>` : ''}<p>${why}</p></div>`; };
 const STANDING = { broken: ['failed', 'No longer true'], contested: ['needs', 'Contested'], unproven: ['unknown', 'Not proven'] };
 // How far a project is, in three colours that match the words beside them: done, waiting on you, blocked.
 const track = (ran, items, unit = '') => { const blocked = items.filter((one) => one.status === 'blocked').length; return html`<div data-tip="${items.length ? tally(items).map(([status, n]) => `${n} ${WORDS[status].toLowerCase()}`).join('\n') : `${ran.percent}% done`}"><div class="bar">${[['passed', ran.percent], ...['waiting', 'blocked'].map((status) => [status, (items.filter((one) => one.status === status).length * 100) / (items.length || 1)])].filter(([, wide]) => wide).map(([status, wide]) => html`<i class="is-${status}" style="width:${wide}%"></i>`)}</div><small class="num"><b>${ran.percent}%</b>${ran.total ? ` ${ran.done} of ${ran.total}${unit ? ` ${unit}` : ''}` : ''}${blocked ? html` · <span class="stuck">${blocked} blocked</span>` : ''}</small></div>`; };
@@ -239,7 +239,7 @@ const around = (r) => (!r.rivals.length ? 'No rivals known' : `${r.counts.threat
 // Why a project has no work, said the same way wherever it is said.
 const idle = (r) => (r.counts.threat ? 'Threats known, nothing planned' : r.counts.unjudged ? 'Its rivals wait for a verdict' : r.scanned === null && !r.rivals.length ? 'Not searched yet' : 'Nothing to do');
 const noRecord = (m) => { const broken = m.sources.find((s) => s.kind === 'market-record' && !s.ok), had = readable(seenMarket({ key: seenKey(page.snapshot.workspace) }));
-  return broken ? html`${head('The market record could not be read', 'What it says of your projects is not shown, because part of it might be wrong.')}${empty('One thing in it is not as it should be', html`<code>${broken.message || broken.status}</code><br><a class="link" href="${to('sources')}">Sources</a> says where the record is.`)}`
+  return broken ? html`${head('The market record could not be read', 'What it says of your projects is not shown, because part of it might be wrong.')}${empty('One entry does not follow the format', html`<code>${String(broken.message || broken.status).split(/(?<=[.\]])/).map((part) => html`${part}<wbr>`)}</code><br><a class="link" href="${to('sources')}">Sources</a> says where the record is.`)}`
     : had ? html`${head('The market record is missing', 'There was one when you last looked. What you read is kept for when it is back.')}${empty('It was not in the last reading', html`What was read, and from where, is under <a class="link" href="${to('sources')}">Sources</a>.`)}`
     : html`${head('Market', 'What changes around your projects, and what to do about it.')}${empty('No market record yet', html`A private workspace writes one, named under <code>private.market</code> in the configuration.`)}`; };
 // A question with its choices, ready to paste into a session.
@@ -307,7 +307,7 @@ show.market = (m, now, [, view, ...by]) => {
   const asksNew = (r) => r.work.filter((w) => turn(w) === 'New question').length, moved = k.rows.filter((r) => loud.some((c) => c.id === r.id)).sort((a, b) => asksNew(b) - asksNew(a)), rest = k.rows.filter((r) => !moved.includes(r)), calm = rest.filter((r) => !r.shared && still(r));
   const group = (name, all) => (all.length ? html`<div class="group"><strong role="heading" aria-level="2">${name}</strong><b class="num">${all.length}</b></div>${all.map((r) => row(r, moved.indexOf(r)))}` : ''), system = k.system || 'Shared system';
   const tab = (id, words, n) => html`<a href="${id ? to('market', id) : to('market')}" ${wanted === id ? html`aria-current="true"` : ''}>${words} <b class="num">${n}</b></a>`;
-  return html`${head(told.length ? sentence(told.slice(0, 2).join(', ')) : aside ? 'No new threats' : asks.length ? `${plural(asks.length, 'question')} for you` : 'Nothing new', `${told.length || aside ? `Since your ${seen.first ? 'first look' : 'last reading'}, ${ago(seen.at, now).toLowerCase()}. ${aside}` : `${!seen ? 'This browser keeps nothing, so changes cannot be marked.' : seen.first === false ? `Marked as read ${ago(seen.at, now).toLowerCase()}, and no verdict, priority or question is new since.` : 'What changes from now on is marked here.'} ${k.tracked ? `${plural(k.tracked, 'rival')} followed.` : 'No rivals are recorded yet.'}`}${k.updated !== null && now - k.updated > 7 * DAY ? ` The record itself is from ${ago(k.updated, now)}.` : ''}`)}
+  return html`${head(told.length ? sentence(told.slice(0, 2).join(', ')) : aside ? 'No new threats' : asks.length ? `${plural(asks.length, 'question')} for you` : 'Nothing new', `${told.length || aside ? `Since your ${seen.first ? 'first look' : 'last reading'}, ${ago(seen.at, now).toLowerCase()}. ${aside}` : `${!seen ? 'This browser keeps nothing, so changes cannot be marked.' : seen.first === false ? `Marked as read ${ago(seen.at, now).toLowerCase()}, and no verdict, priority or question is new since.` : 'This is your first look, so nothing is marked yet. What changes after it will be.'} ${k.tracked ? `${plural(k.tracked, 'rival')} followed.` : 'No rivals are recorded.'}`}${k.updated !== null && now - k.updated > 7 * DAY ? ` The record itself is from ${ago(k.updated, now)}.` : ''}`)}
     <div class="tabs"><nav aria-label="What to show">${tab('', 'Every project', k.rows.length)}${fed.length || wanted === 'feed' ? tab('feed', 'Feed', fresh ? `${fresh} new` : fed.length) : ''}${asks.length || wanted === 'questions' ? tab('questions', 'Questions for you', asks.length) : ''}</nav>
       ${wanted || !k.rivals.length ? '' : html`<span class="legend">${VERDICTS.slice(0, 3).map((v) => html`<span class="strip" data-tip="${sentence(MEANS[v])}"><i class="is-${v}"></i>${WORDS[v]}</span>`)}${count('threats') ? html`<span class="strip"><i class="fresh"></i>New</span>` : ''}</span>`}${news.length ? html`<button type="button" class="tool" id="market-read" data-read>Mark as read</button>` : page.before ? html`<button type="button" class="tool" id="market-undo" data-undo>Undo</button>` : ''}</div>
     ${wanted === 'questions' && !asks.length ? empty('No questions for you', 'What the market record needs you to decide is listed here.') : wanted === 'questions' ? list('asked', ['Question', 'Project', 'Suggested'], [...asks].sort(byNew).map((w) => html`<a class="row" href="${to('finding', w.id)}" data-row><div><h3 aria-level="2">${tag(w)}${w.ask || w.title}</h3><small class="two">${w.why}</small></div><span class="clip">${w.project}</span><small>${w.advice || 'Nothing yet'}</small></a>`))
@@ -335,7 +335,7 @@ show.finding = (m, now, [, id, project, rival]) => {
   const w = m.market.work.find((one) => one.id === id), back = html`<a href="${to('market')}">Market</a>`;
   // A notification can be opened long after it was shown. Who it was about is still worth a look.
   const about = !w && m.market.rivals.find((r) => r.project === project && r.id === rival);
-  if (!w) return html`${head('This finding is no longer in the record', about ? `${about.name} is ${about.verdict === 'threat' ? 'still a threat' : 'no longer a threat'} to ${project}.` : 'It was dealt with, or its wording changed.', back)}<p>${about ? html`<a class="tool" href="${to('rivals', project, rival)}">Look at ${about.name}</a> ` : ''}<a class="tool" href="${to('market', 'feed')}">See everything that was found</a></p>`;
+  if (!w) return html`${head('This finding is no longer in the record', about ? `${about.name} is ${about.verdict === 'threat' ? 'still a threat' : 'no longer a threat'} to ${project}.` : 'One leaves when its work is done, or when it is worded anew.', back)}<p>${about ? html`<a class="tool" href="${to('rivals', project, rival)}">Look at ${about.name}</a> ` : ''}<a class="tool" href="${to('market', 'feed')}">See everything that was found</a></p>`;
   const rivals = w.rivals.map((r) => m.market.rivals.find((one) => one.id === r.id && one.project === w.project) || { ...(m.market.rivals.find((one) => one.id === r.id) || { ...r, owner: '', verdict: 'unjudged', why: '' }), away: m.market.rivals.find((one) => one.id === r.id)?.project }).filter((r) => r.id), lost = w.competitors.filter((one) => !rivals.some((r) => r.id === one));
   // The same trail for every finding: what was found, what it puts in doubt, the work, and where that lands.
   const all = m.market.work, before = (w.after || []).map((one) => all.find((o) => o.id === one && o.project === w.project)).filter(Boolean), then = all.filter((o) => o.project === w.project && o.after?.includes(w.id)), go = (o) => html`<a class="link" href="${to('finding', o.id)}">${o.ask || o.title}</a>`;
@@ -419,10 +419,29 @@ const VIEWS = [['loops', 'Loops', (m) => m.loops.filter((l) => l.group !== 'ende
   ['history', 'Activity', () => 0], ['library', 'Library', (m) => m.proposed.length + m.research.length + m.ideas.length + m.competitors.length], ['sources', 'Sources', (m) => m.gaps.length]];
 const INSIDE = { loop: 'loops', project: 'projects', decision: 'decisions', finding: 'market', rivals: 'market' };
 
+/* A refresh puts new elements in the place of old ones. Whoever had one of them keeps it, at the same height: the same
+   link, or a control with the same words, or else what now stands where it stood. */
+const STOPS = 'a[href], button, summary, input, select, [tabindex]';
+const same = (e) => [e.id, e.tagName, e.getAttribute('href'), e.getAttribute('href') ? '' : `${e.closest('details[id]')?.id} ${(e.querySelector('[data-was]') || e).dataset.was || e.textContent}`].join('|');
+function swap(box, markup, moved) {
+  const all = () => [...box.querySelectorAll(STOPS)], old = moved ? [] : all(), focused = old.indexOf(document.activeElement), first = focused >= 0 ? focused : scrollY ? old.findIndex((e) => e.getBoundingClientRect().top >= 0) : -1, held = old[first], key = held && same(held), nth = held && old.filter((e) => same(e) === key).indexOf(held), top = held?.getBoundingClientRect().top, scrolled = scrollY;
+  box.innerHTML = markup;
+  return () => {
+    if (!held) return;
+    const now = all(), alike = now.filter((e) => same(e) === key), next = alike[nth] || alike[0] || now[Math.min(first, now.length - 1)];
+    if (focused >= 0) (next || box).focus({ preventScroll: true });
+    if (scrolled && alike.length) scrollBy({ top: next.getBoundingClientRect().top - top, behavior: 'instant' });
+  };
+}
+
 /* Drawing. Focus, open lists and dividers outlive a refresh, which can come at any moment. */
 function draw(moved) {
   const parts = route(), now = Date.now(), m = page.model, at = INSIDE[parts[0]] || parts[0], chosen = VIEWS.find((v) => v?.[0] === at) || VIEWS[0], view = page.query ? 'find' : INSIDE[parts[0]] ? parts[0] : chosen[0], content = $('#content');
-  $('#nav').innerHTML = VIEWS.map((v) => (v ? html`<a href="${to(v[0])}" ${v === chosen && (m || parts[0]) ? html`aria-current="page"` : ''}>${v[1]}${m && v[2](m) ? html`<b class="${v[0] === 'decisions' || (v[0] === 'sources' && m.gaps.length) ? 'hot' : ''}">${v[2](m)}</b>` : ''}</a>` : html`<hr>`).markup).join('') + (m?.links.some((l) => link(l.url)) ? html`<hr>${m.links.filter((l) => link(l.url)).map((l) => html`<a href="${link(l.url)}" target="_blank" rel="noreferrer" title="${l.name}"><span class="clip">${l.name}</span><b aria-hidden="true">↗</b></a>`)}`.markup : '');
+  const views = VIEWS.map((v) => (v ? html`<a href="${to(v[0])}" ${v === chosen && (m || parts[0]) ? html`aria-current="page"` : ''}>${v[1]}${m && v[2](m) ? html`<b class="${v[0] === 'decisions' || (v[0] === 'sources' && m.gaps.length) ? 'hot' : ''}">${v[2](m)}</b>` : ''}</a>` : html`<hr>`).markup).join('') + (m?.links.some((l) => link(l.url)) ? html`<hr>${m.links.filter((l) => link(l.url)).map((l) => html`<a href="${link(l.url)}" target="_blank" rel="noreferrer" title="${l.name}"><span class="clip">${l.name}</span><b aria-hidden="true">↗</b></a>`)}`.markup : '');
+  if (views !== page.views) swap($('#nav'), page.views = views)();
+  const line = lost(m, now).markup || '', news = line && !$('#lost').innerHTML;
+  if (line !== page.line) $('#lost').innerHTML = page.line = line;
+  if (news) setTimeout(() => { const at = document.activeElement; if (at.closest('#content') && at.id !== 'content') at.scrollIntoView({ block: 'nearest' }); });
   const nav = $('#nav'), here = $('#nav a[aria-current]');
   const edges = () => { nav.dataset.edge = `${nav.scrollLeft > 4 ? 'l' : ''}${nav.scrollLeft < nav.scrollWidth - nav.clientWidth - 4 ? 'r' : ''}`; };
   nav.onscroll = edges;
@@ -435,18 +454,29 @@ function draw(moved) {
     return;
   }
   const old = stale(m, now);
-  page.notice = at === 'sources' ? '' : page.began && m.loops.length ? html`<p class="notice is-good">${badge('passed', 'It is running')}<span>${m.loops[0].title} is your first loop. Open it to follow every round.</span></p>` : m.failed ? html`<p class="notice">${badge('failed', 'Not read')}<span>The last reading failed, so this may be out of date. ${m.failed}</span></p>` : old ? html`<p class="notice">${badge('quiet', 'Out of date')}<span>Everything here was read ${ago(m.collected, now)}, on ${when(m.collected)}.</span></p>` : page.live ? '' : html`<p class="notice">${badge('quiet', 'Connection lost')}<span>Chief stopped answering. This is what it said ${ago(m.collected, now).toLowerCase()}. The page connects again by itself.</span></p>`;
+  page.notice = at === 'sources' ? '' : page.began && m.loops.length ? html`<p class="notice is-good">${badge('passed', 'It is running')}<span>${m.loops[0].title} is your first loop. Open it to follow every round.</span></p>` : m.failed ? html`<p class="notice">${badge('failed', 'Not read')}<span>The last reading failed, so this may be out of date. ${m.failed}</span></p>` : old && page.live ? html`<p class="notice">${badge('quiet', 'Out of date')}<span>Everything here was read ${ago(m.collected, now)}, on ${when(m.collected)}.</span></p>` : '';
   const next = show[view](m, now, parts).markup;
   document.title = `${m.decisions.length ? `(${m.decisions.length}) ` : ''}${parts[0] === 'rivals' && parts[1] ? `${parts[1]} · ` : parts[0] === 'finding' && m.market ? ((w) => (w ? `${w.ask || w.title} · ` : ''))(m.market.work.find((w) => w.id === parts[1])) : ''}${chosen[1]} · Chief`;
   if (next === page.drawn && !moved) return;
   page.drawn = next;
-  const focus = document.activeElement?.id, open = moved ? null : new Map([...content.querySelectorAll('details[id]')].map((d) => [d.id, d.open])), slid = moved ? [] : [...content.querySelectorAll('.frame input')].map((i) => i.value), side = content.querySelector('.side')?.scrollTop;
-  content.innerHTML = next;
+  const open = moved ? null : new Map([...content.querySelectorAll('details[id]')].map((d) => [d.id, d.open])), slid = moved ? [] : [...content.querySelectorAll('.frame input')].map((i) => i.value), side = content.querySelector('.side')?.scrollTop;
+  const settle = swap(content, next, moved);
   content.querySelectorAll('details[id]').forEach((d) => { if (open?.has(d.id)) d.open = open.get(d.id); });
   content.querySelectorAll('.frame input').forEach((input, i) => { if (slid[i]) { input.value = slid[i]; input.parentElement.style.setProperty('--at', `${slid[i]}%`); } });
   if (!moved && side) content.querySelector('.side').scrollTop = side;
-  if (focus && focus !== 'search') document.getElementById(focus)?.focus({ preventScroll: true });
+  settle();
 }
+
+/* One line at the foot of every screen while Chief does not answer, and then what is new since. A moment's silence is none. */
+const gone = () => { page.live = false; page.back = null; if (page.lost || !page.model) return; page.lost = Date.now(); page.had = page.model; setTimeout(draw, 4e3); };
+const again = () => { page.live = true; if (page.lost && Date.now() - page.lost > 4e3) page.back = page.had; page.lost = 0; };
+const lost = (m, now) => {
+  if (!m) return html``;
+  if (page.lost) return now - page.lost < 4e3 ? html`` : html`<i class="link-dot off"></i><span><b>Chief stopped answering at ${new Date(page.lost).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}.</b> This is what it last said.</span>`;
+  if (!page.back) return html``;
+  const asked = m.decisions.filter((d) => !page.back.decisions.some((one) => one.id === d.id)).length, found = m.market && page.back.market ? changes(m.market, digest(page.back.market.record, 0)).reduce((n, c) => n + c.threats.length + c.work.length, 0) : 0;
+  return html`<i class="link-dot"></i><span><b>Chief is back.</b> ${found || asked ? html`${found ? html`<a href="${to('market', 'feed')}">${plural(found, 'finding')} new</a>` : ''}${found && asked ? ' and ' : ''}${asked ? html`<a href="${to('decisions')}">${plural(asked, 'decision')} for you</a>` : ''} since it went.` : 'Nothing new since it went.'}</span><button type="button" class="tool" data-shut>Close</button>`;
+};
 
 // What is new counts from the first reading, whichever page is open then.
 const refresh = () => { page.model = build(page.snapshot); const { market } = page.model; if (market && !readable(seenMarket(market))) seenMarket(market, Date.now(), true); dispatchEvent(new CustomEvent('chief:model', { detail: page.model })); draw(); };
@@ -456,20 +486,21 @@ async function load() {
     try {
       const answer = await fetch(url, { cache: 'no-store', signal: AbortSignal.timeout?.(10e3) });
       if (!answer.ok && answer.status >= 500) said = `Error ${answer.status}`;
-      if (answer.ok) { page.snapshot = await answer.json(); page.error = ''; page.live = true; return refresh(); }
+      if (answer.ok) { page.snapshot = await answer.json(); page.error = ''; again(); return refresh(); }
     } catch { /* the next address, then the message */ }
   }
   // The app starts chiefd beside this page, so silence at first is a start and not a fault.
   if (API && !page.model && said === 'unavailable' && performance.now() < 40e3) { setTimeout(load, 600); return; }
-  page.error = said; dispatchEvent(new CustomEvent('chief:offline', { detail: said })); draw();
+  page.error = said; gone(); dispatchEvent(new CustomEvent('chief:offline', { detail: said })); draw();
 }
 // A stream the browser gave up on stays closed, so it is opened anew. The page also asks by itself, because an open one can hang.
-let events = null;
+let events = null, open = false;
 const listen = () => {
   events = new EventSource(`${API}api/v1/events`);
   events.addEventListener('snapshot.updated', load);
-  events.onopen = () => { page.live = true; draw(); };
-  events.onerror = () => { page.live = false; if (events.readyState === EventSource.CLOSED) setTimeout(listen, 5e3); draw(); };
+  events.onopen = () => { open = true; load(); };
+  // A stream that ends is a reason to ask, not proof that nobody answers.
+  events.onerror = () => { if (open) load(); open = false; if (events.readyState === EventSource.CLOSED) setTimeout(listen, 5e3); };
 };
 if (window.EventSource && (API || location.protocol.startsWith('http'))) listen();
 const theme = (name) => { document.documentElement.dataset.theme = name; $('#theme').textContent = name === 'dark' ? 'Use light theme' : 'Use dark theme'; };
@@ -490,6 +521,8 @@ const tie = () => { const job = document.querySelector('.job[open]'), open = job
 const stay = () => { const list = document.querySelector('.stay'); if (list) list.style.top = `${Math.min(16, innerHeight - list.offsetHeight - 16)}px`; };
 new ResizeObserver(stay).observe($('#content')); addEventListener('resize', stay); addEventListener('toggle', (event) => { if (event.target.matches?.('.job')) { tie(); stay(); } }, true);
 addEventListener('click', (event) => { const link = event.target.closest('a[href^="#/"]'); if (link) { places.set(location.hash, { y: scrollY, open: [...document.querySelectorAll('#content details[open][id]')].map((d) => d.id), from: link.getAttribute('href'), nth: [...document.querySelectorAll('#content a')].filter((a) => a.getAttribute('href') === link.getAttribute('href')).indexOf(link) }); places.went = true; } }, true);
+$('.skip').addEventListener('click', (event) => { event.preventDefault(); $('#content').focus(); });
+$('#lost').addEventListener('click', (event) => { if (event.target.closest('a, [data-shut]')) { page.back = null; draw(); if (event.target.closest('[data-shut]')) $('#content').focus({ preventScroll: true }); } });
 addEventListener('hashchange', () => {
   const back = places.went ? null : places.get(location.hash), filter = document.activeElement?.id.startsWith('feed-') && document.activeElement.id; places.went = false;
   if (!back && route()[0] === 'project' && route()[2]) delete page.pick[route()[1]];
