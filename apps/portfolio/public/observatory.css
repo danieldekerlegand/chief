@@ -183,3 +183,6 @@ main { overflow-wrap: break-word; } .trail > li, .doubt > *, .answers { grid-tem
 @media (forced-colors: active) { .bar, .bar *, .strip i, .swatch, .link-dot, .pt, .no { forced-color-adjust: none; } nav a[aria-current] { outline: 1px solid; outline-offset: -1px; } .notice { border: 1px solid; } }
 .empty .tool { margin: 12px 0 8px; }
 @media (max-width: 600px) { .filters nav a { padding-inline: 7px; gap: 4px; } .search { width: calc(100% - 134px); } }
+.notice.is-held { background: color-mix(in srgb, var(--blocked) 9%, var(--surface)); } .is-held b { font-weight: 580; } .is-held code { overflow-wrap: break-word; } .is-held .tool { display: block; margin-top: 8px; }
+@media (max-width: 600px) { .notice.is-held { display: grid; gap: 6px; } }
+@media (max-width: 900px) { body { position: relative; } main { padding-bottom: 72px; } .rail-foot { display: flex; justify-content: space-between; align-items: center; position: absolute; left: 24px; right: 24px; bottom: 16px; padding: 0; } #theme { padding: 8px 0; } }

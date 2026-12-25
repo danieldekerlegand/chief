@@ -238,9 +238,16 @@ const onBoard = (w) => (!w.items.length ? 'Not on its roadmap yet' : w.items.som
 const around = (r) => (!r.rivals.length ? 'No rivals known' : `${r.counts.threat ? plural(r.counts.threat, 'threat') : r.counts.unjudged ? 'No known threat' : 'No threats'} among ${plural(r.rivals.length, 'rival')}${r.counts.unjudged ? `, ${r.counts.unjudged} not judged` : ''}`);
 // Why a project has no work, said the same way wherever it is said.
 const idle = (r) => (r.counts.threat ? 'Threats known, nothing planned' : r.counts.unjudged ? 'Its rivals wait for a verdict' : r.scanned === null && !r.rivals.length ? 'Not searched yet' : 'Nothing to do');
-const noRecord = (m) => { const broken = m.sources.find((s) => s.kind === 'market-record' && !s.ok), had = readable(seenMarket({ key: seenKey(page.snapshot.workspace) }));
-  const said = String(broken?.message || broken?.status || ''), [, name = '', wrong = ''] = /^invalid: (?:([^$]+): )?\$?\.?(.*)$/s.exec(said) || [];
-  return broken ? html`${head('The market record could not be read', 'What it says of your projects is not shown, because part of it might be wrong.')}${empty(wrong ? `${name || 'One entry'} does not follow the format` : 'The file does not open', html`<code>${(wrong || said).split(/(?<=[.\]])/).map((part) => html`${part}<wbr>`)}</code>${/\.verdict: /.test(wrong) ? html`<br>A verdict is threat, socket or ignore.` : ''}<br><button type="button" class="tool" data-copy="In ${broken.location}, mend this: ${name ? `${name}, ` : ''}${wrong || said}. Then read the workspace again." data-done="Copied. Paste it into a session">Copy the repair for a session</button><br><a class="link" href="${to('sources')}">See it under Sources</a>`)}`
+// What is wrong with the newest market record, and the words that ask a session to mend it.
+const breakage = (m) => {
+  const source = m.sources.find((s) => s.kind === 'market-record' && !s.ok && (s.heldFrom || !m.market));
+  if (!source) return null;
+  const said = String(source.message || source.status), [, name = '', wrong = ''] = /^invalid: (?:([^$]+): )?\$?\.?(.*)$/s.exec(said) || [], rule = /\.verdict: /.test(wrong) ? 'A verdict is threat, socket or ignore.' : '';
+  return { held: time(source.heldFrom), what: wrong ? `${name || 'One entry'} does not follow the format` : 'The file does not open', code: html`<code>${(wrong || said).split(/(?<=[.\]])/).map((part) => html`${part}<wbr>`)}</code>`, rule,
+    repair: html`<button type="button" class="tool" data-copy="In ${source.location}, mend this: ${name ? `${name}, ` : ''}${wrong || said}. ${rule} Then read the workspace again." data-done="Copied. Paste it into a session">Copy the repair for a session</button>` };
+};
+const noRecord = (m) => { const broken = breakage(m), had = readable(seenMarket({ key: seenKey(page.snapshot.workspace) }));
+  return broken ? html`${head('The market record could not be read', 'What it says of your projects is not shown, because part of it might be wrong.')}${empty(broken.what, html`${broken.code}${broken.rule ? html`<br>${broken.rule}` : ''}<br>${broken.repair}<br><a class="link" href="${to('sources')}">See it under Sources</a>`)}`
     : had ? html`${head('The market record is missing', 'There was one when you last looked. What you read is kept for when it is back.')}${empty('It was not in the last reading', html`What was read, and from where, is under <a class="link" href="${to('sources')}">Sources</a>.`)}`
     : html`${head('Market', 'What changes around your projects, and what to do about it.')}${empty('No market record yet', html`A private workspace writes one, named under <code>private.market</code> in the configuration.`)}`; };
 // A question with its choices, ready to paste into a session.
@@ -402,9 +409,9 @@ show.sources = (m, now) => {
 /* Everything a word matches, whatever screen it was typed on */
 show.find = (m) => {
   const has = (...values) => values.join(' ').toLowerCase().includes(page.query), hits = (name, all) => (all.length ? html`<section>${title(name, String(all.length))}<div class="panel list found">${all.slice(0, 12).map(([href, text, note, state]) => html`<a class="row" href="${href}" data-row><h3 class="clip">${text}</h3><small class="clip">${note}</small>${state || html`<span></span>`}</a>`)}</div></section>` : '');
-  const exact = m.projects.filter((p) => p.name.toLowerCase() === page.query).map((p) => [to('project', p.id), p.name, p.description]);
+  const exact = m.projects.filter((p) => p.name.toLowerCase().startsWith(page.query)).map((p) => [to('project', p.id), p.name, p.description]);
   const parts = [
-    hits('Project', exact),
+    hits('Projects', exact),
     hits('Rivals', (m.market?.rivals || []).filter((r) => has(r.name, r.owner, r.about)).map((r) => [to('rivals', r.project), r.name, `${r.project} · ${sentence(r.why)}`, html`<span class="verdict is-${r.verdict}">${icon(r.verdict)}${WORDS[r.verdict]}</span>`])),
     hits('Loops', m.loops.filter((l) => has(l.title, l.project, l.step, l.harness)).map((l) => [to('loop', l.id), l.title, [l.project, l.step].filter(Boolean).join(' · '), badge(l.group === 'ended' ? l.status : l.group)])),
     hits('Decisions', m.decisions.filter((d) => has(d.title, d.question, d.project)).map((d) => [to('decision', d.id), d.title, d.project, badge('needs')])),
@@ -451,11 +458,13 @@ function draw(moved) {
   edges();
   $('#link').innerHTML = html`<i class="link-dot ${page.live && m && !stale(m, now) ? '' : !m && !page.error ? 'idle' : 'off'}"></i>${!m ? (page.error ? 'Not connected' : 'Connecting') : page.live ? `Read ${ago(m.collected, now).toLowerCase()}` : 'Reconnecting'}`.markup;
   if (!m) {
-    content.innerHTML = (page.error ? page.error !== 'unavailable' ? html`${head('Chief answered with an error', '')}${empty(page.error, 'The observer is running and could not give its snapshot. This page tries again by itself.')}` : html`${head('Chief is not answering', '')}${empty('The observer is not running', API ? 'Chief starts it again by itself, which can take half a minute.' : html`Start it from the chief folder with <code>npm run chiefd</code>. This page connects by itself.`)}` : html`<div aria-label="Loading" role="status">${head('Reading your workspace', '')}${Array(6).fill(html`<div class="ghost"></div>`)}</div>`).markup;
+    content.innerHTML = (page.error ? page.error !== 'unavailable' ? html`${head('Chief answered with an error', '')}${empty(page.error, 'It is running and could not give its last reading. This page asks again every 30 seconds.')}` : html`${head('Chief is not answering', '')}${empty('It is not running', API ? 'Chief starts it again by itself, which can take half a minute.' : html`Start it from the chief folder with <code>npm run chiefd</code>, and this page connects by itself.<br><button type="button" class="tool" data-copy="npm run chiefd">Copy the command</button>`)}` : html`<div aria-label="Loading" role="status">${head('Reading your workspace', '')}${Array(6).fill(html`<div class="ghost"></div>`)}</div>`).markup;
     return;
   }
   const old = stale(m, now);
   page.notice = at === 'sources' ? '' : page.began && m.loops.length ? html`<p class="notice is-good">${badge('passed', 'It is running')}<span>${m.loops[0].title} is your first loop. Open it to follow every round.</span></p>` : m.failed ? html`<p class="notice">${badge('failed', 'Not read')}<span>The last reading failed, so this may be out of date. ${m.failed}</span></p>` : old && page.live ? html`<p class="notice">${badge('quiet', 'Out of date')}<span>Everything here was read ${ago(m.collected, now)}, on ${when(m.collected)}.</span></p>` : '';
+  const broken = at === 'market' && breakage(m);
+  if (broken?.held) page.notice = html`${page.notice}<div class="notice is-held">${badge('failed', 'Newest record not used')}<div><b>${broken.what}.</b> Until it does, you see the record from ${ago(broken.held, now).toLowerCase()}.<small>${broken.code}${broken.rule ? html`<br>${broken.rule}` : ''}</small>${broken.repair}</div></div>`;
   const next = show[view](m, now, parts).markup;
   document.title = `${m.decisions.length ? `(${m.decisions.length}) ` : ''}${parts[0] === 'rivals' && parts[1] ? `${parts[1]} · ` : parts[0] === 'finding' && m.market ? ((w) => (w ? `${w.ask || w.title} · ` : ''))(m.market.work.find((w) => w.id === parts[1])) : ''}${chosen[1]} · Chief`;
   if (next === page.drawn && !moved) return;
@@ -475,8 +484,9 @@ const lost = (m, now) => {
   if (!m) return html``;
   if (page.lost) return now - page.lost < 4e3 ? html`` : html`<i class="link-dot off"></i><span><b>Chief stopped answering at ${new Date(page.lost).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}.</b> You see what it last said, and the page keeps trying.</span>`;
   if (!page.back) return html``;
-  const asked = m.decisions.filter((d) => !page.back.decisions.some((one) => one.id === d.id)).length, found = m.market && page.back.market ? changes(m.market, digest(page.back.market.record, 0)).reduce((n, c) => n + c.threats.length + c.work.length, 0) : 0;
-  return html`<i class="link-dot"></i><span><b>Chief is back.</b> ${found || asked ? html`${found ? html`<a href="${to('market', 'feed')}">${plural(found, 'finding')} new</a>` : ''}${found && asked ? ' and ' : ''}${asked ? html`<a href="${to('decisions')}">${plural(asked, 'decision')} for you</a>` : ''} since it went.` : 'Nothing new since it went.'}</span><button type="button" class="tool" data-shut>Close</button>`;
+  const ids = (one) => one.decisions.map((d) => d.id), less = (a, b) => a.filter((id) => !b.includes(id)).length, old = page.back.market, moved = m.market && old ? changes(m.market, digest(old.record, 0)) : [], count = (of) => moved.reduce((n, c) => n + of(c), 0);
+  const told = [[count((c) => c.threats.length + c.work.length), (n) => html`<a href="${to('market', 'feed')}">${plural(n, 'finding')} new</a>`], [less(ids(m), ids(page.back)), (n) => html`<a href="${to('decisions')}">${plural(n, 'decision')} for you</a>`], [count((c) => c.gone), (n) => `${n} no longer a threat`], [count((c) => c.done), (n) => `${plural(n, 'finding')} gone`], [less(ids(page.back), ids(m)), (n) => `${plural(n, 'decision')} settled`], [count((c) => c.pressed.length + c.others + c.waiting + c.dropped), (n) => `${plural(n, 'other change')}`]].filter(([n]) => n).map(([n, say], i) => html`${i ? ', ' : ''}${say(n)}`);
+  return html`<i class="link-dot"></i><span><b>Chief is back.</b> ${told.length ? html`Since it went: ${told}.` : `No finding or decision changed while it was away.`}</span><button type="button" class="tool" data-shut>Close</button>`;
 };
 
 // What is new counts from the first reading, whichever page is open then.
@@ -563,8 +573,8 @@ addEventListener('keydown', (event) => {
   if (typing) return;
   if (event.key === '/') { event.preventDefault(); $('#search').focus(); }
   if (event.key === 'j' || event.key === 'k') {
-    const rows = [...document.querySelectorAll('[data-row]')].filter((r) => r.checkVisibility()), i = rows.indexOf(document.activeElement);
-    rows[event.key === 'j' ? Math.min(i + 1, rows.length - 1) : Math.max(i - 1, 0)]?.focus();
+    const rows = [...document.querySelectorAll('[data-row]')].filter((r) => r.checkVisibility()), i = rows.indexOf(document.activeElement), next = rows[event.key === 'j' ? Math.min(i + 1, rows.length - 1) : Math.max(i - 1, 0)];
+    next?.focus(); next?.closest('.row')?.scrollIntoView({ block: 'nearest' });
   }
 });
 

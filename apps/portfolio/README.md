@@ -46,7 +46,7 @@ contested. There each question lists its choices, the suggested one first, and p
 Claims and rivals carry the number of the work that answers them, and those of the open one are lit. The heading counts new verdicts, work, priorities and questions since you last marked it as
 read, or since your first look, which your browser remembers. A question that is only reworded is not counted. It reads
 `private.market`, one `chief.market/v1` file a private workspace writes, or `portfolio/market.json` in that workspace
-when no file is named, and is empty without one. `workspace.system`, a `name` and a list of `projects`, puts projects that work as one system above the rest.
+when no file is named, and is empty without one. A record that breaks its format is not read in part: the last whole one stays, with its date, what is wrong and a repair to copy. `workspace.system`, a `name` and a list of `projects`, puts projects that work as one system above the rest.
 `workspace.links`, a list of a `name` and a `url`, adds other tools below the views.
 
 `trackers` names sites of `<page>/state.json` files. Each page is one entry, and so is every row of a
