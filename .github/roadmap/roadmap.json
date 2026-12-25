@@ -3,7 +3,7 @@
   "project": "chief",
   "title": "chief — roadmap and loop tracker",
   "lede": "chief started as a Ralph-loop tasklist runner and is now an observer-first observatory: contracts, collectors, chiefd and a portfolio app. The direction from here: make chief the easy way to follow many long-running gauntlet loops across repos, machines, harnesses (Claude Code, Codex, Antigravity, Devin, OpenCode) and companies — by owning the README tracker this page is drawn with, reading each harness's own state read-only, and using Git and GitHub as the transport and the second display.",
-  "updated": "2026-12-25T01:33:17+00:00",
+  "updated": "2026-12-25T01:45:33+00:00",
   "nextUp": "the three operator decisions in wave 1, then green CI with the Python suites in the gate.",
   "waves": [
     {
@@ -1735,6 +1735,13 @@
           "blockers": 0,
           "majors": 2,
           "note": "575 random conflicts, nothing lost. But two branches that had each merged the other could not be settled, and a branch without a tracker was handed the whole of the other's."
+        },
+        {
+          "at": "2026-12-25T01:45:33+00:00",
+          "score": 7,
+          "blockers": 0,
+          "majors": 1,
+          "note": "110 random histories lost and invented nothing. A conflict settled by hand to one side whole was refused, or joined over without a word; fixed, with the minors around the README, loops without a time and rounds of one day."
         }
       ]
     }
@@ -1746,10 +1753,10 @@
       "item": "tracker-merge-conflicts",
       "harness": "claude-code",
       "machine": "claude.ai cloud session",
-      "summary": "All five extra rounds are in, their majors fixed, and the items wait for the operator. chief track merge is with its second critic.",
+      "summary": "All five extra rounds are in, their majors fixed, and the items wait for the operator. chief track merge has had its second critic; what it found is fixed, and round 3 is next.",
       "title": "Backlog and observatory UI",
-      "round": 2,
-      "updatedAt": "2026-12-25T01:33:17+00:00",
+      "round": 3,
+      "updatedAt": "2026-12-25T01:45:33+00:00",
       "stage": "build"
     }
   ]

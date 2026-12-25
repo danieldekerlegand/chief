@@ -523,7 +523,37 @@ echo '*.json -merge' > "$M/.git/info/attributes"; conflict fixes goes_on; at mer
 # Settled by hand stays as it was settled; added with the marks still in it does not pass.
 conflict fixes goes_on; git -C "$M" show main:.github/roadmap/roadmap.json | jq '.nextUp = "by hand"' > "$STATE"; at merge >/dev/null
 [ "$(state .nextUp)" = 'by hand' ] && [ -z "$(git -C "$M" ls-files -u)" ] || fail "PART K · what was settled by hand was replaced"; over
+# So does one that ends up as one side had it: only where git joins no text is that what git left.
+conflict fixes goes_on; git -C "$M" show :2:.github/roadmap/roadmap.json > "$STATE"
+at merge --take theirs > "$WORK/out" 2>&1 && fail "PART K · --take over what was settled by hand"; has -q 'is settled already' < "$WORK/out" || fail "PART K · --take over a settled file: $(cat "$WORK/out")"
+at merge >/dev/null; [ "$(state '[.items[].id] | index("second")')" = null ] && [ -z "$(git -C "$M" ls-files -u)" ] || fail "PART K · ours, chosen by hand, was joined again"; over
 conflict fixes goes_on; g add .github; refused_merge "marks that were added" 'git checkout -m'; over
+# A README that git did not join is the person's, though the section in it is drawn.
+usage() { sed "s/^steps\$/$1/" "$M/README.md" > "$WORK/readme" && cp "$WORK/readme" "$M/README.md"; }
+fixes_too() { fixes; usage "our steps"; }; goes_too() { goes_on; usage "their steps"; }
+echo 'README.md -merge' > "$M/.git/info/attributes"; conflict fixes_too goes_too; at merge > "$WORK/out"; rm "$M/.git/info/attributes"
+[ "$(git -C "$M" diff --name-only --diff-filter=U)" = README.md ] || fail "PART K · their text in a README that git did not join was dropped: $(cat "$WORK/out")"; over
+unread() { rm "$M/README.md"; }
+conflict unread goes_on; at merge > "$WORK/out" || fail "PART K · a README that one side removed: $(cat "$WORK/out")"; has -q '  README.md' < "$WORK/out" || fail "PART K · that one side removed the README was settled unasked"; over
+# Rounds that say the same are as many as there were, and one that both sides have is there once.
+twice() { edit '(.items[] | select(.id == "a")).rounds |= [{at: "2026-01-01", score: 7}, {at: "2026-01-01", score: 7}] + .'; }
+g checkout -q -B main-was main; twice >/dev/null; save twice; g checkout -q -B main
+more() { at round a --score 1; }; most() { at round a --score 2; }
+conflict more most; at merge >/dev/null; [ "$(state '[.items[] | select(.id == "a").rounds[].score] | join(",")')" = 7,7,5,8,9,1,2 ] || fail "PART K · rounds of one day: $(state '[.items[] | select(.id == "a").rounds[].score] | join(",")')"; over
+picked() { git -C "$M" show more:.github/roadmap/roadmap.json > "$STATE"; at round a --score 3; }
+conflict more picked; at merge >/dev/null; [ "$(state '[.items[] | select(.id == "a").rounds[].score] | join(",")')" = 7,7,5,8,9,1,3 ] || fail "PART K · a round both sides have is there twice"; over
+# A report with a time is newer than one without; an item that is gone is named, and leaves the loop on --take.
+untimed() { edit '.loops[0] |= (del(.updatedAt) | .title = "by hand")'; }; reports() { at loop lane --summary fresh; }
+conflict untimed reports; at merge >/dev/null; [ "$(state '.loops[0].summary')" = fresh ] || fail "PART K · a report without a time won"; over
+gone_b() { edit '.items |= map(select(.id != "b")) | .updated = "2026-01-08T00:00:00Z"'; }; on_b() { at loop lane --item b; edit '.updated = "2026-01-09T00:00:00Z"'; }
+conflict gone_b on_b; refused_merge "an item that is gone" 'loops · lane names it'; at merge --take ours >/dev/null && [ "$(state '.loops[0] | has("item")')" = false ] || fail "PART K · a loop stayed on an item that is gone"; over
+conflict gone_b on_b; at merge --take theirs >/dev/null && [ "$(state '[.items[] | select(.id == "b")] | length')" = 1 ] || fail "PART K · the item did not come back with its loop"; over
+# The older schema meets the newer one, and a side that cannot be drawn is refused with a way on.
+older() { edit '.schemaVersion = "chief.readme-tracker/v0"'; jq '.schemaVersion = "chief.readme-tracker/v0" | .updated = "2026-01-08T00:00:00Z"' "$STATE" > "$WORK/j"; cp "$WORK/j" "$STATE"; }
+conflict older more; at merge >/dev/null || fail "PART K · v0 against v1"; [ "$(state .schemaVersion)" = chief.readme-tracker/v1 ] || fail "PART K · v0 against v1"; over
+broken() { more; jq '.items += [.items[0]]' "$STATE" > "$WORK/j"; cp "$WORK/j" "$STATE"; }
+conflict most broken; refused_merge "a side that cannot be drawn" 'duplicate item id'; over
+conflict more most; git -C "$M" show :2:.github/roadmap/roadmap.json | jq '.items[0].wave = 99' > "$STATE"; refused_merge "a hand settlement that cannot be drawn" 'Settle that by hand'; over
 # Each had merged the other: two common ancestors, which git joins as text.
 g checkout -q -B x main; at add only-x --wave 1 --title X >/dev/null; save x; g checkout -q -B y main; at add only-y --wave 1 --title Y >/dev/null; save y
 for f in x:y y:x; do g checkout -q -B "m${f%:*}" "${f%:*}"; g merge "${f#*:}" || true; at merge >/dev/null || fail "PART K · $f"; g commit -q --no-edit; at round "only-${f%:*}" --score 7 >/dev/null; save again; done

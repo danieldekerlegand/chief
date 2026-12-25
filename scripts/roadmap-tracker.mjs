@@ -50,7 +50,8 @@ const COLOR = {
 };
 const LOOP_ICON = { queued: '⏳', active: '▶', paused: '⏸', blocked: '⛔', complete: '✅', incomplete: '◐', cancelled: '✖' };
 
-function die(msg) { console.error(`roadmap-tracker: ${msg}`); process.exit(2); }
+let wayOut = '';   // what a command that is halfway through something says to do about any refusal
+function die(msg) { console.error(`roadmap-tracker: ${msg}${wayOut}`); process.exit(2); }
 function load(text, name = STATE) {
   if (text === undefined && !existsSync(STATE)) die(`no state file at ${STATE}; 'chief track init' starts one`);
   let s;
@@ -746,15 +747,23 @@ function meet(bases, o, t, at, clash) {
   if (same(o, t)) return o;
   if (kept(o) !== kept(t)) return kept(t) ? o : t;
   const each = (of) => bases.map((b) => of(b ?? undefined)), find = (l, key, x) => l?.find((y) => String(y[key]) === x);
-  if (list === 'loops' && at.length === 2 && o && t) return Date.parse(t.updatedAt) > Date.parse(o.updatedAt) ? t : o;
+  if (list === 'loops' && at.length === 2 && o && t) {   // a report without a time is older than any with one
+    const [mine, other] = [o, t].map((l) => Date.parse(l.updatedAt) || 0);
+    if (mine !== other) return other > mine ? t : o;
+  }
   if (at.length === 3 && field === 'doneAt' && o && t) return Date.parse(t) < Date.parse(o) ? t : o;
   if (at.length === 3 && ['rounds', 'shots'].includes(field) && all(Array.isArray)) {
-    const lists = [o, t, ...bases.map((b) => b ?? [])], known = lists.slice(2).flat();
-    // Two that share a second are told apart only by what they say.
+    const lists = [o, t, ...bases.map((b) => b ?? [])];
+    // Two that share a second are told apart only by what they say, and two that say the same by their number.
     const timed = lists.every((l) => l.every((x) => x.at) && new Set(l.map((x) => x.at)).size === l.length);
-    const key = timed ? (x) => x.at : (x) => JSON.stringify(x), has = (l, x) => l.some((y) => key(y) === key(x));
-    const was = [...new Set(known.map(key))].map((k) => { const of = (l) => l?.find((x) => key(x) === k); return meet(each(of), of(o), of(t), [...at, k], clash); });
-    const added = [...o, ...t.filter((x) => !o.some((y) => same(x, y)))].filter((x) => !has(known, x));
+    const [mine, other, ...known] = lists.map((l) => {
+      const by = new Map();
+      for (const x of l) { const k = timed ? x.at : JSON.stringify(x); let n = 1; while (by.has(`${k} ${n}`)) n++; by.set(`${k} ${n}`, x); }
+      return by;
+    });
+    const old = new Set(known.flatMap((l) => [...l.keys()])), fresh = (l) => [...l].filter(([k]) => !old.has(k));
+    const was = [...old].map((k) => meet(known.map((l) => l.get(k)), mine.get(k), other.get(k), [...at, k.replace(/ \d+$/, '')], clash));
+    const added = [...fresh(mine), ...fresh(other).filter(([k, x]) => !same(x, mine.get(k)))].map(([, x]) => x);
     return [...was.filter((x) => x !== undefined), ...added].sort((x, y) => (Date.parse(x.at) || 0) - (Date.parse(y.at) || 0));
   }
   if (at.length === 1 && ['waves', 'items', 'loops'].includes(list) && all(Array.isArray)) {
@@ -865,6 +874,8 @@ const COMMANDS = {
     if (take !== undefined && !['ours', 'theirs'].includes(take)) die(`--take must be ours or theirs, not "${take}"`);
     const state = relative(ROOT, STATE), of = stages(), marked = () => /^<{7,} /m.test(existsSync(STATE) ? readFileSync(STATE, 'utf8') : '');
     const held = git('ls-files', '-u', '-z', '--', relative(ROOT, OUT), 'README.md').split('\0').filter(Boolean).map((line) => line.slice(line.indexOf('\t') + 1));
+    // Where git joins a file as text it leaves marks. Where it does not, it leaves one side whole.
+    const joins = (path) => /: (unspecified|set|text)$/.test(git('check-attr', 'merge', '--', path).trim());
     if (!of[2] && !of[3]) {
       if (marked()) die(`${state} was added with its conflict in it. Bring that back with git checkout -m -- ${state}, and run this again`);
       if (!held.length) return console.log('no merge conflict in the tracker');
@@ -872,8 +883,11 @@ const COMMANDS = {
     } else if (!of[2] || !of[3]) die(`${of[2] ? 'theirs' : 'ours'} has no tracker, and ${of[2] ? 'ours' : 'theirs'} reported to it. Keep it with git add ${state}, or remove it with git rm ${state}; then run this again`);
     const by = (path) => relative(ROOT, path);
     let written;
-    // What git left is one side's or has marks in it. Anything else is what somebody settled by hand.
-    if (of[2] && (marked() || [of[2], of[3]].includes(git('hash-object', '--', state)))) {
+    const retry = '\nSettle that by hand, and run this again.';
+    // What git left has marks in it, or is one side's where git does not join. Anything else somebody settled by hand.
+    const settled = !of[2] || !(marked() || (!joins(state) && [of[2], of[3]].includes(git('hash-object', '--', state))));
+    if (settled && take) die(`${state} is settled already, so there is nothing for --take to decide. Run this without it, or bring the conflict back with git checkout -m -- ${state}`);
+    if (!settled) {
       const read = (from, name) => { const x = load(git('show', `${from}:./${state}`), `the tracker of ${name}`); sound(x); delete x.updated; x.schemaVersion = VERSIONS.at(-1); return x; };
       const merging = spawnSync('git', ['-C', ROOT, 'rev-parse', '-q', '--verify', 'MERGE_HEAD'], { encoding: 'utf8' }).stdout.trim();
       const older = merging ? spawnSync('git', ['-C', ROOT, 'merge-base', '--all', 'HEAD', merging], { encoding: 'utf8' }).stdout.split('\n').filter(Boolean) : [];
@@ -895,15 +909,20 @@ const COMMANDS = {
           else s.items = s.items.filter((y) => y !== x);
         }
       }
-      if (open.length) die(`both sides changed the same, and differently:\n${open.join('\n')}\nNothing was changed. --take ours or --take theirs decides all of these; ours is what HEAD has, which in a rebase is the branch you rebase onto`);
+      if (open.length) die(`both sides changed the same, and differently:\n${[...new Set(open)].join('\n')}\nNothing was changed. Settle ${state} by hand, git add it and run this again; or --take ours or --take theirs decides all of these; ours is what HEAD has, which in a rebase is the branch you rebase onto`);
       for (const it of s.items) if (it.status !== 'done') delete it.doneAt;
+      wayOut = retry;
       written = commit(s).map(by);
     } else {
+      wayOut = retry;
       const s = load(), page = compose(s);
       publish(s, page);
       written = [state, ...Object.keys(page).map(by)];
     }
-    const mine = held.includes('README.md') && /^(<{7}|>{7}) /m.test(readFileSync(README, 'utf8'));   // a conflict outside the section
+    wayOut = '';
+    // The README is the person's wherever it conflicts outside the section, or git did not join it: one side removed it, say.
+    const sides = held.filter((path) => path === 'README.md').length;
+    const mine = sides && (/^(<{7,}|>{7,}) /m.test(readFileSync(README, 'utf8')) || !joins('README.md') || !['2', '3'].every((n) => git('ls-files', '-u', '--', 'README.md').includes(` ${n}\t`)));
     git('add', '--', ...written.filter((path) => path !== 'README.md' || !mine));
     const gone = held.filter((path) => /\/wave-[^/]*\.svg$/.test(path) && !written.includes(path));
     if (gone.length) git('rm', '-q', '-f', '--', ...gone);   // the bar of a wave that is no more
