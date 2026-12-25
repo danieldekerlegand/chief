@@ -43,7 +43,7 @@
       "properties": {
         "id": {"type": "string"}, "project": {"type": "string"}, "title": {"type": "string"}, "detail": {"type": "string"},
         "category": {"type": "string"}, "impact": {"enum": ["high", "medium", "low"]}, "why": {"type": "string"},
-        "operator": {"type": "boolean", "description": "The operator has to decide it"},
+        "operator": {"type": "boolean", "description": "The operator has to decide it"}, "ask": {"type": ["string", "null"], "description": "The question to answer, when the operator has to"},
         "competitors": {"type": "array", "items": {"type": "string"}, "description": "Ids of competitors in this record"},
         "items": {"type": "array", "items": {"type": "string"}, "description": "Ids of items on the project's roadmap tracker"},
         "plan": {"type": ["string", "null"], "description": "A document in the project or in the private workspace"}

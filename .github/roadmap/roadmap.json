@@ -3,7 +3,7 @@
   "project": "chief",
   "title": "chief — roadmap and loop tracker",
   "lede": "chief started as a Ralph-loop tasklist runner and is now an observer-first observatory: contracts, collectors, chiefd and a portfolio app. The direction from here: make chief the easy way to follow many long-running gauntlet loops across repos, machines, harnesses (Claude Code, Codex, Antigravity, Devin, OpenCode) and companies — by owning the README tracker this page is drawn with, reading each harness's own state read-only, and using Git and GitHub as the transport and the second display.",
-  "updated": "2026-12-25T07:48:31+00:00",
+  "updated": "2026-12-25T07:58:23+00:00",
   "nextUp": "the market views in wave 7, beside the writer that lets any loop report itself.",
   "waves": [
     {
@@ -1438,6 +1438,13 @@
           "blockers": 0,
           "majors": 1,
           "note": "A plan that points nowhere was not noticed; it is now looked for in the project and the private workspace."
+        },
+        {
+          "at": "2026-12-25T07:58:23+00:00",
+          "score": 8,
+          "blockers": 0,
+          "majors": 0,
+          "note": "Names projects outside the workspace, refuses a plan that is not a file, and a broken shared system no longer stops the screens."
         }
       ]
     },
@@ -1449,7 +1456,16 @@
       "source": "owner request 2026-12-24",
       "note": "Done when: one screen opens on every project with its roadmap, its rivals by verdict, the nearest threat and the work that follows, the shared system above the rest, and what to act on first at the top; judged on invented data here.",
       "target": 9,
-      "wave": 7
+      "wave": 7,
+      "rounds": [
+        {
+          "at": "2026-12-25T07:58:23+00:00",
+          "score": 5,
+          "blockers": 0,
+          "majors": 5,
+          "note": "It did not say what changed, called an unsearched project safe, and its first card led nowhere. All three are mended."
+        }
+      ]
     },
     {
       "id": "market-project-page",
@@ -1505,10 +1521,10 @@
       "wave": 8,
       "id": "import-chief-cloud",
       "title": "Import chief-cloud behind event/account seams (migration inventory first)",
-      "status": "blocked",
+      "status": "decision",
       "category": "replace",
       "source": "portfolio-monorepo ADR",
-      "note": "Chief-cloud is kept (decide-chief-cloud-future), but the operator also said the repositories stay separate. Waits for the operator to say whether this import is dropped."
+      "note": "Chief-cloud is kept (decide-chief-cloud-future), and the operator also said the repositories stay separate. Is this import dropped?"
     },
     {
       "wave": 8,
@@ -1884,14 +1900,14 @@
     {
       "id": "chief-main",
       "status": "active",
-      "item": "loop-sidecar-kit",
+      "item": "market-overview",
       "harness": "claude-code",
       "machine": "claude.ai cloud session",
-      "summary": "Both questions about status files are answered. Building the writer starts once pull request 3 is merged.",
+      "summary": "The market record and its screen are built and being judged. The loop writer comes after.",
       "title": "Backlog and observatory UI",
-      "round": 0,
-      "updatedAt": "2026-12-25T06:41:09+00:00",
-      "stage": "waiting"
+      "round": 1,
+      "updatedAt": "2026-12-25T07:58:23+00:00",
+      "stage": "judging"
     }
   ]
 }

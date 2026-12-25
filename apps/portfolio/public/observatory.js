@@ -1,5 +1,5 @@
 import { example } from './example.js';
-import { build, GROUPS, PROVIDERS } from './model.js';
+import { build, changes, digest, GROUPS, PROVIDERS } from './model.js';
 import { ago, axis, badge, chart, climb, DAY, empty, hit, html, icon, judged, link, marks, MEANS, meter, plural, sentence, short, shot, span, tally, ticks, timeline, when, WORDS } from './parts.js';
 
 // The desktop app serves this page itself, and listens for `chief:model` to keep its menu.
@@ -189,44 +189,64 @@ show.projects = (m, now) => {
 show.project = (m, now, [, id, wanted]) => {
   const p = m.projects.find((one) => one.id === id || one.name === id), back = html`<a href="${to('projects')}">Projects</a>`;
   const loops = p ? p.loops : m.loops.filter((l) => l.project === id);
-  if (!p && !loops.length) return head('This project is not in the workspace', 'It may have moved.', back);
+  const near = m.market?.rows.find((r) => r.id === (p?.id || id)), judgedAs = (verdict) => near.rivals.filter((r) => r.verdict === verdict);
+  if (!p && !loops.length && !near) return head('This project is not in the workspace', 'It may have moved.', back);
   for (const lane of p?.lanes || []) for (const s of lane.stages) s.key = `${lane.id}.${s.id}`;
   const stages = (p?.lanes || []).flatMap((l) => l.stages), chosen = stages.find((s) => s.key === page.pick[id]) || stages.find((s) => s.id === wanted) || stages.find((s) => s.status === 'running') || stages.find((s) => s.rounds.length) || stages[0];
   const goals = p && !p.lanes.length ? p.roadmap : [];
-  return html`${head(p?.name || id, p ? p.description : 'Reported by a loop, but not a repository in this workspace.', back)}
+  return html`${head(p?.name || id, p ? p.description : loops.length ? 'Reported by a loop, but not a repository in this workspace.' : 'Not checked out on this machine, so its roadmap is not here. What the market record knows is.', back)}
     ${p ? html`<p class="under muted">${p.commit ? `Last commit ${ago(p.committed, now).toLowerCase()} on ${p.branch}: ${p.commit}` : 'No commits yet'}${p.dirty ? ` · ${plural(p.dirty, 'uncommitted file')}` : ''}</p>` : ''}
     ${p?.issue ? html`<p class="notice">${badge('waiting', 'Tracker not read')}<span>${plain(p.issue)}</span></p>` : ''}
     ${p ? p.decisions.map(call) : ''}
     ${p?.progress && !loops.length ? html`<section style="max-width:640px">${meter(p.progress, p.items, 'items done')}</section>` : ''}
     ${loops.length ? html`<section>${title('Loops')}${table(loops, now)}</section>` : ''}
     ${stages.length ? html`<div class="split"><section>${title('Roadmap')}<div class="panel">${colours(stages)}${p.lanes.map((lane) => laneBlock(lane, chosen, true))}</div></section>${stagePanel(chosen, now, 'items')}</div>` : ''}
-    ${goals.length ? html`<section>${title('Roadmap', `${goals.length} goals`)}${list('plain', ['Goal', '', 'State', ''], goals.slice(0, 200).map((r) => html`<div class="row"><span>${r.title}</span><span></span>${badge(r.status === 'complete' ? 'passed' : r.status === 'active' ? 'running' : 'todo', r.status === 'complete' ? 'Done' : undefined)}<span></span></div>`))}</section>` : ''}`;
+    ${goals.length ? html`<section>${title('Roadmap', `${goals.length} goals`)}${list('plain', ['Goal', '', 'State', ''], goals.slice(0, 200).map((r) => html`<div class="row"><span>${r.title}</span><span></span>${badge(r.status === 'complete' ? 'passed' : r.status === 'active' ? 'running' : 'todo', r.status === 'complete' ? 'Done' : undefined)}<span></span></div>`))}</section>` : ''}
+    ${near?.work.length ? html`<section>${title('What to do about its rivals', String(near.work.length))}${list('work', ['Work', 'Priority', 'Roadmap'], near.work.map(workRow))}</section>` : ''}
+    ${near?.rivals.length ? html`<section>${title('Rivals', `${plural(near.counts.threat, 'threat')} of ${near.rivals.length}${near.scanned === null ? '' : `, last searched ${ago(near.scanned, now)}`}`)}${list('rivalry', ['Rival', 'Verdict', 'Why'], html`${judgedAs('threat').map(rivalRow)}${['socket', 'ignore', 'unjudged'].filter((v) => judgedAs(v).length).map((v) => html`<details class="more" id="rivals-${v}"><summary>${judgedAs(v).length} ${WORDS[v].toLowerCase()}: ${MEANS[v]}</summary>${judgedAs(v).map(rivalRow)}</details>`)}`)}</section>` : ''}`;
 };
 /* What changes around the projects, and what to do about it */
-const day = (at, now) => (at === null ? 'Never' : now - at < DAY ? 'Today' : now - at < 2 * DAY ? 'Yesterday' : `${span(now - at)} ago`);
-const rivalBar = (row) => {
-  const all = ['threat', 'socket', 'ignore', 'unjudged'].filter((v) => row.counts[v]);
-  if (!all.length) return html`<small class="faint">None tracked</small>`;
-  return html`<div class="rivals" data-tip="${all.map((v) => `${row.counts[v]} ${WORDS[v].toLowerCase()}: ${MEANS[v]}`).join('\n')}"><div class="bar">${all.map((v) => html`<i class="is-${v}" style="flex:${row.counts[v]}"></i>`)}</div>
-    <small class="num">${row.counts.threat ? html`<b>${plural(row.counts.threat, 'threat')}</b>` : 'No threats'}<span> of ${row.rivals.length}</span></small></div>`;
-};
+const KIND = { fix: 'Correct it', feature: 'Build it', replace: 'Replace it', unblock: 'Unblock it' }, LEVEL = { high: 'High priority', medium: 'Medium priority', low: 'Low priority' };
+const some = (all, most = 3) => html`${all.slice(0, most).map((r, i) => html`${i ? ', ' : ''}<b>${r.name}</b>`)}${all.length > most ? ` and ${all.length - most} more` : ''}`;
+const workRow = (w) => html`<a class="row" href="${to('finding', w.id)}" data-row><div><h3>${w.title}</h3><small>${w.why}</small></div>${w.operator ? badge('needs', 'Needs your answer') : html`<small>${LEVEL[w.impact]}</small>`}<small>${!w.items.length ? 'Not on its roadmap yet' : w.items.some((i) => i.item) ? 'On its roadmap' : w.known ? 'Not found on its roadmap' : 'Its roadmap is not here'}</small></a>`;
+const rivalRow = (r) => html`<div class="row"><div class="clip"><h3 class="clip">${link(r.url) ? html`<a class="link" href="${link(r.url)}" target="_blank" rel="noreferrer">${r.name}</a>` : r.name}</h3><small class="clip">${[r.owner.replace(/\/$/, '') || 'Company', r.stars === null ? '' : `${r.stars.toLocaleString()} stars`, r.archived ? 'archived' : ''].filter(Boolean).join(' · ')}</small></div><span class="verdict is-${r.verdict}">${icon(r.verdict)}${WORDS[r.verdict]}</span><small class="two" title="${r.why}">${sentence(r.why || r.about)}</small></div>`;
+// Asked for while drawing, so a browser that keeps nothing still shows the screen: it then has nothing to compare with.
+const seenMarket = (record, now) => { try { if (record) localStorage.setItem('market-seen', JSON.stringify(digest(record, now))); return JSON.parse(localStorage.getItem('market-seen')); } catch { return null; } };
 show.market = (m, now) => {
   const k = m.market;
+  const broken = m.sources.find((s) => s.kind === 'market-record' && !s.ok);
+  if (!k && broken) return html`${head('The market record could not be read', 'What it says of your projects is not shown, because part of it might be wrong.')}${empty(sentence(broken.message || broken.status), html`Its place and its state are under <a class="link" href="${to('sources')}">Sources</a>.`)}`;
   if (!k) return html`${head('Market', 'What changes around your projects, and what to do about it.')}${empty('No market record yet', html`A private workspace writes one, named under <code>private.market</code> in the configuration.`)}`;
-  const first = k.work.filter((w) => w.impact === 'high'), lead = [...first.filter((w, i) => first.findIndex((one) => one.project === w.project) === i), ...first].filter((w, i, all) => all.indexOf(w) === i).slice(0, 3), yours = k.work.filter((w) => w.operator), threats = new Set(k.rivals.filter((r) => r.verdict === 'threat').map((r) => r.id)).size;
-  const rows = (all) => all.map((row) => { const p = row.project, high = row.work.filter((w) => w.impact === 'high').length, asks = row.work.filter((w) => w.operator).length, top = row.work[0], ran = p?.loops.find((l) => l.progress?.total && l.group !== 'ended');
-    return html`<a class="row" href="${to('project', row.id)}" data-row><div class="clip"><h3 class="clip">${row.id}</h3><small class="clip" title="${p?.description || ''}">${!p ? 'Not in this workspace' : p.description || 'No description'}</small></div>
-      ${p?.progress ? meter(p.progress, p.items, '') : ran ? meter(ran.progress, stagesOf(ran), '') : html`<small class="faint">${p?.issue ? 'Tracker not read' : 'No roadmap here'}</small>`}
-      ${rivalBar(row)}
-      <div>${row.nearest ? html`<span class="clip said"><span class="faint">${row.nearest.owner}</span>${row.nearest.name}</span><small class="two" title="${row.nearest.why}">${sentence(row.nearest.why)}</small>` : html`<span class="faint">Nothing threatens it</span>`}</div>
-      <div>${top ? html`<span class="two said" title="${top.title}">${sentence(top.title)}</span><small class="clip">${[high ? `${high} high` : '', row.work.length - high ? `${row.work.length - high} ${high ? 'other' : plural(row.work.length - high, 'piece').replace(/^\d+ /, '')}` : ''].filter(Boolean).join(', ')}${asks ? html` · <span class="is-needs also">${asks} for you</span>` : ''}</small>` : html`<span class="faint">Nothing to do</span>`}</div>
-      <span class="num muted" data-tip="${row.scanned === null ? 'Its rivals have not been looked for' : `Rivals last looked for ${when(row.scanned)}${row.partly ? '\nThat search did not finish' : ''}`}">${row.partly ? html`<span class="is-needs also">Partly</span>` : day(row.scanned, now)}</span></a>`; });
+  const seen = seenMarket() || seenMarket(k.record, now), news = changes(k, seen), asks = k.work.filter((w) => w.operator), count = (key) => news.reduce((n, c) => n + c[key].length, 0), threats = count('threats'), gone = count('gone'), loud = news.filter((c) => c.loud), quiet = news.filter((c) => c.others), fresh = count('work');
+  const told = [threats ? plural(threats, 'new threat') : '', gone ? `${gone} no longer ${gone === 1 ? 'a threat' : 'threats'}` : '', fresh ? `${fresh} new ${fresh === 1 ? 'thing' : 'things'} to do` : ''].filter(Boolean).join(', ');
+  const card = (w) => html`<a class="panel ask" href="${to('finding', w.id)}"><span class="by">${w.project}</span><h3>${w.ask || w.title}</h3><p>${w.why}</p><footer><span class="clip">${w.rivals.length ? html`About ${some(w.rivals, 2)}` : ''}</span><span aria-hidden="true">›</span></footer></a>`;
+  const rows = (all) => all.map((row) => { const p = row.project, top = row.work[0], waits = p?.decisions.length, waiting = row.counts.unjudged, ran = p?.progress || p?.loops.find((l) => l.progress?.total && l.group !== 'ended')?.progress, isNew = loud.some((c) => c.id === row.id), never = row.scanned === null && !row.rivals.length;
+    return html`<a class="row" href="${to('project', row.id)}" data-row><div><h3 class="clip">${row.id}${isNew ? html` <span class="new">Changed</span>` : ''}</h3><small class="two">${p ? p.description || 'No description' : 'Not checked out on this machine'}</small></div>
+      <div>${ran ? meter(ran, [], 'done') : html`<small class="faint">${p?.issue ? 'Roadmap could not be read' : p ? 'No roadmap' : 'Roadmap not here'}</small>`}${waits ? html`<small class="num waits">${waits} waiting on you</small>` : ''}</div>
+      <div>${never ? html`<span class="faint">Not searched yet</span>` : html`<span class="num ${row.counts.threat ? 'said' : 'faint'}">${row.counts.threat ? plural(row.counts.threat, 'threat') : waiting ? `${waiting} not judged` : row.rivals.length ? 'No threats' : 'No rivals found'}</span><small class="num">${row.partly ? html`<span class="waits">The last search did not finish</span>` : row.scanned !== null && now - row.scanned > 7 * DAY ? html`<span class="waits">Last searched ${ago(row.scanned, now)}</span>` : `of ${plural(row.rivals.length, 'rival')}`}</small>`}</div>
+      <div>${top ? html`<span class="two said">${top.title}</span><small class="two">${top.why}</small>` : html`<span class="faint">${never ? 'Nobody has looked yet' : row.counts.threat ? 'Threats known, nothing planned' : 'Nothing to do'}</span>`}</div>
+      <span class="num muted">${row.work.length > 1 ? `+${row.work.length - 1}` : ''}</span></a>`; });
+  const shared = k.rows.filter((r) => r.shared), rest = k.rows.filter((r) => !r.shared), still = (r) => !r.work.length && !r.counts.threat && !r.counts.unjudged && r.scanned !== null, busy = rest.filter((r) => !still(r)), calm = rest.filter(still);
   const group = (name, all, note) => (all.length ? html`<div class="group"><strong>${name}</strong><b class="num">${all.length}</b>${note ? html`<small>${note}</small>` : ''}</div>${rows(all)}` : '');
-  const shared = k.rows.filter((r) => r.shared), rest = k.rows.filter((r) => !r.shared);
-  return html`${head(first.length ? `${plural(first.length, 'finding')} to act on first` : 'Nothing urgent around your projects', `${plural(k.tracked, 'rival')} followed, ${k.companies ? `${plural(k.companies, 'company', 'companies')} among them` : 'all open source'}. ${plural(threats, 'is a threat', 'are threats')} to one of your projects. ${yours.length ? `${plural(yours.length, 'piece')} of work ${yours.length === 1 ? 'needs' : 'need'} your answer.` : ''}`)}
-    ${first.length ? html`<section>${title('Act on these first', first.length > 3 ? `3 of ${first.length}` : '')}<div class="asks finds">${lead.map((w) => html`<a class="panel ask" href="${to('project', w.project)}"><span class="by">${w.project}${w.operator ? badge('needs', 'Needs your answer') : ''}</span><h3 class="two">${sentence(w.title)}</h3><p>${w.why || w.detail}</p><footer><span class="on">${icon(w.on.length ? 'running' : 'todo')}<span class="clip">${w.on.length ? `${w.on[0].title}${w.on.length > 1 ? ` and ${w.on.length - 1} more` : ''}` : w.items.length ? 'On a roadmap Chief cannot see here' : 'Not on its roadmap yet'}</span></span><span class="clip from">${w.rivals[0]?.name || ''}${w.rivals.length > 1 ? ` and ${w.rivals.length - 1} more` : ''}</span></footer></a>`)}</div></section>` : ''}
-    <section>${title('Every project', `${plural(k.work.length, 'piece')} of work, updated ${day(k.updated, now).toLowerCase()}`, html`<div class="legend">${['threat', 'socket', 'ignore'].map((v) => html`<span class="is-${v}" data-tip="${sentence(MEANS[v])}"><i class="swatch"></i>${WORDS[v]}</span>`)}</div>`)}
-      ${list('market', ['Project', 'Roadmap', 'Rivals', 'Nearest threat', 'What to do', 'Searched'], shared.length ? html`${group(k.system || 'Shared system', shared, 'Every project runs on these')}${group('Projects', rest)}` : rows(rest))}</section>`;
+  return html`${head(told ? `${sentence(told)}` : seen ? `Nothing new since ${when(seen.at)}` : 'Market', `${told ? `Since ${when(seen.at)}. ` : ''}${plural(k.tracked, 'rival')} followed for ${plural(k.rows.length, 'project')}, ${k.companies ? `${plural(k.companies, 'company', 'companies')} among them` : 'no company among them'}.`)}
+    ${news.length ? html`<section>${title('What changed', '', html`<button type="button" class="tool" id="market-read" data-read>Mark as read</button>`)}<div class="panel list changed">${loud.map((c) => html`<a class="row" href="${to('project', c.id)}" data-row><h3 class="clip">${c.id}</h3><div>
+      ${c.threats.length ? html`<p>${icon('threat')}<span>${c.threats.length === 1 ? 'New threat' : `${c.threats.length} new threats`}: ${some(c.threats)}</span></p>` : ''}${c.gone.length ? html`<p>${icon('ignore')}<span>No longer ${c.gone.length === 1 ? 'a threat' : 'threats'}: ${some(c.gone)}</span></p>` : ''}
+      ${c.work.length ? html`<p>${icon('todo')}<span>To do: ${c.work[0].title}${c.work.length > 1 ? `, and ${c.work.length - 1} more` : ''}</span></p>` : ''}</div></a>`)}
+      ${quiet.length ? html`<p class="row rest"><span></span><small>${plural(quiet.reduce((n, c) => n + c.others, 0), 'other rival')} judged for ${plural(quiet.length, 'project')}, and none of them is a threat.</small></p>` : ''}</div></section>` : ''}
+    ${asks.length ? html`<section>${title('Questions for you', String(asks.length))}<div class="asks finds">${asks.slice(0, 3).map(card)}</div>${asks.length > 3 ? html`<details class="rest" id="market-asks"><summary>Show ${asks.length - 3} more</summary><div class="asks finds">${asks.slice(3).map(card)}</div></details>` : ''}</section>` : ''}
+    <section>${title('Every project', 'Most urgent work first')}
+      ${list('market', ['Project', 'Roadmap', 'Rivals', 'What to do first', 'More'], html`${group(k.system || 'Shared system', shared, 'They work as one')}${group('Projects', busy)}${calm.length ? html`<details class="more" id="market-calm"><summary>${plural(calm.length, 'project')} with nothing to do: ${calm.map((r) => r.id).join(', ')}</summary>${rows(calm)}</details>` : ''}`)}</section>`;
+};
+show.finding = (m, now, [, id]) => {
+  const w = m.market?.work.find((one) => one.id === id), back = html`<a href="${to('market')}">Market</a>`;
+  if (!w) return html`${head('This finding is no longer in the record', 'It was dealt with, or its wording changed.', back)}`;
+  const more = m.market.work.filter((one) => one.project === w.project && one !== w), rivals = w.rivals.map((r) => m.market.rivals.find((one) => one.id === r.id && one.project === w.project) || { ...r, owner: '', verdict: 'unjudged', why: r.about });
+  return html`${head(w.title, w.why, html`${back} / <a href="${to('project', w.project)}">${w.project}</a>`)}
+    <div class="split"><div>${w.operator ? html`<section class="panel call"><h3 class="ask-text">${w.ask || 'This one is yours to decide.'}</h3><p class="muted">Answer in any session that works on ${w.project}. It goes from here once the record says so.</p></section>` : ''}
+      <section>${title('In full')}<p class="prose">${w.detail || w.why}</p></section>
+      ${rivals.length ? html`<section>${title(rivals.length === 1 ? 'The rival behind it' : 'The rivals behind it')}${list('rivalry', ['Rival', 'Verdict', 'Why'], rivals.map(rivalRow))}</section>` : ''}
+      ${more.length ? html`<section>${title(`Also for ${w.project}`, String(more.length))}${list('work', ['Work', 'Priority', 'Roadmap'], more.map(workRow))}</section>` : ''}</div>
+      <aside class="panel side flush"><h2>What it touches</h2><dl class="touch"><dt>Priority</dt><dd>${LEVEL[w.impact]}</dd><dt>What to do</dt><dd>${KIND[w.category] || sentence(w.category || 'Not given')}</dd><dt>On the roadmap</dt><dd>${w.items.length ? w.items.map((i) => (i.item ? html`<a class="link" href="${to('project', w.project, i.id)}">${i.item.title}</a>${badge(i.item.status)}` : html`<span>${i.id}</span><small>${w.known ? 'Its roadmap has no such item' : 'Its roadmap is not on this machine'}</small>`)) : 'Not there yet'}</dd>${w.plan ? html`<dt>Plan to change</dt><dd><code>${w.plan}</code></dd>` : ''}</dl></aside></div>`;
 };
 show.shots = (m, now) => {
   const all = m.shots;
@@ -278,7 +298,7 @@ show.find = (m) => {
 
 const VIEWS = [['loops', 'Loops', (m) => m.loops.filter((l) => l.group !== 'ended').length], ['decisions', 'Decisions', (m) => m.decisions.length], ['sessions', 'Sessions', (m) => m.sessions.length], ['projects', 'Projects', (m) => m.projects.length], ['market', 'Market', (m) => m.market?.work.length || 0], ['shots', 'Before and after', (m) => m.shots.length], null,
   ['history', 'Activity', () => 0], ['library', 'Library', (m) => m.proposed.length + m.research.length + m.ideas.length + m.competitors.length], ['sources', 'Sources', (m) => m.gaps.length]];
-const INSIDE = { loop: 'loops', project: 'projects', decision: 'decisions' };
+const INSIDE = { loop: 'loops', project: 'projects', decision: 'decisions', finding: 'market' };
 
 /* Drawing. Focus, open lists and dividers outlive a refresh, which can come at any moment. */
 function draw(moved) {
@@ -343,6 +363,7 @@ $('#search').addEventListener('keydown', (event) => { if (event.key === 'Enter')
 addEventListener('hashchange', () => { page.query = ''; page.began = false; $('#search').value = ''; draw(true); scrollTo(0, 0); $('#content').focus({ preventScroll: true }); });
 $('#content').addEventListener('click', (event) => {
   const range = event.target.closest('[data-range]'), stage = event.target.closest('[data-stage]'), copy = event.target.closest('[data-copy]');
+  if (event.target.closest('[data-read]')) { seenMarket(page.model.market.record, Date.now()); draw(); scrollTo(0, 0); }
   if (copy) navigator.clipboard.writeText(copy.dataset.copy).then(() => { copy.textContent = 'Copied'; }, () => { copy.textContent = 'Select it to copy'; });
   if (range) page.range = Number(range.dataset.range);
   if (stage) page.pick[route()[1]] = stage.dataset.stage;

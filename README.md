@@ -11,7 +11,7 @@ without taking control of those native harnesses.
 
 chief started as a Ralph-loop tasklist runner and is now an observer-first observatory: contracts, collectors, chiefd and a portfolio app. The direction from here: make chief the easy way to follow many long-running gauntlet loops across repos, machines, harnesses (Claude Code, Codex, Antigravity, Devin, OpenCode) and companies — by owning the README tracker this page is drawn with, reading each harness's own state read-only, and using Git and GitHub as the transport and the second display.
 
-**46 of 67 items done** — 10 todo · 4 in-progress · 6 blocked · 1 parked · 46 done. *Updated 2026-12-25 07:48.*
+**46 of 67 items done** — 10 todo · 4 in-progress · 1 decision owed · 5 blocked · 1 parked · 46 done. *Updated 2026-12-25 07:58.*
 
 <img src=".github/roadmap/overall.svg" width="640" alt="46 of 67 items done">
 
@@ -21,7 +21,9 @@ chief started as a Ralph-loop tasklist runner and is now an observer-first obser
 
 | Loop lane | Status | Working on | Round | Harness · machine | Updated | Latest |
 |---|---|---|---|---|---|---|
-| Backlog and observatory UI | ▶ active | `loop-sidecar-kit` · waiting | 0 | claude-code · claude.ai cloud session | 2026-12-25 06:41 | Both questions about status files are answered. Building the writer starts once pull request 3 is merged. |
+| Backlog and observatory UI | ▶ active | `market-overview` · judging | 1 | claude-code · claude.ai cloud session | 2026-12-25 07:58 | The market record and its screen are built and being judged. The loop writer comes after. |
+
+**Waiting on the operator:** `import-chief-cloud` Import chief-cloud behind event/account seams (migration inventory first)
 
 **Recently done:** `decide-chief-cloud-future` (2026-12-25) · `decide-option-ab-separate` (2026-12-25) · `decide-active-seconds` (2026-12-25) · `decide-option0` (2026-12-25) · `tracker-merge-conflicts` (2026-12-25)
 
@@ -104,15 +106,15 @@ chief started as a Ralph-loop tasklist runner and is now an observer-first obser
 | 6 | `github-issues-projects` | Map tracker items to issues and a Projects board, both ways<br>*Accepted by the operator (4, 6, 7, 8, 8). The first run on real issues or a real board is the operator's: --dry-run first.* · rounds 4 → 6 → 7 → 8 → 8 | done | feature | gap analysis |
 | 7 | `observatory-ui-wow` | Observatory redesign: bars, loop drill-down, timelines, shots, until the judge is wowed<br>*Accepted by the operator (6, 6, 7, 6, 6, the lower of two blind judges each time; the old page scored 3). Both majors of the last round are fixed since and not judged again. Left, minor: seven days of rounds crowd, proposed loops and decision options give nothing to copy, Activity has no filter.* · rounds 6 → 6 → 7 → 6 → 6 (target 9) | done | feature | owner request 2026-12-23 |
 | 7 | `desktop-native-shell` | Desktop app: a native tray summary, deep links, per-loop notifications instead of an iframe<br>*Accepted by the operator (5, 7, 6, 6, 7, never a blocker). Every major found is fixed. Not checked: anything on a real Mac beyond the build, an installed package opening chief:// links, a real desktop's tray and notifications.* · rounds 5 → 7 → 6 → 6 → 7 (target 9) | done | feature | apps/desktop |
-| 7 | `impact-links` | Snapshot: a finding can carry a verdict and link to the project, plan or roadmap item it affects<br>*Done when: a workspace's market record (chief.market/v1) reaches the snapshot with a verdict for each project and links to the roadmap items and plan each finding touches; a link that leads nowhere is named; a snapshot without a record stays valid.* · rounds 7 | in-progress | unblock | owner request 2026-12-24 |
-| 7 | `market-overview` | Market overview: every project with its status and what changed around it<br>*Done when: one screen opens on every project with its roadmap, its rivals by verdict, the nearest threat and the work that follows, the shared system above the rest, and what to act on first at the top; judged on invented data here.* | in-progress | feature | owner request 2026-12-24 |
+| 7 | `impact-links` | Snapshot: a finding can carry a verdict and link to the project, plan or roadmap item it affects<br>*Done when: a workspace's market record (chief.market/v1) reaches the snapshot with a verdict for each project and links to the roadmap items and plan each finding touches; a link that leads nowhere is named; a snapshot without a record stays valid.* · rounds 7 → 8 | in-progress | unblock | owner request 2026-12-24 |
+| 7 | `market-overview` | Market overview: every project with its status and what changed around it<br>*Done when: one screen opens on every project with its roadmap, its rivals by verdict, the nearest threat and the work that follows, the shared system above the rest, and what to act on first at the top; judged on invented data here.* · rounds 5 (target 9) | in-progress | feature | owner request 2026-12-24 |
 | 7 | `market-project-page` | Project page: competitors with verdicts, claims at risk, implied work, a link to progress<br>*Needs impact-links.* | todo | feature | owner request 2026-12-24 |
 | 7 | `market-feed` | Market feed: changes in open-source projects and private companies, filtered by project and verdict<br>*Needs impact-links.* | todo | feature | owner request 2026-12-24 |
 | 7 | `impact-view` | Impact view: from one finding to the plans and roadmap items it affects, and back<br>*Needs impact-links.* | todo | feature | owner request 2026-12-24 |
 | 7 | `market-desktop` | Desktop: notify on a new threat, open straight to the finding<br>*Builds on desktop-native-shell.* | todo | feature | owner request 2026-12-24 |
 | 7 | `market-states-a11y-copy` | Market views: responsive, keyboard, contrast, stale-data states and copy<br>*Judge with invented sample data only: this repo is public.* | todo | feature | owner request 2026-12-24 |
 | 7 | `observatory-first-run` | A first start says what to do, not that nine sources failed<br>*Accepted by the operator (6, 7, 7, 8, 8, no major left). Left: offer the repositories found in other folders, say what each source would add, and a plainer example.* · rounds 6 → 7 → 7 → 8 → 8 | done | feature | found by chief-main |
-| 8 | `import-chief-cloud` | Import chief-cloud behind event/account seams (migration inventory first)<br>*Chief-cloud is kept (decide-chief-cloud-future), but the operator also said the repositories stay separate. Waits for the operator to say whether this import is dropped.* | blocked | replace | portfolio-monorepo ADR |
+| 8 | `import-chief-cloud` | Import chief-cloud behind event/account seams (migration inventory first)<br>*Chief-cloud is kept (decide-chief-cloud-future), and the operator also said the repositories stay separate. Is this import dropped?* | decision | replace | portfolio-monorepo ADR |
 | 8 | `rosetta-watch-extract` | Extract rosetta's competitor watch into chief; keep strategy private | todo | replace | ROADMAP monorepo row |
 | 8 | `evidence-manifests` | First-class evidence: screenshots, video, logs, hashes, object storage | todo | feature | ROADMAP monorepo row |
 | 8 | `otel-signals` | OpenTelemetry-compatible run signals | todo | feature | ROADMAP monorepo row |

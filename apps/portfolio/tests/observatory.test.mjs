@@ -7,7 +7,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
-import { build, loopStatus, stageStatus } from '../public/model.js';
+import { build, changes, digest, loopStatus, stageStatus } from '../public/model.js';
 import { axis, climb, html, link, meter, shot } from '../public/parts.js';
 
 const NOW = Date.UTC(2026, 11, 24, 12), ago = (hours) => new Date(NOW - hours * 3600e3).toISOString();
@@ -93,6 +93,12 @@ test('a market record says what surrounds each project, and never guesses', () =
   assert.deepEqual(m.work.map((w) => w.id), ['big', 'small'], 'what matters most comes first');
   assert.deepEqual([m.work[0].rivals.length, m.work[0].items.map((i) => i.item?.title ?? null)], [1, ['Known', null]]);
   assert.equal(build({}, NOW).market, null);
+  assert.deepEqual(m.work.map((w) => w.known), [true, true]);
+  assert.equal(build({ workspace: { system: { name: 'Core' } }, projects: [{ id: 'z', name: 'z' }], market: { updated: '2026-12-24', competitors: [], impacts: [], scans: [] } }, NOW).market.rows[0].id, 'z', 'every project has a row, and half a system breaks nothing');
+  const before = { ...m.record, competitors: [rival('a', [judged('p', 'ignore', null), judged('q', 'ignore', null)])], impacts: [m.record.impacts[0]] };
+  assert.deepEqual(changes(m, digest(m.record, NOW)), [], 'nothing changed');
+  assert.deepEqual(changes(m, null), [], 'a first visit compares with nothing');
+  assert.deepEqual(changes(m, digest(before, NOW)).map((c) => [c.id, c.threats.map((r) => r.id), c.gone.length, c.work.map((w) => w.id)]), [['p', ['a', 'b'], 0, ['big']]]);
 });
 
 test('the demo workspace fills every screen', () => {

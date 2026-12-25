@@ -105,7 +105,7 @@ const market = {
   ],
   impacts: [
     impact('hold-a-slot', 'orchard', 'high', 'Hold a slot while a group decides', 'Two groups can choose one slot today. A rival shows the slot as held.', ['northquay/slotkeeper'], ['checkout-redesign']),
-    impact('ask-once', 'tidewater', 'high', 'Ask each skipper once: feet or metres', 'A rival already remembers it, and your own ruling on units still waits.', ['Tidewatch'], [], { operator: true, category: 'feature' }),
+    impact('ask-once', 'tidewater', 'high', 'Ask each skipper once: feet or metres', 'A rival already remembers it, and your own ruling on units still waits.', ['Tidewatch'], [], { operator: true, ask: 'Should a skipper see feet or metres first?', category: 'feature' }),
     impact('bind-batching', 'kiln', 'high', 'Bind hopper before writing another batcher', 'It does this step already and is kept up to date.', ['batchworks/hopper', 'ledgerline/pour'], [], { category: 'replace' }),
     impact('one-tap-shelf', 'lantern', 'medium', 'Download a shelf in one tap', 'Yours is planned and theirs ships.', ['fernwood/leaf'], ['offline-packs'], { category: 'feature' }), impact('bind-names', 'lantern', 'medium', 'Try spine for proper names', 'It may end the round you are on.', ['fernwood/spine'], ['typo-search'], { category: 'replace' }),
     impact('say-why-grouped', 'beacon', 'medium', 'Say why alerts were grouped', 'Hush groups them and gives no reason.', ['quietpager/hush'], [], { category: 'feature' }), impact('spreadsheet-import', 'orchard', 'low', 'Import a studio’s spreadsheet', 'One company leads with it.', ['Mooring Co'], [], { category: 'feature' }),

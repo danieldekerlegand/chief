@@ -147,7 +147,7 @@ class CollectorTests(unittest.TestCase):
         good=json.loads(MARKET.read_text())
         snapshot, source=self.market(good)
         self.assertEqual(snapshot["market"], good)
-        self.assertEqual((source["status"], source["message"]), ("ok", "2 competitors, 1 piece of work"))
+        self.assertEqual((source["status"], source["message"]), ("ok", "2 competitors, 1 piece of work; not projects of this workspace, so not checked: gull"))
         self.assertEqual([(c["project"],c["title"],c["status"]) for c in snapshot["competitors"]], [("orchard","slotkeeper","THREAT"),("gull","slotkeeper","IGNORE"),("orchard","Mooring Co","UNJUDGED")])
         self.assertEqual(len({c["id"] for c in snapshot["competitors"]}), 3)
 
@@ -162,22 +162,32 @@ class CollectorTests(unittest.TestCase):
         def said(project="orchard", board=True, **link):
             record=json.loads(MARKET.read_text()); record["impacts"][0].update(project=project, **link)
             source=self.market(record, board)[1]
-            return source["status"], source["message"].partition("work")[2]
-        for plan in ("OWN.md","strategy/PLAN.md#part"): self.assertEqual(said(plan=plan), ("ok",""))
-        for plan in ("nope.md","../../../nope.md","../../config.json"): self.assertEqual(said(plan=plan), ("degraded",f"; hold-a-slot names {plan}, which cannot be found"))
-        self.assertEqual(said("elsewhere", plan="nope.md"), ("ok","; 1 of its links could not be checked here"))
-        self.assertEqual(said(board=None)[0], "degraded"); self.assertEqual(said(board=False), ("ok","; 1 of its links could not be checked here"))
+            return source["status"], source["message"].partition("so not checked: ")[2]
+        for plan in ("OWN.md","strategy/PLAN.md#part"): self.assertEqual(said(plan=plan), ("ok","gull"))
+        for plan in ("nope.md","../../../nope.md","../../config.json",".","#part","a\u0000b"): self.assertEqual(said(plan=plan), ("degraded",f"gull; hold-a-slot names {plan}, which cannot be found"))
+        self.assertEqual(said("elsewhere", plan="nope.md"), ("ok","elsewhere, gull"))
+        self.assertEqual(said(board=None)[0], "degraded"); self.assertEqual(said(board=False), ("ok","gull; no roadmap could be read to check: orchard"))
 
     def test_a_market_record_that_says_a_thing_twice_is_named(self):
         record=json.loads(MARKET.read_text()); record["competitors"][0]["projects"]*=2; record["competitors"].append(record["competitors"][1]); record["leftOut"]=["One"]
         _, source=self.market(record)
         for words in ("Mooring Co is listed 2 times","example/slotkeeper is judged 2 times for orchard","1 left out by its writer"): self.assertIn(words, source["message"])
 
+    def test_a_shared_system_that_is_not_one_is_left_out_and_named(self):
+        with tempfile.TemporaryDirectory() as d:
+            root=Path(d); (root/"dev").mkdir()
+            for system, kept in (({"name":"Core","projects":["a"]},True),({"name":"Core"},False),("Core",False)):
+                (root/"config.json").write_text(json.dumps({"workspace":{"root":str(root/"dev"),"system":system}}))
+                snapshot=collect(root/"config.json")
+                self.assertEqual("system" in snapshot["workspace"], kept); self.assertEqual(any(s["id"]=="system" for s in snapshot["sources"]), not kept)
+
     def test_a_project_is_described_by_its_readme_and_not_by_its_last_commit(self):
         with tempfile.TemporaryDirectory() as d:
             repo=Path(d); self.assertEqual(about(repo), "")
             for text, said in (("# Orchard\n\n> **Status:** Current\n\n[![ci](a)](b)\n\n<!-- roadmap:start -->\n## Loops\nRendered here.\n<!-- roadmap:end -->\n\n**Bookings for [small studios](x).** It keeps\ntheir week.\n", "Bookings for small studios"),
-                               ("# Orchard\nBookings, e.g. for studios\nthat share a room. More.\n", "Bookings, e.g. for studios that share a room"), ("# Orchard\n\n| a | b |\n|---|---|\n", "")):
+                               ("# Orchard\nBookings, e.g. for studios\nthat share a room. More.\n", "Bookings, e.g. for studios that share a room"), ("# Orchard\n\n| a | b |\n|---|---|\n", ""),
+                               ("<h1>Orchard Studio Kit</h1>\n\n> [!NOTE]\n> Being rewritten soon.\n\n[Docs](a) · [Chat](b)\n\nUse `<file>` to open a studio by Dr. Vane. More.\n", "Use <file> to open a studio by Dr. Vane"),
+                               ("Orchard studio kit\n==================\n\nBookings for studios.\n", "Bookings for studios")):
                 (repo/"README.md").write_text(text); self.assertEqual(about(repo), said)
 
     def test_a_market_record_that_cannot_be_trusted_is_not_shown_and_says_why(self):

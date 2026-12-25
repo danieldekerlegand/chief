@@ -123,7 +123,7 @@ export function group(loop, now) {
 }
 
 export const PROVIDERS = { claude: 'Claude Code', codex: 'Codex', opencode: 'OpenCode', chief: 'Chief', cursor: 'Cursor', gemini: 'Gemini' };
-const SOURCES = { reading: 'The last reading', 'git-workspace': 'Workspace folder', 'private-workspace': 'Private workspace', 'market-record': 'Market record', 'readme-tracker': 'Roadmap tracker', 'loop-run': 'Loop records', 'loop-run-manifests': 'Loop records', 'external-runs': 'Other runs', 'vibe-trackers': 'Loop pages' };
+const SOURCES = { reading: 'The last reading', 'git-workspace': 'Workspace folder', 'private-workspace': 'Private workspace', 'market-record': 'Market record', 'workspace-system': 'Shared system', 'readme-tracker': 'Roadmap tracker', 'loop-run': 'Loop records', 'loop-run-manifests': 'Loop records', 'external-runs': 'Other runs', 'vibe-trackers': 'Loop pages' };
 const sourceName = (source) => {
   const id = String(source.id || ''), who = Object.keys(PROVIDERS).find((p) => id.includes(p)), words = (id || source.kind).replace(/[-_:]/g, ' ');
   if (id === 'observer-git') return 'Git branches';
@@ -135,20 +135,32 @@ const sourceName = (source) => {
 const VERDICTS = ['threat', 'socket', 'ignore', 'unjudged'], WEIGHT = { high: 0, medium: 1, low: 2 };
 function market(record, projects, system) {
   if (!record) return null;
+  const shared = Array.isArray(system?.projects) ? system.projects : [];
   // A repository is known by its owner too: a name alone is often a common word.
   const rivals = record.competitors.flatMap((c) => c.projects.map((j) => ({ ...c, owner: c.kind === 'open-source' && c.id.includes('/') ? c.id.slice(0, c.id.lastIndexOf('/') + 1) : '', project: j.project, verdict: j.verdict, why: j.why, judged: time(j.judgedAt) })));
   const work = record.impacts.map((i) => ({ ...i, rivals: i.competitors.map((id) => record.competitors.find((c) => c.id === id)).filter(Boolean),
-    items: i.items.map((id) => ({ id, item: projects.find((p) => p.id === i.project)?.items.find((one) => one.id === id) || null })) })).map((w) => ({ ...w, on: w.items.map((i) => i.item).filter(Boolean) })).sort((a, b) => WEIGHT[a.impact] - WEIGHT[b.impact]);
-  const names = [...new Set([...rivals.map((r) => r.project), ...work.map((w) => w.project), ...(system?.projects || [])])];
+    items: i.items.map((id) => ({ id, item: projects.find((p) => p.id === i.project)?.items.find((one) => one.id === id) || null })), known: Boolean(projects.find((p) => p.id === i.project)?.items.length) })).sort((a, b) => WEIGHT[a.impact] - WEIGHT[b.impact]);
+  const names = [...new Set([...rivals.map((r) => r.project), ...work.map((w) => w.project), ...shared, ...projects.map((p) => p.id)])];
   const rows = names.map((name) => {
     const theirs = rivals.filter((r) => r.project === name), scan = record.scans?.find((s) => s.project === name);
     // The threat that asks for the most urgent work leads, then the latest one judged.
     const asks = work.filter((w) => w.project === name), urgent = (r) => { const at = asks.findIndex((w) => w.competitors.includes(r.id)); return at < 0 ? asks.length : at; };
     const nearest = theirs.filter((r) => r.verdict === 'threat').sort((a, b) => urgent(a) - urgent(b) || (b.judged ?? 0) - (a.judged ?? 0) || (b.stars ?? 0) - (a.stars ?? 0));
     return { id: name, project: projects.find((p) => p.id === name || p.name === name) || null, rivals: theirs, work: asks, nearest: nearest[0] || null,
-      counts: Object.fromEntries(VERDICTS.map((v) => [v, theirs.filter((r) => r.verdict === v).length])), scanned: scan ? time(scan.at) : null, partly: scan ? !scan.complete : false, shared: Boolean(system?.projects.includes(name)) };
+      counts: Object.fromEntries(VERDICTS.map((v) => [v, theirs.filter((r) => r.verdict === v).length])), scanned: scan ? time(scan.at) : null, partly: scan ? !scan.complete : false, shared: shared.includes(name) };
   }).sort((a, b) => b.work.filter((w) => w.impact === 'high').length - a.work.filter((w) => w.impact === 'high').length || b.work.length - a.work.length || b.counts.threat - a.counts.threat || a.id.localeCompare(b.id));
-  return { rows, work, rivals, system: system?.name || '', updated: time(record.updated), tracked: record.competitors.length, companies: record.competitors.filter((c) => c.kind === 'company').length };
+  return { record, rows, work, rivals, system: system?.name || '', updated: time(record.updated), tracked: record.competitors.length, companies: record.competitors.filter((c) => c.kind === 'company').length };
+}
+
+// What a reader has seen, small enough to keep in the browser, and what is different since. A first visit has nothing to compare.
+export const digest = (record, now) => ({ at: now, verdicts: Object.fromEntries(record.competitors.flatMap((c) => c.projects.map((j) => [`${j.project}|${c.id}`, j.verdict]))), work: record.impacts.map((i) => i.id) });
+export function changes(market, seen) {
+  if (!market || !seen) return [];
+  return market.rows.map((row) => {
+    const moved = row.rivals.map((r) => ({ ...r, was: seen.verdicts?.[`${row.id}|${r.id}`] })).filter((r) => r.was !== r.verdict);
+    const threats = moved.filter((r) => r.verdict === 'threat'), gone = moved.filter((r) => r.was === 'threat'), work = row.work.filter((w) => !seen.work?.includes(w.id));
+    return { id: row.id, threats, gone, work, others: moved.length - threats.length - gone.length, loud: threats.length + gone.length + work.length };
+  }).filter((c) => c.loud || c.others).sort((a, b) => b.loud - a.loud);
 }
 
 export function build(snapshot, now = Date.now()) {
