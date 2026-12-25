@@ -116,6 +116,7 @@ Questions for the operator:
 2. How should the required `runtime.activeSeconds` be handled for sources that do not measure
    active time: retain those as generic tracker observations, or separately approve a contract
    change/approximation rule?
+   **Decided on 2026-12-25**: the contract will allow `null`, shown as unknown. That change comes with the writer.
 
 This is a Phase 1 design only. It adds no adapter, UI, runtime behavior, contract change, session
 provider, or synchronization service. It does not change existing loop files or execute a

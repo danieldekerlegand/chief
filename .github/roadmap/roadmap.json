@@ -3,7 +3,7 @@
   "project": "chief",
   "title": "chief — roadmap and loop tracker",
   "lede": "chief started as a Ralph-loop tasklist runner and is now an observer-first observatory: contracts, collectors, chiefd and a portfolio app. The direction from here: make chief the easy way to follow many long-running gauntlet loops across repos, machines, harnesses (Claude Code, Codex, Antigravity, Devin, OpenCode) and companies — by owning the README tracker this page is drawn with, reading each harness's own state read-only, and using Git and GitHub as the transport and the second display.",
-  "updated": "2026-12-25T06:34:48+00:00",
+  "updated": "2026-12-25T06:41:09+00:00",
   "nextUp": "the three operator decisions in wave 1, then green CI with the Python suites in the gate.",
   "waves": [
     {
@@ -135,9 +135,11 @@
       "wave": 1,
       "id": "decide-active-seconds",
       "title": "Unmeasured runtime.activeSeconds: change the contract or keep a generic observation",
-      "status": "decision",
+      "status": "done",
       "category": "unblock",
-      "source": "portable-gauntlet-observation Q2"
+      "source": "portable-gauntlet-observation Q2",
+      "doneAt": "2026-12-25T06:41:09+00:00",
+      "note": "Operator, 2026-12-25: make it optional. A loop that cannot measure its active time writes null, and it is shown as unknown. The contract changes together with the writer (loop-sidecar-kit)."
     },
     {
       "wave": 1,
@@ -1803,10 +1805,10 @@
       "item": "loop-sidecar-kit",
       "harness": "claude-code",
       "machine": "claude.ai cloud session",
-      "summary": "Option 0 is approved, so loops may write status files. Building the writer starts once pull request 3 is merged.",
+      "summary": "Both questions about status files are answered. Building the writer starts once pull request 3 is merged.",
       "title": "Backlog and observatory UI",
       "round": 0,
-      "updatedAt": "2026-12-25T06:34:48+00:00",
+      "updatedAt": "2026-12-25T06:41:09+00:00",
       "stage": "waiting"
     }
   ]
