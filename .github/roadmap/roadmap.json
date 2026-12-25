@@ -3,7 +3,7 @@
   "project": "chief",
   "title": "chief — roadmap and loop tracker",
   "lede": "chief started as a Ralph-loop tasklist runner and is now an observer-first observatory: contracts, collectors, chiefd and a portfolio app. The direction from here: make chief the easy way to follow many long-running gauntlet loops across repos, machines, harnesses (Claude Code, Codex, Antigravity, Devin, OpenCode) and companies — by owning the README tracker this page is drawn with, reading each harness's own state read-only, and using Git and GitHub as the transport and the second display.",
-  "updated": "2026-12-25T01:16:09+00:00",
+  "updated": "2026-12-25T01:19:12+00:00",
   "nextUp": "the three operator decisions in wave 1, then green CI with the Python suites in the gate.",
   "waves": [
     {
@@ -569,7 +569,7 @@
       "wave": 3,
       "id": "portfolio-board",
       "title": "A generated cross-repo board (a README like vibe-trackers') with every repo's bars and live loops",
-      "status": "review",
+      "status": "in-progress",
       "category": "feature",
       "source": "~/vibe-trackers README",
       "note": "Built as npm run portfolio:board, into a Git-ignored directory. Done when: bars, live loops, decisions and shots from every repo on one page.",
@@ -655,7 +655,7 @@
       "wave": 3,
       "id": "shots-pipeline",
       "title": "Before/after screenshots: resize, commit, caption, show on the board",
-      "status": "review",
+      "status": "in-progress",
       "category": "feature",
       "source": "argos .github/ux-progress",
       "note": "Built into chief track shot. Done when: a screenshot from anywhere lands in the repo at 1400px or less, captioned, and shows on the README and the board.",
@@ -709,7 +709,7 @@
       "wave": 4,
       "id": "claude-transcript-adapter",
       "title": "Read ~/.claude/projects JSONL, sessions and todos read-only",
-      "status": "review",
+      "status": "in-progress",
       "category": "feature",
       "source": "gap analysis",
       "note": "Built, checked against a real session. Done when: every recent session is listed with its branch and last activity, a dead one never reads as running, and no conversation text is copied.",
@@ -755,7 +755,7 @@
       "wave": 4,
       "id": "claude-loop-schedule",
       "title": "Observe /loop iterations, wakeups, scheduled tasks and cloud sessions",
-      "status": "review",
+      "status": "in-progress",
       "category": "feature",
       "source": "gap analysis",
       "note": "Built with the transcript adapter. Done when: a session's wakeups, next wakeup, schedules and cloud timers are in the snapshot, and one that fired or was cancelled is not.",
@@ -899,7 +899,7 @@
       "wave": 4,
       "id": "session-correlation",
       "title": "Correlate native sessions to loop lanes by cwd, worktree, branch and sidecar links",
-      "status": "review",
+      "status": "in-progress",
       "category": "feature",
       "source": "ADR stable observation model",
       "note": "Done when: each native session carries its project and branch, and its loop when the session's id, worktree or branch names exactly one lane. A tie stays unlinked and says so.",
@@ -1667,6 +1667,13 @@
           "blockers": 0,
           "majors": 0,
           "note": "1,343 histories, no wrong report where real use goes. Held at 8 by the tests: a commit further back in a list full of the same workflow, an older gh, and an unanswered question without a commit had none."
+        },
+        {
+          "at": "2026-12-25T01:19:11+00:00",
+          "score": 9,
+          "blockers": 0,
+          "majors": 0,
+          "note": "1,040 histories, 240 of them on bash 3.2 built from Apple's source: no wrong verdict. Four trivial minors."
         }
       ]
     },
@@ -1684,13 +1691,13 @@
     {
       "id": "chief-main",
       "status": "active",
-      "item": "tracker-merge-conflicts",
+      "item": "cigate-run-window",
       "harness": "claude-code",
       "machine": "claude.ai cloud session",
-      "summary": "chief cigate is with its fourth critic, chief track merge with its first. Five items at their round limit wait in review for the operator: the portfolio board, shots, session correlation, the Claude session adapter and Claude schedules.",
+      "summary": "chief cigate has its first 9 and is with its last critic; chief track merge is with its first. The operator gave one more round each to the board, shots, session correlation, the Claude session adapter and Claude schedules; it is under way.",
       "title": "Backlog and observatory UI",
-      "round": 1,
-      "updatedAt": "2026-12-25T01:16:09+00:00",
+      "round": 5,
+      "updatedAt": "2026-12-25T01:19:12+00:00",
       "stage": "build"
     }
   ]
