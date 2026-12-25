@@ -3,7 +3,7 @@
   "project": "chief",
   "title": "chief — roadmap and loop tracker",
   "lede": "chief started as a Ralph-loop tasklist runner and is now an observer-first observatory: contracts, collectors, chiefd and a portfolio app. The direction from here: make chief the easy way to follow many long-running gauntlet loops across repos, machines, harnesses (Claude Code, Codex, Antigravity, Devin, OpenCode) and companies — by owning the README tracker this page is drawn with, reading each harness's own state read-only, and using Git and GitHub as the transport and the second display.",
-  "updated": "2026-12-25T08:24:33+00:00",
+  "updated": "2026-12-25T08:30:07+00:00",
   "nextUp": "the market views in wave 7, then the writer that lets any loop report itself.",
   "waves": [
     {
@@ -1472,10 +1472,10 @@
     {
       "id": "market-overview",
       "title": "Market overview: every project with its status and what changed around it",
-      "status": "in-progress",
+      "status": "review",
       "category": "feature",
       "source": "owner request 2026-12-24",
-      "note": "Done when: one screen opens on every project with its roadmap, its rivals by verdict, the nearest threat and the work that follows, the shared system above the rest, and what to act on first at the top; judged on invented data here.",
+      "note": "Five rounds: 5, 6, 5, 6, 6. Clearly preferred to the old screen each time, never a 9. The last two big complaints are reworked and not judged again. Still open: search does not put rivals first, and nothing on screen mentions the j and k keys.",
       "target": 9,
       "wave": 7,
       "rounds": [
@@ -1506,6 +1506,13 @@
           "blockers": 0,
           "majors": 2,
           "note": "Two judges, both 6: new questions were undercounted, and blocked work did not show. Now one list, changed projects first, each opening in place with its question and the suggested answer."
+        },
+        {
+          "at": "2026-12-25T08:30:07+00:00",
+          "score": 6,
+          "blockers": 0,
+          "majors": 2,
+          "note": "Two judges, both 6 against 3 for the old screen. New threats were counted and not explained, and the roadmap's colours had no key. Both reworked."
         }
       ]
     },
@@ -1942,14 +1949,14 @@
     {
       "id": "chief-main",
       "status": "active",
-      "item": "market-overview",
+      "item": "market-project-page",
       "harness": "claude-code",
       "machine": "claude.ai cloud session",
-      "summary": "The Market screen is in its fifth and last round. The market record waits for the operator's look. The loop writer comes after.",
+      "summary": "The Market screen and its record wait for the operator's look. The pages behind it are next, then the loop writer.",
       "title": "Backlog and observatory UI",
-      "round": 5,
-      "updatedAt": "2026-12-25T08:24:33+00:00",
-      "stage": "judging"
+      "round": 0,
+      "updatedAt": "2026-12-25T08:30:07+00:00",
+      "stage": "building"
     }
   ]
 }
