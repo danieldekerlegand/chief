@@ -3,7 +3,7 @@
   "project": "chief",
   "title": "chief — roadmap and loop tracker",
   "lede": "chief started as a Ralph-loop tasklist runner and is now an observer-first observatory: contracts, collectors, chiefd and a portfolio app. The direction from here: make chief the easy way to follow many long-running gauntlet loops across repos, machines, harnesses (Claude Code, Codex, Antigravity, Devin, OpenCode) and companies — by owning the README tracker this page is drawn with, reading each harness's own state read-only, and using Git and GitHub as the transport and the second display.",
-  "updated": "2026-12-25T01:19:12+00:00",
+  "updated": "2026-12-25T01:22:25+00:00",
   "nextUp": "the three operator decisions in wave 1, then green CI with the Python suites in the gate.",
   "waves": [
     {
@@ -1684,7 +1684,16 @@
       "source": "found by chief-main",
       "wave": 8,
       "title": "Two branches that both report to the tracker always conflict: on its updated line, the README section and the bars",
-      "note": "Done when: after a merge, rebase or cherry-pick that conflicts in the tracker, one command (chief track merge, or the vendored renderer's merge) settles it: what each side added or changed is kept, item by item, a loop's newest report wins, rounds and shots of both stay, the README section and the bars are drawn anew, and the settled files are staged. Where both sides say something different of the same thing nothing is written and each such place is named, and --take decides them. Conflicts elsewhere, in the README too, are left to the person. The other commands name it when they meet a conflict. Tested, documented, and in the loop brief."
+      "note": "Done when: after a merge, rebase or cherry-pick that conflicts in the tracker, one command (chief track merge, or the vendored renderer's merge) settles it: what each side added or changed is kept, item by item, a loop's newest report wins, rounds and shots of both stay, the README section and the bars are drawn anew, and the settled files are staged. Where both sides say something different of the same thing nothing is written and each such place is named, and --take decides them. Conflicts elsewhere, in the README too, are left to the person. The other commands name it when they meet a conflict. Tested, documented, and in the loop brief.",
+      "rounds": [
+        {
+          "at": "2026-12-25T01:21:43+00:00",
+          "score": 6,
+          "blockers": 0,
+          "majors": 2,
+          "note": "575 random conflicts, nothing lost. But two branches that had each merged the other could not be settled, and a branch without a tracker was handed the whole of the other's."
+        }
+      ]
     }
   ],
   "loops": [
@@ -1694,10 +1703,10 @@
       "item": "cigate-run-window",
       "harness": "claude-code",
       "machine": "claude.ai cloud session",
-      "summary": "chief cigate has its first 9 and is with its last critic; chief track merge is with its first. The operator gave one more round each to the board, shots, session correlation, the Claude session adapter and Claude schedules; it is under way.",
+      "summary": "chief cigate has its first 9 and is with its last critic; chief track merge has its round 1 findings fixed and goes to its second. The operator gave one more round each to the board, shots, session correlation, the Claude session adapter and Claude schedules; it is under way.",
       "title": "Backlog and observatory UI",
       "round": 5,
-      "updatedAt": "2026-12-25T01:19:12+00:00",
+      "updatedAt": "2026-12-25T01:22:25+00:00",
       "stage": "build"
     }
   ]

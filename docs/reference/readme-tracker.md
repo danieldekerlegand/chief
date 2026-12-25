@@ -208,10 +208,12 @@ Rounds and shots of both sides stay, in the order they happened, and of two repo
 Then it draws the section and the bars anew and stages them, and you go on with `git merge --continue` or
 `git rebase --continue`. A rebase stops once for every commit that conflicts, and takes the command each time.
 
-Where both sides say something different of the same thing, such as two statuses for one item, it names every such
+Where both sides say something different of the same thing, such as two statuses for one item, or an item in a wave that
+the other side removed, it names every such
 place, changes nothing and exits 2. Then either settle `roadmap.json` by hand and run it again, or let `--take ours` or
 `--take theirs` decide all of them. *Ours* is what `HEAD` has: in a rebase, that is the branch you rebase onto. A
-conflict anywhere else, in the README too, is left to you.
+conflict anywhere else, in the README too, is left to you. So is whether to have a tracker at all, where only one side
+does.
 
 GitHub cannot do this by itself. A pull request with such a conflict says so until its branch has taken in its base.
 

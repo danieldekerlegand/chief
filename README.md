@@ -11,7 +11,7 @@ without taking control of those native harnesses.
 
 chief started as a Ralph-loop tasklist runner and is now an observer-first observatory: contracts, collectors, chiefd and a portfolio app. The direction from here: make chief the easy way to follow many long-running gauntlet loops across repos, machines, harnesses (Claude Code, Codex, Antigravity, Devin, OpenCode) and companies — by owning the README tracker this page is drawn with, reading each harness's own state read-only, and using Git and GitHub as the transport and the second display.
 
-**35 of 60 items done** — 5 todo · 9 in-progress · 4 decision owed · 6 blocked · 1 parked · 35 done. *Updated 2026-12-25 01:19.*
+**35 of 60 items done** — 5 todo · 9 in-progress · 4 decision owed · 6 blocked · 1 parked · 35 done. *Updated 2026-12-25 01:22.*
 
 <img src=".github/roadmap/overall.svg" width="640" alt="35 of 60 items done">
 
@@ -21,7 +21,7 @@ chief started as a Ralph-loop tasklist runner and is now an observer-first obser
 
 | Loop lane | Status | Working on | Round | Harness · machine | Updated | Latest |
 |---|---|---|---|---|---|---|
-| Backlog and observatory UI | ▶ active | `cigate-run-window` · build | 5 | claude-code · claude.ai cloud session | 2026-12-25 01:19 | chief cigate has its first 9 and is with its last critic; chief track merge is with its first. The operator gave one more round each to the board, shots, session correlation, the Claude session adapter and Claude schedules; it is under way. |
+| Backlog and observatory UI | ▶ active | `cigate-run-window` · build | 5 | claude-code · claude.ai cloud session | 2026-12-25 01:22 | chief cigate has its first 9 and is with its last critic; chief track merge has its round 1 findings fixed and goes to its second. The operator gave one more round each to the board, shots, session correlation, the Claude session adapter and Claude schedules; it is under way. |
 
 **Waiting on the operator:** `decide-option0` Approve Option 0: per-run chief.loop-run/v1 sidecars, Git as transport, opt-in read-only collection · `decide-chief-cloud-future` chief-cloud: a read-only multi-machine sync and hosted view, or archive · `decide-option-ab-separate` Keep Option A/B (moving tracker data or loop management) a separate quiet-time decision · `decide-active-seconds` Unmeasured runtime.activeSeconds: change the contract or keep a generic observation
 
@@ -116,7 +116,7 @@ chief started as a Ralph-loop tasklist runner and is now an observer-first obser
 | 8 | `conflict-predictor` | Conflict-predictor binding behind touches | parked | feature | ROADMAP open threads |
 | 8 | `gen-dependency-check` | chief gen -n accepts circular and unknown dependencies and exits 0<br>*Accepted by the operator (8, 8, 8, 8, 9; nothing major in any). Left: a circle through a tasklist staged in --out is not seen. Not checked: bash 3.2 by hand.* · rounds 8 → 8 → 8 → 8 → 9 | done | fix | found by chief-main |
 | 8 | `cigate-run-window` | chief cigate looks at the last 100 runs of every workflow, so a busy one can hide the gate's own run<br>*Done when: however many runs a repository has had lately, `chief cigate` reports each declared workflow by its own run: the newest one for the commit asked about, otherwise the workflow's newest; it asks GitHub again only where the last 100 runs do not settle it; when that question is not answered the workflow is UNKNOWN, never "did not run" and never passed; a workflow without any run still reads DID NOT RUN; nothing else in the report changes; tested.* · rounds 6 → 8 → 8 → 9 | in-progress | fix | found by chief-main |
-| 8 | `tracker-merge-conflicts` | Two branches that both report to the tracker always conflict: on its updated line, the README section and the bars<br>*Done when: after a merge, rebase or cherry-pick that conflicts in the tracker, one command (chief track merge, or the vendored renderer's merge) settles it: what each side added or changed is kept, item by item, a loop's newest report wins, rounds and shots of both stay, the README section and the bars are drawn anew, and the settled files are staged. Where both sides say something different of the same thing nothing is written and each such place is named, and --take decides them. Conflicts elsewhere, in the README too, are left to the person. The other commands name it when they meet a conflict. Tested, documented, and in the loop brief.* | in-progress | fix | found by chief-main |
+| 8 | `tracker-merge-conflicts` | Two branches that both report to the tracker always conflict: on its updated line, the README section and the bars<br>*Done when: after a merge, rebase or cherry-pick that conflicts in the tracker, one command (chief track merge, or the vendored renderer's merge) settles it: what each side added or changed is kept, item by item, a loop's newest report wins, rounds and shots of both stay, the README section and the bars are drawn anew, and the settled files are staged. Where both sides say something different of the same thing nothing is written and each such place is named, and --take decides them. Conflicts elsewhere, in the README too, are left to the person. The other commands name it when they meet a conflict. Tested, documented, and in the loop brief.* · rounds 6 | in-progress | fix | found by chief-main |
 
 </details>
 
@@ -505,7 +505,7 @@ tree at once.
 
 ## Status
 
-**v0.9.104** (current version: [`VERSION`](VERSION)) — extracted from a production setup where it drives real multi-tasklist
+**v0.9.105** (current version: [`VERSION`](VERSION)) — extracted from a production setup where it drives real multi-tasklist
 programs, then generalized: self-installing/updating, a cross-repo run monitor,
 hardened merge safety (no-work guard, verify-failure re-engagement, mid-merge
 crash recovery), and offline end-to-end tests. Known limit: parallel drivers rely on the

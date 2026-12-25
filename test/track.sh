@@ -453,7 +453,8 @@ save() { g add -A && g commit -q -m "$1"; }
 g init -q -b main; printf '# joined\n\nIntro.\n\n## Usage\n\nsteps\n' > "$M/README.md"
 echo '{"schemaVersion": "chief.readme-tracker/v1", "project": "j", "waves": [{"id": 1, "theme": "First"}, {"id": 2, "theme": "Second"}], "items": [{"id": "a", "wave": 1, "title": "A", "status": "todo"}, {"id": "b", "wave": 1, "title": "B", "status": "todo", "note": "old"}], "loops": []}' > "$STATE"
 at merge | has -q '^no merge conflict' || fail "PART K · merge outside a merge"
-at round a --score 5 >/dev/null; at loop lane --status active --summary start >/dev/null; save base
+at round a --score 5 >/dev/null; at loop lane --status active --summary start >/dev/null
+jq '.items[0].rounds[0].at = "2026-01-01T00:00:00Z"' "$STATE" > "$WORK/j" && cp "$WORK/j" "$STATE" && at >/dev/null; save base
 g checkout -q -b side; at add from-side --wave 2 --title S >/dev/null; at round a --score 8 >/dev/null; at set b 'done' >/dev/null; at loop lane --summary older >/dev/null; save side
 sleep 1.1; g checkout -q main; at add from-main --wave 1 --title M >/dev/null; at round a --score 9 >/dev/null; at set b todo --note 'new' >/dev/null; at loop lane --summary newer >/dev/null; save main
 joined() {  # $1 = label: what both sides said is there, whichever is ours
@@ -480,6 +481,49 @@ at merge --take theirs > "$WORK/out" || fail "PART K · --take: $(cat "$WORK/out
 # The text below the section conflicts too, and that is not the tracker's.
 [ "$(git -C "$M" diff --name-only --diff-filter=U)" = README.md ] && has -q '  README.md' < "$WORK/out" && grep -q '^<<<<<<<' "$M/README.md" || fail "PART K · a conflict outside the section was staged: $(cat "$WORK/out")"
 grep -v '^\(<<<<<<<\|=======\|>>>>>>>\)' "$M/README.md" > "$WORK/readme"; cp "$WORK/readme" "$M/README.md"; at --check || fail "PART K · the section inside a README that conflicts is stale"
+save left-in; g checkout -q main
+# conflict OURS THEIRS: two branches from main, each a function that changes it, and the merge of them.
+conflict() { local f; for f in "$1" "$2"; do g checkout -q -B "$f" main; "$f" >/dev/null; save "$f"; done; g checkout -q -B joined "$1"; g merge "$2" && fail "PART K · $1 and $2 do not conflict"; return 0; }
+refused_merge() {  # $1 = label, $2 = words it says
+  local was; was="$(cksum "$STATE" "$M/README.md"; git -C "$M" ls-files -s)"; at merge > "$WORK/out" 2>&1 && fail "PART K · $1: accepted: $(cat "$WORK/out")"
+  has -qF "$2" < "$WORK/out" || fail "PART K · $1: '$2' is not said: $(cat "$WORK/out")"
+  [ "$(cksum "$STATE" "$M/README.md"; git -C "$M" ls-files -s)" = "$was" ] || fail "PART K · $1: a refusal changed something"
+}
+over() { g reset -q --hard; g checkout -q main; }
+edit() { jq "$1" "$STATE" > "$WORK/j" && cp "$WORK/j" "$STATE" && at; }
+# The newer report counts, also where it is theirs, and the first day an item was done.
+early() { edit '.loops[0] += {summary: "early", updatedAt: "2026-01-01T10:00:00+02:00"} | (.items[] | select(.id == "a")) += {status: "done", doneAt: "2026-01-02T00:00:00Z"}'; }
+late() { edit '.loops[0] += {summary: "late", updatedAt: "2026-01-01T09:00:00Z"} | (.items[] | select(.id == "a")) += {status: "done", doneAt: "2026-01-01T00:00:00Z"}'; }
+conflict early late; at merge >/dev/null || fail "PART K · early and late"
+[ "$(state '.loops[0].summary + " " + (.items[] | select(.id == "a").doneAt)')" = 'late 2026-01-01T00:00:00Z' ] || fail "PART K · the newer report or the first day done was lost: $(cat "$STATE")"; over
+# A corrected round stays where it was, a new order stays, and a new item goes behind the one it followed.
+fixes() { edit '(.items[] | select(.id == "a")).rounds[0].note = "corrected" | .items |= reverse'; }
+goes_on() { at round a --score 10; edit '.items |= [.[0], {id: "second", wave: 1, title: "2", status: "todo"}] + .[1:]'; }
+conflict fixes goes_on; at merge >/dev/null || fail "PART K · fixes and goes_on"
+[ "$(state '[(.items[] | select(.id == "a").rounds | map(.score) | join(",")), (.items[] | select(.id == "a").rounds[0].note), (.items | map(.id) | join(","))] | join(" ")')" = "5,8,9,10 corrected $(git -C "$M" show main:.github/roadmap/roadmap.json | jq -r '.items | map(.id) | reverse | join(",") | sub("(?<x>a)$"; "a,second")')" ] || fail "PART K · rounds or order: $(state '.items')"; over
+# Removed on one side, and named by something new on the other.
+drops() { edit '.waves |= map(select(.id != 2)) | .items |= map(select(.wave != 2))'; rm "$M/.github/roadmap/wave-2.svg"; }
+fills() { at add new --wave 2 --title N; }
+conflict drops fills; refused_merge "a wave that is gone" 'items · new names it'
+at merge --take theirs >/dev/null && [ "$(state '[.waves[].id, .items[-1].id] | map(tostring) | join(" ")')" != "1 new" ] && [ "$(state '[.items[] | select(.id == "new")] | length')" = 1 ] || fail "PART K · the wave did not come back with its item"; over
+conflict drops fills; at merge --take ours >/dev/null && [ "$(state '[(.waves | length), ([.items[] | select(.id == "new")] | length)] | join(" ")')" = '1 0' ] || fail "PART K · an item stayed in a wave that is gone: $(cat "$STATE")"
+[ ! -e "$M/.github/roadmap/wave-2.svg" ] && [ -z "$(git -C "$M" ls-files -u)" ] || fail "PART K · the bar of a wave that is gone stayed"; over
+# One side has no tracker: that is not the command's to decide, and nothing else writes meanwhile.
+none() { rm "$STATE" "$M/.github/roadmap/"*.svg; }
+conflict none fills; refused_merge "a tracker that only theirs has" 'ours has no tracker'; at set a review > "$WORK/out" 2>&1 && fail "PART K · a command wrote into a conflict without marks"; over
+# Git left one side's file without a mark in it.
+echo '*.json -merge' > "$M/.git/info/attributes"; conflict fixes goes_on; at merge >/dev/null; rm "$M/.git/info/attributes"
+[ "$(state '.items[] | select(.id == "a").rounds | length')" = 4 ] || fail "PART K · the other side of an unmarked conflict was lost"; over
+# Settled by hand stays as it was settled; added with the marks still in it does not pass.
+conflict fixes goes_on; git -C "$M" show main:.github/roadmap/roadmap.json | jq '.nextUp = "by hand"' > "$STATE"; at merge >/dev/null
+[ "$(state .nextUp)" = 'by hand' ] && [ -z "$(git -C "$M" ls-files -u)" ] || fail "PART K · what was settled by hand was replaced"; over
+conflict fixes goes_on; g add .github; refused_merge "marks that were added" 'git checkout -m'; over
+# Each had merged the other: two common ancestors, which git joins as text.
+g checkout -q -B x main; at add only-x --wave 1 --title X >/dev/null; save x; g checkout -q -B y main; at add only-y --wave 1 --title Y >/dev/null; save y
+for f in x:y y:x; do g checkout -q -B "m${f%:*}" "${f%:*}"; g merge "${f#*:}" || true; at merge >/dev/null || fail "PART K · $f"; g commit -q --no-edit; at round "only-${f%:*}" --score 7 >/dev/null; save again; done
+g merge mx && fail "PART K · the crossed branches do not conflict"; [ "$(git -C "$M" merge-base --all my mx | grep -c .)" = 2 ] || fail "PART K · the branches are not crossed"
+at merge > "$WORK/out" 2>&1 || fail "PART K · crossed branches: $(cat "$WORK/out")"
+[ "$(state '[.items[] | select(.id | startswith("only-")) | "\(.id)\(.rounds | length)"] | sort | join(" ")')" = 'only-x1 only-y1' ] || fail "PART K · crossed branches lost something: $(cat "$STATE")"
 echo "  ok   PART K — a conflict in the tracker is settled item by item, a contradiction is named, and other text is left alone"
 
 echo "TRACK PASS — one CLI drives any repo's tracker, refusals write nothing, and a drifted copy fails"
