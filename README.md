@@ -11,9 +11,9 @@ without taking control of those native harnesses.
 
 chief started as a Ralph-loop tasklist runner and is now an observer-first observatory: contracts, collectors, chiefd and a portfolio app. The direction from here: make chief the easy way to follow many long-running gauntlet loops across repos, machines, harnesses (Claude Code, Codex, Antigravity, Devin, OpenCode) and companies — by owning the README tracker this page is drawn with, reading each harness's own state read-only, and using Git and GitHub as the transport and the second display.
 
-**27 of 60 items done** — 6 todo · 3 in-progress · 13 review · 4 decision owed · 6 blocked · 1 parked · 27 done. *Updated 2026-12-24 23:11.*
+**28 of 60 items done** — 6 todo · 3 in-progress · 12 review · 4 decision owed · 6 blocked · 1 parked · 28 done. *Updated 2026-12-25 01:05.*
 
-<img src=".github/roadmap/overall.svg" width="640" alt="27 of 60 items done">
+<img src=".github/roadmap/overall.svg" width="640" alt="28 of 60 items done">
 
 *One segment per item: green done · striped blue in progress · purple in review · amber decision owed · red blocked · light grey parked · grey not started.*
 
@@ -21,11 +21,11 @@ chief started as a Ralph-loop tasklist runner and is now an observer-first obser
 
 | Loop lane | Status | Working on | Round | Harness · machine | Updated | Latest |
 |---|---|---|---|---|---|---|
-| Backlog and observatory UI | ▶ active | `cigate-run-window` · build | 3 | claude-code · claude.ai cloud session | 2026-12-24 23:11 | chief cigate asks about each workflow by its own runs: third critic next. chief gen's dependency check (9), the observatory, the desktop app and the first-start screen wait for the operator. |
+| Backlog and observatory UI | ▶ active | `cigate-run-window` · build | 3 | claude-code · claude.ai cloud session | 2026-12-25 01:05 | chief cigate asks about each workflow by its own runs: third critic under way. The observatory, the desktop app and the first-start screen wait for the operator. |
 
 **Waiting on the operator:** `decide-option0` Approve Option 0: per-run chief.loop-run/v1 sidecars, Git as transport, opt-in read-only collection · `decide-chief-cloud-future` chief-cloud: a read-only multi-machine sync and hosted view, or archive · `decide-option-ab-separate` Keep Option A/B (moving tracker data or loop management) a separate quiet-time decision · `decide-active-seconds` Unmeasured runtime.activeSeconds: change the contract or keep a generic observation
 
-**Recently done:** `gauntlet-runner-129` (2026-12-24) · `github-checks` (2026-12-24) · `github-pr-comment` (2026-12-24) · `github-issues-projects` (2026-12-24) · `ci-green-timing-tests` (2026-12-24)
+**Recently done:** `gen-dependency-check` (2026-12-25) · `gauntlet-runner-129` (2026-12-24) · `github-checks` (2026-12-24) · `github-pr-comment` (2026-12-24) · `github-issues-projects` (2026-12-24)
 
 | Wave | Theme | Focus | Progress |
 |---|---|---|---|
@@ -37,7 +37,7 @@ chief started as a Ralph-loop tasklist runner and is now an observer-first obser
 | 5 | Loop kit | What a /loop or workflow needs to report itself | <img src=".github/roadmap/wave-5.svg" width="220" alt="2 of 4"> 2 / 4 |
 | 6 | GitHub as the second display | Checks, PR comments, issues and Projects | <img src=".github/roadmap/wave-6.svg" width="220" alt="3 of 3"> 3 / 3 |
 | 7 | UI gauntlet | The observatory and desktop app, until the judge is wowed | <img src=".github/roadmap/wave-7.svg" width="220" alt="0 of 3"> 0 / 3 |
-| 8 | Later | Imports, extraction and upkeep | <img src=".github/roadmap/wave-8.svg" width="220" alt="0 of 10"> 0 / 10 |
+| 8 | Later | Imports, extraction and upkeep | <img src=".github/roadmap/wave-8.svg" width="220" alt="1 of 10"> 1 / 10 |
 
 ### Before / after
 
@@ -114,7 +114,7 @@ chief started as a Ralph-loop tasklist runner and is now an observer-first obser
 | 8 | `provider-breadth` | Keep the provider roster and model lists current | in-progress | feature | ROADMAP |
 | 8 | `bash32-upkeep` | Hold the bash-3.2 and shellcheck bar | in-progress | fix | ROADMAP |
 | 8 | `conflict-predictor` | Conflict-predictor binding behind touches | parked | feature | ROADMAP open threads |
-| 8 | `gen-dependency-check` | chief gen -n accepts circular and unknown dependencies and exits 0<br>*Reached 9 in the fifth round (8, 8, 8, 8, 9), with nothing major in any; the rule asks for two in a row. Left: a circle through a tasklist staged in --out is not seen, and a right name with a wrong number gets only general advice. Not checked: bash 3.2 by hand.* · rounds 8 → 8 → 8 → 8 → 9 | review | fix | found by chief-main |
+| 8 | `gen-dependency-check` | chief gen -n accepts circular and unknown dependencies and exits 0<br>*Accepted by the operator (8, 8, 8, 8, 9; nothing major in any). Left: a circle through a tasklist staged in --out is not seen. Not checked: bash 3.2 by hand.* · rounds 8 → 8 → 8 → 8 → 9 | done | fix | found by chief-main |
 | 8 | `cigate-run-window` | chief cigate looks at the last 100 runs of every workflow, so a busy one can hide the gate's own run<br>*Done when: however many runs a repository has had lately, `chief cigate` reports each declared workflow by its own run: the newest one for the commit asked about, otherwise the workflow's newest; it asks GitHub again only where the last 100 runs do not settle it; when that question is not answered the workflow is UNKNOWN, never "did not run" and never passed; a workflow without any run still reads DID NOT RUN; nothing else in the report changes; tested.* · rounds 6 → 8 | in-progress | fix | found by chief-main |
 | 8 | `tracker-merge-conflicts` | Two branches that both report to the tracker always conflict: on its updated line, the README section and the bars | todo | fix | found by chief-main |
 

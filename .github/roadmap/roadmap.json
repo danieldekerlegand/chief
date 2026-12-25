@@ -3,7 +3,7 @@
   "project": "chief",
   "title": "chief — roadmap and loop tracker",
   "lede": "chief started as a Ralph-loop tasklist runner and is now an observer-first observatory: contracts, collectors, chiefd and a portfolio app. The direction from here: make chief the easy way to follow many long-running gauntlet loops across repos, machines, harnesses (Claude Code, Codex, Antigravity, Devin, OpenCode) and companies — by owning the README tracker this page is drawn with, reading each harness's own state read-only, and using Git and GitHub as the transport and the second display.",
-  "updated": "2026-12-24T23:11:17+00:00",
+  "updated": "2026-12-25T01:05:03+00:00",
   "nextUp": "the three operator decisions in wave 1, then green CI with the Python suites in the gate.",
   "waves": [
     {
@@ -1586,12 +1586,12 @@
     },
     {
       "id": "gen-dependency-check",
-      "status": "review",
+      "status": "done",
       "category": "fix",
       "source": "found by chief-main",
       "wave": 8,
       "title": "chief gen -n accepts circular and unknown dependencies and exits 0",
-      "note": "Reached 9 in the fifth round (8, 8, 8, 8, 9), with nothing major in any; the rule asks for two in a row. Left: a circle through a tasklist staged in --out is not seen, and a right name with a wrong number gets only general advice. Not checked: bash 3.2 by hand.",
+      "note": "Accepted by the operator (8, 8, 8, 8, 9; nothing major in any). Left: a circle through a tasklist staged in --out is not seen. Not checked: bash 3.2 by hand.",
       "rounds": [
         {
           "at": "2026-12-24T22:17:28+00:00",
@@ -1628,7 +1628,8 @@
           "majors": 0,
           "note": "600 random roadmaps: refused exactly where the scheduler calls an item unschedulable, and the same files as before for the rest. Four trivial minors."
         }
-      ]
+      ],
+      "doneAt": "2026-12-25T01:05:03+00:00"
     },
     {
       "id": "cigate-run-window",
@@ -1671,10 +1672,10 @@
       "item": "cigate-run-window",
       "harness": "claude-code",
       "machine": "claude.ai cloud session",
-      "summary": "chief cigate asks about each workflow by its own runs: third critic next. chief gen's dependency check (9), the observatory, the desktop app and the first-start screen wait for the operator.",
+      "summary": "chief cigate asks about each workflow by its own runs: third critic under way. The observatory, the desktop app and the first-start screen wait for the operator.",
       "title": "Backlog and observatory UI",
       "round": 3,
-      "updatedAt": "2026-12-24T23:11:17+00:00",
+      "updatedAt": "2026-12-25T01:05:03+00:00",
       "stage": "build"
     }
   ]
