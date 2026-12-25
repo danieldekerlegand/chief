@@ -45,6 +45,9 @@ status is `unknown`, because only its harness knows whether it still runs. A rou
 A run whose loop died still reads `active` in the file. The observatory shows when it last reported, and the next
 session in that lane goes on with the run or ends it.
 
+A run has one writer. Where two branches wrote the same run all the same, and Git reports a conflict in its file,
+keep the copy of the session that goes on with it: `git checkout --ours` or `--theirs`, then `git add`.
+
 ## Reading them
 
 Name the files in the collector's configuration, narrowly. That is the switch: without it Chief reads none.
@@ -53,7 +56,7 @@ Name the files in the collector's configuration, narrowly. That is the switch: w
 {"private": {"root": "~/Development/private", "loopRuns": ["~/Development/*/.github/loop-runs/*.json"]}}
 ```
 
-A file that is not a valid record is named on the Sources page, with the reason. Two checkouts of one repository
+`private.root` has to be a folder that exists. A file that is not a valid record is named on the Sources page, with the reason. Two checkouts of one repository
 hold the same runs, and of each run the copy written last counts.
 
 To check a file by hand:

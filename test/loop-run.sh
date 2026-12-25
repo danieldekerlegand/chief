@@ -51,6 +51,11 @@ is web '[.status, .runtime.activeSeconds, .runtime.activeApproximate, .runtime.p
 git -C "$REPO" -c user.name=t -c user.email=t@t commit -q --allow-empty -m x; git -C "$REPO" worktree add -q "$WORK/lane-a" 2>/dev/null
 ( cd "$WORK/lane-a" && "$ROOT/bin/chief" track run start tree --title T --stages a --harness codex ) >/dev/null 2>&1
 [ "$(jq -r '"\(.project) \(.nativeSessions | length)"' "$WORK"/lane-a/.github/loop-runs/tree-*.json)" = "harbour 0" ] || fail "PART A · a worktree's project, or a session of another harness"
+# A question may come in the middle of a round, and any number of stages is a valid count.
+ok start many --title Many --stages "$(for n in $(seq 16); do printf 's%s;' "$n"; done)"
+ok round many s1 judging; ok ask many q --question Q --options "a: A" --stage s1; ok answer many q a; is many '.lanes[0].stages[0].status' judging "PART A · an answer in the middle of a round"
+ok round many s1 passed; for n in 1 2 3 4 5; do ok stage many "s$n" passed; done
+run ask many r --question R --options "a: A" --stage s1 && fail "PART A · a closed stage waits"; ok finish many cancelled
 echo "  ok   PART A — a run is a valid record at every step, and what was not said is null"
 
 # ── PART B ───────────────────────────────────────────────────────────────────
@@ -68,6 +73,7 @@ no '--score must be a number from 1 to 10' round pier two passed --score 11
 no '--cap must be' stage pier two running --cap 1e21
 no 'two is not-started, q is unanswered' finish pier complete
 no 'the answer must be one of a' answer pier q b
+no "a question's id is" ask pier '' --question Q --options "a: A"
 no 'has asked q already' ask pier q --question Q --options "a: A"
 no 'takes "id: Title' ask pier r --question Q --options "a b: A"
 no 'names a twice' ask pier r --question Q --options "a: A; a: B"
@@ -79,10 +85,11 @@ no "--title says" start quay --stages a
 no '--stages needs at least one' start quay --title Q
 no 'run takes start' begin quay
 no 'unknown option --blocker ' round pier one passed --blocker 1
-[ "$(ls "$REPO/.github/loop-runs" | wc -l | tr -d ' ')" = 2 ] || fail "PART B · a refusal left a file"
+[ "$(ls "$REPO/.github/loop-runs" | wc -l | tr -d ' ')" = 3 ] || fail "PART B · a refusal left a file"
 ok stage pier two running --session none; ok round pier two running --session none; cp "$(file pier)" "$WORK/before"
 no 'round 1 of two has no verdict yet' stage pier two passed
 printf '{"torn' > "$REPO/.github/loop-runs/quay-20260101t000000z.json"; no 'cannot be read' start quay --title Q --stages a
+printf '<<<<<<< HEAD\n' > "$REPO/.github/loop-runs/quay-20260101t000000z.json"; no 'git checkout --ours' start quay --title Q --stages a
 rm "$REPO/.github/loop-runs/quay-20260101t000000z.json"
 echo "  ok   PART B — a refused command says why and changes nothing"
 
@@ -105,7 +112,7 @@ before="$(sum)"
 collect() { printf '{"workspace": {"root": "%s"}, "private": {"root": "%s"%s}}' "$DEV" "$WORK/private" "$1" > "$WORK/portfolio.json"; python3 "$ROOT/collectors/portfolio/collect.py" --config "$WORK/portfolio.json" --output "$WORK/snapshot.json" >/dev/null; }
 collect ''; [ "$(jq '.loopRuns | length' "$WORK/snapshot.json")" = 0 ] || fail "PART D · read without being told to"
 collect ", \"loopRuns\": \"$DEV/*/.github/loop-runs/*.json\""
-[ "$(jq -r '[.loopRuns[].title] | sort | join("|")' "$WORK/snapshot.json")" = 'Pier|Pier again|Port the web app' ] || fail "PART D · what was read: $(jq -c '[.loopRuns[].title], .sources' "$WORK/snapshot.json")"
+[ "$(jq -r '[.loopRuns[].title] | sort | join("|")' "$WORK/snapshot.json")" = 'Many|Pier|Pier again|Port the web app' ] || fail "PART D · what was read: $(jq -c '[.loopRuns[].title], .sources' "$WORK/snapshot.json")"
 node "$ROOT/scripts/portfolio-board.mjs" --snapshot "$WORK/snapshot.json" --out "$WORK/board" >/dev/null || fail "PART D · the board"
 grep -qF '| harbour | Pier again | ▶ active | one · 0 of 1 closed | 1 |' "$WORK/board/README.md" || fail "PART D · the board's row: $(grep Pier "$WORK/board/README.md")"
 jq '.observedAt = "soon"' "$(file pier)" > "$DEV/copy/.github/loop-runs/soon.json"; collect ", \"loopRuns\": \"$DEV/*/.github/loop-runs/*.json\"" || fail "PART D · a time that is none stopped the collection"
@@ -118,7 +125,7 @@ echo "  ok   PART D — read where the configuration says, each run once, and ne
 cmp -s "$ROOT/scripts/roadmap-tracker.mjs" "$REPO/scripts/roadmap-tracker.mjs" || fail "PART E · the script is not there"
 grep -q '^name: loop-status$' "$REPO/.claude/skills/loop-status/SKILL.md" || fail "PART E · the skill is not there"
 # The lines that the skill shows, each in a shell of its own as an agent runs them, make a whole run.
-sed -n '/^node .* run /{ s/<lane>/skill/g; s/<stage>/map/g; s/<question-id>/store/; s/<option>/pg/; p; }' "$REPO/.claude/skills/loop-status/SKILL.md" > "$WORK/shown"
+sed -n '/^node .* run /{ s/--stage <stage>/--stage port/; s/<lane>/skill/g; s/<stage>/map/g; s/<question-id>/store/; s/<option>/pg/; p; }' "$REPO/.claude/skills/loop-status/SKILL.md" > "$WORK/shown"
 [ "$(wc -l < "$WORK/shown" | tr -d ' ')" = 8 ] || fail "PART E · the skill shows: $(cat "$WORK/shown")"
 while IFS= read -r line; do
   case "$line" in *' finish '*) run stage skill map passed; run stage skill port skipped ;; esac

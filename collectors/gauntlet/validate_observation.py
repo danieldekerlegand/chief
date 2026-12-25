@@ -131,15 +131,16 @@ def validate_semantics(data: dict[str, Any]) -> list[str]:
         capped = sum(stage.get("status") == "capped" for stage in lane_stages)
         closed = sum(stage.get("status") in {"passed", "capped", "failed", "skipped"} for stage in lane_stages)
         completed = passed if progress.get("metric") == "passed" else closed
-        expected_percent = round(completed * 100 / len(lane_stages), 1) if lane_stages else 0
+        exact_percent = completed * 100 / len(lane_stages) if lane_stages else 0
         if progress.get("total") != len(lane_stages):
             errors.append(f"{lane_id}: progress total does not match stage count")
         if progress.get("passed") != passed or progress.get("capped") != capped:
             errors.append(f"{lane_id}: progress outcome counts do not match stage states")
         if progress.get("completed") != completed:
             errors.append(f"{lane_id}: completed count does not match {progress.get('metric')} states")
-        if not math.isclose(progress.get("percent", -1), expected_percent, abs_tol=0.05):
-            errors.append(f"{lane_id}: progress percent should be {expected_percent}")
+        # To one decimal, and a half may go either way: 1 of 16 is 6.2 or 6.3.
+        if not math.isclose(progress.get("percent", -1), exact_percent, abs_tol=0.0501):
+            errors.append(f"{lane_id}: progress percent should be {round(exact_percent, 1)}")
 
     def check_link(link: dict[str, Any], label: str) -> None:
         if not isinstance(link, dict):

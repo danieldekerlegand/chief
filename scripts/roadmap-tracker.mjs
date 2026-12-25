@@ -411,8 +411,8 @@ function openRun(lane) {
   const found = [];
   for (const name of existsSync(RUNS) ? readdirSync(RUNS).filter((x) => x.endsWith('.json')) : []) {
     const path = join(RUNS, name);
-    let run;
-    try { run = JSON.parse(readFileSync(path, 'utf8')); } catch (e) { if (name.startsWith(`${lane}-`) && /^\d{8}t\d{6}z\.json$/.test(name.slice(lane.length + 1))) die(`${relative(ROOT, path)} cannot be read: ${e.message}`); continue; }
+    let run, text;
+    try { text = readFileSync(path, 'utf8'); run = JSON.parse(text); } catch (e) { if (name.startsWith(`${lane}-`) && /^\d{8}t\d{6}z\.json$/.test(name.slice(lane.length + 1))) die(`${relative(ROOT, path)} cannot be read: ${/^<{7,} /m.test(text ?? '') ? `it is in a merge conflict. A run has one writer, so keep that one's: git checkout --ours, or --theirs, -- ${relative(ROOT, path)}` : e.message}`); continue; }
     if (run?.schemaVersion === 'chief.loop-run/v1' && run.lanes?.[0]?.id === lane && !RUN_ENDED.includes(run.status)) found.push({ path, run });
   }
   return found.sort((a, b) => Date.parse(a.run.startedAt) - Date.parse(b.run.startedAt)).at(-1);
@@ -506,9 +506,11 @@ const RUN = {
   },
   ask(args) {
     const [lane, id, o] = parse(args, 'lane question-id', ['question', 'title', 'options', 'stage', 'harness', 'session']), open = goingOn(lane), { run } = open;
+    if (!/^[A-Za-z0-9][\w.-]*$/.test(id)) die(`a question's id is letters, digits, dots and dashes, not "${id}"`);
     if (!o.question) die('--question is what the operator has to answer');
     if (run.operatorDecisions.some((d) => d.id === id)) die(`${lane} has asked ${id} already`);
     const options = named(o.options, 'options').map(([key, label]) => ({ id: key, label, description: '' })), s = o.stage && (run.lanes[0].stages.find((x) => x.id === o.stage) || die(`${lane} has no stage ${o.stage}`));
+    if (s && STAGE_CLOSED.includes(s.status)) die(`${s.id} is ${s.status}, so nothing there waits for an answer. Leave out --stage, or take it up again: run stage ${lane} ${s.id} running`);
     if (s) s.status = 'blocked';
     run.operatorDecisions.push({ schemaVersion: 'chief.operator-decision/v1', id, status: 'pending', title: o.title || o.question, question: o.question, requestedAt: nowIso(), resolvedAt: null, links: { laneId: lane, ...(s && { stageId: s.id }) }, options, selectedOptionId: null });
     saveRun(open, o, `${lane} asks the operator: ${id}`, s?.id);
@@ -521,7 +523,10 @@ const RUN = {
     oneOf('the answer', option, d.options.map((x) => x.id));
     Object.assign(d, { status: 'resolved', resolvedAt: nowIso(), selectedOptionId: option });
     const s = run.lanes[0].stages.find((x) => x.id === d.links.stageId);
-    if (s?.status === 'blocked' && !run.operatorDecisions.some((x) => x.status === 'pending' && x.links.stageId === s.id)) s.status = 'queued';
+    if (s?.status === 'blocked' && !run.operatorDecisions.some((x) => x.status === 'pending' && x.links.stageId === s.id)) {
+      const going = s.rounds.find((x) => ROUND_OPEN.includes(x.status))?.status;
+      s.status = !going || going === 'queued' ? 'queued' : going === 'judging' ? 'judging' : 'running';
+    }
     saveRun(open, o, `${id} is answered: ${option}`, s?.id);
   },
   finish(args) {

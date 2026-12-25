@@ -3,7 +3,7 @@
   "project": "chief",
   "title": "chief — roadmap and loop tracker",
   "lede": "chief started as a Ralph-loop tasklist runner and is now an observer-first observatory: contracts, collectors, chiefd and a portfolio app. The direction from here: make chief the easy way to follow many long-running gauntlet loops across repos, machines, harnesses (Claude Code, Codex, Antigravity, Devin, OpenCode) and companies — by owning the README tracker this page is drawn with, reading each harness's own state read-only, and using Git and GitHub as the transport and the second display.",
-  "updated": "2026-12-25T07:51:40+00:00",
+  "updated": "2026-12-25T07:55:50+00:00",
   "nextUp": "the three operator decisions in wave 1, then green CI with the Python suites in the gate.",
   "waves": [
     {
@@ -1047,6 +1047,13 @@
           "blockers": 0,
           "majors": 2,
           "note": "A question outlived its run and could not be answered; the skill's lines failed in zsh. Both fixed, with five minors."
+        },
+        {
+          "at": "2026-12-25T07:55:50+00:00",
+          "score": 7,
+          "blockers": 0,
+          "majors": 1,
+          "note": "A run of 16 stages rounded its percentage the other way from the validator and was dropped. Fixed, with three minors."
         }
       ]
     },

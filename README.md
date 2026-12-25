@@ -11,7 +11,7 @@ without taking control of those native harnesses.
 
 chief started as a Ralph-loop tasklist runner and is now an observer-first observatory: contracts, collectors, chiefd and a portfolio app. The direction from here: make chief the easy way to follow many long-running gauntlet loops across repos, machines, harnesses (Claude Code, Codex, Antigravity, Devin, OpenCode) and companies — by owning the README tracker this page is drawn with, reading each harness's own state read-only, and using Git and GitHub as the transport and the second display.
 
-**44 of 60 items done** — 4 todo · 3 in-progress · 2 decision owed · 6 blocked · 1 parked · 44 done. *Updated 2026-12-25 07:51.*
+**44 of 60 items done** — 4 todo · 3 in-progress · 2 decision owed · 6 blocked · 1 parked · 44 done. *Updated 2026-12-25 07:55.*
 
 <img src=".github/roadmap/overall.svg" width="640" alt="44 of 60 items done">
 
@@ -97,7 +97,7 @@ chief started as a Ralph-loop tasklist runner and is now an observer-first obser
 | 4 | `antigravity-adapter` | Add antigravity to the provider enum and read ~/.gemini/antigravity<br>*Needs sample files: Antigravity is a desktop app that cannot run in the loop's container. A look at ~/.gemini/antigravity on the operator's machine would unblock it.* | blocked | feature | gap analysis |
 | 4 | `session-correlation` | Correlate native sessions to loop lanes by cwd, worktree, branch and sidecar links<br>*Accepted by the operator on 2026-12-25 after seven rounds: 6, 8, 7, 8, 7, 7, 8, the last without a blocker or a major.* · rounds 6 → 8 → 7 → 8 → 7 → 7 → 8 | done | feature | ADR stable observation model |
 | 4 | `gauntlet-scores` | Record critic scores (the 1–10 rubric) as chief.round measurements<br>*Done when: score, target, blockers and majors have fixed names in chief.round/v1, a tracker's critic rounds appear in the snapshot in that shape, and a missing number stays unknown.* · rounds 9 → 9 | done | feature | owner's gauntlet practice |
-| 5 | `loop-sidecar-kit` | A reusable writer (script + skill) so /loop and workflow scripts emit loop-run/v1<br>*Done when: a loop in any repository, with or without a tracker or chief, writes one chief.loop-run/v1 file per run through chief track run; the record validates after every command and holds null for what nobody said (activeSeconds included); a refused command changes nothing; a skill teaches Claude Code to; and the collector and board read the files only where the configuration names them, each run once.* · rounds 6 | in-progress | feature | portable-gauntlet-observation Phase 2 |
+| 5 | `loop-sidecar-kit` | A reusable writer (script + skill) so /loop and workflow scripts emit loop-run/v1<br>*Done when: a loop in any repository, with or without a tracker or chief, writes one chief.loop-run/v1 file per run through chief track run; the record validates after every command and holds null for what nobody said (activeSeconds included); a refused command changes nothing; a skill teaches Claude Code to; and the collector and board read the files only where the configuration names them, each run once.* · rounds 6 → 7 | in-progress | feature | portable-gauntlet-observation Phase 2 |
 | 5 | `loop-init` | chief loop init: drop LOOP.md, roadmap.json and the renderer into a repo<br>*Accepted by the operator (8, 8, 9, 7, 9). Built as chief track init: one command gives a repo a valid state, the loop brief and the renderer, and a second run replaces nothing.* · rounds 8 → 8 → 9 → 7 → 9 | done | feature | backlog scan 2026-12-23 |
 | 5 | `rubric-library` | A rubric library: UI 'wowed' rubric, code-quality rubric, research rubric<br>*Built as .github/roadmap/rubrics, which chief track init copies. Done when: a fresh critic can score a code, UI or research item from one file, with severity defined, and the loop brief hands it out.* · rounds 8 → 8 → 9 → 9 | done | feature | cuneiform-loops RUBRIC.md |
 | 5 | `gauntlet-runner-129` | Agent SDK gauntlet runner apps/console-run (US-1…7)<br>*Accepted by the operator (4, 5, 6, 6, 8). Not checked: a paid run, the real CLI's permission matching, the macOS Keychain.* · rounds 4 → 5 → 6 → 6 → 8 | done | feature | tasks/chief/completed/129-chief-console.json |
@@ -505,7 +505,7 @@ tree at once.
 
 ## Status
 
-**v0.9.113** (current version: [`VERSION`](VERSION)) — extracted from a production setup where it drives real multi-tasklist
+**v0.9.114** (current version: [`VERSION`](VERSION)) — extracted from a production setup where it drives real multi-tasklist
 programs, then generalized: self-installing/updating, a cross-repo run monitor,
 hardened merge safety (no-work guard, verify-failure re-engagement, mid-merge
 crash recovery), and offline end-to-end tests. Known limit: parallel drivers rely on the
