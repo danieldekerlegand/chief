@@ -180,14 +180,16 @@ export const stage = (one) => { const items = one.work.flatMap((w) => w.items.ma
 
 /** Every verdict with its day, and what is new since a reading: one list, newest first, of what matters most first within a day. */
 export function findings(market, seen) {
-  const news = changes(market, seen), work = news.flatMap((c) => [...c.work, ...c.pressed].map((w) => ({ project: c.id, id: w.id, what: w.rivals.map((r) => r.name).join(', ') || w.title, why: w.why, turn: w.turn, at: null, verdict: '', kind: '', work: [w] })));
+  const news = changes(market, seen), moved = news.flatMap((c) => [...c.work, ...c.pressed]), work = news.flatMap((c) => [...c.work, ...c.pressed].map((w) => ({ project: c.id, id: w.id, what: w.rivals.map((r) => r.name).join(', ') || w.title, why: w.why, turn: w.turn, at: null, verdict: '', kind: '', work: [w] })));
   const left = news.flatMap((c) => [...c.eased.filter((r) => !market.rivals.some((one) => one.project === c.id && one.name === r.name)).map((r) => [r.name, r.why, 'No longer a threat']), ...c.ended.map((id) => [id, 'Its work is done, or was renamed.', 'Left the record'])].map(([what, why, turn]) => ({ project: c.id, id: '', what, why, turn, at: null, verdict: '', kind: '', work: [] })));
-  const turn = (r) => { const was = readable(seen) ? seen.verdicts[`${r.project}|${r.id}`] : r.verdict; return was === r.verdict ? '' : r.verdict === 'threat' ? 'New threat' : was === 'threat' ? 'No longer a threat' : 'New verdict'; };
+  const judgement = (r) => { const was = readable(seen) ? seen.verdicts[`${r.project}|${r.id}`] : r.verdict; return was === r.verdict ? '' : r.verdict === 'threat' ? 'New threat' : was === 'threat' ? 'No longer a threat' : 'New verdict'; };
+  // A rival has one row. Where its verdict is not the news, new work that is first of all about it can be.
+  const turn = (r) => { const said = judgement(r), mine = ['', 'New verdict'].includes(said) && moved.filter((w) => w.project === r.project && w.competitors[0] === r.id); return (mine && (mine.find((w) => w.turn === 'New question') || mine[0])?.turn) || said; };
   // Work that is first of all about this rival stands for it; what only mentions it is told where there is no such work.
   const about = (r) => { const named = market.work.filter((w) => w.project === r.project && w.competitors.includes(r.id)), own = named.filter((w) => w.competitors[0] === r.id); return own.length ? own : named; };
   const judged = market.rivals.map((r) => ({ project: r.project, id: r.id, what: r.name, why: r.why, about: r.about, turn: turn(r), at: r.judged, verdict: r.verdict, kind: r.kind, owner: r.owner, stars: r.stars, url: r.url, work: about(r) }));
-  // New work on a rival that is new itself is told with that rival.
-  const own = work.filter((w) => !judged.some((r) => r.turn === 'New threat' && r.work.some((one) => one.id === w.id && one.project === w.project)));
+  // What a rival's row tells already is not told again on its own.
+  const own = work.filter((w) => !judged.some((r) => !['', 'New verdict'].includes(r.turn) && r.work.some((one) => one.id === w.id && one.project === w.project)));
   const rank = (one) => VERDICTS.indexOf(one.verdict) * 2 - (one.work.length ? 1 : 0);
   return [...own, ...left, ...judged].sort((a, b) => (b.at || 0) - (a.at || 0) || rank(a) - rank(b) || a.project.localeCompare(b.project));
 }

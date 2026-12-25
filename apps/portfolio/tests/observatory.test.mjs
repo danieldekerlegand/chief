@@ -104,6 +104,8 @@ test('a market record says what surrounds each project, and never guesses', () =
   assert.equal(findings(m, null).length, m.rivals.length, 'a first look lists every verdict once');
   assert.ok(findings(m, digest(before, NOW)).some((one) => one.turn === 'New threat' && one.id === 'a' && one.project === 'p'), 'a verdict that moved says how');
   assert.ok(findings(m, digest(before, NOW)).filter((one) => !one.verdict).every((one) => !findings(m, digest(before, NOW)).some((r) => r.turn === 'New threat' && r.work.some((w) => w.id === one.id))), 'new work on a new threat is told once, with it');
+  const asksB = { ...work('ask', 'high', []), operator: true, competitors: ['b'] }, told = findings(build({ projects: [], market: { ...m.record, impacts: [...m.record.impacts, asksB] } }, NOW).market, digest(m.record, NOW));
+  assert.deepEqual([told.length, told.find((one) => one.turn)?.id, told.find((one) => one.turn)?.verdict], [m.rivals.length, 'b', 'threat'], 'a new question on a rival already judged is told on its row');
   const answer = (over, status) => stage({ work: over && [{ operator: false, items: status ? [{ item: { status } }] : [], ...over }] || [] });
   assert.deepEqual([answer(null), answer({ operator: true }, 'passed'), answer({}), answer({}, 'todo'), answer({}, 'running')], ['none', 'asks', 'idea', 'planned', 'begun'], 'an idea on no roadmap is not called begun');
   for (const junk of [null, {}, 5, 'x', [], { at: NOW, verdicts: {}, work: 5 }]) assert.deepEqual(changes(m, junk), [], 'a first visit, or junk, compares with nothing');
