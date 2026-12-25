@@ -2026,7 +2026,10 @@ else
     echo "       Stop that run, or — if you know it is gone — rm -rf $DRIVER_LOCK" >&2
     exit "$(hl_rc "$HL_RC_CONFIG" 1)"
   fi
-  if [ -n "$opid" ] && kill -0 "$opid" 2>/dev/null; then
+  # chief_pid_alive and not `kill -0`: a killed driver whose parent has not waited on it
+  # (a container whose PID 1 is not an init) is a ZOMBIE, which answers signal 0 for as
+  # long as it stays unreaped and would refuse every later run on this repo.
+  if chief_pid_alive "$opid"; then
     echo "ERROR: another Chief driver is active (pid $opid, lock: $DRIVER_LOCK). Never run two on one repo." >&2
     exit "$(hl_rc "$HL_RC_CONFIG" 1)"
   fi

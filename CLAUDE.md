@@ -1,12 +1,21 @@
-# CLAUDE.md — chief (autonomous tasklist runner)
+# CLAUDE.md — chief (observatory for agentic development, and its tasklist runner)
 
-Chief is the **development-operations monorepo**. Its dependency-free Bash runner is the harness
-every sibling repo is built with; applications and collectors provide monitoring and portfolio
-observability without becoming runner dependencies. A Bash engine
-(`bin/chief` + `engine/*.sh`) drives an agent through **implement → verify → commit → merge**,
-one user story at a time, with git-worktree-isolated parallelism. Chief is **self-hosting** — its own roadmap lives in `tasks/chief/*.json`
-and is run with chief itself. The inter-repo picture is in `../CLAUDE.md`; the tasklist schema and
-the parallel-safety model are in `docs/`.
+Chief is the **development-operations monorepo**, and it is **observer-first**: it shows what native
+coding harnesses (Claude Code, Codex, OpenCode, Devin…) are running, paused, blocked, deciding and
+proving, by reading each one's own state **read-only**
+([decision](docs/decisions/native-harness-observer-first.md)). Two halves, one repository:
+
+- **The observatory**: `collectors/` read sources into the `packages/contracts` records, `services/chiefd`
+  serves them, `apps/` display them. An adapter never writes to a harness, never starts, stops or steers a
+  session, and reports an unknown as unknown rather than inferring it.
+- **The runner**: a dependency-free Bash engine (`bin/chief` + `engine/*.sh`) that drives an agent through
+  **implement → verify → commit → merge**, one user story at a time, with git-worktree-isolated
+  parallelism. It is a supported **compatibility** path; nothing in the observatory may become its
+  dependency. Chief is **self-hosting**: tasklists live in `tasks/chief/*.json`.
+
+The plan is `ROADMAP.md`; the item-by-item tracker is the README section rendered from
+`.github/roadmap/roadmap.json`, and a long-running loop follows `.github/roadmap/LOOP.md`. The inter-repo
+picture is in `../CLAUDE.md`; the tasklist schema and the parallel-safety model are in `docs/`.
 
 ## What belongs here
 
@@ -19,8 +28,8 @@ the parallel-safety model are in `docs/`.
 - The hermetic **test suite** (`test/*.sh`), the `chief init` **templates** (`templates/`), and the
   **docs** (`docs/`).
 - Reusable development-operations applications under `apps/`, portable schemas under `packages/`,
-  and read-only source adapters under `collectors/`. The first application is
-  `apps/portfolio`; its generated workspace snapshot is private local data and never committed.
+  read-only source adapters under `collectors/`, and the local API under `services/`. The generated
+  workspace snapshot is private local data and never committed.
 
 ## What does NOT belong here
 
@@ -29,7 +38,10 @@ the parallel-safety model are in `docs/`.
 - Workspace-specific strategy, private repository metadata, transcripts, screenshots, or commercial
   findings. Those are configured data sources, not monorepo source.
 
-## Your task (per iteration)
+## Your task (per runner iteration)
+
+This section is for an agent chief launched on a tasklist. A roadmap loop follows
+`.github/roadmap/LOOP.md` instead; the gates below bind both.
 
 1. Read the target **tasklist** JSON in `tasks/chief/` and the worktree's `progress.txt` / prior
    notes for established patterns.
@@ -38,8 +50,8 @@ the parallel-safety model are in `docs/`.
 3. Pick the **highest-priority `userStory` where `passes:false`**. Implement **exactly one**.
 4. Run the **gate for the area you touched** (see the table) and make it green — locally, before
    committing. A red tree compounds across fresh-context iterations.
-5. Commit `feat: [US-x] - <Story Title>`, body ending
-   `Co-Authored-By: Claude Opus 4.8 <noreply@anthropic.com>`.
+5. Commit `feat: [US-x] - <Story Title>`, body ending with your harness's own `Co-Authored-By:`
+   trailer.
 6. Flip that story's **`passes:true`** and append a short note to `progress.txt` (what you did +
    any reusable pattern; update the nearest `CLAUDE.md` if the pattern is durable).
 7. **Stop condition:** when every `userStory` has `passes:true`, emit `<promise>COMPLETE</promise>`.
@@ -58,9 +70,9 @@ those two reads are served from. It records for HEAD's tree only, so commit firs
 |---|---|
 | Shell engine (`bin/chief`, `engine/*.sh`, `install.sh`, `test/*.sh`) | `bash -n` clean + `shellcheck -S error` clean; behavioral core `test/{smoke,ratelimit,noworkguard}.sh` green |
 | Engine version discipline | editing `bin/`/`engine/`/`install.sh` **must** bump `VERSION` (`test/version-bump.sh`) |
-| Docs vs engine (`README.md`, `ROADMAP.md`, `VERSION`, `bin/chief`, `tasks/chief/completed/`) | README's **and** ROADMAP's bold `**vX.Y.Z**` == `VERSION`; README's command table covers every `bin/chief` subcommand; ROADMAP names every merged tasklist stem in `completed/` (`test/doc-sync.sh`). The roadmap half was added by `114` because `86` gated the README and stopped there — and the roadmap is the file that then rotted, to `v0.8.0` beside a `VERSION` of `0.8.94` with 21 merged bands invisible, while the gated README stayed correct to the patch. **Retiring a tasklist is now a roadmap edit**: a record in `completed/` that `ROADMAP.md` never names fails CI. |
+| Docs vs engine (`README.md`, `ROADMAP.md`, `VERSION`, `bin/chief`, `tasks/chief/completed/`) | README's **and** ROADMAP's bold `**vX.Y.Z**` == `VERSION`; README's command table covers every `bin/chief` subcommand; ROADMAP names every merged tasklist stem in `completed/`, and its bold `**N tasklists merged**` equals the records there (`test/doc-sync.sh`). The roadmap half was added by `114` because `86` gated the README and stopped there — and the roadmap is the file that then rotted, to `v0.8.0` beside a `VERSION` of `0.8.94` with 21 merged bands invisible, while the gated README stayed correct to the patch. **Retiring a tasklist is now a roadmap edit**: a record in `completed/` that `ROADMAP.md` never names fails CI. |
 | Tasklists (`tasks/chief/*.json`) | valid JSON (`jq -e .`); `branchName == chief/NN-slug`; `mergedToMain:false` until merged; no acceptance criterion naming another repo unless `crossRepo` declares it (`chief lint`) |
-| Portfolio (`apps/portfolio`, `collectors/portfolio`, `packages/contracts`) | `python3 -m unittest discover -s collectors/portfolio/tests`; `node --check apps/portfolio/public/app.js`; collect the example configuration and parse the resulting snapshot as JSON |
+| Collectors, services, contracts and apps (`collectors/`, `services/`, `packages/`, `apps/`) | `test/python-suites.sh`: every tracked `test_*.py` directory (discovered, never listed; a zero-test suite fails), `node --check` on every app script, and the example configuration collected into a valid snapshot |
 
 Notes: the behavioral tests install chief from **`git rev-parse HEAD`**, not from your working
 tree — an uncommitted `engine/` edit is invisible to them. Commit first, then run the test, then
@@ -77,12 +89,29 @@ but stays in CI and the full suite.
 
 ## Stack
 
-Bash (engine + tests) · JSON tasklists. Tooling: `jq`, `shellcheck`.
+- **Runner:** Bash 3.2+ (engine + tests) and JSON tasklists. Tooling: `git`, `jq`, `shellcheck`.
+- **Observatory:** Python 3, standard library only (collectors, chiefd) · static HTML/JS/CSS with no build
+  step (`apps/portfolio`) · Tauri/Rust (`apps/desktop`). Tooling: `python3`, `node`.
 
 ## Layout
 
 ```
-bin/chief            # CLI: init · gen <roadmap.json> · lint · run [-p N] [-n] [--no-merge] [--merge-batch[=N]] [--headless] [--parked] [names…] · list · status [--blocked] [--all] [--json] [--enforce-order] · ps · monitor · logs · events · usage · models · reap · quality · verify · cigate · retire · offer [--parked] · approve · decide · pause · resume · version · update
+apps/
+  portfolio/         #   the observatory web app: static HTML/JS/CSS over chiefd's API or a snapshot;
+                     #   demo/ makes an invented, full workspace to look at and to test against
+  desktop/           #   Tauri tray shell; bundles chiefd as a sidecar
+collectors/
+  observers/         #   one read-only adapter per source (chief · claude · codex · git · tracker), each
+                     #   returning records plus an explicit ok/degraded/unavailable status
+  portfolio/         #   merges projects, roadmaps, runs and observations into one snapshot;
+                     #   tracker_sites.py reads loop pages, correlate.py joins sessions to loops
+  gauntlet/          #   validate_observation.py gates the observed chief.* records,
+                     #   validate_tracker.py the README tracker's state, and format.py
+services/chiefd/     # local API, SSE updates, SQLite history
+packages/contracts/  # the chief.*/v1 JSON Schemas and their fixtures
+scripts/             # repo checks and generators; roadmap-tracker.mjs is the ORIGINAL other repos vendor
+.github/roadmap/     # the tracker's state, rendered bars, shots, and LOOP.md
+bin/chief            # CLI: init · gen <roadmap.json> · lint · run [-p N] [-n] [--no-merge] [--merge-batch[=N]] [--headless] [--parked] [names…] · list · status [--blocked] [--all] [--json] [--enforce-order] · ps · monitor · logs · events · usage · models · reap · quality · verify · cigate · track · retire · offer [--parked] · approve · decide · pause · resume · version · update
                      #   (2026-09-04: the seven arms this line had never grown — events · usage ·
                      #   quality · cigate · retire · approve · decide. test/doc-sync.sh gates the
                      #   README's command table against this dispatch and nothing gates THIS line,
@@ -486,7 +515,7 @@ templates/           # scaffolded into a repo by `chief init` (config · verify.
 tasks/chief/         # THIS repo's own tasklists (self-hosting), ordered by numeric band
   completed/         #   merged tasklists (each stamped mergedToMain)
 test/*.sh            # hermetic behavioral suite (fake claude on PATH; needs git + jq)
-                     #   lib.sh — SOURCED BY ALL 96, folded ONTO the `ROOT=` line itself
+                     #   lib.sh — SOURCED BY EVERY TEST, folded ONTO the `ROOT=` line itself
                      #   (`ROOT="$(…)"; . "$ROOT/test/lib.sh"`) rather than added beneath
                      #   it, because the quality ratchet's duplication window is SIX
                      #   normalized lines and the suite's copy-pasted preamble (set -e ·
@@ -543,7 +572,7 @@ test/*.sh            # hermetic behavioral suite (fake claude on PATH; needs git
                      #   number, because a number is a bet about a host that is a 2-core CI
                      #   runner here and a loaded 14-core workstation there. AN EXPLICIT
                      #   REQUEST WINS (`${VAR:-}`), which is what makes it safe to apply to
-                     #   all 96: the five tests whose SUBJECT is capacity admission pin their
+                     #   every test: the five tests whose SUBJECT is capacity admission pin their
                      #   own inputs, and so may an operator. The two budgets that count
                      #   chief's OWN records are left alone — a fixture's registry is its own
                      #   temp tree, so those hold only against work it launched itself.
@@ -569,14 +598,14 @@ test/*.sh            # hermetic behavioral suite (fake claude on PATH; needs git
                      #   driver leaves nothing at all, and the one husk a driver-running test
                      #   does leave is reclaimed by the NEXT test to source lib.sh (pid-keyed
                      #   name, owned by us, not a symlink, pid dead) rather than by a trap, since
-                     #   all 96 scripts replace the EXIT trap a line or two below.
+                     #   every script replaces the EXIT trap a line or two below.
                      #   The THIRD host input is the one the suite GIVES BACK — its litter
                      #   when it is interrupted, which is the normal end of a long verify.
                      #   lib.sh traps INT · TERM · HUP once, and each handler restores the
                      #   default disposition and calls `exit 128+n`: bash then runs the
                      #   script's OWN EXIT trap, `$?` at its entry is the status `exit` was
-                     #   given, and all 96 cleanups keep doing exactly what they already do.
-                     #   One rule instead of three signals × ninety-six files — and the
+                     #   given, and every cleanup keeps doing exactly what it already does.
+                     #   One rule instead of three signals × every file — and the
                      #   trap survives their setup for the same reason the exports do, since
                      #   `trap … EXIT` replaces EXIT and nothing else. WHAT IT IS WORTH HAD
                      #   TO BE MEASURED: the obvious premise is FALSE for bash — on 3.2.57
@@ -787,7 +816,8 @@ VERSION              # engine version — bump on any engine/bin/install change
   link that blocks the merge. Reference the module, not the doc that doesn't exist yet.
 - **A new `test/*.sh` is a gate only when it is in THREE lists**: `.chief/verify.sh`'s
   `CHIEF_BYSTANDER_TESTS` (the merge gate), `test/all.sh`'s `BASH_SUITE`, and
-  `.github/workflows/ci.yml`. Nothing derives one from another. **And adding it to the
+  `.github/workflows/ci.yml`. Nothing derives one from another. (`test/python-suites.sh` is the
+  exception: it gates Python and app changes, so `verify.sh` runs it from a block of its own.) **And adding it to the
   first list does not make it run in THAT BRANCH'S OWN gate**: `chief verify` resolves
   the hook at `$CHIEF_PROJECT` — the project checkout — not inside the worktree, so a
   worktree's edit to `.chief/verify.sh` only takes effect once it has merged. The
@@ -836,7 +866,7 @@ VERSION              # engine version — bump on any engine/bin/install change
   is a re-exec through `perl` (`chief_test_restore_int` in `test/lib.sh`, called by
   `test/signal-cleanup.sh` and `test/teardown.sh` — ONE spelling, because a second
   signal rule does not degrade, it disagrees). It is **opt-in, never applied to all
-  96 at source time**: `exec` replaces the process and the reap fixtures assert on
+  tests at source time**: `exec` replaces the process and the reap fixtures assert on
   argv and process identity. And a fixture that stages a signal must carry its own
   DELIVERABILITY probe (`bash -c 'trap "exit 7" INT; kill -INT $$; …'`, run in the
   victim), or "the process exited 0" is indistinguishable from "the trap did not

@@ -108,8 +108,17 @@ long="$(activity_of "$WORK/long.txt")"
 eq "PART B4 · truncated at a word boundary, with the cut visible" \
    'aaaa bbbb cccc dddd eeee ffff gggg hhhh iiii jjjj kkkk llll mmmm nnnn oo…' "$long"
 case "$long" in *$'\n'*) fail "PART B4 · the activity line is not one line" ;; esac
-# …and the em-dash did not get sawn in half on the way out.
-printf '%s' "$long" | LC_ALL=en_US.UTF-8 grep -q '[^ -~…]' && fail "PART B4 · truncation split a character"
+# …and the em-dash did not get sawn in half on the way out. Asked of a DECODER, never of
+# a bracket expression: a `[ -~]` range is COLLATION order in a UTF-8 locale, and glibc's
+# en_US puts the letters outside it, so the old `grep '[^ -~…]'` accused every ordinary
+# `a` of being half a character on any Linux host that has the locale installed (red on
+# ubuntu CI from the day it landed, green on macOS and on a host without en_US).
+decodes() { printf '%s' "$1" | iconv -f UTF-8 -t UTF-8 >/dev/null 2>&1; }
+# The control: the same line cut one byte into its ellipsis must be refused, or this
+# check would pass on a decoder that accepts anything.
+decodes "$(printf '%s' "$long" | LC_ALL=C sed "s/$(printf '\200\246')\$//")" \
+  && fail "PART B4 · the character check accepts a split character, so it proves nothing"
+decodes "$long" || fail "PART B4 · truncation split a character"
 
 # B5 — a line that is only ALMOST a rule is prose, and renders. `--- the base moved`
 # would have been skipped by the old `/^---/` rule, which matched a prefix.

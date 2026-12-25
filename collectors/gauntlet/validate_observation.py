@@ -35,9 +35,18 @@ def _is_type(value: Any, expected: str) -> bool:
 
 def validate_schema(value: Any, schema: dict[str, Any], path: str = "$", schema_path: Path = ROOT_SCHEMA) -> list[str]:
     """Validate the JSON Schema subset used by Chief's dependency-free contracts."""
+    if schema.get("$ref", "").startswith("#/"):
+        target_schema = _load_schema(schema_path)
+        for part in schema["$ref"][2:].split("/"):
+            target_schema = target_schema[part]
+        return validate_schema(value, target_schema, path, schema_path)
     if "$ref" in schema:
         target = (schema_path.parent / schema["$ref"]).resolve()
         return validate_schema(value, _load_schema(target), path, target)
+
+    if "anyOf" in schema:
+        failures = [validate_schema(value, option, path, schema_path) for option in schema["anyOf"]]
+        return [] if [] in failures else min(failures, key=len)
 
     errors: list[str] = []
     expected = schema.get("type")
@@ -110,11 +119,11 @@ def validate_semantics(data: dict[str, Any]) -> list[str]:
                 if round_id in rounds:
                     errors.append(f"duplicate round id: {round_id}")
                 rounds[round_id] = round_item
-                if current is not None and round_item.get("number") == current:
-                    break
-            else:
-                if current is not None:
-                    errors.append(f"{lane_id}/{stage.get('id')}: current round has no round record")
+            # Several records may share one number (one per critic lens), so index them
+            # all before asking whether the current number has any.
+            numbers = {item.get("number") for item in stage.get("rounds", [])}
+            if current is not None and current not in numbers:
+                errors.append(f"{lane_id}/{stage.get('id')}: current round has no round record")
 
         progress = lane.get("progress", {})
         lane_stages = lane.get("stages", [])
@@ -211,7 +220,8 @@ def validate_semantics(data: dict[str, Any]) -> list[str]:
 
 
 def validate(data: dict[str, Any]) -> list[str]:
-    return validate_schema(data, _load_schema(ROOT_SCHEMA)) + validate_semantics(data)
+    # The semantic pass reads the shapes the schema promises, so it only runs on them.
+    return validate_schema(data, _load_schema(ROOT_SCHEMA)) or validate_semantics(data)
 
 
 def main() -> None:

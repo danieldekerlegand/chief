@@ -29,8 +29,8 @@
         "A template left with an unfilled `{{` makes the run exit non-zero naming the placeholder (test/console-dry-run.sh).",
         "bin/chief gains no subcommand and install.sh installs nothing from apps/console-run (asserted in test/console-dry-run.sh); apps/console-run/README.md documents the package as opt-in and its invocation; the docs gate passes."
       ],
-      "notes": "",
-      "passes": false
+      "notes": "Accepted by the operator on 2026-12-24, after five critic rounds (4, 5, 6, 6, 8; the last: no blocker, no major). Observed that day against the stub Agent SDK: test/console-dry-run.sh, console-credential.sh and console-observed.sh exit 0, and the package's own tests pass. No paid run was made.",
+      "passes": true
     },
     {
       "id": "US-2",
@@ -40,8 +40,8 @@
         "The runner authenticates through CLAUDE_CONFIG_DIR (default ~/.chief/claude-console, a Console sign-in) set only on the SDK process, or a key read from the macOS Keychain and passed only in the env the runner hands the SDK; `gauntlet-runner --check` reports which credential source is active without printing any secret.",
         "A test proves the parent shell's environment is unchanged after a run, that no *_API_KEY variable is set in the shell that invoked the runner, and that no key appears in run.json, cost.jsonl, log.txt or loop-run.json (test/console-credential.sh)."
       ],
-      "notes": "",
-      "passes": false
+      "notes": "Accepted by the operator on 2026-12-24, after five critic rounds (4, 5, 6, 6, 8; the last: no blocker, no major). Observed that day against the stub Agent SDK: test/console-dry-run.sh, console-credential.sh and console-observed.sh exit 0, and the package's own tests pass. No paid run was made.",
+      "passes": true
     },
     {
       "id": "US-3",
@@ -52,8 +52,8 @@
         "The gauntlet loop stops when every lens returns pass with no blocker or major, or at the round cap; an unparseable verdict becomes one major finding.",
         "A phase whose file exists is reused on rerun; `--to map` stops after the mappers; a brief's own lens file is added as a lens; a call whose cap would push the total over the budget is not made and the run says so."
       ],
-      "notes": "",
-      "passes": false
+      "notes": "Accepted by the operator on 2026-12-24, after five critic rounds (4, 5, 6, 6, 8; the last: no blocker, no major). Observed that day against the stub Agent SDK: test/console-dry-run.sh, console-credential.sh and console-observed.sh exit 0, and the package's own tests pass. No paid run was made.",
+      "passes": true
     },
     {
       "id": "US-4",
@@ -62,8 +62,8 @@
       "acceptanceCriteria": [
         "The runner runs `chief gen -n` on final/roadmap.json and records the result in final/chief-gen-check.txt; a fixture roadmap that fails is reported with the failing items."
       ],
-      "notes": "",
-      "passes": false
+      "notes": "Accepted by the operator on 2026-12-24, after five critic rounds (4, 5, 6, 6, 8; the last: no blocker, no major). Observed that day against the stub Agent SDK: test/console-dry-run.sh, console-credential.sh and console-observed.sh exit 0, and the package's own tests pass. No paid run was made.",
+      "passes": true
     },
     {
       "id": "US-5",
@@ -74,8 +74,8 @@
         "The manifest passes collectors/gauntlet/validate_observation.py before it is written, and nothing is written if it fails; a stub call that fails with a credit-exhausted error leaves the run, lane and stage `paused` with the reason in runtime.pauseReasons.",
         "A test points the portfolio collector's `loopRuns` setting at the fixture run's manifest and finds the run in the snapshot's loopRuns with its status and lane (test/console-observed.sh); Chief's collectors are read, not changed."
       ],
-      "notes": "",
-      "passes": false
+      "notes": "Accepted by the operator on 2026-12-24, after five critic rounds (4, 5, 6, 6, 8; the last: no blocker, no major). Observed that day against the stub Agent SDK: test/console-dry-run.sh, console-credential.sh and console-observed.sh exit 0, and the package's own tests pass. No paid run was made.",
+      "passes": true
     },
     {
       "id": "US-6",
@@ -85,8 +85,8 @@
         "`--mode execute --tasklist NN` runs builder then critic rounds (stop: zero blocker and zero major, at most 5 rounds); the builder is an SDK call with cwd = its own git worktree, permission_mode acceptEdits and a scoped allowed_tools; the critic is read-only with fresh context; with the stub SDK a fixture tasklist reaches pass in round 2 and its rounds appear in the manifest's execute stage.",
         "Heavy commands are wrapped by `--lock <cmd>` when given; no base branch is ever written (asserted in the test); the branch is left for the operator or `chief run`'s merge phase; the worktree is removed when the run ends."
       ],
-      "notes": "",
-      "passes": false
+      "notes": "Accepted by the operator on 2026-12-24, after five critic rounds (4, 5, 6, 6, 8; the last: no blocker, no major). Observed that day against the stub Agent SDK: test/console-dry-run.sh, console-credential.sh and console-observed.sh exit 0, and the package's own tests pass. No paid run was made.",
+      "passes": true
     },
     {
       "id": "US-7",
@@ -95,8 +95,8 @@
       "acceptanceCriteria": [
         "cost.jsonl records label, model, session_id, usd, tokens and seconds per call from the SDK's ResultMessage; the same figures appear on the call's native session in the manifest; a run's total never exceeds the budget in the stub test."
       ],
-      "notes": "",
-      "passes": false
+      "notes": "Accepted by the operator on 2026-12-24, after five critic rounds (4, 5, 6, 6, 8; the last: no blocker, no major). Observed that day against the stub Agent SDK: test/console-dry-run.sh, console-credential.sh and console-observed.sh exit 0, and the package's own tests pass. No paid run was made.",
+      "passes": true
     }
   ]
 }

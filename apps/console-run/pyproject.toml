@@ -1,0 +1,17 @@
+[project]
+name = "gauntlet-runner"
+version = "0.1.0"
+description = "An opt-in plan-and-judge pipeline on the Claude Agent SDK, which Chief observes and never starts"
+readme = "README.md"
+requires-python = ">=3.10"
+dependencies = ["claude-agent-sdk>=0.2.173,<0.3"]
+
+[project.scripts]
+gauntlet-runner = "gauntlet_runner.cli:main"
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/gauntlet_runner"]

@@ -218,21 +218,32 @@ BEGIN {
 
   # ── comments out ───────────────────────────────────────────────────────────
   if (fam == "clike") {
+    # Quoted text is masked, length for length, so the slashes of a URL open no comment.
+    bare = code
+    if (!inblk && index(code, "/")) while (match(bare, /"[^"]+"|\047[^\047]+\047|`[^`]+`/)) {
+      p = index(bare, "//"); q = index(bare, "/*")
+      if ((p > 0 && p < RSTART) || (q > 0 && q < RSTART)) break    # already in a comment
+      mask = substr(bare, RSTART, RLENGTH); gsub(/./, "_", mask)
+      bare = substr(bare, 1, RSTART - 1) mask substr(bare, RSTART + RLENGTH)
+    }
     while (1) {
       if (inblk) {
         p = index(code, "*/")
         if (p == 0) { code = ""; break }
-        code = substr(code, p + 2); inblk = 0
+        code = substr(code, p + 2); bare = code; inblk = 0
       } else {
-        p = index(code, "/*")
-        if (p == 0) break
+        p = index(bare, "/*")
+        # A `/*` inside a `//` comment (a glob, usually) opens nothing.
+        q = index(bare, "//")
+        if (p == 0 || (q > 0 && q < p)) break
         rest = substr(code, p + 2)
         q = index(rest, "*/")
         if (q == 0) { code = substr(code, 1, p - 1); inblk = 1; break }
         code = substr(code, 1, p - 1) " " substr(rest, q + 2)
+        bare = substr(bare, 1, p - 1) " " substr(bare, p + 2 + q + 1)
       }
     }
-    sub(/\/\/.*$/, "", code)
+    if ((p = index(bare, "//")) > 0 && code != "") code = substr(code, 1, p - 1)
   } else if (code ~ /^[ \t]*#/ || (fam == "none" && code ~ /^[ \t]*(--|\/\/)/)) {
     # `#` is the comment in shell and python. `--` and `//` are NOT — a line of
     # `--argjson foo "$bar" \` is an argument list, and dropping it as a comment

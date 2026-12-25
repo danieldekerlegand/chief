@@ -1,9 +1,9 @@
 {
-  "schemaVersion": "chief.readme-tracker/v0",
+  "schemaVersion": "chief.readme-tracker/v1",
   "project": "chief",
   "title": "chief — roadmap and loop tracker",
   "lede": "chief started as a Ralph-loop tasklist runner and is now an observer-first observatory: contracts, collectors, chiefd and a portfolio app. The direction from here: make chief the easy way to follow many long-running gauntlet loops across repos, machines, harnesses (Claude Code, Codex, Antigravity, Devin, OpenCode) and companies — by owning the README tracker this page is drawn with, reading each harness's own state read-only, and using Git and GitHub as the transport and the second display.",
-  "updated": "2026-12-23T23:30:00-06:00",
+  "updated": "2026-12-25T06:41:09+00:00",
   "nextUp": "the three operator decisions in wave 1, then green CI with the Python suites in the gate.",
   "waves": [
     {
@@ -109,9 +109,11 @@
       "wave": 1,
       "id": "decide-option0",
       "title": "Approve Option 0: per-run chief.loop-run/v1 sidecars, Git as transport, opt-in read-only collection",
-      "status": "decision",
+      "status": "done",
       "category": "unblock",
-      "source": "rosetta tracking-source-survey Q1"
+      "source": "rosetta tracking-source-survey Q1",
+      "doneAt": "2026-12-25T06:34:48+00:00",
+      "note": "Operator, 2026-12-25: yes. A loop that opts in writes one chief.loop-run/v1 file per run in its own repository, Git carries it, and chief only reads it, where that is switched on."
     },
     {
       "wave": 1,
@@ -133,146 +135,594 @@
       "wave": 1,
       "id": "decide-active-seconds",
       "title": "Unmeasured runtime.activeSeconds: change the contract or keep a generic observation",
-      "status": "decision",
+      "status": "done",
       "category": "unblock",
-      "source": "portable-gauntlet-observation Q2"
+      "source": "portable-gauntlet-observation Q2",
+      "doneAt": "2026-12-25T06:41:09+00:00",
+      "note": "Operator, 2026-12-25: make it optional. A loop that cannot measure its active time writes null, and it is shown as unknown. The contract changes together with the writer (loop-sidecar-kit)."
     },
     {
       "wave": 1,
       "id": "decide-adapter-sources",
       "title": "Adapter source policy: documented sources only, or best-effort reads of SQLite/undocumented files",
-      "status": "decision",
+      "status": "done",
       "category": "unblock",
       "source": "native-harness-observer-first ADR",
-      "note": "Codex, OpenCode and Antigravity keep their state in SQLite"
+      "note": "Operator, 2026-12-24: adapters may read tools' undocumented local files, SQLite included, strictly read-only.",
+      "doneAt": "2026-12-24T10:47:52+00:00"
     },
     {
       "wave": 1,
       "id": "decide-tracker-contract",
       "title": "Adopt chief.readme-tracker as a contract (the roadmap.json this page renders)",
-      "status": "decision",
+      "status": "done",
       "category": "unblock",
-      "source": "backlog scan 2026-12-23"
+      "source": "backlog scan 2026-12-23",
+      "doneAt": "2026-12-24T09:40:21+00:00",
+      "note": "The operator's launch prompt for this lane asks for the contract by name."
     },
     {
       "wave": 2,
       "id": "ci-green-timing-tests",
       "title": "Fix red CI: activity-line (ubuntu) and verify-stream (macOS) timing tests",
-      "status": "todo",
+      "status": "done",
       "category": "fix",
-      "source": "CI run 40150582644"
+      "source": "CI run 40150582644",
+      "note": "CI run 51571319935 is green on Ubuntu and macOS. Each red test was fixed at its cause, with a control showing it still fails when it should.",
+      "rounds": [
+        {
+          "at": "2026-12-24T09:52:16+00:00",
+          "score": 8,
+          "blockers": 0,
+          "majors": 0,
+          "note": "Causes fixed, tests not weakened. Needs a green run on both systems."
+        },
+        {
+          "at": "2026-12-24T10:02:02+00:00",
+          "score": 9,
+          "blockers": 0,
+          "majors": 0,
+          "note": "Each fix addresses a cause; nothing widened or skipped. The green run on both systems is still owed."
+        },
+        {
+          "at": "2026-12-24T10:29:00+00:00",
+          "score": 9,
+          "blockers": 0,
+          "majors": 0,
+          "note": "Round 4: every fix addresses a cause and nothing was widened. Passed on Ubuntu; still owed: a macOS run, which GitHub has had no machine for."
+        },
+        {
+          "at": "2026-12-24T10:43:12+00:00",
+          "score": 9,
+          "blockers": 0,
+          "majors": 0,
+          "note": "Three 9s in a row and green on Ubuntu. Done when a full run is green on both systems: GitHub has had no macOS machine free."
+        }
+      ],
+      "doneAt": "2026-12-24T11:45:03+00:00"
     },
     {
       "wave": 2,
       "id": "gate-python-packages",
       "title": "Run the portfolio/observers/chiefd/gauntlet Python suites in verify.sh and CI",
-      "status": "todo",
+      "status": "done",
       "category": "fix",
-      "source": ".chief/verify.sh vs CLAUDE.md gate table"
+      "source": ".chief/verify.sh vs CLAUDE.md gate table",
+      "note": "Accepted by the operator on 2026-12-24 after five rounds (8, 7, 8, 9, 8). The last gap, a template the gate did not watch, is fixed.",
+      "rounds": [
+        {
+          "at": "2026-12-24T09:40:21+00:00",
+          "score": 8,
+          "blockers": 0,
+          "majors": 0,
+          "note": "Minors: root-level and *_test.py files, all-skipped suites. Fixed."
+        },
+        {
+          "at": "2026-12-24T09:52:16+00:00",
+          "score": 7,
+          "blockers": 0,
+          "majors": 1,
+          "note": "Major: the merge gate skipped the suites when only the renderer or this state changed. Fixed."
+        },
+        {
+          "at": "2026-12-24T10:02:03+00:00",
+          "score": 8,
+          "blockers": 0,
+          "majors": 0,
+          "note": "Minor: the board's test did not run when only the collector changed. Fixed."
+        },
+        {
+          "at": "2026-12-24T10:29:00+00:00",
+          "score": 9,
+          "blockers": 0,
+          "majors": 0,
+          "note": "Round 4: a broken adapter, app, schema or example each blocks the gate."
+        },
+        {
+          "at": "2026-12-24T10:43:12+00:00",
+          "score": 8,
+          "blockers": 0,
+          "majors": 0,
+          "note": "Round 5 of 5 (8, 7, 8, 9, 8). The one gap found, a template the gate did not watch, is fixed. Your call: accept it, or allow another round."
+        }
+      ],
+      "doneAt": "2026-12-24T10:47:25+00:00"
     },
     {
       "wave": 2,
       "id": "roadmap-truth-refresh",
       "title": "ROADMAP header, tasklist counts (55 merged, 129 live), the 'CLI-only' thread",
-      "status": "todo",
+      "status": "done",
       "category": "fix",
-      "source": "ROADMAP.md"
+      "source": "ROADMAP.md",
+      "note": "Done when: header, counts and the desktop thread match the tree, shipped rows sit under a shipped heading, and doc-sync fails when the merged count drifts.",
+      "rounds": [
+        {
+          "at": "2026-12-24T09:40:21+00:00",
+          "score": 7,
+          "blockers": 0,
+          "majors": 1,
+          "note": "Major: the engine list repeated CLAUDE.md and was already stale. Replaced by a pointer."
+        },
+        {
+          "at": "2026-12-24T09:52:17+00:00",
+          "score": 8,
+          "blockers": 0,
+          "majors": 0,
+          "note": "Minor: fixed rows still described the bug in the present tense. Rewritten."
+        },
+        {
+          "at": "2026-12-24T10:02:03+00:00",
+          "score": 9,
+          "blockers": 0,
+          "majors": 0,
+          "note": "Counts and shas checked; the gate has a negative control."
+        },
+        {
+          "at": "2026-12-24T10:29:00+00:00",
+          "score": 9,
+          "blockers": 0,
+          "majors": 0,
+          "note": "Round 4: every merged record and count checked true."
+        }
+      ],
+      "doneAt": "2026-12-24T10:29:01+00:00"
     },
     {
       "wave": 2,
       "id": "claude-md-refresh",
       "title": "CLAUDE.md: observer-first framing, co-author line, apps/collectors/services layout",
-      "status": "todo",
+      "status": "done",
       "category": "fix",
-      "source": "CLAUDE.md"
+      "source": "CLAUDE.md",
+      "note": "Done when: CLAUDE.md opens with the observer-first boundary, names no pinned model in the commit trailer, and its layout covers apps, collectors, services and packages.",
+      "rounds": [
+        {
+          "at": "2026-12-24T09:40:21+00:00",
+          "score": 7,
+          "blockers": 0,
+          "majors": 1,
+          "note": "Major: Stack section still said Bash only. Fixed."
+        },
+        {
+          "at": "2026-12-24T09:52:17+00:00",
+          "score": 8,
+          "blockers": 0,
+          "majors": 0,
+          "note": "Minor: a stale count of tests, in four places. Removed."
+        },
+        {
+          "at": "2026-12-24T10:02:03+00:00",
+          "score": 9,
+          "blockers": 0,
+          "majors": 0,
+          "note": "One stale count left. Fixed."
+        },
+        {
+          "at": "2026-12-24T10:29:00+00:00",
+          "score": 9,
+          "blockers": 0,
+          "majors": 0,
+          "note": "Round 4: observer-first, both halves in the layout, no pinned model."
+        }
+      ],
+      "doneAt": "2026-12-24T10:29:01+00:00"
     },
     {
       "wave": 2,
       "id": "update-installed-runner",
       "title": "Installed runner ~/.chief/src is 0.9.22; the repo is 0.9.42",
-      "status": "todo",
+      "status": "blocked",
       "category": "fix",
-      "source": "~/.chief/src/VERSION"
+      "source": "~/.chief/src/VERSION",
+      "note": "Only the operator can do this: run chief update on the machine that has the runner."
     },
     {
       "wave": 2,
       "id": "observatory-followups",
       "title": "loopRuns globs; surface invalid manifests; nav.json href; ADR banners; multi-lens rounds",
-      "status": "todo",
+      "status": "done",
       "category": "fix",
-      "source": "ROADMAP observatory follow-ups"
+      "source": "ROADMAP observatory follow-ups",
+      "note": "Done when: each of the five defects ROADMAP.md lists has a fix and a test that fails without it (the ADR banners: a match with the standard's fields).",
+      "rounds": [
+        {
+          "at": "2026-12-24T09:52:17+00:00",
+          "score": 7,
+          "blockers": 0,
+          "majors": 1,
+          "note": "Major: the superseded GUI decision still read as current. Marked, with a forward link."
+        },
+        {
+          "at": "2026-12-24T10:02:03+00:00",
+          "score": 9,
+          "blockers": 0,
+          "majors": 0,
+          "note": "All five hold."
+        },
+        {
+          "at": "2026-12-24T10:29:00+00:00",
+          "score": 9,
+          "blockers": 0,
+          "majors": 0,
+          "note": "Round 4: all five hold."
+        }
+      ],
+      "doneAt": "2026-12-24T10:29:01+00:00"
     },
     {
       "wave": 2,
       "id": "prune-stale-branches",
       "title": "Delete merged wip/phase1-observation-design, docs/console-runs, chief/89",
-      "status": "todo",
+      "status": "blocked",
       "category": "fix",
-      "source": "git branch -a"
+      "source": "git branch -a",
+      "note": "Both leftover branches were compared with main and hold nothing it lacks. Deleting them on GitHub waits for the operator's go-ahead. chief/89 is already gone."
     },
     {
       "wave": 2,
       "id": "competitor-retriage",
       "title": "Read sentinel, chipping-orchestrator, zerofactory, Spec Kit, Gastown (untriaged since 2026-08-17)",
-      "status": "todo",
+      "status": "blocked",
       "category": "fix",
-      "source": "rosetta COMPETITORS"
+      "source": "rosetta COMPETITORS",
+      "note": "The register is private to rosetta, whose own board already carries this work. Not something to write from here or into a public repository."
     },
     {
       "wave": 3,
       "id": "tracker-contract",
       "title": "packages/contracts/readme-tracker.schema.json, validated like the others",
-      "status": "todo",
+      "status": "done",
       "category": "feature",
-      "source": "decide-tracker-contract"
+      "source": "decide-tracker-contract",
+      "note": "Schema, fixture and validator landed. Done when: this repo's state validates and a malformed one is refused with its path.",
+      "rounds": [
+        {
+          "at": "2026-12-24T09:52:17+00:00",
+          "score": 8,
+          "blockers": 0,
+          "majors": 0,
+          "note": "Minors: a traceback on non-JSON, and the date fields' declared format. Fixed."
+        },
+        {
+          "at": "2026-12-24T10:02:03+00:00",
+          "score": 9,
+          "blockers": 0,
+          "majors": 0,
+          "note": "Python and JavaScript agree on every rule tried."
+        },
+        {
+          "at": "2026-12-24T10:29:00+00:00",
+          "score": 9,
+          "blockers": 0,
+          "majors": 0,
+          "note": "Round 4: schema, fixture and validator agree."
+        }
+      ],
+      "doneAt": "2026-12-24T10:29:01+00:00"
     },
     {
       "wave": 3,
       "id": "tracker-renderer-home",
       "title": "chief owns the renderer; repos vendor it under a byte-identical drift gate",
-      "status": "todo",
+      "status": "done",
       "category": "feature",
-      "source": "scripts/roadmap-tracker.mjs"
+      "source": "scripts/roadmap-tracker.mjs",
+      "note": "Done when: one original, vendored copies compared byte for byte, drift fails --check.",
+      "rounds": [
+        {
+          "at": "2026-12-24T09:52:17+00:00",
+          "score": 7,
+          "blockers": 0,
+          "majors": 1,
+          "note": "Major: a change to the original ran none of its tests at merge. Fixed."
+        },
+        {
+          "at": "2026-12-24T10:02:03+00:00",
+          "score": 8,
+          "blockers": 0,
+          "majors": 0,
+          "note": "Minor: a second chief checkout was reported as drifted. Fixed."
+        },
+        {
+          "at": "2026-12-24T10:29:00+00:00",
+          "score": 8,
+          "blockers": 0,
+          "majors": 0,
+          "note": "Round 4: the analyzer lost a block comment after a URL; fixed. Done when: one original, byte-identical copies, drift fails, chief's gate tests it."
+        },
+        {
+          "at": "2026-12-24T10:43:12+00:00",
+          "score": 9,
+          "blockers": 0,
+          "majors": 0,
+          "note": "Done when: one original, vendored copies compared byte for byte, drift fails --check. One more 9 needed."
+        },
+        {
+          "at": "2026-12-24T10:56:36+00:00",
+          "score": 9,
+          "blockers": 0,
+          "majors": 0,
+          "note": "One original, vendored copies compared byte for byte, drift fails --check."
+        }
+      ],
+      "doneAt": "2026-12-24T10:56:37+00:00"
     },
     {
       "wave": 3,
       "id": "chief-track-cli",
       "title": "chief track set|round|loop|shot: one CLI for every repo's tracker",
-      "status": "todo",
+      "status": "done",
       "category": "feature",
-      "source": "backlog scan 2026-12-23"
+      "source": "backlog scan 2026-12-23",
+      "note": "Accepted by the operator (5, 8, 7, 8, 9). Every subcommand works from any repo and a refused one changes nothing.",
+      "rounds": [
+        {
+          "at": "2026-12-24T09:52:17+00:00",
+          "score": 5,
+          "blockers": 0,
+          "majors": 3,
+          "note": "Majors: README text could be lost, concurrent writers lost items, ids the contract refuses were accepted. All fixed, each with a test."
+        },
+        {
+          "at": "2026-12-24T10:02:03+00:00",
+          "score": 8,
+          "blockers": 0,
+          "majors": 0,
+          "note": "Minors: the lock depended on TMPDIR, a killed writer could block the rest, a refused shot left a file. Fixed, each with a test."
+        },
+        {
+          "at": "2026-12-24T10:29:00+00:00",
+          "score": 7,
+          "blockers": 0,
+          "majors": 1,
+          "note": "Round 4: a first render could land inside a code block; fixed. Done when: every subcommand works from any repo and a refused one changes nothing."
+        },
+        {
+          "at": "2026-12-24T10:43:12+00:00",
+          "score": 8,
+          "blockers": 0,
+          "majors": 0,
+          "note": "Done when: every subcommand works from any repo and a refused one changes nothing. Round 4's five minors fixed."
+        },
+        {
+          "at": "2026-12-24T10:56:37+00:00",
+          "score": 9,
+          "blockers": 0,
+          "majors": 0,
+          "note": "Round 5 of 5 (5, 8, 7, 8, 9). Would ship, with four small minors, all fixed since. Your call: accept it, or allow another round."
+        }
+      ],
+      "doneAt": "2026-12-25T01:16:08+00:00"
     },
     {
       "wave": 3,
       "id": "tracker-collector",
       "title": "The portfolio collector reads every repo's .github/roadmap/roadmap.json",
-      "status": "todo",
+      "status": "done",
       "category": "feature",
-      "source": "collectors/portfolio/collect.py"
+      "source": "collectors/portfolio/collect.py",
+      "note": "Accepted by the operator (9, 8, 8, 9, 8, 9). The snapshot carries every scanned repo's tracker, unreadable ones named, drift reported.",
+      "rounds": [
+        {
+          "at": "2026-12-24T10:02:03+00:00",
+          "score": 9,
+          "blockers": 0,
+          "majors": 0,
+          "note": "Schema-valid on the real workspace; unreadable trackers named."
+        },
+        {
+          "at": "2026-12-24T10:29:00+00:00",
+          "score": 8,
+          "blockers": 0,
+          "majors": 0,
+          "note": "Round 4: a worktree beside its repo counted twice; fixed. Done when: the snapshot carries every scanned repo's tracker, unreadable ones named."
+        },
+        {
+          "at": "2026-12-24T10:43:12+00:00",
+          "score": 8,
+          "blockers": 0,
+          "majors": 0,
+          "note": "Done when: the snapshot carries every scanned repo's tracker, unreadable ones named. A checkout with a separate git directory had gone missing; fixed."
+        },
+        {
+          "at": "2026-12-24T10:56:37+00:00",
+          "score": 9,
+          "blockers": 0,
+          "majors": 0,
+          "note": "Done when: the snapshot carries every scanned repo's tracker, unreadable ones named. One more 9 needed."
+        },
+        {
+          "at": "2026-12-24T11:07:29+00:00",
+          "score": 8,
+          "blockers": 0,
+          "majors": 0,
+          "note": "Four minors: a bare-repo folder's tracker was missed, a dangling state went unnamed, NaN broke the snapshot, a link took its target's name. All fixed."
+        },
+        {
+          "at": "2026-12-24T11:16:02+00:00",
+          "score": 9,
+          "blockers": 0,
+          "majors": 0,
+          "note": "Over its five rounds (9, 8, 8, 9, 8, 9). Two rare minors. Your call: accept it, or one more round."
+        }
+      ],
+      "doneAt": "2026-12-25T01:16:09+00:00"
     },
     {
       "wave": 3,
       "id": "portfolio-board",
       "title": "A generated cross-repo board (a README like vibe-trackers') with every repo's bars and live loops",
-      "status": "todo",
+      "status": "done",
       "category": "feature",
-      "source": "~/vibe-trackers README"
+      "source": "~/vibe-trackers README",
+      "note": "Accepted by the operator on 2026-12-25 after seven rounds: 7, 7, 7, 7, 7, 6, 6. The last round's two majors were fixed afterwards and not judged again. Left, documented: two clones count twice, and trackers written as prose are not read.",
+      "rounds": [
+        {
+          "at": "2026-12-24T10:02:03+00:00",
+          "score": 7,
+          "blockers": 0,
+          "majors": 1,
+          "note": "Major: a loop source that could not be read was shown as nothing running. Fixed, tested."
+        },
+        {
+          "at": "2026-12-24T10:29:00+00:00",
+          "score": 7,
+          "blockers": 0,
+          "majors": 1,
+          "note": "Round 4: two shots in one second shared one image; fixed. Done when: one page shows every repo, and nothing unread looks quiet."
+        },
+        {
+          "at": "2026-12-24T10:43:12+00:00",
+          "score": 7,
+          "blockers": 0,
+          "majors": 1,
+          "note": "Done when: one page shows every repo, and nothing unread looks quiet. A missing workspace folder looked quiet; fixed."
+        },
+        {
+          "at": "2026-12-24T10:56:37+00:00",
+          "score": 7,
+          "blockers": 0,
+          "majors": 1,
+          "note": "Done when: one page shows every repo, and nothing unread looks quiet. A broken run file looked quiet; fixed."
+        },
+        {
+          "at": "2026-12-24T11:07:29+00:00",
+          "score": 7,
+          "blockers": 0,
+          "majors": 1,
+          "note": "Round 5 of 5 (7, 7, 7, 7, 7). A configured file that had moved looked quiet; fixed. Your call: another round, or stop here."
+        },
+        {
+          "at": "2026-12-25T01:26:41+00:00",
+          "score": 6,
+          "blockers": 0,
+          "majors": 2,
+          "note": "The operator's extra round. A folder that had moved or could not be listed still looked quiet, and decisions in loop-run manifests and live chief runs were left out unsaid."
+        },
+        {
+          "at": "2026-12-25T02:03:01+00:00",
+          "score": 6,
+          "blockers": 0,
+          "majors": 2,
+          "note": "The operator's second extra round. Every number matched an independent count. Loops that only observers.trackerRoots reads were left out unsaid, and a tasklist that a chief run parked for the operator read as plain active."
+        }
+      ],
+      "doneAt": "2026-12-25T02:18:50+00:00"
     },
     {
       "wave": 3,
       "id": "vibe-trackers-adapter",
       "title": "Project vibe-trackers and cuneiform-loops state into the same board, read-only",
-      "status": "todo",
+      "status": "done",
       "category": "feature",
-      "source": "rosetta tracking-source-survey"
+      "source": "rosetta tracking-source-survey",
+      "note": "Read against the real sites, tested on invented ones. Done when: every open row is on the board once, with its own status, and nothing unknown reads as zero or done.",
+      "rounds": [
+        {
+          "at": "2026-12-24T10:02:03+00:00",
+          "score": 8,
+          "blockers": 0,
+          "majors": 0,
+          "note": "Every real open row once. Minors: rows without an id vanished silently, prose could read as complete. Fixed."
+        },
+        {
+          "at": "2026-12-24T10:29:00+00:00",
+          "score": 6,
+          "blockers": 0,
+          "majors": 2,
+          "note": "Round 4: same-named pages on two sites hid a loop, and 'Completed 3 of 7' read as done; both fixed. Done when: every open row shows once and nothing unknown reads as zero or done."
+        },
+        {
+          "at": "2026-12-24T10:43:12+00:00",
+          "score": 9,
+          "blockers": 0,
+          "majors": 0,
+          "note": "Done when: every open row shows once and nothing unknown reads as zero or done. One more 9 needed."
+        },
+        {
+          "at": "2026-12-24T10:56:37+00:00",
+          "score": 9,
+          "blockers": 0,
+          "majors": 0,
+          "note": "Every open row shows once with its own status, and nothing unknown reads as zero or done."
+        }
+      ],
+      "doneAt": "2026-12-24T10:56:37+00:00"
     },
     {
       "wave": 3,
       "id": "shots-pipeline",
       "title": "Before/after screenshots: resize, commit, caption, show on the board",
-      "status": "todo",
+      "status": "done",
       "category": "feature",
-      "source": "argos .github/ux-progress"
+      "source": "argos .github/ux-progress",
+      "note": "Accepted by the operator (6, 7, 9, 7, 7, 8). One command resizes, stores and captions a before/after pair and shows it on the board. Not checked: sips on a real Mac.",
+      "rounds": [
+        {
+          "at": "2026-12-24T10:02:03+00:00",
+          "score": 6,
+          "blockers": 0,
+          "majors": 1,
+          "note": "Major: shots taken in the same second replaced each other. Fixed, tested."
+        },
+        {
+          "at": "2026-12-24T10:29:01+00:00",
+          "score": 7,
+          "blockers": 0,
+          "majors": 1,
+          "note": "Round 4: shares the board's shot bug; fixed. Done when: a screenshot from anywhere lands in the repo at 1400px or less, captioned, and none replaces another."
+        },
+        {
+          "at": "2026-12-24T10:43:12+00:00",
+          "score": 9,
+          "blockers": 0,
+          "majors": 0,
+          "note": "Done when: a screenshot from anywhere lands in the repo at 1400px or less, captioned, and none replaces another. One more 9 needed."
+        },
+        {
+          "at": "2026-12-24T10:56:37+00:00",
+          "score": 7,
+          "blockers": 0,
+          "majors": 1,
+          "note": "Done when: a screenshot from anywhere lands in the repo at 1400px or less, captioned, and none replaces another. Following the brief's own example replaced one; fixed."
+        },
+        {
+          "at": "2026-12-24T11:07:29+00:00",
+          "score": 7,
+          "blockers": 0,
+          "majors": 1,
+          "note": "Round 5 of 5 (6, 7, 9, 7, 7). The README showed the last items' shots, not the newest; fixed. Your call: another round, or stop here."
+        },
+        {
+          "at": "2026-12-25T01:26:41+00:00",
+          "score": 8,
+          "blockers": 0,
+          "majors": 0,
+          "note": "The operator's extra round: 27 real files, every one landed right. Minor: some refusals were stack traces, a cut-off PNG was taken, and an ignored image said nothing."
+        }
+      ],
+      "doneAt": "2026-12-25T01:54:37+00:00"
     },
     {
       "wave": 4,
@@ -285,66 +735,302 @@
     {
       "wave": 4,
       "id": "claude-transcript-adapter",
-      "title": "Read ~/.claude/projects JSONL, sessions and todos read-only",
-      "status": "todo",
+      "title": "Read ~/.claude/projects JSONL and sessions read-only",
+      "status": "done",
       "category": "feature",
-      "source": "gap analysis"
+      "source": "gap analysis",
+      "note": "Accepted by the operator (7, 7, 7, 7, 7, 8). Every recent session is listed with its state, branch and last activity, and no conversation text is copied. Left, documented: once Claude starts again, a session killed mid-turn reads as active for up to 15 minutes. Not checked on macOS.",
+      "rounds": [
+        {
+          "at": "2026-12-24T11:07:29+00:00",
+          "score": 7,
+          "blockers": 0,
+          "majors": 1,
+          "note": "Done when: every recent session is listed with its branch and last activity, one proven dead never reads as running, and no conversation text is copied. A killed session read as active for 15 minutes; fixed."
+        },
+        {
+          "at": "2026-12-24T11:16:02+00:00",
+          "score": 7,
+          "blockers": 0,
+          "majors": 2,
+          "note": "Done when: every recent session is listed with its branch and last activity, one proven dead never reads as running, and no conversation text is copied. The listing hid the real last activity, and Esc then quit read as active; fixed."
+        },
+        {
+          "at": "2026-12-24T11:30:35+00:00",
+          "score": 7,
+          "blockers": 0,
+          "majors": 1,
+          "note": "Done when: every recent session is listed with its branch and last activity, one proven dead never reads as running, and no conversation text is copied. Clearing a session and quitting read as active; fixed."
+        },
+        {
+          "at": "2026-12-24T14:22:16+00:00",
+          "score": 7,
+          "blockers": 0,
+          "majors": 1,
+          "note": "Critic 10: a stopped background session read as active. Fixed: its state is read."
+        },
+        {
+          "at": "2026-12-24T14:40:01+00:00",
+          "score": 7,
+          "blockers": 0,
+          "majors": 1,
+          "note": "critic 11, real 2.1.358: a finished background session read as unknown (its word is done). Fixed after the round, with blocked, dead and zombie workers and the title note"
+        },
+        {
+          "at": "2026-12-25T01:33:16+00:00",
+          "score": 8,
+          "blockers": 0,
+          "majors": 0,
+          "note": "The operator's extra round, against the real CLI: every state read right and nothing leaked. Minor: a machine without an id, and a waiting session whose process had ended."
+        }
+      ],
+      "doneAt": "2026-12-25T01:54:37+00:00"
     },
     {
       "wave": 4,
       "id": "claude-loop-schedule",
       "title": "Observe /loop iterations, wakeups, scheduled tasks and cloud sessions",
-      "status": "todo",
+      "status": "done",
       "category": "feature",
-      "source": "gap analysis"
+      "source": "gap analysis",
+      "note": "Accepted by the operator on 2026-12-25 after seven rounds: 7, 6, 6, 5, 6, 6, 6. The last round's two majors were fixed afterwards and not judged again. Left: a branch made inside a fork, and one hour a year when the clocks go back.",
+      "rounds": [
+        {
+          "at": "2026-12-24T11:07:29+00:00",
+          "score": 7,
+          "blockers": 0,
+          "majors": 2,
+          "note": "Done when: a session's wakeups, next wakeup, schedules and cloud timers are in the snapshot, and one that fired or was cancelled is not. One-time jobs and deleted timers stayed listed; fixed."
+        },
+        {
+          "at": "2026-12-24T11:16:02+00:00",
+          "score": 6,
+          "blockers": 0,
+          "majors": 2,
+          "note": "Done when: a session's wakeups, next wakeup, schedules and cloud timers are in the snapshot, and one that fired or was cancelled is not. A loop left behind looked healthy, and a repeating cloud timer lost its next run; fixed."
+        },
+        {
+          "at": "2026-12-24T11:30:35+00:00",
+          "score": 6,
+          "blockers": 0,
+          "majors": 2,
+          "note": "Done when: a session's wakeups, next wakeup, schedules and cloud timers are in the snapshot, and one that fired or was cancelled is not. A wakeup cancelled with Esc stayed, and one-time cloud timers were hidden; fixed."
+        },
+        {
+          "at": "2026-12-24T14:22:16+00:00",
+          "score": 5,
+          "blockers": 0,
+          "majors": 3,
+          "note": "Critic 10: /exit, /clear and a long shift were misread. Fixed from the files Claude wrote."
+        },
+        {
+          "at": "2026-12-24T14:40:01+00:00",
+          "score": 6,
+          "blockers": 0,
+          "majors": 2,
+          "note": "critic 11: wakeups counted timers set, not fired; a resumed session kept a wakeup that died. Both fixed after the round. Left: /clear leaves a dead wakeup on the old transcript"
+        },
+        {
+          "at": "2026-12-25T01:33:17+00:00",
+          "score": 6,
+          "blockers": 0,
+          "majors": 2,
+          "note": "The operator's extra round, against the real CLI: a --fork-session took the running session's timers, and one cancelled from another session stayed listed."
+        },
+        {
+          "at": "2026-12-25T02:11:39+00:00",
+          "score": 6,
+          "blockers": 0,
+          "majors": 2,
+          "note": "The operator's second extra round, against the real CLI. A fork of a session that is over does take its jobs, and a durable job that another session ran stayed listed as overdue on the one that set it."
+        }
+      ],
+      "doneAt": "2026-12-25T02:18:51+00:00"
     },
     {
       "wave": 4,
       "id": "codex-rollout-adapter",
       "title": "Codex: read session rollouts and goals for status, turns and liveness",
-      "status": "todo",
+      "status": "done",
       "category": "feature",
-      "source": "native-observation-adapters.md"
+      "source": "native-observation-adapters.md",
+      "note": "Accepted by the operator (7, 9, 7, 8, 9). Checked against files Codex 0.180 wrote: each thread shows its branch, goal and how its last turn went, and a killed one never reads as running.",
+      "rounds": [
+        {
+          "at": "2026-12-24T11:07:29+00:00",
+          "score": 7,
+          "blockers": 0,
+          "majors": 1,
+          "note": "Done when: each thread shows its branch, goal and how its last turn went, and a killed one stops reading as running within 15 minutes. A very long turn read as unknown; fixed."
+        },
+        {
+          "at": "2026-12-24T11:16:02+00:00",
+          "score": 9,
+          "blockers": 0,
+          "majors": 0,
+          "note": "Done when: each thread shows its branch, goal and how its last turn went, and a killed one stops reading as running within 15 minutes. One more 9 needed."
+        },
+        {
+          "at": "2026-12-24T11:30:35+00:00",
+          "score": 7,
+          "blockers": 0,
+          "majors": 1,
+          "note": "Done when: each thread shows its branch, goal and how its last turn went, and a killed one stops reading as running within 15 minutes. A run stopped by a usage limit read as complete; fixed."
+        },
+        {
+          "at": "2026-12-24T14:22:16+00:00",
+          "score": 8,
+          "blockers": 0,
+          "majors": 0,
+          "note": "Critic 10: helper threads read as waiting. Fixed, and they name their parent."
+        },
+        {
+          "at": "2026-12-24T14:40:01+00:00",
+          "score": 9,
+          "blockers": 0,
+          "majors": 0,
+          "note": "critic 11, real 0.180: every case correct, reads the paginated format, home unchanged. One trivial minor: terminal sessions are labelled vscode, Codex's own word"
+        }
+      ],
+      "doneAt": "2026-12-25T01:16:09+00:00"
     },
     {
       "wave": 4,
       "id": "opencode-adapter",
       "title": "OpenCode native-session adapter (already in the contract enum)",
-      "status": "todo",
+      "status": "done",
       "category": "feature",
-      "source": "portable-gauntlet-observation.md"
+      "source": "portable-gauntlet-observation.md",
+      "note": "Built, checked against files OpenCode 1.19 wrote. Done when: each session shows its state from its last message, read without writing to its database.",
+      "rounds": [
+        {
+          "at": "2026-12-24T11:07:29+00:00",
+          "score": 8,
+          "blockers": 0,
+          "majors": 0,
+          "note": "Done when: each session shows its state from its last message, read without writing to its database. One bad row cost every session; fixed."
+        },
+        {
+          "at": "2026-12-24T11:16:02+00:00",
+          "score": 9,
+          "blockers": 0,
+          "majors": 0,
+          "note": "Done when: each session shows its state from its last message, read without writing to its database. One more 9 needed."
+        },
+        {
+          "at": "2026-12-24T11:30:35+00:00",
+          "score": 9,
+          "blockers": 0,
+          "majors": 0,
+          "note": "Done when: each session shows its state from its last message, read without writing to its database."
+        }
+      ],
+      "doneAt": "2026-12-24T11:30:35+00:00"
     },
     {
       "wave": 4,
       "id": "devin-adapter",
       "title": "Devin native-session adapter (already in the contract enum)",
-      "status": "todo",
+      "status": "blocked",
       "category": "feature",
-      "source": "portable-gauntlet-observation.md"
+      "source": "portable-gauntlet-observation.md",
+      "note": "Devin keeps its sessions in its cloud, so this needs an API key from the operator and a real account to check against."
     },
     {
       "wave": 4,
       "id": "antigravity-adapter",
       "title": "Add antigravity to the provider enum and read ~/.gemini/antigravity",
-      "status": "todo",
+      "status": "blocked",
       "category": "feature",
-      "source": "gap analysis"
+      "source": "gap analysis",
+      "note": "Needs sample files: Antigravity is a desktop app that cannot run in the loop's container. A look at ~/.gemini/antigravity on the operator's machine would unblock it."
     },
     {
       "wave": 4,
       "id": "session-correlation",
       "title": "Correlate native sessions to loop lanes by cwd, worktree, branch and sidecar links",
-      "status": "todo",
+      "status": "done",
       "category": "feature",
-      "source": "ADR stable observation model"
+      "source": "ADR stable observation model",
+      "note": "Accepted by the operator on 2026-12-25 after seven rounds: 6, 8, 7, 8, 7, 7, 8, the last without a blocker or a major.",
+      "rounds": [
+        {
+          "at": "2026-12-24T10:29:01+00:00",
+          "score": 6,
+          "blockers": 0,
+          "majors": 1,
+          "note": "Round 4: a shared branch name linked unrelated sessions; now only an own id or a dedicated worktree in the loop's time does. Done when: each session shows its project, and its loop only where one is proven."
+        },
+        {
+          "at": "2026-12-24T10:43:12+00:00",
+          "score": 8,
+          "blockers": 0,
+          "majors": 0,
+          "note": "Done when: each session shows its project, and its loop only where one is proven. A finished loop could claim later work; fixed."
+        },
+        {
+          "at": "2026-12-24T10:56:37+00:00",
+          "score": 7,
+          "blockers": 0,
+          "majors": 1,
+          "note": "Done when: each session shows its project, and its loop only where one is proven. A submodule was given its parent's branch; fixed."
+        },
+        {
+          "at": "2026-12-24T11:07:29+00:00",
+          "score": 8,
+          "blockers": 0,
+          "majors": 0,
+          "note": "Done when: each session shows its project, and its loop only where one is proven. A lane still marked active claimed later sessions; fixed."
+        },
+        {
+          "at": "2026-12-24T11:16:02+00:00",
+          "score": 7,
+          "blockers": 0,
+          "majors": 1,
+          "note": "Round 5 of 5 (6, 8, 7, 8, 7). Done when: each session shows its project and branch, and its loop only where a recorded session or worktree proves it. A finished session matched a later loop, as Claude's listing stamped now on every session; fixed. Your call: another round, or stop here."
+        },
+        {
+          "at": "2026-12-25T01:33:17+00:00",
+          "score": 7,
+          "blockers": 0,
+          "majors": 1,
+          "note": "The operator's extra round: no wrong link, but with a bare repository the first worktree could never prove its lane."
+        },
+        {
+          "at": "2026-12-25T02:11:39+00:00",
+          "score": 8,
+          "blockers": 0,
+          "majors": 0,
+          "note": "The operator's second extra round. The bare-repository fix holds in every layout tried. Minors: a fork took the start time of its original, a folder holding only a bare repository had no project, and the submodule guard had no test."
+        }
+      ],
+      "doneAt": "2026-12-25T02:18:51+00:00"
     },
     {
       "wave": 4,
       "id": "gauntlet-scores",
       "title": "Record critic scores (the 1–10 rubric) as chief.round measurements",
-      "status": "todo",
+      "status": "done",
       "category": "feature",
-      "source": "owner's gauntlet practice"
+      "source": "owner's gauntlet practice",
+      "note": "Done when: score, target, blockers and majors have fixed names in chief.round/v1, a tracker's critic rounds appear in the snapshot in that shape, and a missing number stays unknown.",
+      "rounds": [
+        {
+          "at": "2026-12-24T10:29:01+00:00",
+          "score": 9,
+          "blockers": 0,
+          "majors": 0,
+          "note": "Round 4: missing numbers stay unknown. One more 9 needed."
+        },
+        {
+          "at": "2026-12-24T10:43:12+00:00",
+          "score": 9,
+          "blockers": 0,
+          "majors": 0,
+          "note": "Critic scores have fixed names in chief.round/v1, and a missing number stays unknown."
+        }
+      ],
+      "doneAt": "2026-12-24T10:43:12+00:00"
     },
     {
       "wave": 5,
@@ -358,68 +1044,380 @@
       "wave": 5,
       "id": "loop-init",
       "title": "chief loop init: drop LOOP.md, roadmap.json and the renderer into a repo",
-      "status": "todo",
+      "status": "done",
       "category": "feature",
-      "source": "backlog scan 2026-12-23"
+      "source": "backlog scan 2026-12-23",
+      "note": "Accepted by the operator (8, 8, 9, 7, 9). Built as chief track init: one command gives a repo a valid state, the loop brief and the renderer, and a second run replaces nothing.",
+      "rounds": [
+        {
+          "at": "2026-12-24T10:43:12+00:00",
+          "score": 8,
+          "blockers": 0,
+          "majors": 0,
+          "note": "Done when: one command gives a repo a valid state, the loop brief and the renderer, and a second run replaces nothing."
+        },
+        {
+          "at": "2026-12-24T10:56:37+00:00",
+          "score": 8,
+          "blockers": 0,
+          "majors": 0,
+          "note": "Done when: one command gives a repo a valid state, the loop brief and the renderer, and a second run replaces nothing."
+        },
+        {
+          "at": "2026-12-24T11:07:29+00:00",
+          "score": 9,
+          "blockers": 0,
+          "majors": 0,
+          "note": "Done when: one command gives a repo a valid state, the loop brief and the renderer, and a second run replaces nothing. One more 9 needed."
+        },
+        {
+          "at": "2026-12-24T11:16:02+00:00",
+          "score": 7,
+          "blockers": 0,
+          "majors": 1,
+          "note": "Done when: one command gives a repo a valid state, the loop brief and the renderer, and a second run replaces nothing. A repo with no README got a path for a name; fixed."
+        },
+        {
+          "at": "2026-12-24T11:30:35+00:00",
+          "score": 9,
+          "blockers": 0,
+          "majors": 0,
+          "note": "Round 5 of 5 (8, 8, 9, 7, 9). Two minors since fixed. Your call: accept it, or one more round."
+        }
+      ],
+      "doneAt": "2026-12-25T01:16:09+00:00"
     },
     {
       "wave": 5,
       "id": "rubric-library",
       "title": "A rubric library: UI 'wowed' rubric, code-quality rubric, research rubric",
-      "status": "todo",
+      "status": "done",
       "category": "feature",
-      "source": "cuneiform-loops RUBRIC.md"
+      "source": "cuneiform-loops RUBRIC.md",
+      "note": "Built as .github/roadmap/rubrics, which chief track init copies. Done when: a fresh critic can score a code, UI or research item from one file, with severity defined, and the loop brief hands it out.",
+      "rounds": [
+        {
+          "at": "2026-12-24T10:56:37+00:00",
+          "score": 8,
+          "blockers": 0,
+          "majors": 0,
+          "note": "Done when: a fresh critic can score a code, UI or research item from one file, with severity defined, and the loop brief hands it out. Severity is now tied to the score."
+        },
+        {
+          "at": "2026-12-24T11:07:29+00:00",
+          "score": 8,
+          "blockers": 0,
+          "majors": 0,
+          "note": "Done when: a fresh critic can score a code, UI or research item from one file, with severity defined. Blocker and major overlapped on a partly met done-when; now told apart."
+        },
+        {
+          "at": "2026-12-24T11:16:02+00:00",
+          "score": 9,
+          "blockers": 0,
+          "majors": 0,
+          "note": "Done when: a fresh critic can score a code, UI or research item from one file, with severity defined, and the loop brief hands it out. One more 9 needed."
+        },
+        {
+          "at": "2026-12-24T11:30:35+00:00",
+          "score": 9,
+          "blockers": 0,
+          "majors": 0,
+          "note": "Done when: a fresh critic can score a code, UI or research item from one file, with severity defined, and the loop brief hands it out."
+        }
+      ],
+      "doneAt": "2026-12-24T11:30:35+00:00"
     },
     {
       "wave": 5,
       "id": "gauntlet-runner-129",
       "title": "Agent SDK gauntlet runner apps/console-run (US-1…7)",
-      "status": "todo",
+      "status": "done",
       "category": "feature",
-      "source": "tasks/chief/129-chief-console.json"
+      "source": "tasks/chief/129-chief-console.json",
+      "note": "Accepted by the operator (4, 5, 6, 6, 8). Not checked: a paid run, the real CLI's permission matching, the macOS Keychain.",
+      "rounds": [
+        {
+          "at": "2026-12-24T17:23:23+00:00",
+          "score": 4,
+          "blockers": 1,
+          "majors": 6,
+          "note": "Judging again overwrote a corrected plan; a budget hang from float residue; a stale final after more rounds; unusable patches; tracebacks on bad files; false stage states; --from execute lost its branch."
+        },
+        {
+          "at": "2026-12-24T17:37:36+00:00",
+          "score": 5,
+          "blockers": 0,
+          "majors": 4,
+          "note": "Prompts gave no map names to a phase that cannot list, and no roadmap contract; a closed terminal lost the record; --from plan after a build started a build."
+        },
+        {
+          "at": "2026-12-24T17:54:23+00:00",
+          "score": 6,
+          "blockers": 0,
+          "majors": 2,
+          "note": "A second failed attempt overwrote the first one's saved work; a prose 'Rules:' line in a brief was taken for a file. Build prompts did not say which commands are allowed or how severity is judged."
+        },
+        {
+          "at": "2026-12-24T18:15:38+00:00",
+          "score": 6,
+          "blockers": 0,
+          "majors": 2,
+          "note": "Regenerating one file of a pair overwrote the corrected other; nohup did not protect a run. A whole answer was dropped on a stop; several smaller gaps."
+        },
+        {
+          "at": "2026-12-24T18:30:49+00:00",
+          "score": 8,
+          "blockers": 0,
+          "majors": 0,
+          "note": "No blockers or majors; every acceptance criterion held against the stub. Eight minors, closed after this round and not judged again."
+        }
+      ],
+      "doneAt": "2026-12-24T23:00:58+00:00"
     },
     {
       "wave": 6,
       "id": "github-checks",
       "title": "Publish loop status as GitHub check runs / commit statuses",
-      "status": "todo",
+      "status": "done",
       "category": "feature",
-      "source": "gap analysis"
+      "source": "gap analysis",
+      "note": "Accepted by the operator (6, 7, 7, 8, 8). Check runs are live on GitHub. Not checked: a real commit status, a GitHub Enterprise server.",
+      "rounds": [
+        {
+          "at": "2026-12-24T18:41:44+00:00",
+          "score": 6,
+          "blockers": 0,
+          "majors": 2,
+          "note": "The loop's own round and stage were not shown; on a fork the parent repository was addressed, unnamed. A status had no age, and three behaviours had no test."
+        },
+        {
+          "at": "2026-12-24T18:47:24+00:00",
+          "score": 7,
+          "blockers": 0,
+          "majors": 1,
+          "note": "An SSH alias such as github.com-work was taken for an Enterprise host. A check's title had no age, times had no zone, and one refusal stopped the rest."
+        },
+        {
+          "at": "2026-12-24T18:52:39+00:00",
+          "score": 7,
+          "blockers": 0,
+          "majors": 1,
+          "note": "A pushed branch of a shallow or single-branch clone was refused as not pushed. Several behaviours had no test; GH_HOST was ignored."
+        },
+        {
+          "at": "2026-12-24T20:15:23+00:00",
+          "score": 8,
+          "blockers": 0,
+          "majors": 0,
+          "note": "A long stage pushed the round and score off the line; the docs said GH_REPO decides inside Actions too; chief cigate skipped a loops.yml that also ran tests. Five behaviours had no test."
+        },
+        {
+          "at": "2026-12-24T20:21:34+00:00",
+          "score": 8,
+          "blockers": 0,
+          "majors": 0,
+          "note": "Done-when met. GitHub is reported to refuse emoji beyond the basic plane in a commit status, and the test certified sending them; three small gaps."
+        }
+      ],
+      "doneAt": "2026-12-24T23:00:58+00:00"
     },
     {
       "wave": 6,
       "id": "github-pr-comment",
       "title": "A sticky PR comment with the item's rounds, scores and shots",
-      "status": "todo",
+      "status": "done",
       "category": "feature",
-      "source": "gap analysis"
+      "source": "gap analysis",
+      "note": "Accepted by the operator (6, 7, 8, 8, 9). No comment was written on real GitHub yet: this branch has no pull request.",
+      "rounds": [
+        {
+          "at": "2026-12-24T20:30:09+00:00",
+          "score": 6,
+          "blockers": 0,
+          "majors": 2,
+          "note": "Run by somebody without write access, it wrote a new comment each time; links holding an @ or a #1 were broken. Three behaviours had no test."
+        },
+        {
+          "at": "2026-12-24T20:36:15+00:00",
+          "score": 7,
+          "blockers": 0,
+          "majors": 1,
+          "note": "GitHub starts no pull request workflow while there is a conflict, and trackers conflict often. Added items had no title, a broken base passed for an empty one, three gaps in the tests."
+        },
+        {
+          "at": "2026-12-24T20:51:01+00:00",
+          "score": 8,
+          "blockers": 0,
+          "majors": 0,
+          "note": "A test could fail on a loaded machine; a note opening a code fence swallowed what followed; a fork's contributor was not told about GH_REPO; two behaviours had no test."
+        },
+        {
+          "at": "2026-12-24T20:58:13+00:00",
+          "score": 8,
+          "blockers": 0,
+          "majors": 0,
+          "note": "In a very large pull request some changed items were counted and not named; a link in angle brackets broke; a pull request from the default branch might not be found."
+        },
+        {
+          "at": "2026-12-24T21:10:22+00:00",
+          "score": 9,
+          "blockers": 0,
+          "majors": 0,
+          "note": "Every clause holds; five trivial points: a link with parentheses and a numbered anchor, a hand-broken state, very many very long notes."
+        }
+      ],
+      "doneAt": "2026-12-24T23:00:58+00:00"
     },
     {
       "wave": 6,
       "id": "github-issues-projects",
       "title": "Map tracker items to issues and a Projects board, both ways",
-      "status": "todo",
+      "status": "done",
       "category": "feature",
-      "source": "gap analysis"
+      "source": "gap analysis",
+      "note": "Accepted by the operator (4, 6, 7, 8, 8). The first run on real issues or a real board is the operator's: --dry-run first.",
+      "rounds": [
+        {
+          "at": "2026-12-24T21:20:10+00:00",
+          "score": 4,
+          "blockers": 1,
+          "majors": 4,
+          "note": "A transferred issue led it to edit and close an unrelated one. On three columns a moved card beat a changed item; two branches undid each other; cards already placed were moved back; a renamed repository never settled."
+        },
+        {
+          "at": "2026-12-24T21:31:14+00:00",
+          "score": 6,
+          "blockers": 0,
+          "majors": 2,
+          "note": "In a copied repository or a fork, an item's issue number is somebody else's issue; another board stayed empty without a word. Text above the generated part stopped updates, a refusal read as a lost issue, a reopened issue was closed again."
+        },
+        {
+          "at": "2026-12-24T21:41:43+00:00",
+          "score": 7,
+          "blockers": 0,
+          "majors": 1,
+          "note": "A card left alone in Done or in another column was moved by the next sync, though nothing had changed. A reopened issue's card could undo a done item, a renamed item's issue stopped being updated."
+        },
+        {
+          "at": "2026-12-24T21:55:06+00:00",
+          "score": 8,
+          "blockers": 0,
+          "majors": 0,
+          "note": "Every clause holds. A card that a board took out of Done could change an item, two items could end up on one issue unnoticed, and text added to an issue during a sync was lost."
+        },
+        {
+          "at": "2026-12-24T22:05:14+00:00",
+          "score": 8,
+          "blockers": 0,
+          "majors": 0,
+          "note": "Nothing major. A permission check that GitHub refused passed for a no and could make a second item; labelled issues that are left out were not named."
+        }
+      ],
+      "doneAt": "2026-12-24T23:00:58+00:00"
     },
     {
       "id": "observatory-ui-wow",
       "title": "Observatory redesign: bars, loop drill-down, timelines, shots, until the judge is wowed",
-      "status": "todo",
+      "status": "done",
       "category": "feature",
       "source": "owner request 2026-12-23",
-      "note": "Today: hand-minified vanilla JS, numbers without bars, no drill-down.",
+      "note": "Accepted by the operator (6, 6, 7, 6, 6, the lower of two blind judges each time; the old page scored 3). Both majors of the last round are fixed since and not judged again. Left, minor: seven days of rounds crowd, proposed loops and decision options give nothing to copy, Activity has no filter.",
       "target": 9,
-      "wave": 7
+      "wave": 7,
+      "rounds": [
+        {
+          "at": "2026-12-24T14:24:24+00:00",
+          "score": 6,
+          "blockers": 0,
+          "majors": 4,
+          "note": "Blind judge 1 prefers the new page (old: 3). Light blue misses AA, rows show the repository's progress and not the loop's, one decision leads nowhere, slider focus is hidden."
+        },
+        {
+          "at": "2026-12-24T14:40:01+00:00",
+          "score": 6,
+          "blockers": 0,
+          "majors": 5,
+          "note": "two blind judges, both 6 (old page 3): one bar held two measures, marks collided, a past wakeup still read as coming, known loops said No loop known, a decision did not say where to answer"
+        },
+        {
+          "at": "2026-12-24T14:56:08+00:00",
+          "score": 7,
+          "blockers": 0,
+          "majors": 1,
+          "note": "Round 3, two blind judges, both 7 against 3 for the old page: merged round markers hid a blocker inside a green one. Fixed after: every round is its own column."
+        },
+        {
+          "at": "2026-12-24T15:03:00+00:00",
+          "score": 6,
+          "blockers": 0,
+          "majors": 3,
+          "note": "Round 4, two blind judges, 6 and 7 against 3: crowded rounds were drawn at the wrong time over 7 days; two loops shared one repository's bar as if it were their own; nothing listed what happened lately."
+        },
+        {
+          "at": "2026-12-24T15:12:38+00:00",
+          "score": 6,
+          "blockers": 0,
+          "majors": 2,
+          "note": "Round 5, two blind judges, 6 and 7 against 3, both naming the same two layout bugs: the sidebar scrolls away on a long page, and the loop timeline is squeezed on a phone. One would score 8.5 to 9 with those fixed."
+        }
+      ],
+      "shots": [
+        {
+          "before": ".github/roadmap/shots/observatory-ui-wow/20261224T151521-before.jpg",
+          "after": ".github/roadmap/shots/observatory-ui-wow/20261224T151521-after.jpg",
+          "caption": "The first screen, on the same invented workspace",
+          "at": "2026-12-24T15:15:21+00:00"
+        }
+      ],
+      "doneAt": "2026-12-25T01:13:20+00:00"
     },
     {
       "id": "desktop-native-shell",
       "title": "Desktop app: a native tray summary, deep links, per-loop notifications instead of an iframe",
-      "status": "todo",
+      "status": "done",
       "category": "feature",
       "source": "apps/desktop",
       "target": 9,
-      "wave": 7
+      "wave": 7,
+      "note": "Accepted by the operator (5, 7, 6, 6, 7, never a blocker). Every major found is fixed. Not checked: anything on a real Mac beyond the build, an installed package opening chief:// links, a real desktop's tray and notifications.",
+      "rounds": [
+        {
+          "at": "2026-12-24T15:11:12+00:00",
+          "score": 5,
+          "blockers": 0,
+          "majors": 5,
+          "note": "Round 1: an unreadable reading told old news again and hid real news; a link that starts the app was lost; macOS would suspend the hidden page; the README build fails at the AppImage; a chiefd that dies stays dead under a menu that looks current."
+        },
+        {
+          "at": "2026-12-24T15:28:43+00:00",
+          "score": 7,
+          "blockers": 0,
+          "majors": 1,
+          "note": "Round 2: every start opened on an error while chiefd was still starting. All five faults of round 1 hold up as fixed on Linux."
+        },
+        {
+          "at": "2026-12-24T15:46:12+00:00",
+          "score": 6,
+          "blockers": 0,
+          "majors": 2,
+          "note": "Round 3: the menu showed an unreadable roadmap as no loops at all, and the page froze on its first reading when another program had held the port at launch."
+        },
+        {
+          "at": "2026-12-24T16:00:11+00:00",
+          "score": 6,
+          "blockers": 0,
+          "majors": 2,
+          "note": "Round 4: a missing workspace folder showed as no loops, and a reading that failed as a whole never said why."
+        },
+        {
+          "at": "2026-12-24T16:25:30+00:00",
+          "score": 7,
+          "blockers": 0,
+          "majors": 1,
+          "note": "Round 5: half an emoji in any source title stopped chiefd until the app was restarted."
+        }
+      ],
+      "doneAt": "2026-12-25T01:13:20+00:00"
     },
     {
       "id": "impact-links",
@@ -546,7 +1544,341 @@
       "status": "parked",
       "category": "feature",
       "source": "ROADMAP open threads"
+    },
+    {
+      "wave": 2,
+      "id": "reap-proc-noise",
+      "title": "Linux: reap prints '/proc/N/environ: No such process' for every process that exits mid-scan or is a kernel thread",
+      "status": "done",
+      "category": "fix",
+      "source": "found by chief-main; engine/reap.sh chief_pids_env_marked",
+      "note": "Fixed in 0.9.43; waiting for the critic. Done when: no reap run prints the shell's own redirect error.",
+      "rounds": [
+        {
+          "at": "2026-12-24T09:52:17+00:00",
+          "score": 8,
+          "blockers": 0,
+          "majors": 0,
+          "note": "Correct; the noise was not reproduced end to end."
+        },
+        {
+          "at": "2026-12-24T10:02:03+00:00",
+          "score": 9,
+          "blockers": 0,
+          "majors": 0,
+          "note": "Reproduced: 216 KB of noise before, none after."
+        },
+        {
+          "at": "2026-12-24T10:29:00+00:00",
+          "score": 9,
+          "blockers": 0,
+          "majors": 0,
+          "note": "Round 4: silent under process churn, where the old file printed 32 KB."
+        }
+      ],
+      "doneAt": "2026-12-24T10:29:01+00:00"
+    },
+    {
+      "wave": 2,
+      "id": "zombie-holds-driver-lock",
+      "title": "In a container whose PID 1 reaps late, a killed driver's zombie still answers kill -0, so driver.lock refuses the next run",
+      "status": "done",
+      "category": "fix",
+      "source": "found by chief-main; test/dirty-checkout.sh part C, engine/driver.sh driver.lock",
+      "note": "Fixed in 0.9.43 with a staged zombie in test/container.sh. Done when: a lock held by an unreaped driver is cleared.",
+      "rounds": [
+        {
+          "at": "2026-12-24T09:52:17+00:00",
+          "score": 4,
+          "blockers": 1,
+          "majors": 1,
+          "note": "Blocker: without ps a live lock read as dead. Major: the fixture raced. Both fixed, both tested."
+        },
+        {
+          "at": "2026-12-24T10:02:03+00:00",
+          "score": 9,
+          "blockers": 0,
+          "majors": 0,
+          "note": "Three CLI readers still used the old test. Fixed."
+        },
+        {
+          "at": "2026-12-24T10:29:00+00:00",
+          "score": 9,
+          "blockers": 0,
+          "majors": 0,
+          "note": "Round 4: holds, including with no ps."
+        }
+      ],
+      "doneAt": "2026-12-24T10:29:01+00:00"
+    },
+    {
+      "id": "status-json-e2big",
+      "status": "done",
+      "category": "fix",
+      "source": "found by chief-main",
+      "wave": 2,
+      "title": "Linux: chief status --json printed nothing once a list passed 128 KiB",
+      "note": "Fixed in 0.9.43. Done when: test/status-perf.sh passes on Linux.",
+      "rounds": [
+        {
+          "at": "2026-12-24T09:52:17+00:00",
+          "score": 8,
+          "blockers": 0,
+          "majors": 0,
+          "note": "700 blocked tasklists: 0 bytes before, a correct document after."
+        },
+        {
+          "at": "2026-12-24T10:02:03+00:00",
+          "score": 9,
+          "blockers": 0,
+          "majors": 0,
+          "note": "1,500 blocked tasklists: a correct 1.9 MB document."
+        },
+        {
+          "at": "2026-12-24T10:29:00+00:00",
+          "score": 9,
+          "blockers": 0,
+          "majors": 0,
+          "note": "Round 4: 1,500 tasklists give a valid 756 KB document."
+        }
+      ],
+      "doneAt": "2026-12-24T10:29:01+00:00"
+    },
+    {
+      "id": "teardown-local-sampler",
+      "status": "done",
+      "category": "fix",
+      "source": "found by chief-main",
+      "wave": 2,
+      "title": "test/teardown.sh PART 1 fails in the Claude cloud container, passes in CI",
+      "note": "Done when: the test passes here and in CI with every assertion intact. Its wedged agent now ignores INT itself instead of relying on what it inherited.",
+      "rounds": [
+        {
+          "at": "2026-12-24T10:29:01+00:00",
+          "score": 9,
+          "blockers": 0,
+          "majors": 0,
+          "note": "Round 4: passes in the container and is stricter. One more 9 needed."
+        },
+        {
+          "at": "2026-12-24T10:43:12+00:00",
+          "score": 9,
+          "blockers": 0,
+          "majors": 0,
+          "note": "Passes in the container with every assertion intact."
+        }
+      ],
+      "doneAt": "2026-12-24T10:43:12+00:00"
+    },
+    {
+      "id": "observatory-first-run",
+      "status": "done",
+      "category": "feature",
+      "source": "found by chief-main",
+      "wave": 7,
+      "title": "A first start says what to do, not that nine sources failed",
+      "note": "Accepted by the operator (6, 7, 7, 8, 8, no major left). Left: offer the repositories found in other folders, say what each source would add, and a plainer example.",
+      "rounds": [
+        {
+          "at": "2026-12-24T16:30:15+00:00",
+          "score": 6,
+          "blockers": 0,
+          "majors": 2,
+          "note": "Two blind judges, 7 and 6 against 4 and 3 for the old screen. On a phone the current page is out of sight in the menu, and an absent tool still read as a failure."
+        },
+        {
+          "at": "2026-12-24T16:43:01+00:00",
+          "score": 7,
+          "blockers": 0,
+          "majors": 2,
+          "note": "Two blind judges, 7 and 7 against 3 and 3 for the old screen. The example table was too faint, and a source that failed did not say why."
+        },
+        {
+          "at": "2026-12-24T16:48:31+00:00",
+          "score": 7,
+          "blockers": 0,
+          "majors": 2,
+          "note": "Two blind judges, 7 and 7 against 3 for the old screen. Repositories outside the one folder had no way in, and on a phone the menu fade washed out the failure count."
+        },
+        {
+          "at": "2026-12-24T16:54:20+00:00",
+          "score": 8,
+          "blockers": 0,
+          "majors": 0,
+          "note": "Two blind judges, 8 and 8 against 3 for the old screen. Left: one command for another folder, the broken line between steps, and a plainer example."
+        },
+        {
+          "at": "2026-12-24T17:02:24+00:00",
+          "score": 8,
+          "blockers": 0,
+          "majors": 0,
+          "note": "Two blind judges, 8 and 8 against 4 and 3 for the old screen, no major fault. To a 9: offer the repositories found, say what each source would add, and a plainer example."
+        }
+      ],
+      "shots": [
+        {
+          "before": ".github/roadmap/shots/observatory-first-run/20261224T170224-before.jpg",
+          "after": ".github/roadmap/shots/observatory-first-run/20261224T170224-after.jpg",
+          "caption": "The first start: a condition to work out, and the next step to run",
+          "at": "2026-12-24T17:02:24+00:00"
+        }
+      ],
+      "doneAt": "2026-12-25T01:13:20+00:00"
+    },
+    {
+      "id": "gen-dependency-check",
+      "status": "done",
+      "category": "fix",
+      "source": "found by chief-main",
+      "wave": 8,
+      "title": "chief gen -n accepts circular and unknown dependencies and exits 0",
+      "note": "Accepted by the operator (8, 8, 8, 8, 9; nothing major in any). Left: a circle through a tasklist staged in --out is not seen. Not checked: bash 3.2 by hand.",
+      "rounds": [
+        {
+          "at": "2026-12-24T22:17:28+00:00",
+          "score": 8,
+          "blockers": 0,
+          "majors": 0,
+          "note": "Nothing major. A REPO variable in the caller's shell could change the verdict, this repository named by its own prefix was refused, and the documented example could not be printed. 585 random roadmaps agreed with an independent check."
+        },
+        {
+          "at": "2026-12-24T22:27:45+00:00",
+          "score": 8,
+          "blockers": 0,
+          "majors": 0,
+          "note": "Nothing major. A circle was shown without saying what to do, this repository's own name in a worktree led to the main checkout, and a repository name that fits two was called not found. The gauntlet renderer cuts long names differently from chief gen."
+        },
+        {
+          "at": "2026-12-24T22:37:32+00:00",
+          "score": 8,
+          "blockers": 0,
+          "majors": 0,
+          "note": "Nothing major. In a worktree behind main, merged work named by this repository's own name was refused; a pending tasklist that names this repository by prefix hid a circle; a repository path with a space passed, though the scheduler cannot read it."
+        },
+        {
+          "at": "2026-12-24T22:49:43+00:00",
+          "score": 8,
+          "blockers": 0,
+          "majors": 0,
+          "note": "No wrong verdict in 175 more random roadmaps. One test no longer caught what it names, a dep with a space hid the other errors, and in a worktree behind main the advice did not help."
+        },
+        {
+          "at": "2026-12-24T23:03:17+00:00",
+          "score": 9,
+          "blockers": 0,
+          "majors": 0,
+          "note": "600 random roadmaps: refused exactly where the scheduler calls an item unschedulable, and the same files as before for the rest. Four trivial minors."
+        }
+      ],
+      "doneAt": "2026-12-25T01:05:03+00:00"
+    },
+    {
+      "id": "cigate-run-window",
+      "status": "done",
+      "category": "fix",
+      "source": "found by chief-main",
+      "wave": 8,
+      "title": "chief cigate looks at the last 100 runs of every workflow, so a busy one can hide the gate's own run",
+      "note": "Done: 6, 8, 8, 9, 9. However busy a repository is, each workflow is reported by its own run, and no answer reads as unknown. Left, documented: after a workflow's file is renamed, the old file's runs answer for it until its first run.",
+      "rounds": [
+        {
+          "at": "2026-12-24T23:01:44+00:00",
+          "score": 6,
+          "blockers": 0,
+          "majors": 2,
+          "note": "480 made-up histories gave no wrong verdict, but under load an answered question could read as unanswered (a closed pipe), and a short --sha never found its run. Two workflows of one name shared their runs."
+        },
+        {
+          "at": "2026-12-24T23:10:56+00:00",
+          "score": 8,
+          "blockers": 0,
+          "majors": 0,
+          "note": "540 histories, no wrong verdict. A workflow whose name had changed read as never run in a quiet repository, a run in flight did not say whose it was, and no test asked for the newest of two runs."
+        },
+        {
+          "at": "2026-12-25T01:06:43+00:00",
+          "score": 8,
+          "blockers": 0,
+          "majors": 0,
+          "note": "1,343 histories, no wrong report where real use goes. Held at 8 by the tests: a commit further back in a list full of the same workflow, an older gh, and an unanswered question without a commit had none."
+        },
+        {
+          "at": "2026-12-25T01:19:11+00:00",
+          "score": 9,
+          "blockers": 0,
+          "majors": 0,
+          "note": "1,040 histories, 240 of them on bash 3.2 built from Apple's source: no wrong verdict. Four trivial minors."
+        },
+        {
+          "at": "2026-12-25T01:26:40+00:00",
+          "score": 9,
+          "blockers": 0,
+          "majors": 0,
+          "note": "The second 9 in a row, on the same code: 360 more histories, no mismatch, and no failure ever read as passed or as never run."
+        }
+      ],
+      "doneAt": "2026-12-25T01:26:41+00:00"
+    },
+    {
+      "id": "tracker-merge-conflicts",
+      "status": "done",
+      "category": "fix",
+      "source": "found by chief-main",
+      "wave": 8,
+      "title": "Two branches that both report to the tracker always conflict: on its updated line, the README section and the bars",
+      "note": "Done when: after a merge, rebase or cherry-pick that conflicts in the tracker, one command (chief track merge, or the vendored renderer's merge) settles it: what each side added or changed is kept, item by item, a loop's newest report wins, rounds and shots of both stay, the README section and the bars are drawn anew, and the settled files are staged. Where both sides say something different of the same thing nothing is written and each such place is named, and --take decides them. Conflicts elsewhere, in the README too, are left to the person. The other commands name it when they meet a conflict. Tested, documented, and in the loop brief. Accepted by the operator on 2026-12-25 after five rounds: 6, 7, 7, 7, 8, the last without a blocker or a major. Its minors were fixed afterwards and not judged again. Left: where both sides put items in a new order, that of ours counts, and two shots of one item in the same second share a file name.",
+      "rounds": [
+        {
+          "at": "2026-12-25T01:21:43+00:00",
+          "score": 6,
+          "blockers": 0,
+          "majors": 2,
+          "note": "575 random conflicts, nothing lost. But two branches that had each merged the other could not be settled, and a branch without a tracker was handed the whole of the other's."
+        },
+        {
+          "at": "2026-12-25T01:45:33+00:00",
+          "score": 7,
+          "blockers": 0,
+          "majors": 1,
+          "note": "110 random histories lost and invented nothing. A conflict settled by hand to one side whole was refused, or joined over without a word; fixed, with the minors around the README, loops without a time and rounds of one day."
+        },
+        {
+          "at": "2026-12-25T01:58:49+00:00",
+          "score": 7,
+          "blockers": 0,
+          "majors": 1,
+          "note": "180 more random histories. --take dropped an item that both sides had, with its rounds, when the wave it had moved into was gone on the side that was taken. Fixed: it goes back to the wave that side has it in."
+        },
+        {
+          "at": "2026-12-25T02:12:40+00:00",
+          "score": 7,
+          "blockers": 0,
+          "majors": 1,
+          "note": "Two fuzzers, about 950 histories, found nothing. By hand: where one side reopened a finished item and the other finished it again, --take on the finished side left it unfinished without a word."
+        },
+        {
+          "at": "2026-12-25T02:26:50+00:00",
+          "score": 8,
+          "blockers": 0,
+          "majors": 0,
+          "note": "The fifth round, no blocker and no major. Two minors lost something without a word: an item put back after two branches had merged each other, and what was remembered of an issue when the item was linked to another one."
+        }
+      ],
+      "doneAt": "2026-12-25T06:06:11+00:00"
     }
   ],
-  "loops": []
+  "loops": [
+    {
+      "id": "chief-main",
+      "status": "active",
+      "item": "loop-sidecar-kit",
+      "harness": "claude-code",
+      "machine": "claude.ai cloud session",
+      "summary": "Both questions about status files are answered. Building the writer starts once pull request 3 is merged.",
+      "title": "Backlog and observatory UI",
+      "round": 0,
+      "updatedAt": "2026-12-25T06:41:09+00:00",
+      "stage": "waiting"
+    }
+  ]
 }

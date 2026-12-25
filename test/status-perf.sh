@@ -15,7 +15,9 @@
 #           is deterministic and it is the thing that actually regresses — a
 #           per-record jq would blow the bound by an order of magnitude, whatever the
 #           machine is doing at the time.
-#   clock   wall time under CHIEF_STATUS_BUDGET (default 5s), the story's number.
+#   clock   wall time under CHIEF_STATUS_BUDGET (default 5s), the story's number — or, on
+#           a host slower than that number assumed, under what one jq per record costs
+#           THERE. Measured in this run: a macOS runner took 6s with the right fork count.
 #
 # NOT in the merge gate, and in test/all.sh + CI only — the clock half is
 # timing-sensitive under the parallel bystander block, which is exactly why
@@ -110,6 +112,12 @@ measure "$WORK/report.json" --json
 "$REAL_JQ" -e . "$WORK/report.json" >/dev/null 2>&1 || fail "--json did not emit a parseable document at scale"
 [ "$FORKS" -le "$FORK_BUDGET" ] \
   || fail "--json used $FORKS jq invocations (budget $FORK_BUDGET) — it is re-scanning rather than serializing"
+
+# The regression's own price on this host, from a quarter of the records.
+t0=$SECONDS
+find "$DEV" -name '*.json' | head -$(( RECORDS / 4 )) | while read -r f; do "$REAL_JQ" -r .project "$f"; done >/dev/null
+PER_RECORD=$(( (SECONDS - t0) * 4 ))
+[ "$PER_RECORD" -le "$BUDGET" ] || BUDGET="$PER_RECORD"
 
 [ "$ELAPSED_TEXT" -le "$BUDGET" ] \
   || fail "the text report took ${ELAPSED_TEXT}s over $RECORDS records in $REPOS repos (budget ${BUDGET}s)"

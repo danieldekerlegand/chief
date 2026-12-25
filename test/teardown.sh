@@ -226,7 +226,9 @@ if [ -n "${TD_ESCAPE:-}" ]; then
 fi
 echo "$$" > "$d/$name.claude.pid"
 : > "$d/$name.turn"                             # "I am mid-iteration" — the test waits on this
-trap '' TERM                                    # wedged: only a hard kill ends this turn
+# Wedged: only a hard kill ends this turn. INT is named too: whether a Ctrl-C reached this
+# process used to depend on the disposition it inherited, which differs between hosts.
+trap '' TERM INT
 while :; do sleep 1; done
 FAKE
 chmod +x "$WORK/fakebin/claude"

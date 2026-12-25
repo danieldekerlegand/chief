@@ -2,13 +2,19 @@ from __future__ import annotations
 
 import http.client
 import json
+import sys
+import subprocess
 import tempfile
 import threading
 import unittest
+import unittest.mock
 from pathlib import Path
 from urllib.error import HTTPError
+from urllib.parse import quote
 from urllib.request import Request, urlopen
 
+from collectors.portfolio.collect import collect
+from services.chiefd.collector import PortfolioRefresher, default_config
 from services.chiefd.server import ChiefdServer
 from services.chiefd.store import HistoryStore
 
@@ -60,6 +66,31 @@ class ChiefdServerTest(unittest.TestCase):
     def get_json(self, path: str) -> tuple[dict, object]:
         with urlopen(f"{self.base}{path}", timeout=2) as response:
             return json.load(response), response.headers
+
+    def test_images_come_only_from_what_a_source_named_and_from_inside_it(self) -> None:
+        root = Path(self.temp.name)
+        repo = root / "repo"
+        (repo / "shots").mkdir(parents=True)
+        png = b"\x89PNG\r\n\x1a\n rest"
+        for name, body in {"repo/shots/a.png": png, "repo/shots/unnamed.png": png, "repo/shots/notes.png": b"SECRET=1", "outside.png": png}.items():
+            (root / name).write_bytes(body)
+        (repo / "shots/link.png").symlink_to(root / "outside.png")
+        document = json.loads(self.snapshot.read_text())
+        named = ["shots/a.png", "shots/notes.png", "shots/link.png", "../outside.png", str(root / "outside.png"), "shots/gone.png"]
+        document["trackers"] = [{"path": str(repo), "state": {"items": [{"id": "x", "shots": [{"before": None, "after": name} for name in named]}]}}]
+        self.snapshot.write_text(json.dumps(document))
+
+        def status(path: str) -> int:
+            try:
+                with urlopen(f"{self.base}/api/v1/image?path={quote(path)}", timeout=2) as response:
+                    self.assertEqual(response.headers["Content-Type"], "image/png")
+                    return response.status
+            except HTTPError as error:
+                return error.code
+
+        self.assertEqual(status(f"{repo}/shots/a.png"), 200)
+        for refused in [f"{repo}/shots/{name}" for name in ("unnamed.png", "notes.png", "link.png", "gone.png")] + [f"{repo}/../outside.png", f"{root}/outside.png", "/etc/hosts", "", "\0"]:
+            self.assertEqual(status(refused), 404, refused)
 
     def test_health_and_snapshot_are_available(self) -> None:
         health, _ = self.get_json("/health")
@@ -134,6 +165,41 @@ class MissingSnapshotTest(unittest.TestCase):
 
 
 class CollectorBootstrapTest(unittest.TestCase):
+    def test_a_configuration_of_the_wrong_shape_is_reported_and_not_fatal(self) -> None:
+        with tempfile.TemporaryDirectory() as temporary:
+            config = Path(temporary) / "portfolio.json"
+            config.write_text(json.dumps({"workspace": "~/Development"}))
+            refresher = PortfolioRefresher(config, Path(temporary) / "snapshot.json")
+            self.assertFalse(refresher.refresh())
+            self.assertIn("portfolio.json", refresher.last_error)
+
+    def test_a_failed_reading_keeps_the_last_one_and_says_why(self) -> None:
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            config, snapshot = root / "portfolio.json", root / "snapshot.json"
+            good = json.dumps({"workspace": {"root": str(root)}})
+            sources = lambda: {source["id"]: source for source in json.loads(snapshot.read_text())["sources"]}  # noqa: E731
+            refresher = PortfolioRefresher(config, snapshot)
+            config.write_text(good + ",")
+            self.assertFalse(refresher.refresh())
+            self.assertEqual(["reading"], list(sources()), "a first reading that fails still answers")
+            config.write_text(good)
+            self.assertTrue(refresher.refresh())
+            self.assertNotIn("reading", sources())
+            read_at = json.loads(snapshot.read_text())["generatedAt"]
+            config.write_text(good + ",")
+            for _ in range(2):
+                self.assertFalse(refresher.refresh())
+            kept = snapshot.read_bytes()
+            for damaged in (b"\xff", b'{"sources": null}', b'{"sources": [{}]}'):
+                snapshot.write_bytes(damaged)
+                self.assertFalse(refresher.refresh())
+                self.assertIn("reading", [source.get("id") for source in json.loads(snapshot.read_text())["sources"]])
+            snapshot.write_bytes(kept)
+            self.assertIn("portfolio.json could not be read", sources()["reading"]["message"])
+            self.assertIn("workspace", sources())
+            self.assertEqual(read_at, json.loads(snapshot.read_text())["generatedAt"], "its age is the age of what was read")
+
     def test_configured_service_builds_and_refreshes_snapshot(self) -> None:
         with tempfile.TemporaryDirectory() as temporary:
             root = Path(temporary)
@@ -174,6 +240,20 @@ class CollectorBootstrapTest(unittest.TestCase):
 
 
 class HistoryStoreTest(unittest.TestCase):
+    def test_half_an_emoji_is_kept(self) -> None:
+        with tempfile.TemporaryDirectory() as temporary:
+            store = HistoryStore(Path(temporary) / "history.sqlite3")
+            native = {"id": "n", "title": "rocket \ud83d"}
+            self.assertTrue(store.record("a", "2026-01-01T00:00:00Z", {"events": [native]}, {"kind": "snapshot.updated"}))
+            self.assertIn(native, store.events())
+
+    def test_a_damaged_database_is_set_aside(self) -> None:
+        with tempfile.TemporaryDirectory() as temporary:
+            path = Path(temporary) / "history.sqlite3"
+            path.write_bytes(b"not a database" * 100)
+            self.assertEqual([], HistoryStore(path).events())
+            self.assertTrue(path.with_name("history.sqlite3.damaged").exists())
+
     def test_native_events_deduplicate_across_snapshot_etags(self) -> None:
         with tempfile.TemporaryDirectory() as temporary:
             store = HistoryStore(Path(temporary) / "history.sqlite3")
@@ -188,6 +268,40 @@ class HistoryStoreTest(unittest.TestCase):
             events = store.events()
             self.assertEqual(sum(item.get("id") == "provider:event-1" for item in events), 1)
             self.assertEqual(sum(item.get("kind") == "snapshot.updated" for item in events), 1)
+
+
+class FirstStartTests(unittest.TestCase):
+    def test_a_first_start_follows_the_folder_that_holds_the_repositories(self):
+        with tempfile.TemporaryDirectory() as home:
+            with unittest.mock.patch.object(Path, "home", return_value=Path(home)):
+                self.assertEqual(default_config(Path("x"))["workspace"]["root"], f"{home}/Development")
+                for repo in ("Development/one", "Projects/two", "Projects/three"):
+                    (Path(home) / repo / ".git").mkdir(parents=True)
+                config = default_config(Path("x"))
+            self.assertEqual(config["workspace"], {"name": "Projects", "root": f"{home}/Projects"})
+            # Branches are read from the same folder, so following another one is a single change.
+            path = Path(home) / "portfolio.json"
+            path.write_text(json.dumps({"workspace": config["workspace"], "observers": {"git": True}}))
+            document = collect(path)
+            self.assertEqual(document["workspace"]["config"], str(path))
+            self.assertIn("observer-git", [source["id"] for source in document["sources"]])
+
+
+class AttachedTests(unittest.TestCase):
+    def test_an_attached_service_stops_when_its_owner_goes(self):
+        with tempfile.TemporaryDirectory() as folder:
+            snapshot = Path(folder) / "snapshot.json"
+            snapshot.write_text("{}")
+            argv = [sys.executable, "-m", "services.chiefd", "--snapshot", str(snapshot), "--database", str(Path(folder) / "h.sqlite3"), "--no-collect", "--quiet", "--port", "0", "--attached"]
+            with subprocess.Popen(argv, stdin=subprocess.PIPE, stdout=subprocess.PIPE, cwd=Path(__file__).resolve().parents[3]) as service:
+                self.assertIn(b"http://", service.stdout.readline())
+                self.assertIsNone(service.poll())
+                service.stdin.close()
+                self.assertEqual(service.wait(timeout=20), 0)
+            with subprocess.Popen(argv, stdin=subprocess.PIPE, stdout=subprocess.PIPE, cwd=Path(__file__).resolve().parents[3]) as service:
+                service.stdout.readline()
+                service.terminate()
+                self.assertEqual(service.wait(timeout=20), 0, "a signal ends it cleanly while its owner lives")
 
 
 if __name__ == "__main__":

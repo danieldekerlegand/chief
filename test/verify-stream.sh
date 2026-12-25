@@ -159,10 +159,18 @@ probe() { # probe LABEL REPO ENGINE_DIR STATE_DIR COMMIT WAIT_TICKS
   FIRST_SEEN_LIVE=0
   deadline=$(( $(date +%s) + 180 ))
   while kill -0 "$apid" 2>/dev/null; do
-    # The done-file is checked FIRST, so a hook that has already exited can never be
-    # credited with a live read — the conservative direction.
+    # The done-file is checked on BOTH sides of the read. Before it, a hook that has
+    # already exited is never credited with a live one. After it, because the check
+    # alone is a race: the hook can exit and a BUFFERED engine flush the marker between
+    # the two, and that read is not live either (macOS CI, 2026-12-24: PART C reported
+    # the command-substitution engine as streaming). The second look settles it, since
+    # the hook touches the done-file before it exits and a captured line cannot reach
+    # the log until after that; a streaming hook is still blocked on $GO here.
     [ -f "$DONE" ] && break
-    if grep -q "$MARK_FIRST" "$LAST_OUT" 2>/dev/null; then FIRST_SEEN_LIVE=1; break; fi
+    if grep -q "$MARK_FIRST" "$LAST_OUT" 2>/dev/null; then
+      [ -f "$DONE" ] || FIRST_SEEN_LIVE=1
+      break
+    fi
     [ "$(date +%s)" -ge "$deadline" ] && break
     sleep 0.2
   done
@@ -311,19 +319,23 @@ backdate() { # backdate FILE AGE
 
 # backdate_settled FILE AGE — backdate, and CONFIRM the write survived. Every call site
 # is a point where the hook is BLOCKED on a release file, so at most one tick can be in
-# flight: once a read-back comes back aged it STAYS aged, and re-asserting until it does
-# is bounded. Also covers the quieter form of the clobber — a tick landing between
+# flight, and re-asserting until the record stays aged is bounded. One aged read-back is
+# NOT proof: a tick is a read-modify-write, and one that began before the backdate still
+# lands after it. So it must stay aged for a second, and the render that depends on it
+# checks again afterwards (`phase_probe`). Also covers the quieter form of the clobber — a tick landing between
 # `backdate`'s own `live_get` and its `sed` leaves the pattern unmatched and the file
 # untouched, which looks identical to success.
 backdate_settled() { # backdate_settled FILE AGE
-  local v deadline; deadline=$(( $(date +%s) + 60 ))
-  while :; do
-    backdate "$1" "$2"
-    v="$(live_get "$1" heartbeat)"; [ -n "$v" ] || v=0
-    [ "$(( $(date +%s) - v ))" -ge "$(( $2 / 2 ))" ] && return 0
+  local held=0 deadline; deadline=$(( $(date +%s) + 60 ))
+  while [ "$held" -lt 5 ]; do
+    if is_aged "$1" "$2"; then held=$(( held + 1 )); else held=0; backdate "$1" "$2"; fi
     [ "$(date +%s)" -ge "$deadline" ] && return 1
     sleep 0.2
   done
+}
+is_aged() { # is_aged FILE AGE
+  local v; v="$(live_get "$1" heartbeat)"
+  [ "$(( $(date +%s) - ${v:-0} ))" -ge "$(( $2 / 2 ))" ]
 }
 
 # await_tick FILE FLOOR — wait for the heartbeat to rise past FLOOR, rather than
@@ -416,9 +428,13 @@ phase_probe() {
     if [ -n "$hb_before" ] && await_tick "$live" "$(( hb_before + 100 ))"; then HB_TICKED=1; fi
     # …and now what `chief ps` says about it at 40m of quiet. The second line's tick
     # has landed by here and the hook is blocked on $GO2, so the record is quiescent.
-    backdate_settled "$live" "$STALE_AGE" \
-      || fail "PART D/E: the record would not stay aged to ${STALE_AGE}s for the render"
-    PS_ROW="$(ps_row "$label" "$apid" "$repo" "$st")"
+    # Aged before the render AND after it, or a late tick landed in between: render again.
+    for _ in 1 2 3 4 5; do
+      backdate_settled "$live" "$STALE_AGE" \
+        || fail "PART D/E: the record would not stay aged to ${STALE_AGE}s for the render"
+      PS_ROW="$(ps_row "$label" "$apid" "$repo" "$st")"
+      is_aged "$live" "$STALE_AGE" && break
+    done
   fi
   : > "$GO2"
   AGENT_RC=0; wait "$apid" || AGENT_RC=$?

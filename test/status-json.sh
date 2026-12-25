@@ -140,18 +140,21 @@ LIST="$( cd "$REPO" && "$CHIEF" list --plain 2>&1 )"; LRC=$?
 [ "$LRC" = 0 ] || fail "chief list --plain exited $LRC"
 IFS= read -r -d '' EXPECT <<'EOF'
 10-root|ready|0/1|feature|
-11-a|blocked|0/1|feature|needs 10-root — no merged record yet (/private/var/folders/REDACTED/alpha/tasks/chief/completed/10-root.json)
-12-b|blocked|0/1|fix|needs 10-root — no merged record yet (/private/var/folders/REDACTED/alpha/tasks/chief/completed/10-root.json)
-13-c|blocked|0/1|fix|needs 10-root — no merged record yet (/private/var/folders/REDACTED/alpha/tasks/chief/completed/10-root.json)
-14-trap|blocked|0/1|feature|needs 06-unstamped — its record /private/var/folders/REDACTED/alpha/tasks/chief/completed/06-unstamped.json has no "mergedToMain" — that record can never satisfy the edge
+11-a|blocked|0/1|feature|needs 10-root — no merged record yet (<REPO>/tasks/chief/completed/10-root.json)
+12-b|blocked|0/1|fix|needs 10-root — no merged record yet (<REPO>/tasks/chief/completed/10-root.json)
+13-c|blocked|0/1|fix|needs 10-root — no merged record yet (<REPO>/tasks/chief/completed/10-root.json)
+14-trap|blocked|0/1|feature|needs 06-unstamped — its record <REPO>/tasks/chief/completed/06-unstamped.json has no "mergedToMain" — that record can never satisfy the edge
 15-parked|parked|0/1|fix|(no reason given)
 16-broken|ready|?/?|(uncategorized)|
 # 2 completed tasklist(s) omitted; use --all to show
 EOF
 EXPECT="${EXPECT%$'\n'}"      # `read -d ''` keeps the heredoc's final newline; $( ) drops it
-# Paths in dependency details are temporary and platform-specific; normalize them before
-# comparing so the feed's tab-delimited shape and values remain pinned.
-LIST="$(printf '%s\n' "$LIST" | sed -E 's#/private/var/folders/[^/]*/[^/]*/T/tmp\.[^/]*/alpha#/private/var/folders/REDACTED/alpha#g' | tr '\t' '|')"
+# Dependency details name the repo by its RESOLVED path, which is a temp path and a
+# different shape on every platform. Fold exactly that path, asked of the host, so the
+# feed's tab-delimited shape and values stay pinned everywhere.
+REAL="$(cd "$REPO" && pwd -P)"
+LIST=${LIST//$REAL/<REPO>}
+LIST="$(printf '%s\n' "$LIST" | tr '\t' '|')"
 [ "$LIST" = "$EXPECT" ] || fail "chief list --plain output changed — scripts depend on its stable feed:
 --- got ---
 $LIST

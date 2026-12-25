@@ -1,0 +1,32 @@
+{
+  "schemaVersion": "chief.readme-tracker/v1",
+  "project": "lighthouse",
+  "title": "lighthouse: roadmap and loop tracker",
+  "lede": "A reference tracker that uses every property of the contract once.",
+  "updated": "2026-12-24T03:30:00-06:00",
+  "nextUp": "the storage decision, then the import path.",
+  "waves": [
+    {"id": 0, "theme": "Shipped", "focus": "The first release"},
+    {"id": 1, "theme": "Import", "focus": "Bring existing data across", "extensions": {"example.team": "data"}}
+  ],
+  "items": [
+    {
+      "id": "beacon-view", "wave": 0, "title": "The beacon view", "status": "done", "category": "feature",
+      "source": "the release plan", "note": "Judged on the populated screen.", "target": 9, "doneAt": "2026-12-23",
+      "rounds": [
+        {"at": "2026-12-22T10:00:00-06:00", "score": 7, "blockers": 0, "majors": 2, "note": "Two majors: contrast and the empty state."},
+        {"at": "2026-12-23T10:00:00-06:00", "score": 9, "blockers": 0, "majors": 0}
+      ],
+      "shots": [
+        {"at": "2026-12-23T10:05:00-06:00", "before": ".github/roadmap/shots/beacon-view/before.jpg", "after": ".github/roadmap/shots/beacon-view/after.jpg", "caption": "The beacon view, before and after"}
+      ],
+      "extensions": {"example.ticket": "LH-12"}
+    },
+    {"id": "pick-storage", "wave": 1, "title": "SQLite or files", "status": "decision", "category": "unblock"},
+    {"id": "import-path", "wave": 1, "title": "Import existing logs", "status": "in-progress", "category": "feature"}
+  ],
+  "loops": [
+    {"id": "lighthouse-main", "status": "active", "title": "Import", "item": "import-path", "stage": "building", "round": 1, "harness": "codex", "machine": "laptop", "summary": "Reading the old log format.", "updatedAt": "2026-12-24T03:30:00-06:00"}
+  ],
+  "extensions": {"example.owner": "platform"}
+}

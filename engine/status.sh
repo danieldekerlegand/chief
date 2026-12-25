@@ -1098,19 +1098,22 @@ render_parked_names() {
 # Built by jq from the raw accumulators rather than by printf, so the escaping is
 # jq's problem and not this file's — a tasklist name or a dependency detail carrying
 # a quote cannot produce a document the consumer cannot parse.
+# The lists go in as FILES (`--rawfile`), never as arguments: Linux refuses any single
+# argument over 128 KiB, so a large portfolio's report died in execve with nothing on
+# stdout, on Linux only.
 # Shape: docs/reference/status.md.
 json_report() {
   jq -n \
     --arg version "$CHIEF_VERSION" \
     --arg mode "$MODE" --arg scope "$SCOPE_LINE" --arg base "$BASE" \
     --argjson depth "$DEPTH" --argjson multi "$MULTI" \
-    --arg rows "$rows" --arg runnable "$runnable" --arg parkedl "$parked" \
-    --arg unreadable "$unreadable" --arg blocked "$blocked" --arg edges "$edges" \
-    --arg blockers "$(blocker_table)" --arg counts "$COUNTS" --arg problems "$problems" \
-    --arg parkcounts "$PARK_COUNTS" --argjson parkreasons "$n_park_reasons" \
+    --rawfile rows <(printf '%s' "$rows") --rawfile runnable <(printf '%s' "$runnable") --rawfile parkedl <(printf '%s' "$parked") \
+    --rawfile unreadable <(printf '%s' "$unreadable") --rawfile blocked <(printf '%s' "$blocked") --rawfile edges <(printf '%s' "$edges") \
+    --rawfile blockers <(blocker_table) --rawfile counts <(printf '%s' "$COUNTS") --rawfile problems <(printf '%s' "$problems") \
+    --rawfile parkcounts <(printf '%s' "$PARK_COUNTS") --argjson parkreasons "$n_park_reasons" \
     --arg parkvocab "$PARK_VOCAB" --arg parkvocabsrc "$PARK_VOCAB_SRC" \
     --argjson parkvocabconflict "$PARK_VOCAB_CONFLICT" \
-    --arg excluded "$EXCLUDED" --arg stale "$STALE" --arg wt "$WT_SKIPPED" \
+    --rawfile excluded <(printf '%s' "$EXCLUDED") --rawfile stale <(printf '%s' "$STALE") --rawfile wt <(printf '%s' "$WT_SKIPPED") \
     --arg vocab "$VOCAB" --arg vocabsrc "$VOCAB_SRC" --argjson vocabconflict "$VOCAB_CONFLICT" \
     --argjson ordprecede "$ORD_PRECEDE" --arg ordlast "$ORD_LAST" --argjson ordlastlive "${ORD_LAST_LIVE:-0}" \
     --argjson enforce "$ENFORCE_ORDER" --arg ordercheck "$1" \
@@ -1218,7 +1221,7 @@ order_check() {
 finish() {
   if [ "$JSON" = 1 ]; then
     order_check >&2
-    json_report "$ORDER_RESULT"
+    json_report "$ORDER_RESULT" || { echo "chief status: the JSON document could not be built" >&2; exit 2; }
     exit "$ORDER_RC"
   fi
   order_check

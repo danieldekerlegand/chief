@@ -5,9 +5,11 @@ from __future__ import annotations
 import argparse
 import hashlib
 import json
+import os
 import re
 import subprocess
 import sys
+from collections import Counter
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
@@ -18,11 +20,16 @@ if str(REPO_ROOT) not in sys.path:
 
 from collectors.observers.chief import ChiefAdapter
 from collectors.observers.claude import ClaudeAdapter
+from collectors.observers.claude_files import ClaudeFilesAdapter
 from collectors.observers.codex import CodexAdapter
+from collectors.observers.opencode import OpenCodeAdapter
 from collectors.observers.collect import collect as collect_observations
 from collectors.observers.git import GitAdapter
 from collectors.observers.tracker import TrackerAdapter
+from collectors.portfolio.correlate import correlate
+from collectors.portfolio.tracker_sites import matching, load_json, read_site, status_word
 from collectors.gauntlet.validate_observation import validate as validate_loop_run
+from collectors.gauntlet.validate_tracker import VERSION as TRACKER_VERSION, critic_rounds, validate as validate_readme_tracker
 
 STATUS = {
     "✅": "complete", "done": "complete", "complete": "complete", "completed": "complete",
@@ -82,17 +89,36 @@ def active_tasklists(repo: Path) -> list[Path]:
 
 
 def scan_projects(root: Path, exclude: set[str], roadmap_names: list[str]) -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:
-    projects, roadmap = [], []
-    for git_dir in sorted(root.glob("*/.git")):
+    projects, roadmap, stores = [], [], set()
+    # A link comes after what it points at, so a repository keeps its own name.
+    for git_dir in sorted(root.glob("*/.git"), key=lambda item: (item.parent.is_symlink(), item)):
         repo, name = git_dir.parent, git_dir.parent.name
         if name in exclude:
             continue
-        items, roadmap_path = roadmap_items(repo, name, roadmap_names)
-        roadmap.extend(items)
         last = run_git(repo, "log", "-1", "--format=%cI%x00%h%x00%s").split("\0")
         dirty_lines = run_git(repo, "status", "--short").splitlines()
         tasks = active_tasklists(repo)
-        worktrees = run_git(repo, "worktree", "list", "--porcelain").count("worktree ")
+        checkouts = [{"path": block.split("\n", 1)[0].removeprefix("worktree "), "branch": next((line.removeprefix("branch refs/heads/") for line in block.splitlines() if line.startswith("branch ")), None), "main": index == 0}
+                     for index, block in enumerate(run_git(repo, "worktree", "list", "--porcelain").split("\n\n")) if block.startswith("worktree ") and "\nbare" not in block]
+        # A repository whose Git directory lies elsewhere is listed by that directory, not by its files.
+        if checkouts and not (Path(checkouts[0]["path"]) / ".git").exists() and (repo / ".git").exists() and not any(Path(item["path"]).resolve() == repo.resolve() for item in checkouts):
+            checkouts[0]["path"] = str(repo)
+        # A linked worktree beside its main checkout is that repository again, not another one.
+        main = Path(checkouts[0]["path"]) if checkouts else repo
+        if main.resolve() != repo.resolve() and main.resolve().parent == root.resolve() and (main / ".git").exists() and main.name not in exclude:
+            continue
+        # So is a second worktree of a repository whose main checkout is not here, or a link to one.
+        store = os.path.realpath(repo / (run_git(repo, "rev-parse", "--git-common-dir") or ".git"))
+        if store in stores:
+            continue
+        stores.add(store)
+        worktrees = len(checkouts)
+        # A folder that only holds a bare repository and its worktrees has no files of its own.
+        if checkouts and run_git(repo, "rev-parse", "--is-inside-work-tree") != "true":
+            checkouts.append({"path": str(repo), "branch": None, "main": True})  # a place to work from all the same
+            repo = Path(checkouts[0]["path"])
+        items, roadmap_path = roadmap_items(repo, name, roadmap_names)
+        roadmap.extend(items)
         latest_when = last[0] if len(last) == 3 else ""
         recent = False
         if latest_when:
@@ -103,14 +129,14 @@ def scan_projects(root: Path, exclude: set[str], roadmap_names: list[str]) -> tu
         projects.append({
             "id": name, "name": name, "path": str(repo), "description": last[2] if len(last) == 3 else "",
             "tags": [],
-            "activity": {"branch": run_git(repo, "branch", "--show-current"), "lastCommitAt": latest_when, "lastCommit": last[1] if len(last) == 3 else "", "dirtyFiles": len(dirty_lines), "activeTasklists": len(tasks), "worktrees": worktrees, "iterating": bool(tasks or worktrees > 1 or recent)},
+            "activity": {"branch": run_git(repo, "branch", "--show-current"), "lastCommitAt": latest_when, "lastCommit": last[1] if len(last) == 3 else "", "dirtyFiles": len(dirty_lines), "activeTasklists": len(tasks), "worktrees": worktrees, "checkouts": checkouts, "iterating": bool(tasks or worktrees > 1 or recent)},
             "roadmap": {"source": roadmap_path or "", "total": len(items), "complete": sum(x["status"] == "complete" for x in items), "active": sum(x["status"] == "active" for x in items), "planned": sum(x["status"] in {"planned", "unknown", "blocked"} for x in items)},
         })
     return projects, roadmap
 
 
 def parse_competitors(path: Path) -> list[dict[str, Any]]:
-    if not path.is_file():
+    if not os.path.isfile(path) or not os.access(path, os.R_OK):
         return []
     project = "portfolio"
     findings = []
@@ -134,7 +160,10 @@ def parse_ideas(path: Path) -> list[dict[str, Any]]:
     if not path.is_file():
         return []
     data = json.loads(path.read_text())
-    return data.get("ideas", data) if isinstance(data, dict) else data
+    ideas = data.get("ideas", data) if isinstance(data, dict) else data
+    if not isinstance(ideas, list):
+        raise ValueError("the ideas are not a list")
+    return ideas
 
 
 def gauntlet_compendium(path: Path) -> list[dict[str, Any]]:
@@ -175,46 +204,82 @@ def gauntlet_compendium(path: Path) -> list[dict[str, Any]]:
     return loops
 
 
-def external_runs(private_root: Path, pattern: str) -> list[dict[str, Any]]:
-    runs = []
-    for path in sorted(private_root.glob(pattern)):
+def external_runs(private_root: Path, pattern: str) -> tuple[list[dict[str, Any]], list[str]]:
+    """Every run in the matching files, and every file or entry that could not be used."""
+    runs, (paths, issues) = [], matching(private_root, pattern)
+    for path in paths:
         try:
-            data = json.loads(path.read_text())
-        except (ValueError, OSError):
+            data = load_json(path)
+            entries = data["runs"]
+            if not isinstance(entries, list):
+                raise TypeError
+        except (ValueError, OSError) as exc:
+            issues.append(f"{path}: unreadable: {exc}")
             continue
-        for run in data.get("runs", []) if isinstance(data, dict) else []:
-            if not isinstance(run, dict):
+        except (KeyError, TypeError):
+            issues.append(f'{path}: no list of "runs"')
+            continue
+        for position, run in enumerate(entries):
+            if not isinstance(run, dict) or not run.get("id"):
+                issues.append(f"{path}: run {position} has no id")
                 continue
-            item = dict(run)
+            item = {**run, "status": status_word(run.get("status"))}
+            if run.get("status") and item["status"] != run["status"]:
+                item["nativeStatus"] = run["status"]
             item.setdefault("progress", None)
             item.setdefault("updated", str(data.get("updated", "")))
             item.setdefault("media", [])
             runs.append(item)
-    return runs
+    return runs, issues
 
 
-def loop_run_manifests(private_root: Path, pattern: str) -> list[dict[str, Any]]:
+def loop_run_manifests(private_root: Path, patterns: str | list[str]) -> tuple[list[dict[str, Any]], list[str]]:
+    """Import every valid loop-run manifest, and name every file that is not one.
+
+    A pattern is relative to the private workspace unless it is absolute or starts
+    with ``~``, so a manifest can be read where its run wrote it.
+    """
+    paths: dict[Path, Path] = {}
+    issues: list[str] = []
+    for pattern in patterns if isinstance(patterns, list) else [patterns]:
+        if not isinstance(pattern, str):
+            issues.append(f"loopRuns pattern {pattern!r} is not text")
+            continue
+        found, unseen = matching(private_root, pattern)
+        issues += unseen
+        for path in found:
+            paths.setdefault(path.resolve(), path)
     runs = []
-    for path in sorted(private_root.glob(pattern)):
+    for path in paths.values():
         try:
-            data = json.loads(path.read_text())
-        except (ValueError, OSError):
+            data = load_json(path)
+        except (ValueError, OSError) as exc:
+            issues.append(f"{path}: unreadable: {exc}")
             continue
         version = data.get("schemaVersion") if isinstance(data, dict) else None
-        if version == "chief.loop-run/v1" and validate_loop_run(data):
+        if version != "chief.loop-run/v1":
+            issues.append(f"{path}: schemaVersion is {version!r}, not 'chief.loop-run/v1'")
             continue
-        if isinstance(data, dict) and version == "chief.loop-run/v1":
-            item = dict(data)
-            item["extensions"] = dict(item.get("extensions", {}))
-            item["extensions"]["chief.portfolio"] = {"source": str(path)}
-            runs.append(item)
-    return runs
+        errors = validate_loop_run(data)
+        if errors:
+            more = f" (and {len(errors) - 1} more)" if len(errors) > 1 else ""
+            issues.append(f"{path}: invalid: {errors[0]}{more}")
+            continue
+        item = dict(data)
+        item["extensions"] = dict(item.get("extensions", {}))
+        item["extensions"]["chief.portfolio"] = {"source": str(path)}
+        runs.append(item)
+    return runs, issues
 
 
-def native_observations(settings: dict[str, Any]) -> dict[str, Any]:
+def native_observations(settings: dict[str, Any], root: Path | None = None) -> dict[str, Any]:
     adapters = []
     if settings.get("claude"):
         adapters.append(ClaudeAdapter())
+    if settings.get("claudeHome"):
+        adapters.append(ClaudeFilesAdapter(Path(settings["claudeHome"])))
+    if settings.get("opencodeHome"):
+        adapters.append(OpenCodeAdapter(Path(settings["opencodeHome"])))
     if settings.get("codexHome"):
         adapters.append(CodexAdapter(Path(settings["codexHome"]).expanduser()))
     if settings.get("chiefRuns"):
@@ -222,7 +287,8 @@ def native_observations(settings: dict[str, Any]) -> dict[str, Any]:
     tracker_roots = [Path(value).expanduser() for value in settings.get("trackerRoots", [])]
     if tracker_roots:
         adapters.append(TrackerAdapter(tracker_roots))
-    git_roots = [Path(value).expanduser() for value in settings.get("gitRoots", [])]
+    # `"git": true` follows the workspace, so moving that is one change.
+    git_roots = [Path(value).expanduser() for value in settings.get("gitRoots", [root] if settings.get("git") else [])]
     if git_roots:
         adapters.append(GitAdapter(git_roots))
     return collect_observations(adapters) if adapters else {
@@ -255,39 +321,52 @@ def research_sources(private_root: Path, pattern: str) -> tuple[list[dict[str, A
     return sources, research
 
 
-def tracker_runs(root: Path) -> list[dict[str, Any]]:
-    runs = []
-    if not root.is_dir():
-        return runs
-    nav = {}
-    nav_path = root / "nav.json"
-    if nav_path.is_file():
+RENDERER = Path("scripts/roadmap-tracker.mjs")
+
+
+def readme_trackers(projects: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """Read each scanned repository's README tracker state.
+
+    A state that cannot be trusted stays in the list with the reason and no document,
+    so a reader can tell "unreadable" from "this repository has no tracker".
+    """
+    trackers = []
+    for project in projects:
+        path = Path(project["path"]) / ".github" / "roadmap" / "roadmap.json"
         try:
-            nav_data = json.loads(nav_path.read_text())
-            for item in nav_data.get("nav", []) + nav_data.get("archived", []):
-                if isinstance(item, dict):
-                    nav[item.get("key") or item.get("id")] = item.get("url", "")
-        except (ValueError, OSError):
-            pass
-    for state_path in sorted(root.glob("*/state.json")):
-        try:
-            state = json.loads(state_path.read_text())
-        except (ValueError, OSError):
+            os.lstat(path)
+        except (FileNotFoundError, NotADirectoryError):
             continue
-        key = state_path.parent.name
-        progress = state.get("progress")
-        if not isinstance(progress, (int, float)):
-            milestones = state.get("milestones", [])
-            if milestones:
-                done = sum(str(x.get("status", "")).lower() in {"done", "pass", "complete", "completed"} for x in milestones if isinstance(x, dict))
-                progress = round(done * 100 / len(milestones))
+        except OSError:
+            pass  # there may be one, and reading it says what is wrong
+        entry: dict[str, Any] = {"project": project["id"], "path": project["path"], "source": str(path), "state": None, "counts": None, "rounds": {}, "renderer": "unknown", "issue": None}
+        renderer = Path(project["path"]) / RENDERER
+        try:
+            entry["renderer"] = "identical" if renderer.read_bytes() == (REPO_ROOT / RENDERER).read_bytes() else "drifted"
+            if (Path(project["path"]) / "engine" / "driver.sh").is_file():
+                entry["renderer"] = "original"  # a chief checkout: the file other repositories copy
+        except FileNotFoundError:
+            entry["renderer"] = "absent"
+        except OSError:
+            pass
+        try:
+            state = load_json(path)
+        except (ValueError, OSError) as exc:
+            entry["issue"] = f"unreadable: {exc}"
+        else:
+            errors = validate_readme_tracker(state)
+            version = str(state.get("schemaVersion")) if isinstance(state, dict) else ""
+            if errors and version.startswith("chief.readme-tracker/") and version not in ("chief.readme-tracker/v0", TRACKER_VERSION):
+                errors = [f"schemaVersion is {version}, newer than this chief reads"]
+            if errors:
+                more = f" (and {len(errors) - 1} more)" if len(errors) > 1 else ""
+                entry["issue"] = f"invalid: {errors[0]}{more}"
             else:
-                progress = None
-        shots = state.get("shots", [])
-        media = [{"kind": "image", "uri": str((state_path.parent / shot.get("file", "")).resolve()), "caption": shot.get("caption", "")} for shot in shots if isinstance(shot, dict) and shot.get("file")]
-        status_text = state.get("status", state.get("summary", ""))
-        runs.append({"id": f"vibe:{key}", "project": state.get("project", "insimul"), "title": state.get("title", key), "status": status_of(str(status_text)), "progress": progress, "updated": str(state.get("updated", "")), "summary": clean(str(status_text))[:1000], "source": str(state_path), "url": nav.get(key, ""), "media": media})
-    return runs
+                entry["state"] = {**state, "schemaVersion": TRACKER_VERSION}
+                entry["counts"] = dict(Counter(item["status"] for item in state["items"]))
+                entry["rounds"] = {item["id"]: critic_rounds(item) for item in state["items"] if item.get("rounds")}
+        trackers.append(entry)
+    return trackers
 
 
 def link_gauntlet_runs(gauntlets: list[dict[str, Any]], runs: list[dict[str, Any]]) -> None:
@@ -310,32 +389,71 @@ def collect(config_path: Path) -> dict[str, Any]:
     root = Path(workspace["root"]).expanduser().resolve()
     exclude = set(config.get("scan", {}).get("exclude", []))
     names = config.get("scan", {}).get("roadmap_names", ["ROADMAP.md"])
+    workspace_source = {"id": "workspace", "kind": "git-workspace", "location": str(root), "status": "ok"}
+    if not os.path.isdir(root) or not os.access(root, os.R_OK | os.X_OK):
+        workspace_source |= {"status": "missing"} | ({"message": "it cannot be listed"} if os.path.isdir(root) else {})
+    else:
+        shut = [entry.name for entry in sorted(os.scandir(root), key=lambda item: item.name) if entry.name not in exclude and not entry.name.startswith(".") and entry.is_dir() and not os.access(entry.path, os.R_OK | os.X_OK)]
+        if shut:
+            workspace_source |= {"status": "degraded", "message": f"cannot be read: {', '.join(shut)}"}
     projects, roadmap = scan_projects(root, exclude, names)
-    sources = [{"id": "workspace", "kind": "git-workspace", "location": str(root), "status": "ok"}]
+    sources = [workspace_source]
+    trackers = readme_trackers(projects)
+    if trackers:
+        issues = [f"{entry['project']}: {entry['issue']}" for entry in trackers if entry["issue"]]
+        issues += [f"{entry['project']}: renderer has drifted from chief's" for entry in trackers if entry["renderer"] == "drifted"]
+        sources.append({"id": "readme-trackers", "kind": "readme-tracker", "location": str(root), "status": "degraded" if issues else "ok", "message": "; ".join([f"{sum(entry['state'] is not None for entry in trackers)} read", *issues])})
     private = config.get("private", {})
     private_root = Path(private.get("root", "")).expanduser()
+    if private and (not os.path.isdir(private_root) or not os.access(private_root, os.R_OK | os.X_OK)):
+        sources.append({"id": "private", "kind": "private-workspace", "location": str(private_root), "status": "missing"} | ({"message": "it cannot be listed"} if os.path.isdir(private_root) else {}))
+        private = {}
     competitor_path = private_root / private.get("competitors", "")
     ideas_path = private_root / private.get("ideas", "")
     competitors = parse_competitors(competitor_path)
-    ideas = parse_ideas(ideas_path)
+    try:
+        ideas = parse_ideas(ideas_path)
+    except (OSError, ValueError) as exc:  # one half-written file must not cost every other source
+        ideas = []
+        sources.append({"id": "ideas", "kind": "ideas", "location": str(ideas_path), "status": "degraded", "message": f"unreadable: {exc}"})
     default_gauntlets = "docs/reference/gauntlet-loops/" + "README.md"
     gauntlets = gauntlet_compendium(private_root / private.get("gauntlets", default_gauntlets)) if private else []
     if private:
-        sources.append({"id": "private", "kind": "private-workspace", "location": str(private_root), "status": "ok" if private_root.exists() else "missing"})
-    runs = external_runs(private_root, private.get("runs", "portfolio/runs/*.json")) if private else []
-    loop_runs = loop_run_manifests(private_root, private.get("loopRuns", "portfolio/loop-runs/*.json")) if private else []
+        sources.append({"id": "private", "kind": "private-workspace", "location": str(private_root), "status": "ok"})
+    run_pattern = private.get("runs", "portfolio/runs/*.json")
+    runs, run_issues = [], []
+    for pattern in (run_pattern if isinstance(run_pattern, list) else [run_pattern]) if private else []:
+        found, issues = external_runs(private_root, pattern)
+        runs, run_issues = runs + found, run_issues + issues
+    # A folder that nobody named need not be there.
+    if "runs" not in private and not runs and any(issue.endswith("no such file or folder") for issue in run_issues):
+        run_issues = []
+    if run_issues:
+        sources.append({"id": "runs", "kind": "external-runs", "location": ", ".join(run_pattern) if isinstance(run_pattern, list) else run_pattern, "status": "degraded", "message": "; ".join([f"{len(runs)} imported", *run_issues])})
+    loop_runs: list[dict[str, Any]] = []
+    if private:
+        loop_patterns = private.get("loopRuns", "portfolio/loop-runs/*.json")
+        loop_runs, loop_issues = loop_run_manifests(private_root, loop_patterns)
+        if "loopRuns" not in private and not loop_runs and any(issue.endswith("no such file or folder") for issue in loop_issues):
+            loop_issues = []
+        sources.append({"id": "loop-runs", "kind": "loop-run-manifests", "location": ", ".join(map(str, loop_patterns)) if isinstance(loop_patterns, list) else str(loop_patterns), "status": "degraded" if loop_issues else "ok", "message": "; ".join([f"{len(loop_runs)} imported" if loop_runs or loop_issues else "no file matches", *loop_issues])})
     research_sources_found, research = research_sources(private_root, private.get("research", "portfolio/sources/*.json")) if private else ([], [])
     sources.extend(research_sources_found)
     for index, tracker in enumerate(config.get("trackers", [])):
+        if not tracker.get("root"):
+            sources.append({"id": f"tracker-{index}", "kind": tracker.get("kind", "tracker"), "location": "", "status": "missing", "message": "its entry in the configuration names no root"})
+            continue
         tracker_root = Path(tracker["root"]).expanduser()
-        found = tracker_runs(tracker_root)
+        kind = tracker.get("kind", "tracker")
+        found, issues = read_site(tracker_root, tracker.get("project") or ("insimul" if kind == "vibe-trackers" else kind), "site-" + hashlib.sha256(str(tracker_root).encode()).hexdigest()[:8])
         runs.extend(found)
-        sources.append({"id": f"tracker-{index}", "kind": tracker.get("kind", "tracker"), "location": str(tracker_root), "status": "ok" if tracker_root.exists() else "missing", "message": f"{len(found)} runs"})
+        sources.append({"id": f"tracker-{index}", "kind": kind, "location": str(tracker_root), "status": "missing" if not os.path.exists(tracker_root) else "degraded" if issues else "ok", "message": "; ".join([f"{len(found)} runs", *issues])})
     link_gauntlet_runs(gauntlets, runs)
-    observed = native_observations(config.get("observers", {}))
+    observed = native_observations(config.get("observers", {}), root)
+    correlate(observed["nativeSessions"], projects, loop_runs)
     for batch in observed["adapters"]:
         sources.append({"id": f"observer-{batch['adapter']}", "kind": "native-observer", "location": batch["adapter"], "status": batch["status"], "message": "; ".join(batch.get("issues", []))})
-    return {"schemaVersion": "chief.portfolio/v1", "generatedAt": datetime.now(timezone.utc).isoformat(), "workspace": {"name": workspace.get("name", root.name), "root": str(root)}, "projects": projects, "roadmap": roadmap, "competitors": competitors, "ideas": ideas, "runs": runs, "loopRuns": loop_runs, "nativeSessions": observed["nativeSessions"], "observations": observed["observations"], "events": observed["events"], "research": research, "gauntlets": gauntlets, "sources": sources}
+    return {"schemaVersion": "chief.portfolio/v1", "generatedAt": datetime.now(timezone.utc).isoformat(), "workspace": {"name": workspace.get("name", root.name), "root": str(root), "config": str(config_path)}, "projects": projects, "roadmap": roadmap, "trackers": trackers, "competitors": competitors, "ideas": ideas, "runs": runs, "loopRuns": loop_runs, "nativeSessions": observed["nativeSessions"], "observations": observed["observations"], "events": observed["events"], "research": research, "gauntlets": gauntlets, "sources": sources}
 
 
 def main() -> None:

@@ -7,7 +7,11 @@ same facts and uncertainty today.
 from __future__ import annotations
 
 import json
+import shutil
+import sqlite3
 import subprocess
+import tempfile
+from contextlib import closing
 from dataclasses import dataclass, field
 from datetime import datetime, timezone
 from pathlib import Path
@@ -24,7 +28,7 @@ NATIVE_SESSION_STATUS = {
     "complete": "complete", "failed": "failed", "gone": "stopped", "unknown": "unknown",
     "blocked": "unknown",
 }
-CONTRACT_PROVIDER = {"claude-code": "claude", "codex": "codex", "chief-legacy": "chief"}
+CONTRACT_PROVIDER = {"claude-code": "claude", "claude-files": "claude", "opencode": "opencode", "codex": "codex", "chief-legacy": "chief"}
 CONTRACT_ATTRIBUTION = {
     "claude-code": "provider-cli", "codex": "provider-cli", "chief-legacy": "chief-legacy",
     "tracker-files": "tracker", "git": "git",
@@ -233,6 +237,47 @@ def subprocess_runner(argv: Sequence[str]) -> CommandResult:
     except subprocess.TimeoutExpired as exc:
         raise RuntimeError(f"command timed out: {argv[0]}") from exc
     return CommandResult(result.returncode, result.stdout, result.stderr)
+
+
+def read_sqlite(path: Path, query: str) -> list[dict[str, Any]]:
+    """Rows of a query against another program's database, without writing one byte beside it.
+
+    Opening a write-ahead database the ordinary way creates or updates its shared-memory file. So a
+    database at rest is opened as immutable, a live one through the shared memory its owner keeps,
+    and one its owner left behind in between is read from a copy.
+    """
+    def rows(target: Path, options: str) -> list[dict[str, Any]]:
+        with closing(sqlite3.connect(f"{target.resolve().as_uri()}?{options}", uri=True, timeout=2)) as connection:
+            connection.row_factory = sqlite3.Row
+            return [dict(row) for row in connection.execute(query)]
+
+    path = path.resolve()  # the log lies beside the database, not beside a link to it
+    wal = Path(f"{path}-wal")
+    if not wal.exists() or not wal.stat().st_size:
+        return rows(path, "mode=ro&immutable=1")
+    try:
+        return rows(path, "mode=ro&readonly_shm=1")
+    except sqlite3.OperationalError:
+        with tempfile.TemporaryDirectory() as directory:
+            copy = Path(directory) / path.name
+            shutil.copyfile(path, copy)
+            if wal.exists():
+                shutil.copyfile(wal, f"{copy}-wal")
+            return rows(copy, "mode=rw")
+
+
+# How long a turn may go without writing anything before it no longer counts as running. Every tool
+# here leaves a turn marked as running when it is killed, so the mark alone proves nothing.
+SILENT_TURN = 900
+
+
+def turn_status(running: bool, ended: str, updated: datetime | None, now: datetime) -> tuple[str, str]:
+    """A session's status from its last turn, and why."""
+    if not running:
+        return ended, "its last turn ended"
+    if updated and (now - updated).total_seconds() <= SILENT_TURN:
+        return "active", "a turn is open and wrote something recently"
+    return "unknown", f"a turn was left open and nothing was written for over {SILENT_TURN // 60} minutes"
 
 
 def load_json_lines(path: Path) -> tuple[list[tuple[int, dict[str, Any]]], list[str]]:

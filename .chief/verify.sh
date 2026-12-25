@@ -110,7 +110,7 @@ if touches '^(bin/chief|engine/.+\.sh|install\.sh|templates/.+\.sh|test/.+\.sh)$
   # here is paid for twice, and a failing test is named and its output streamed.
   if [ "${CHIEF_VERIFY_TESTS:-1}" = "1" ]; then
     say "behavioral — the hermetic subset, under the bystander guard (test/bystander.sh)"
-    CHIEF_BYSTANDER_TESTS="smoke provider-conformance ratelimit provider-unavailable provider-backoff provider-credit worktree-pending limitstate limitresume limitmonitor activity-line turn-activity-row pause plan-review research liveliness teardown reapscope reapenv reap-escaped sweep noworkguard evidence-gate criteria-scope measured-bars terminal-false repeat-stop retire-negative unverified-resume boundary-demotion bookkeeping-progress five-cases stall-flag suspectlimit unavailnote headless events container account-env stale-resume conflict-forensics rebase-refusal dirty-checkout submodule-gitlink submodule-resume status-deps status-scope status-categories status-json park-reasons parked-decisions decision decision-agent decision-e2e touches-audit quality-ratchet overlap-zones zone-surface zone-friction resolution-deletions resolution-incident merge-batch merge-checkout verify-cache verify-stream stream-activity cigate crossrepo doc-claims gen update-reroot concurrency machine-budget gate-budget host-isolation signal-cleanup load-admission concurrency-monitor mid-run-admission admission-refusals" \
+    CHIEF_BYSTANDER_TESTS="smoke provider-conformance ratelimit provider-unavailable provider-backoff provider-credit worktree-pending limitstate limitresume limitmonitor activity-line turn-activity-row pause plan-review research liveliness teardown reapscope reapenv reap-escaped sweep noworkguard evidence-gate criteria-scope measured-bars terminal-false repeat-stop retire-negative unverified-resume boundary-demotion bookkeeping-progress five-cases stall-flag suspectlimit unavailnote headless events container account-env stale-resume conflict-forensics rebase-refusal dirty-checkout submodule-gitlink submodule-resume status-deps status-scope status-categories status-json park-reasons parked-decisions decision decision-agent decision-e2e touches-audit quality-ratchet overlap-zones zone-surface zone-friction resolution-deletions resolution-incident merge-batch merge-checkout verify-cache verify-stream stream-activity cigate track portfolio-board crossrepo doc-claims gen update-reroot concurrency machine-budget gate-budget host-isolation signal-cleanup load-admission concurrency-monitor mid-run-admission admission-refusals" \
       bash test/bystander.sh || block "behavioral tests failed (see above)"
   else
     say "behavioral tests skipped (CHIEF_VERIFY_TESTS=0)"
@@ -150,6 +150,33 @@ if touches '^tasks/chief/.+\.json$'; then
     say "tasklists — category coverage (scripts/check-tasklist-categories.mjs)"
     node scripts/check-tasklist-categories.mjs || block "a tasklist carries no category, or one outside the vocabulary"
   fi
+fi
+
+# ── 5) Collectors, chiefd, contracts and the web apps ───────────────────────
+# Everything above gates the shell engine; a branch that broke every adapter used to
+# leave here with "OK". One script holds the whole list and DISCOVERS the suites, so
+# this and CI cannot name different ones.
+# The tracker's contract test reads this repo's own state and renderer, so both are triggers.
+if touches '^(apps|collectors|services|packages|scripts|\.github/roadmap)/|^test/(python-suites|lib)\.sh$|\.py$'; then
+  say "python — suites, app syntax, example collection (test/python-suites.sh)"
+  bash test/python-suites.sh || block "a Python suite, an app script or the example collection is broken"
+fi
+
+# ── 6) The README tracker — the one renderer every repo copies, and chief's own page ──
+if touches '^(scripts/(roadmap-tracker|portfolio-board)\.mjs|test/(track|track-sync|portfolio-board|lib)\.sh|templates/loop-this-repo\.md|bin/chief|README\.md|(\.github/roadmap|collectors|packages/contracts)/.*)$' \
+   && command -v node >/dev/null 2>&1; then
+  say "tracker — chief track, the board, and this repo's own README"
+  bash test/track.sh || block "chief track is broken"
+  bash test/track-sync.sh || block "chief track link or sync is broken"
+  bash test/portfolio-board.sh || block "the portfolio board is broken"
+  node scripts/roadmap-tracker.mjs --check || block "this repo's README tracker is stale"
+fi
+
+# ── 7) The gauntlet runner — an opt-in package, tested against a stub of its SDK ──
+if touches '^(apps/console-run|templates/console|collectors)/|^(bin/chief|install\.sh|engine/gen\.sh)$|^test/(console-.*|lib)\.sh$' \
+   && command -v python3 >/dev/null 2>&1; then
+  say "gauntlet runner — the rehearsal, the credential, the observation"
+  for t in console-dry-run console-credential console-observed; do bash "test/$t.sh" || block "$t is broken"; done
 fi
 
 say "OK (allowing merge)"
