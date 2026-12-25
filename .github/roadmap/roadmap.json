@@ -3,7 +3,7 @@
   "project": "chief",
   "title": "chief — roadmap and loop tracker",
   "lede": "chief started as a Ralph-loop tasklist runner and is now an observer-first observatory: contracts, collectors, chiefd and a portfolio app. The direction from here: make chief the easy way to follow many long-running gauntlet loops across repos, machines, harnesses (Claude Code, Codex, Antigravity, Devin, OpenCode) and companies — by owning the README tracker this page is drawn with, reading each harness's own state read-only, and using Git and GitHub as the transport and the second display.",
-  "updated": "2026-12-25T08:16:53+00:00",
+  "updated": "2026-12-25T08:24:33+00:00",
   "nextUp": "the market views in wave 7, then the writer that lets any loop report itself.",
   "waves": [
     {
@@ -1426,10 +1426,10 @@
     {
       "id": "impact-links",
       "title": "Snapshot: a finding can carry a verdict and link to the project, plan or roadmap item it affects",
-      "status": "in-progress",
+      "status": "review",
       "category": "unblock",
       "source": "owner request 2026-12-24",
-      "note": "Done when: a workspace's market record (chief.market/v1) reaches the snapshot with a verdict for each project and links to the roadmap items and plan each finding touches; a link that leads nowhere is named; a snapshot without a record stays valid.",
+      "note": "Five rounds: 7, 8, 8, 9, 8, never two nines running. The two gaps the last one found are mended and not judged again. Nothing known is open.",
       "wave": 7,
       "rounds": [
         {
@@ -1459,6 +1459,13 @@
           "blockers": 0,
           "majors": 0,
           "note": "First pass at 9. A README's odd fences and abbreviations are read better since."
+        },
+        {
+          "at": "2026-12-25T08:24:33+00:00",
+          "score": 8,
+          "blockers": 0,
+          "majors": 0,
+          "note": "One README's first words sat too far down to be found, and half a character in the record stopped the reading. Both mended."
         }
       ]
     },
@@ -1492,6 +1499,13 @@
           "blockers": 0,
           "majors": 3,
           "note": "Rows hid questions, the news named nobody and a tag was cut off. A briefing names it now, and every row counts its own questions."
+        },
+        {
+          "at": "2026-12-25T08:24:33+00:00",
+          "score": 6,
+          "blockers": 0,
+          "majors": 2,
+          "note": "Two judges, both 6: new questions were undercounted, and blocked work did not show. Now one list, changed projects first, each opening in place with its question and the suggested answer."
         }
       ]
     },
@@ -1931,10 +1945,10 @@
       "item": "market-overview",
       "harness": "claude-code",
       "machine": "claude.ai cloud session",
-      "summary": "The market record and its screen are built and being judged. The loop writer comes after.",
+      "summary": "The Market screen is in its fifth and last round. The market record waits for the operator's look. The loop writer comes after.",
       "title": "Backlog and observatory UI",
-      "round": 3,
-      "updatedAt": "2026-12-25T08:16:53+00:00",
+      "round": 5,
+      "updatedAt": "2026-12-25T08:24:33+00:00",
       "stage": "judging"
     }
   ]

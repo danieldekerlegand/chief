@@ -92,10 +92,10 @@ def active_tasklists(repo: Path) -> list[Path]:
 def about(repo: Path) -> str:
     """What a repository says it is: the first sentence of its README's own prose, past badges, banners and a rendered roadmap."""
     try:
-        text = (repo / "README.md").read_text(encoding="utf-8", errors="replace")[:20_000]
+        text = (repo / "README.md").read_text(encoding="utf-8", errors="replace")
     except OSError:
         return ""
-    text = re.sub(r"<!-- *([\w-]+):start.*?(?:<!-- *\1:end[^>]*-->|\Z)|<!--.*?-->|^(?:```|~~~).*?^(?:```|~~~)|<h1.*?</h1>|^[^\n]+\n=+ *$", "", text, flags=re.S | re.M)
+    text = re.sub(r"<!-- *([\w-]+):start.*?(?:<!-- *\1:end[^>]*-->|\Z)|<!--.*?-->|^(?:```|~~~).*?^(?:```|~~~)|<h1.*?</h1>|^[^\n]+\n=+ *$|^\[[^\]\n]+\]:[^\n]*$", "", text[:200_000], flags=re.S | re.M)[:20_000]
     for block in re.split(r"\n\s*\n", text):
         lines = [line.strip().lstrip("> ") for line in block.strip().splitlines()]
         while lines and (not lines[0] or lines[0].startswith("#")):
@@ -189,6 +189,7 @@ def read_market(path: Path, trackers: list[dict[str, Any]], projects: list[dict[
     schema = CONTRACT_DIR / "market.schema.json"
     try:
         record = load_json(path)
+        json.dumps(record, ensure_ascii=False).encode()  # half a character passes every other check
     except (ValueError, OSError, RecursionError) as exc:
         return None, [f"unreadable: {exc or type(exc).__name__}"], []
     version = record.get("schemaVersion") if isinstance(record, dict) else None
