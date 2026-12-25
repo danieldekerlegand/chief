@@ -531,6 +531,7 @@ const RUN = {
       const going = s.rounds.find((x) => ROUND_OPEN.includes(x.status))?.status;
       s.status = !going || going === 'queued' ? 'queued' : going === 'judging' ? 'judging' : 'running';
     }
+    if (run.status === 'blocked' && !run.operatorDecisions.some((x) => x.status === 'pending')) run.status = 'active';
     saveRun(open, o, `${id} is answered: ${option}`, s?.id);
   },
   finish(args) {

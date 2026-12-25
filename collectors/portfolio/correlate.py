@@ -61,6 +61,8 @@ def correlate(sessions: list[dict[str, Any]], projects: list[dict[str, Any]], lo
                 for link in record["links"] if (span := spans.get((run["id"], link["laneId"])))),
         }
         basis, matches = next(((name, found) for name, test in tests.items() if (found := [pair for pair in recorded if test(*pair)])), (None, []))
+        # A session that ended one run and began the next is on the one that has not ended.
+        matches = [pair for pair in matches if basis == "session" and pair[0]["status"] not in ENDED] or matches
         lanes = {(run["id"], link["laneId"]) for run, record in matches for link in record["links"]}
         runs = {run["id"] for run, _ in matches}
         proven = len(runs) == 1 and (basis == "session" or len(lanes) == 1)

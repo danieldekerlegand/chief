@@ -24,7 +24,7 @@ const round = (r, i) => ({ number: r.number ?? i + 1, at: time(r.completedAt) ??
   score: r.measurements?.score ?? null, bar: r.measurements?.scoreBar ?? null, blockers: r.measurements?.blockers ?? null, majors: r.measurements?.majors ?? null, summary: r.summary || '' });
 
 const count = (stages) => {
-  const closed = stages.filter((s) => ['passed', 'capped', 'skipped'].includes(s.status)).length;
+  const closed = stages.filter((s) => ['passed', 'capped', 'failed', 'skipped'].includes(s.status)).length;
   return stages.length ? { done: closed, total: stages.length, percent: Math.round((closed * 100) / stages.length) } : null;
 };
 

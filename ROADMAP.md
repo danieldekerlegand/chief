@@ -5,7 +5,7 @@
 > Claude Code, Codex, OpenCode, or their worktree and agent managers.* The stock-Bash tasklist runner
 > remains a supported compatibility engine with its existing merge guarantees.
 
-**Status:** Shipping & self-hosting (**v0.9.115** — [`VERSION`](VERSION) is the source of truth; this
+**Status:** Shipping & self-hosting (**v0.9.116** — [`VERSION`](VERSION) is the source of truth; this
 line is checked against it by `test/doc-sync.sh`) — **56 tasklists merged**
 (`77`–`129`, `900`, `901` and `910`, every record in [`tasks/chief/completed/`](tasks/chief/completed/)
 stamped with a real `mergedToMain` that `git merge-base --is-ancestor` finds on `main`). No

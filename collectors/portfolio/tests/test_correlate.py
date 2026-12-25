@@ -115,6 +115,14 @@ class CorrelateTests(unittest.TestCase):
             self.assertEqual([project["name"] for project in scan_projects(root, set(), ["ROADMAP.md"])[0]], ["orchard"])
             self.assertEqual([project["name"] for project in scan_projects(root, {"orchard"}, ["ROADMAP.md"])[0]], ["a-feature"])
 
+    def test_a_session_that_began_another_run_is_on_the_one_that_goes_on(self):
+        self.assets["externalId"] = "abc"
+        ended = copy.deepcopy(self.runs[0]) | {"id": "ended", "status": "complete"}
+        self.runs.insert(0, ended)
+        self.assertEqual(self.result(session("abc"))["loopRunId"], self.runs[1]["id"])
+        self.runs[1] = self.runs[1] | {"status": "cancelled"}
+        self.assertIsNone(self.result(session("abc"))["loopRunId"])
+
     def test_every_layout_is_one_project_and_holds_its_own_sessions(self):
         with tempfile.TemporaryDirectory() as d:
             root = Path(d).resolve() / "ws"; root.mkdir()

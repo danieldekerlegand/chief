@@ -53,7 +53,7 @@ git -C "$REPO" -c user.name=t -c user.email=t@t commit -q --allow-empty -m x; gi
 [ "$(jq -r '"\(.project) \(.nativeSessions | length)"' "$WORK"/lane-a/.github/loop-runs/tree-*.json)" = "harbour 0" ] || fail "PART A · a worktree's project, or a session of another harness"
 # A question may come in the middle of a round, and any number of stages is a valid count.
 ok start many --title Many --stages "$(for n in $(seq 16); do printf 's%s;' "$n"; done)"
-ok round many s1 judging; ok ask many q --question Q --options "a: A" --stage s1; ok answer many q a; is many '.lanes[0].stages[0].status' judging "PART A · an answer in the middle of a round"
+ok round many s1 judging; ok ask many q --question Q --options "a: A" --stage s1; ok report many --status blocked; ok answer many q a; is many .status active "PART A · a run whose last question is answered"; is many '.lanes[0].stages[0].status' judging "PART A · an answer in the middle of a round"
 ok round many s1 passed; for n in 1 2 3 4 5; do ok stage many "s$n" passed; done
 run ask many r --question R --options "a: A" --stage s1 && fail "PART A · a closed stage waits"; ok finish many cancelled
 echo "  ok   PART A — a run is a valid record at every step, and what was not said is null"
@@ -117,6 +117,7 @@ node "$ROOT/scripts/portfolio-board.mjs" --snapshot "$WORK/snapshot.json" --out 
 grep -qF '| harbour | Pier again | ▶ active | one · 0 of 1 closed | 1 |' "$WORK/board/README.md" || fail "PART D · the board's row: $(grep Pier "$WORK/board/README.md")"
 jq '.observedAt = "soon"' "$(file pier)" > "$DEV/copy/.github/loop-runs/soon.json"; collect ", \"loopRuns\": \"$DEV/*/.github/loop-runs/*.json\"" || fail "PART D · a time that is none stopped the collection"
 jq -r '.sources[].message' "$WORK/snapshot.json" | grep -qF 'soon.json: invalid: observedAt is not a time' || fail "PART D · a time that is none was not named"
+! grep -qF '| Pier |' "$WORK/board/README.md" || fail "PART D · a run that was given up, and begun again, is listed as open"
 [ "$(sum)" = "$before" ] || fail "PART D · a reader changed a file"
 echo "  ok   PART D — read where the configuration says, each run once, and never written"
 

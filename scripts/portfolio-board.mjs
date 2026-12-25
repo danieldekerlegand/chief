@@ -46,7 +46,9 @@ function loops(snapshot) {
       rows.push({ project: t.project, title: l.title || l.id, status: l.status, on: [l.item, l.stage], round: l.round, where: [l.harness, l.machine], at: l.updatedAt, summary: l.summary });
     }
   }
-  for (const r of snapshot.loopRuns || []) {
+  // A run that was given up is unfinished work until the same loop begins another: each run is a file, and stays.
+  const begun = (snapshot.loopRuns || []), later = (r) => begun.some((x) => x.project === r.project && x.definitionId === r.definitionId && Date.parse(x.startedAt) > Date.parse(r.startedAt));
+  for (const r of begun.filter((x) => x.status !== 'incomplete' || !later(x))) {
     const providers = [...new Set((r.nativeSessions || []).map((x) => x.provider).filter(Boolean))];
     for (const lane of r.lanes || []) {
       const p = lane.progress || {}, stage = (lane.stages || []).find((x) => ['running', 'judging'].includes(x.status));
