@@ -27,7 +27,7 @@ Object.assign(ICONS, { needs: ICONS.waiting, done: ICONS.passed, ended: ICONS.pa
 export const WORDS = { needs: 'Waiting on you', running: 'Running', quiet: 'Gone quiet', blocked: 'Blocked', paused: 'Paused', idle: 'Idle', queued: 'Queued', unknown: 'Unknown', ended: 'Finished', done: 'Complete', stopped: 'Stopped', failed: 'Failed',
   passed: 'Passed', capped: 'Round limit reached', waiting: 'Waiting on you', todo: 'Not started', skipped: 'Skipped', threat: 'Threat', socket: 'Socket', ignore: 'Ignore', unjudged: 'Not judged' };
 // What each verdict asks of whoever reads it.
-export const MEANS = { threat: 'does a job this project claims as its own', socket: 'does a neighbouring job, so plug into it and do not build it', ignore: 'neither, and the reason is written down', unjudged: 'nobody has said yet' };
+export const MEANS = { threat: 'does what this project claims as its own', socket: 'does something related, so plug into it and do not build it', ignore: 'neither, and the reason is written down', unjudged: 'nobody has said yet' };
 export const icon = (state) => html`<svg class="icon" viewBox="0 0 16 16" aria-hidden="true">${ICONS[state] || ICONS.unknown}</svg>`;
 export const badge = (state, words = WORDS[state] || state) => html`<span class="state is-${state}">${icon(state)}${words}</span>`;
 export const empty = (title, text) => html`<div class="panel empty"><strong>${title}</strong>${text}</div>`;

@@ -42,7 +42,7 @@ The Market screen shows what changes around each project: its rivals with a verd
 work is most urgent), and what to do first. A project opens in place, with each question, its suggested answer and a
 button that copies it. Its own page adds what the project says of itself that a rival has made untrue or
 contested. There each question lists its choices, the suggested one first, and picking one copies the question with that answer.
-Work, claims and rivals that belong together carry the same number and light up together. The heading counts new verdicts, work, priorities and questions since you last marked it as
+Claims and rivals carry the number of the work that answers them, and those of the open one are lit. The heading counts new verdicts, work, priorities and questions since you last marked it as
 read, or since your first look, which your browser remembers. A question that is only reworded is not counted. It reads
 `private.market`, one `chief.market/v1` file a private workspace writes, or `portfolio/market.json` in that workspace
 when no file is named, and is empty without one. `workspace.system`, a `name` and a list of `projects`, puts projects that work as one system above the rest.

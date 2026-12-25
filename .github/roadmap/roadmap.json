@@ -3,7 +3,7 @@
   "project": "chief",
   "title": "chief — roadmap and loop tracker",
   "lede": "chief started as a Ralph-loop tasklist runner and is now an observer-first observatory: contracts, collectors, chiefd and a portfolio app. The direction from here: make chief the easy way to follow many long-running gauntlet loops across repos, machines, harnesses (Claude Code, Codex, Antigravity, Devin, OpenCode) and companies — by owning the README tracker this page is drawn with, reading each harness's own state read-only, and using Git and GitHub as the transport and the second display.",
-  "updated": "2026-12-25T08:55:01+00:00",
+  "updated": "2026-12-25T09:00:15+00:00",
   "nextUp": "the market views in wave 7, then the writer that lets any loop report itself.",
   "waves": [
     {
@@ -1519,10 +1519,10 @@
     {
       "id": "market-project-page",
       "title": "Project page: competitors with verdicts, claims at risk, implied work, a link to progress",
-      "status": "in-progress",
+      "status": "review",
       "category": "feature",
       "source": "owner request 2026-12-24",
-      "note": "Needs impact-links.",
+      "note": "Five rounds: 7, 6, 7, 6, 6. Clearly preferred to the old page each time, never a 9. The last two complaints are reworked and not judged again. Still open: some rival notes read like working notes.",
       "target": 9,
       "wave": 7,
       "rounds": [
@@ -1553,13 +1553,20 @@
           "blockers": 0,
           "majors": 2,
           "note": "Preferred, 6 against 5; 8 on looks alone. Shortened reasons could not be read by keyboard and the lit numbers were too faint. Both mended, and a question now lists its choices to pick from."
+        },
+        {
+          "at": "2026-12-25T09:00:15+00:00",
+          "score": 6,
+          "blockers": 0,
+          "majors": 2,
+          "note": "Two judges, both 6, against 5 and 4 for the old page. A click could light the wrong job, and a heading broke at the small size. Both reworked: a short list where the open job stays lit with its claim and rivals."
         }
       ]
     },
     {
       "id": "market-feed",
       "title": "Market feed: changes in open-source projects and private companies, filtered by project and verdict",
-      "status": "todo",
+      "status": "in-progress",
       "category": "feature",
       "source": "owner request 2026-12-24",
       "note": "Needs impact-links.",
@@ -1979,14 +1986,14 @@
     {
       "id": "chief-main",
       "status": "active",
-      "item": "market-project-page",
+      "item": "market-feed",
       "harness": "claude-code",
       "machine": "claude.ai cloud session",
-      "summary": "A project's own page: its rivals, the claims they put in doubt and what answers them.",
+      "summary": "What changed around every project, by project and by verdict.",
       "title": "Backlog and observatory UI",
-      "round": 5,
-      "updatedAt": "2026-12-25T08:55:01+00:00",
-      "stage": "judging"
+      "round": 1,
+      "updatedAt": "2026-12-25T09:00:15+00:00",
+      "stage": "building"
     }
   ]
 }
