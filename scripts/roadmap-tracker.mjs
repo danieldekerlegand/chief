@@ -130,7 +130,7 @@ function parse(args, positionals, options) {
 }
 function number(name, value, min, max = Infinity, whole = true) {
   const n = Number(value);
-  if (value.trim() === '' || Number.isNaN(n) || n < min || n > max || (whole && !Number.isInteger(n))) {
+  if (value.trim() === '' || Number.isNaN(n) || n < min || n > max || (whole && !Number.isSafeInteger(n))) {
     die(`--${name} must be a ${whole ? 'whole ' : ''}number ${max === Infinity ? `of ${min} or more` : `from ${min} to ${max}`}, not "${value}"`);
   }
   return n;
@@ -412,14 +412,14 @@ function openRun(lane) {
   for (const name of existsSync(RUNS) ? readdirSync(RUNS).filter((x) => x.endsWith('.json')) : []) {
     const path = join(RUNS, name);
     let run;
-    try { run = JSON.parse(readFileSync(path, 'utf8')); } catch (e) { if (name.startsWith(`${lane}-`)) die(`${relative(ROOT, path)} cannot be read: ${e.message}`); continue; }
+    try { run = JSON.parse(readFileSync(path, 'utf8')); } catch (e) { if (name.startsWith(`${lane}-`) && /^\d{8}t\d{6}z\.json$/.test(name.slice(lane.length + 1))) die(`${relative(ROOT, path)} cannot be read: ${e.message}`); continue; }
     if (run?.schemaVersion === 'chief.loop-run/v1' && run.lanes?.[0]?.id === lane && !RUN_ENDED.includes(run.status)) found.push({ path, run });
   }
   return found.sort((a, b) => Date.parse(a.run.startedAt) - Date.parse(b.run.startedAt)).at(-1);
 }
 // Counts follow from the records, and the session that reports is one of the run's. `on` is the stage it works on.
 function saveRun({ path, run }, o, says, on) {
-  const [lane] = run.lanes, at = nowIso(), { harness } = run.extensions['chief.loop-writer'];
+  const [lane] = run.lanes, at = nowIso(), harness = oneOf('--harness', (o.harness ?? (process.env.CLAUDECODE ? 'claude' : 'other')).replace(/^claude-code$/, 'claude'), HARNESSES);
   for (const s of lane.stages) {
     const numbers = [...new Set(s.rounds.map((x) => x.number))];
     Object.assign(s.roundSummary, { observed: numbers.length, void: numbers.filter((n) => s.rounds.every((x) => x.number !== n || x.status === 'void')).length, current: numbers.at(-1) ?? null });
@@ -445,7 +445,6 @@ const RUN = {
     if (!o.title) die('--title says what this run is for');
     const stages = named(o.stages, 'stages').map(([id, title]) => newStage(id, title)), open = openRun(lane);
     if (open) die(`${lane} has a run that has not ended, ${relative(ROOT, open.path)}. Go on with it, or end it first: run finish ${lane} incomplete`);
-    const harness = oneOf('--harness', (o.harness ?? (process.env.CLAUDECODE ? 'claude' : 'other')).replace(/^claude-code$/, 'claude'), HARNESSES);
     // A linked worktree is named after its branch; the repository is the folder that holds the .git.
     const shared = resolve(ROOT, git('rev-parse', '--git-common-dir')), at = nowIso(), stamp = new Date().toISOString().slice(0, 19).replace(/[-:]/g, '').toLowerCase();
     const project = o.project || basename(/^\.(git|bare)$/.test(basename(shared)) ? dirname(shared) : shared, '.git');
@@ -456,12 +455,12 @@ const RUN = {
       runtime: { activeSeconds: null, activeApproximate: false, pausedSeconds: null, pausedSecondsKnown: false, pauseReasons: [], summary },
       lanes: [{ schemaVersion: 'chief.lane/v1', id: lane, title: o.title, status: 'active', summary, progress: {}, stages }],
       nativeSessions: [], findings: [], operatorDecisions: [], evidence: [], events: [], followOnWork: [],
-      sources: [{ kind: 'tracker', ref: relative(ROOT, path), observedAt: at, authority: 'the loop itself' }], extensions: { 'chief.loop-writer': { harness } },
+      sources: [{ kind: 'tracker', ref: relative(ROOT, path), observedAt: at, authority: 'the loop itself' }],
     };
     saveRun({ path, run }, o, `${lane} has begun a run`);
   },
   stage(args) {
-    const [lane, id, status, o] = parse(args, 'lane stage status', ['title', 'cap', 'summary', 'session']), open = goingOn(lane), { stages } = open.run.lanes[0];
+    const [lane, id, status, o] = parse(args, 'lane stage status', ['title', 'cap', 'summary', 'harness', 'session']), open = goingOn(lane), { stages } = open.run.lanes[0];
     oneOf('a stage', status, STAGE_STATUSES);
     let s = stages.find((x) => x.id === id);
     if (!s) stages.push(s = newStage(id, o.title || id));
@@ -476,7 +475,7 @@ const RUN = {
   },
   // The last round while it has no verdict, and otherwise the next.
   round(args) {
-    const [lane, id, status, o] = parse(args, 'lane stage status', ['score', 'bar', 'blockers', 'majors', 'note', 'phase', 'session']), open = goingOn(lane);
+    const [lane, id, status, o] = parse(args, 'lane stage status', ['score', 'bar', 'blockers', 'majors', 'note', 'phase', 'harness', 'session']), open = goingOn(lane);
     const s = open.run.lanes[0].stages.find((x) => x.id === id) || die(`${lane} has no stage ${id}; run stage ${lane} ${id} running adds it`);
     oneOf('a round', status, ROUND_STATUSES);
     const at = nowIso(), last = s.rounds.at(-1), going = ROUND_OPEN.includes(status), { cap } = s.roundSummary;
@@ -484,8 +483,9 @@ const RUN = {
     if (!x) {
       const n = (last?.number ?? 0) + 1;
       if (cap && n > cap) die(`round ${n} is past the cap of ${cap}. End the stage, or raise it: run stage ${lane} ${id} running --cap ${n}`);
-      s.rounds.push(x = { schemaVersion: 'chief.round/v1', id: `${id}/r${n}`, number: n, status, phase: 'round', startedAt: going ? at : null, completedAt: null });
+      s.rounds.push(x = { schemaVersion: 'chief.round/v1', id: `${id}/r${n}`, number: n, status, phase: 'round', startedAt: null, completedAt: null });
     }
+    if (going && status !== 'queued') x.startedAt ??= at;
     x.status = status;
     if (o.phase) x.phase = o.phase;
     if (!going) x.completedAt = at;
@@ -498,14 +498,14 @@ const RUN = {
     saveRun(open, o, `${lane}: round ${x.number} of ${id} is ${status}`, id);
   },
   report(args) {
-    const [lane, o] = parse(args, 'lane', ['status', 'summary', 'active-seconds', 'session']), open = goingOn(lane), { run } = open;
+    const [lane, o] = parse(args, 'lane', ['status', 'summary', 'active-seconds', 'harness', 'session']), open = goingOn(lane), { run } = open;
     if (o.status) run.status = oneOf('--status', o.status, ['active', 'paused', 'blocked']);
     if (o.status === 'paused' && o.summary) run.runtime.pauseReasons.push(o.summary);
     told(run, o);
     saveRun(open, o, `${lane} is ${run.status}`);
   },
   ask(args) {
-    const [lane, id, o] = parse(args, 'lane question-id', ['question', 'title', 'options', 'stage', 'session']), open = goingOn(lane), { run } = open;
+    const [lane, id, o] = parse(args, 'lane question-id', ['question', 'title', 'options', 'stage', 'harness', 'session']), open = goingOn(lane), { run } = open;
     if (!o.question) die('--question is what the operator has to answer');
     if (run.operatorDecisions.some((d) => d.id === id)) die(`${lane} has asked ${id} already`);
     const options = named(o.options, 'options').map(([key, label]) => ({ id: key, label, description: '' })), s = o.stage && (run.lanes[0].stages.find((x) => x.id === o.stage) || die(`${lane} has no stage ${o.stage}`));
@@ -515,7 +515,7 @@ const RUN = {
   },
   // What the operator said. It is never the loop's to choose.
   answer(args) {
-    const [lane, id, option, o] = parse(args, 'lane question-id option', ['session']), open = goingOn(lane), { run } = open;
+    const [lane, id, option, o] = parse(args, 'lane question-id option', ['harness', 'session']), open = goingOn(lane), { run } = open;
     const d = run.operatorDecisions.find((x) => x.id === id) || die(`${lane} has not asked ${id}`);
     if (d.status !== 'pending') die(`${id} is ${d.status} already`);
     oneOf('the answer', option, d.options.map((x) => x.id));
@@ -525,7 +525,7 @@ const RUN = {
     saveRun(open, o, `${id} is answered: ${option}`, s?.id);
   },
   finish(args) {
-    const [lane, status, o] = parse(args, 'lane status', ['summary', 'active-seconds', 'session']), open = goingOn(lane), { run } = open, { stages } = run.lanes[0];
+    const [lane, status, o] = parse(args, 'lane status', ['summary', 'active-seconds', 'harness', 'session']), open = goingOn(lane), { run } = open, { stages } = run.lanes[0];
     oneOf('a finished run', status, RUN_ENDED);
     if (status === 'complete') {
       const left = [...stages.filter((s) => !STAGE_CLOSED.includes(s.status)).map((s) => `${s.id} is ${s.status}`), ...run.operatorDecisions.filter((d) => d.status === 'pending').map((d) => `${d.id} is unanswered`)];
@@ -535,7 +535,7 @@ const RUN = {
       if (['running', 'judging'].includes(s.status)) s.status = 'paused';
       for (const x of s.rounds) if (ROUND_OPEN.includes(x.status)) x.status = 'unknown';   // nobody will say any more
     }
-    if (status === 'cancelled') for (const d of run.operatorDecisions) if (d.status === 'pending') d.status = 'withdrawn';
+    for (const d of run.operatorDecisions) if (d.status === 'pending') d.status = 'withdrawn';   // the next run asks again, where it can be answered
     run.status = status;
     told(run, o);
     saveRun(open, o, `${lane} is ${status}`);

@@ -65,6 +65,7 @@ no 'has no stage three' round pier three running
 no 'a stage must be one of' stage pier one finished
 no 'a round must be one of' round pier one done
 no '--score must be a number from 1 to 10' round pier two passed --score 11
+no '--cap must be' stage pier two running --cap 1e21
 no 'two is not-started, q is unanswered' finish pier complete
 no 'the answer must be one of a' answer pier q b
 no 'has asked q already' ask pier q --question Q --options "a: A"
@@ -86,11 +87,14 @@ rm "$REPO/.github/loop-runs/quay-20260101t000000z.json"
 echo "  ok   PART B — a refused command says why and changes nothing"
 
 # ── PART C ───────────────────────────────────────────────────────────────────
-ok finish pier cancelled --session none
+printf '{"torn' > "$REPO/.github/loop-runs/pier-two-20260101t000000z.json"   # another lane's
+ok finish pier incomplete --session none; rm "$REPO/.github/loop-runs/pier-two-20260101t000000z.json"
 is pier '[.lanes[0].stages[1].status, .lanes[0].stages[1].rounds[0].status, .operatorDecisions[0].status] | tostring' '["paused","unknown","withdrawn"]' "PART C · a run that was given up"
 sleep 1; ok start pier --title "Pier again" --stages one; is pier '.title' 'Pier again' "PART C · the next run"
 [ "$(ls "$REPO"/.github/loop-runs/pier-* | wc -l | tr -d ' ')" = 2 ] || fail "PART C · the next run replaced the last"
-ok round pier one running
+ok round pier one queued; is pier '.lanes[0].stages[0].rounds[0].startedAt' null "PART C · a round that waits has not begun"
+ok round pier one running --harness codex --session thread-9; is pier '.lanes[0].stages[0].rounds[0].startedAt != null' true "PART C · a round that began"
+is pier '[.nativeSessions[].id] | join(" ")' 'claude:session-one codex:thread-9' "PART C · sessions of two harnesses"
 echo "  ok   PART C — a run that is given up leaves nothing going, and the next is a file of its own"
 
 # ── PART D ───────────────────────────────────────────────────────────────────
@@ -104,6 +108,8 @@ collect ", \"loopRuns\": \"$DEV/*/.github/loop-runs/*.json\""
 [ "$(jq -r '[.loopRuns[].title] | sort | join("|")' "$WORK/snapshot.json")" = 'Pier|Pier again|Port the web app' ] || fail "PART D · what was read: $(jq -c '[.loopRuns[].title], .sources' "$WORK/snapshot.json")"
 node "$ROOT/scripts/portfolio-board.mjs" --snapshot "$WORK/snapshot.json" --out "$WORK/board" >/dev/null || fail "PART D · the board"
 grep -qF '| harbour | Pier again | ▶ active | one · 0 of 1 closed | 1 |' "$WORK/board/README.md" || fail "PART D · the board's row: $(grep Pier "$WORK/board/README.md")"
+jq '.observedAt = "soon"' "$(file pier)" > "$DEV/copy/.github/loop-runs/soon.json"; collect ", \"loopRuns\": \"$DEV/*/.github/loop-runs/*.json\"" || fail "PART D · a time that is none stopped the collection"
+jq -r '.sources[].message' "$WORK/snapshot.json" | grep -qF 'soon.json: invalid: observedAt is not a time' || fail "PART D · a time that is none was not named"
 [ "$(sum)" = "$before" ] || fail "PART D · a reader changed a file"
 echo "  ok   PART D — read where the configuration says, each run once, and never written"
 
@@ -111,9 +117,14 @@ echo "  ok   PART D — read where the configuration says, each run once, and ne
 ( cd "$REPO/src" && "$ROOT/bin/chief" track skill ) > "$WORK/said" 2>&1 || fail "PART E · $(cat "$WORK/said")"
 cmp -s "$ROOT/scripts/roadmap-tracker.mjs" "$REPO/scripts/roadmap-tracker.mjs" || fail "PART E · the script is not there"
 grep -q '^name: loop-status$' "$REPO/.claude/skills/loop-status/SKILL.md" || fail "PART E · the skill is not there"
-# Every command that the skill shows is one the copied script takes.
-sed -n 's/^\$T \([a-z]*\) .*/\1/p' "$REPO/.claude/skills/loop-status/SKILL.md" | sort -u | tr '\n' ' ' > "$WORK/shown"
-[ "$(cat "$WORK/shown")" = 'answer ask finish report round stage start ' ] || fail "PART E · the skill shows: $(cat "$WORK/shown")"
+# The lines that the skill shows, each in a shell of its own as an agent runs them, make a whole run.
+sed -n '/^node .* run /{ s/<lane>/skill/g; s/<stage>/map/g; s/<question-id>/store/; s/<option>/pg/; p; }' "$REPO/.claude/skills/loop-status/SKILL.md" > "$WORK/shown"
+[ "$(wc -l < "$WORK/shown" | tr -d ' ')" = 8 ] || fail "PART E · the skill shows: $(cat "$WORK/shown")"
+while IFS= read -r line; do
+  case "$line" in *' finish '*) run stage skill map passed; run stage skill port skipped ;; esac
+  ( cd "$REPO" && bash -c "$line" ) > "$WORK/said" 2>&1 </dev/null || fail "PART E · $line: $(cat "$WORK/said")"
+done < "$WORK/shown"
+valid "$(file skill)" "PART E · the run the skill shows"; is skill .status complete "PART E · the run the skill shows"
 ( cd "$REPO" && node scripts/roadmap-tracker.mjs run round pier one passed ) > "$WORK/said" 2>&1 || fail "PART E · the copy: $(cat "$WORK/said")"
 ( cd "$REPO" && echo '// changed' >> scripts/roadmap-tracker.mjs && "$ROOT/bin/chief" track skill ) > "$WORK/said" 2>&1 && fail "PART E · a copy that drifted was passed over"
 grep -qF "chief track vendor" "$WORK/said" || fail "PART E · the way out: $(cat "$WORK/said")"

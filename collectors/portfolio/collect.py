@@ -267,6 +267,9 @@ def loop_run_manifests(private_root: Path, patterns: str | list[str]) -> tuple[l
             more = f" (and {len(errors) - 1} more)" if len(errors) > 1 else ""
             issues.append(f"{path}: invalid: {errors[0]}{more}")
             continue
+        if not parse_time(data["observedAt"]):
+            issues.append(f"{path}: invalid: observedAt is not a time")
+            continue
         item = dict(data)
         item["extensions"] = dict(item.get("extensions", {}))
         item["extensions"]["chief.portfolio"] = {"source": str(path)}

@@ -23,18 +23,17 @@ harness, or a workflow script, runs the same commands: they need Node 18 and Git
 
 | Command | Does |
 |---|---|
-| `start <lane> --title … --stages "id: Title; id: Title" [--summary …] [--project …] [--harness …]` | Begin a run. Refused while the lane has one that has not ended |
+| `start <lane> --title … --stages "id: Title; id: Title" [--summary …] [--project …]` | Begin a run. Refused while the lane has one that has not ended |
 | `stage <lane> <stage> <status> [--title …] [--cap N] [--summary …]` | Move a stage, or add one. `not-started` · `queued` · `blocked` · `running` · `judging` · `paused` · `passed` · `capped` · `failed` · `skipped` |
 | `round <lane> <stage> <status> [--score N] [--bar N] [--blockers N] [--majors N] [--note …] [--phase …]` | Begin a round (`queued` · `running` · `builder-complete` · `judging`), or give it its verdict (`passed` · `failed` · `void` · `capped`). A verdict with no round open is a round of its own, whose start is unknown |
 | `report <lane> [--status active\|paused\|blocked] [--summary …] [--active-seconds N]` | Say how the run stands |
 | `ask <lane> <question> --question … --options "id: Label; id: Label" [--title …] [--stage …]` | Put a question to the operator. The stage it holds up is `blocked` |
 | `answer <lane> <question> <option>` | Record what the operator said |
-| `finish <lane> <complete\|incomplete\|cancelled> [--summary …] [--active-seconds N]` | End the run. `complete` is refused while a stage or a question is open |
+| `finish <lane> <complete\|incomplete\|cancelled> [--summary …] [--active-seconds N]` | End the run. `complete` is refused while a stage or a question is open. The others withdraw an open question, for the next run to ask again |
 
-Each takes `--session <id>`, the harness's own id for the session that reports, or `none`. In Claude Code it is
-known without it. A command that is refused exits 2 and changes nothing.
-
-`--harness` is `claude`, `codex`, `opencode`, `chief`, `devin`, `amp` or `other`.
+In Claude Code each command records which session reports, by itself; `--session none` leaves it out. Any other
+harness gives both `--session <id>`, its own id for the session, and `--harness`: `codex`, `opencode`, `chief`,
+`devin`, `amp` or `other`. A command that is refused exits 2 and changes nothing.
 
 ## What stays unknown
 
