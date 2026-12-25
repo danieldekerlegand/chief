@@ -93,12 +93,14 @@ test('a market record says what surrounds each project, and never guesses', () =
   assert.deepEqual(m.work.map((w) => w.id), ['big', 'small'], 'what matters most comes first');
   assert.deepEqual([m.work[0].rivals.length, m.work[0].items.map((i) => i.item?.title ?? null)], [1, ['Known', null]]);
   assert.equal(build({}, NOW).market, null);
-  assert.deepEqual(m.work.map((w) => w.known), [true, true]);
+  assert.deepEqual(m.work.map((w) => w.board), ['here', 'here']);
   assert.equal(build({ workspace: { system: { name: 'Core' } }, projects: [{ id: 'z', name: 'z' }], market: { updated: '2026-12-24', competitors: [], impacts: [], scans: [] } }, NOW).market.rows[0].id, 'z', 'every project has a row, and half a system breaks nothing');
   const before = { ...m.record, competitors: [rival('a', [judged('p', 'ignore', null), judged('q', 'ignore', null)])], impacts: [m.record.impacts[0]] };
   assert.deepEqual(changes(m, digest(m.record, NOW)), [], 'nothing changed');
-  assert.deepEqual(changes(m, null), [], 'a first visit compares with nothing');
-  assert.deepEqual(changes(m, digest(before, NOW)).map((c) => [c.id, c.threats.map((r) => r.id), c.gone.length, c.work.map((w) => w.id)]), [['p', ['a', 'b'], 0, ['big']]]);
+  for (const junk of [null, {}, 5, 'x', [], { at: NOW, verdicts: {}, work: 5 }]) assert.deepEqual(changes(m, junk), [], 'a first visit, or junk, compares with nothing');
+  const after = { ...m.record, competitors: [], impacts: [{ ...m.record.impacts[0], operator: true }] };
+  assert.deepEqual(changes(build({ projects: [{ id: 'p', name: 'p' }], market: after }, NOW).market, digest(m.record, NOW)).map((c) => [c.id, c.gone, c.pressed.length, c.done]), [['p', 2, 1, 1]], 'what left the record is a change too');
+  assert.deepEqual(changes(m, digest(before, NOW)).map((c) => [c.id, c.threats.map((r) => r.id), c.gone, c.work.map((w) => w.id)]), [['p', ['a', 'b'], 0, ['big']]]);
 });
 
 test('the demo workspace fills every screen', () => {

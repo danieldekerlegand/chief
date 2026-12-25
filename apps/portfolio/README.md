@@ -38,8 +38,9 @@ is listed as waiting, with its age, until a later run says something else of it.
 `RUNNING.md`, and folders whose name starts with a dot are not read, unless a pattern names the folder. Single
 Claude, Codex and OpenCode sessions are in the observatory only.
 
-The Market screen shows what changes around each project: its rivals with a verdict, the nearest threat, and the work
-that follows. It opens with what is different since you last marked it as read, which your browser remembers. It reads
+The Market screen shows what changes around each project: its rivals with a verdict, the nearest threat (the one whose
+work is most urgent), and what to do first. Its heading says what is different since you last marked it as read, or
+since your first look, which your browser remembers. It reads
 `private.market`, one `chief.market/v1` file a private workspace writes, or `portfolio/market.json` in that workspace
 when no file is named, and is empty without one. `workspace.system`, a `name` and a list of `projects`, puts projects that work as one system above the rest.
 

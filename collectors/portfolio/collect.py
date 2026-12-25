@@ -94,7 +94,7 @@ def about(repo: Path) -> str:
         text = (repo / "README.md").read_text(encoding="utf-8", errors="replace")[:60_000]
     except OSError:
         return ""
-    text = re.sub(r"<!-- *([\w-]+):start.*?(?:<!-- *\1:end[^>]*-->|\Z)|<!--.*?-->|^```.*?^```|<h1.*?</h1>|^.+\n=+ *$", "", text, flags=re.S | re.M)
+    text = re.sub(r"<!-- *([\w-]+):start.*?(?:<!-- *\1:end[^>]*-->|\Z)|<!--.*?-->|^```.*?^```|<h1.*?</h1>|^[^\n]+\n=+ *$", "", text, flags=re.S | re.M)
     for block in re.split(r"\n\s*\n", text):
         lines = [line.strip().lstrip("> ") for line in block.strip().splitlines()]
         while lines and (not lines[0] or lines[0].startswith("#")):
@@ -196,9 +196,10 @@ def read_market(path: Path, trackers: list[dict[str, Any]], projects: list[dict[
     if errors:
         return None, [f"invalid: {errors[0]}" + (f" (and {len(errors) - 1} more)" if len(errors) > 1 else "")], []
     known = Counter(entry["id"] for entry in record["competitors"])
+    issues = [f"the work {name} is listed {times} times" for name, times in Counter(impact["id"] for impact in record["impacts"]).items() if times > 1]
     places = {project["id"]: Path(project["path"]) for project in projects}
     boards = {tracker["project"]: tracker["state"] and {item["id"] for item in tracker["state"]["items"]} for tracker in trackers}
-    issues = [f"{name} is listed {times} times" for name, times in known.items() if times > 1]
+    issues += [f"{name} is listed {times} times" for name, times in known.items() if times > 1]
     for entry in record["competitors"]:
         issues += [f"{entry['id']} is judged {times} times for {name}" for name, times in Counter(judged["project"] for judged in entry["projects"]).items() if times > 1]
     judged = {entry["project"] for competitor in record["competitors"] for entry in competitor["projects"]}
@@ -485,7 +486,7 @@ def collect(config_path: Path) -> dict[str, Any]:
     if system is not None and not (isinstance(system, dict) and isinstance(system.get("name"), str) and isinstance(system.get("projects"), list) and all(isinstance(name, str) for name in system["projects"])):
         sources.append({"id": "system", "kind": "workspace-system", "location": str(config_path), "status": "invalid", "message": "workspace.system needs a name and a list of projects, so it is left out"})
         system = None
-    market_path = private_root / (private.get("market") or "portfolio/market.json")
+    market_path = private_root / str(private.get("market") or "portfolio/market.json")
     market = None
     if private and (private.get("market") or os.path.lexists(market_path)):
         market, market_issues, said = read_market(market_path, trackers, projects, private_root)

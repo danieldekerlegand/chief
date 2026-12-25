@@ -132,14 +132,16 @@ const sourceName = (source) => {
 };
 
 // What the market record says of each project. The shared system, where the configuration names one, comes first.
-const VERDICTS = ['threat', 'socket', 'ignore', 'unjudged'], WEIGHT = { high: 0, medium: 1, low: 2 };
-function market(record, projects, system) {
+export const VERDICTS = ['threat', 'socket', 'ignore', 'unjudged'];
+const WEIGHT = { high: 0, medium: 1, low: 2 };
+function market(record, projects, workspace) {
+  const system = workspace?.system;
   if (!record) return null;
   const shared = Array.isArray(system?.projects) ? system.projects : [];
   // A repository is known by its owner too: a name alone is often a common word.
   const rivals = record.competitors.flatMap((c) => c.projects.map((j) => ({ ...c, owner: c.kind === 'open-source' && c.id.includes('/') ? c.id.slice(0, c.id.lastIndexOf('/') + 1) : '', project: j.project, verdict: j.verdict, why: j.why, judged: time(j.judgedAt) })));
   const work = record.impacts.map((i) => ({ ...i, rivals: i.competitors.map((id) => record.competitors.find((c) => c.id === id)).filter(Boolean),
-    items: i.items.map((id) => ({ id, item: projects.find((p) => p.id === i.project)?.items.find((one) => one.id === id) || null })), known: Boolean(projects.find((p) => p.id === i.project)?.items.length) })).sort((a, b) => WEIGHT[a.impact] - WEIGHT[b.impact]);
+    items: i.items.map((id) => ({ id, item: projects.find((p) => p.id === i.project)?.items.find((one) => one.id === id) || null })), board: ((p) => (!p ? 'away' : p.issue ? 'unread' : p.items.length ? 'here' : 'none'))(projects.find((p) => p.id === i.project)) })).sort((a, b) => WEIGHT[a.impact] - WEIGHT[b.impact]);
   const names = [...new Set([...rivals.map((r) => r.project), ...work.map((w) => w.project), ...shared, ...projects.map((p) => p.id)])];
   const rows = names.map((name) => {
     const theirs = rivals.filter((r) => r.project === name), scan = record.scans?.find((s) => s.project === name);
@@ -149,18 +151,21 @@ function market(record, projects, system) {
     return { id: name, project: projects.find((p) => p.id === name || p.name === name) || null, rivals: theirs, work: asks, nearest: nearest[0] || null,
       counts: Object.fromEntries(VERDICTS.map((v) => [v, theirs.filter((r) => r.verdict === v).length])), scanned: scan ? time(scan.at) : null, partly: scan ? !scan.complete : false, shared: shared.includes(name) };
   }).sort((a, b) => b.work.filter((w) => w.impact === 'high').length - a.work.filter((w) => w.impact === 'high').length || b.work.length - a.work.length || b.counts.threat - a.counts.threat || a.id.localeCompare(b.id));
-  return { record, rows, work, rivals, system: system?.name || '', updated: time(record.updated), tracked: record.competitors.length, companies: record.competitors.filter((c) => c.kind === 'company').length };
+  return { key: `market-seen:${workspace?.config || workspace?.root || ''}`, record, rows, work, rivals, system: system?.name || '', updated: time(record.updated), tracked: record.competitors.length, companies: record.competitors.filter((c) => c.kind === 'company').length };
 }
 
-// What a reader has seen, small enough to keep in the browser, and what is different since. A first visit has nothing to compare.
-export const digest = (record, now) => ({ at: now, verdicts: Object.fromEntries(record.competitors.flatMap((c) => c.projects.map((j) => [`${j.project}|${c.id}`, j.verdict]))), work: record.impacts.map((i) => i.id) });
+// What a reader has seen, small enough to keep in the browser, and what is different since. Anything else kept there is a first visit.
+const pressing = (i) => `${i.impact}${i.operator ? ', asks' : ''}`;
+export const digest = (record, now) => ({ at: now, verdicts: Object.fromEntries(record.competitors.flatMap((c) => c.projects.map((j) => [`${j.project}|${c.id}`, j.verdict]))), work: Object.fromEntries(record.impacts.map((i) => [`${i.project}|${i.id}`, pressing(i)])) });
 export function changes(market, seen) {
-  if (!market || !seen) return [];
+  if (!market || typeof seen?.at !== 'number' || [seen.verdicts, seen.work].some((part) => !part || typeof part !== 'object' || Array.isArray(part))) return [];
+  const left = (kept, here, id) => Object.keys(kept).filter((key) => key.startsWith(`${id}|`) && !here.some((one) => key === `${id}|${one.id}`));
   return market.rows.map((row) => {
-    const moved = row.rivals.map((r) => ({ ...r, was: seen.verdicts?.[`${row.id}|${r.id}`] })).filter((r) => r.was !== r.verdict);
-    const threats = moved.filter((r) => r.verdict === 'threat'), gone = moved.filter((r) => r.was === 'threat'), work = row.work.filter((w) => !seen.work?.includes(w.id));
-    return { id: row.id, threats, gone, work, others: moved.length - threats.length - gone.length, loud: threats.length + gone.length + work.length };
-  }).filter((c) => c.loud || c.others).sort((a, b) => b.loud - a.loud);
+    const moved = row.rivals.map((r) => ({ ...r, was: seen.verdicts[`${row.id}|${r.id}`] })).filter((r) => r.was !== r.verdict);
+    const threats = moved.filter((r) => r.verdict === 'threat'), work = row.work.filter((w) => !seen.work[`${row.id}|${w.id}`]), pressed = row.work.filter((w) => seen.work[`${row.id}|${w.id}`] && seen.work[`${row.id}|${w.id}`] !== pressing(w));
+    const gone = moved.filter((r) => r.was === 'threat').length + left(seen.verdicts, row.rivals, row.id).filter((key) => seen.verdicts[key] === 'threat').length, done = left(seen.work, row.work, row.id).length;
+    return { id: row.id, threats, gone, work, pressed, done, others: moved.filter((r) => !['threat', 'unjudged'].includes(r.verdict) && r.was !== 'threat').length, waiting: moved.filter((r) => r.verdict === 'unjudged').length, loud: threats.length + gone + work.length + pressed.length + done };
+  }).filter((c) => c.loud || c.others || c.waiting).sort((a, b) => b.loud - a.loud);
 }
 
 export function build(snapshot, now = Date.now()) {
@@ -221,6 +226,6 @@ export function build(snapshot, now = Date.now()) {
     workspace: snapshot.workspace?.name || 'Workspace', root: snapshot.workspace?.root || '', config: snapshot.workspace?.config || '', collected: time(snapshot.generatedAt), loops, decisions, sessions, projects,
     shots: shots.filter((s) => { const key = `${s.before}|${s.after}`; return !seen.has(key) && seen.add(key); }).sort((a, b) => (b.at ?? 0) - (a.at ?? 0)),
     proposed: (snapshot.gauntlets || []).filter((g) => g.kind === 'proposed'), past: (snapshot.gauntlets || []).filter((g) => g.kind !== 'proposed'), research: snapshot.research || [], ideas: snapshot.ideas || [], competitors: snapshot.competitors || [],
-    sources, gaps, market: market(snapshot.market, projects, snapshot.workspace?.system),
+    sources, gaps, market: market(snapshot.market, projects, snapshot.workspace),
   };
 }
