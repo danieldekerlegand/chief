@@ -174,6 +174,16 @@ export function changes(market, seen) {
   }).filter((c) => c.loud || c.others || c.waiting || c.dropped).sort((a, b) => b.loud - a.loud);
 }
 
+/** Every verdict with its day, and what is new since a reading: one list, newest first, of what matters most first within a day. */
+export function findings(market, seen) {
+  const news = changes(market, seen), work = news.flatMap((c) => [...c.work, ...c.pressed].map((w) => ({ project: c.id, id: w.id, what: w.ask || w.title, why: w.why, turn: w.turn, at: null, verdict: '', kind: '', work: [], rivals: w.rivals })));
+  const left = news.flatMap((c) => [...c.eased.filter((r) => !market.rivals.some((one) => one.project === c.id && one.name === r.name)).map((r) => [r.name, r.why, 'No longer a threat']), ...c.ended.map((id) => [id, 'Its work is done, or was renamed.', 'Left the record'])].map(([what, why, turn]) => ({ project: c.id, id: '', what, why, turn, at: null, verdict: '', kind: '', work: [] })));
+  const turn = (r) => { const was = readable(seen) ? seen.verdicts[`${r.project}|${r.id}`] : r.verdict; return was === r.verdict ? '' : r.verdict === 'threat' ? 'New threat' : was === 'threat' ? 'No longer a threat' : 'New verdict'; };
+  const judged = market.rivals.map((r) => ({ project: r.project, id: r.id, what: r.name, why: r.why, about: r.about, turn: turn(r), at: r.judged, verdict: r.verdict, kind: r.kind, owner: r.owner, stars: r.stars, url: r.url, work: market.work.filter((w) => w.project === r.project && w.competitors.includes(r.id)) }));
+  const rank = (one) => VERDICTS.indexOf(one.verdict) * 2 - (one.work.length ? 1 : 0);
+  return [...work, ...left, ...judged].sort((a, b) => (b.at || 0) - (a.at || 0) || rank(a) - rank(b) || a.project.localeCompare(b.project));
+}
+
 export function build(snapshot, now = Date.now()) {
   const trackers = (snapshot.trackers || []).filter((t) => t.state).map((t) => ({ project: t.project, ...fromTracker(t) }));
   const runs = (snapshot.loopRuns || []).map(fromRun);

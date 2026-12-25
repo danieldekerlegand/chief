@@ -1,5 +1,5 @@
 import { example } from './example.js';
-import { build, changes, digest, readable, GROUPS, PROVIDERS, VERDICTS } from './model.js';
+import { build, changes, findings, digest, readable, time, GROUPS, PROVIDERS, VERDICTS } from './model.js';
 import { ago, axis, badge, chart, climb, DAY, empty, hit, html, icon, judged, link, marks, MEANS, meter, plural, sentence, short, shot, span, tally, ticks, timeline, when, WORDS } from './parts.js';
 
 // The desktop app serves this page itself, and listens for `chief:model` to keep its menu.
@@ -238,7 +238,25 @@ const noRecord = (m) => { const broken = m.sources.find((s) => s.kind === 'marke
     : html`${head('Market', 'What changes around your projects, and what to do about it.')}${empty('No market record yet', html`A private workspace writes one, named under <code>private.market</code> in the configuration.`)}`; };
 // A question with its choices, ready to paste into a session.
 const asking = (w, answer = '') => [`${w.project}: ${w.ask || w.title}`, w.why, ...(w.options || []).map((o) => `- ${o.choice}: ${o.means}`), w.advice ? `Suggested: ${w.advice}` : '', `My answer: ${answer}`].filter(Boolean).join('\n');
-show.market = (m, now, [, view]) => {
+// What was found, by day. Its filters are in the address, so going back and a kept link bring them along.
+const FED = { 'New threat': 'threat', 'New work': 'todo', 'New priority': 'todo', 'New question': 'needs', 'Question answered': 'passed', 'No longer a threat': 'ignore', 'Left the record': 'ignore' }, KIND = { 'open-source': 'Open source', company: 'Companies' };
+const feedView = (k, all, [project = 'all', verdict = 'all', kind = 'all']) => {
+  const fits = (one, p, v, c) => (p === 'all' || one.project === p) && (v === 'all' || one.verdict === v) && (c === 'all' || one.kind === c), shown = all.filter((one) => fits(one, project, verdict, kind)), here = (p, v, c) => to('market', 'feed', p, v, c);
+  const pick = (words, chosen, address, n, id) => html`<a id="feed-${id}" href="${address}" ${chosen ? html`aria-current="true"` : ''} ${n ? '' : html`class="none"`}>${words} <b class="num">${n}</b></a>`, count = (...by) => all.filter((one) => fits(one, ...by)).length;
+  const one = (r) => html`<div class="row"><span class="verdict">${icon(r.turn && FED[r.turn] ? FED[r.turn] : r.verdict)}${FED[r.turn] ? r.turn : WORDS[r.verdict]}</span><div><h3><a class="stretch" data-row href="${r.verdict ? to('rivals', r.project, r.id) : r.id ? to('finding', r.id) : to('rivals', r.project)}">${r.what}</a>${r.verdict ? html`<small>${r.kind === 'company' ? 'Company' : [r.owner?.slice(0, -1), Number.isFinite(r.stars) ? plural(r.stars.toLocaleString(), 'star') : ''].filter(Boolean).join(' · ')}</small>` : ''}</h3>${r.why ? html`<p>${sentence(r.why)}</p>` : ''}${r.kind === 'company' && r.about ? html`<p class="faint">${r.about}</p>` : r.why ? '' : html`<p>${r.about ? `It calls itself: ${r.about}` : 'No reason written down'}</p>`}</div>
+    <span>${r.project}</span><div class="answer">${(r.rivals || []).slice(0, 3).map((one) => html`<a href="${to('rivals', r.project, one.id)}">${one.name}</a>`)}${r.work.slice(0, 2).map((w) => html`<a href="${to('finding', w.id)}">${w.ask || w.title}</a>`)}${r.work.length > 2 ? html`<small>And ${r.work.length - 2} more</small>` : ''}${r.verdict === 'threat' && !r.work.length ? html`<small class="faint">No work yet</small>` : ''}</div></div>`;
+  const day = (at) => (at === null ? 'No date written down' : new Date(at).toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'UTC' }));
+  const fresh = shown.filter((r) => FED[r.turn]).sort((a, b) => Boolean(a.verdict) - Boolean(b.verdict) || (b.turn === 'New question') - (a.turn === 'New question')), days = new Map(); for (const r of shown) if (!fresh.includes(r)) days.set(r.at, [...(days.get(r.at) || []), r]);
+  const block = (name, items, id) => { const fold = verdict === 'all' ? items.filter((r) => r.verdict === 'ignore' && !fresh.includes(r)) : [], open = items.filter((r) => !fold.includes(r));
+    return html`<div class="group"><strong>${name}</strong><small>${[items.filter((r) => r.turn === 'New question').length].filter(Boolean).map((n) => `${plural(n, 'question')}, `)}${VERDICTS.map((v) => [v, items.filter((r) => r.verdict === v).length]).filter(([, n]) => n).map(([v, n]) => (v === 'threat' ? plural(n, 'threat') : v === 'socket' ? plural(n, 'socket') : v === 'ignore' ? `${n} ignored` : `${n} not judged`)).join(', ')}</small></div>${open.map(one)}${fold.length ? html`<details class="more" id="fed-${id}"><summary>${fold.length} ignored</summary>${fold.map(one)}</details>` : ''}`; };
+  const names = [...new Set(all.map((r) => r.project))].sort(), due = k.rivals.filter((r) => r.nextReadAt).sort((a, b) => a.nextReadAt.localeCompare(b.nextReadAt))[0];
+  return html`<div class="filters"><label>Project <select id="feed-project" data-go>${['all', ...names].map((p) => html`<option value="${here(p, verdict, kind)}" ${p === project ? html`selected` : ''}>${p === 'all' ? 'All projects' : p}</option>`)}</select></label>
+      <nav aria-label="Verdict">${['all', ...VERDICTS].filter((v) => v === 'all' || v === verdict || all.some((r) => r.verdict === v)).map((v) => pick(v === 'all' ? 'All' : WORDS[v], v === verdict, here(project, v, kind), count(project, v, kind), v))}</nav>
+      <nav aria-label="Kind">${['all', ...Object.keys(KIND)].map((c) => pick(c === 'all' ? 'All' : KIND[c], c === kind, here(project, verdict, c), count(project, verdict, c), `kind-${c}`))}</nav></div>
+    ${shown.length ? list('fed', ['', 'What was found', 'Project', 'Goes with'], html`${fresh.length ? block('New to you', fresh, 'new') : ''}${[...days].map(([at, items]) => block(day(at), items, at))}`) : html`<div class="panel empty"><strong>Nothing fits</strong>No finding has all of these at once.<p><a class="tool" href="${here('all', 'all', 'all')}">Show everything</a></p></div>`}
+    ${due && kind !== 'open-source' ? html`<p class="muted">Company pages are read by hand. Next: ${due.name}, ${day(time(due.nextReadAt))}.</p>` : ''}`;
+};
+show.market = (m, now, [, view, ...by]) => {
   const k = m.market;
   if (!k) return noRecord(m);
   let seen = seenMarket(k);
@@ -247,7 +265,7 @@ show.market = (m, now, [, view]) => {
   const turned = news.flatMap((c) => [...c.work, ...c.pressed]), turns = new Map(turned.map((w) => [`${w.project}|${w.id}`, w.turn])), turn = (w) => turns.get(`${w.project}|${w.id}`) || '', many = (name) => turned.filter((w) => w.turn === name).length;
   const told = [count('threats') ? plural(count('threats'), 'new threat') : '', many('New question') ? plural(many('New question'), 'new question') : '', count('gone') ? `${count('gone')} no longer ${count('gone') === 1 ? 'a threat' : 'threats'}` : '', many('New work') ? `${many('New work')} new ${many('New work') === 1 ? 'thing' : 'things'} to do` : ''].filter(Boolean);
   const aside = [told.slice(2).length ? `${sentence(told.slice(2).join(', '))}.` : '', count('others') ? `${plural(count('others'), 'other')} judged, no threat.` : '', count('waiting') ? `${plural(count('waiting'), 'rival')} not judged yet.` : '', many('Question answered') ? `${plural(many('Question answered'), 'question')} answered.` : '', many('New priority') ? `${plural(many('New priority'), 'priority', 'priorities')} changed.` : '', count('done') ? `${plural(count('done'), 'piece')} of work left the record.` : '', count('dropped') ? `${plural(count('dropped'), 'rival')} left ${count('done') ? 'it too' : 'the record'}.` : ''].filter(Boolean).join(' ');
-  const wanted = view === 'new' && loud.length ? 'new' : view === 'questions' ? 'questions' : '', still = (r) => !r.work.length && !r.counts.threat && !r.counts.unjudged && !r.partly && r.scanned !== null && now - r.scanned <= 7 * DAY;
+  const wanted = view === 'feed' ? 'feed' : view === 'questions' ? 'questions' : '', still = (r) => !r.work.length && !r.counts.threat && !r.counts.unjudged && !r.partly && r.scanned !== null && now - r.scanned <= 7 * DAY;
   const tag = (w) => (turn(w) ? html`<span class="new">${turn(w)}</span> ` : ''), byNew = (a, b) => Boolean(turn(b)) - Boolean(turn(a));
   // One line a project, that opens in place: what it asks, with the suggested answer, and who is around it.
   const row = (r, i) => { const p = r.project, mine = news.find((c) => c.id === r.id), mineToAnswer = r.work.filter((w) => w.operator).sort(byNew), others = r.work.filter((w) => !w.operator).sort(byNew), top = mineToAnswer[0] || others[0], loop = p?.loops.find((l) => l.progress?.total && l.group !== 'ended');
@@ -263,16 +281,15 @@ show.market = (m, now, [, view]) => {
         <section>${mineToAnswer.slice(0, 1).map((w) => html`<small>Your answer is needed</small><div class="story"><a href="${to('finding', w.id)}">${w.ask || w.title}</a><p>${w.advice ? html`<b>Suggested:</b> ${w.advice}` : w.why}</p><button type="button" class="tool" id="copy-${w.id}" data-copy="${asking(w)}" data-done="Copied. Paste it into a session">Copy question</button></div>`)}
         ${rest.length ? html`<small>${mineToAnswer.length ? 'Also' : 'To do'}</small><ul>${rest.slice(0, 3).map((w) => html`<li>${w.operator ? icon('needs') : icon('todo')}<a href="${to('finding', w.id)}">${w.ask || w.title}</a></li>`)}${rest.length > 3 ? html`<li><a href="${to('rivals', r.id)}">And ${rest.length - 3} more</a></li>` : ''}</ul>` : ''}${r.work.length ? '' : html`<p>${never ? 'Nobody has searched for its rivals yet. A session can do it, and the next record will show them.' : `${idle(r)}.`}</p>`}
         <p class="ways-on">${r.rivals.length ? html`<a href="${to('rivals', r.id)}">All ${plural(r.rivals.length, 'rival')}</a>` : ''}${p ? html`<a href="${to('project', r.id)}">${p.decisions.length ? 'Roadmap and decisions' : 'Roadmap'}</a>` : ''}</p></section></div></details>`; };
-  const KINDS = { 'New threat': 'threat', 'New work': 'todo', 'New priority': 'todo', 'New question': 'needs', 'Question answered': 'passed', 'No longer a threat': 'ignore', 'Left the record': 'ignore' };
-  const fresh = loud.map((c) => ({ id: c.id, all: [...[...c.work, ...c.pressed].sort((a, b) => b.operator - a.operator).map((w) => ({ href: to('finding', w.id), what: w.ask || w.title, why: w.why, kind: w.turn })), ...c.threats.map((r) => ({ href: to('rivals', c.id), what: r.name, why: r.why || r.about, kind: 'New threat' })), ...c.eased.map((r) => ({ href: to('rivals', c.id), what: r.name, why: r.why, kind: 'No longer a threat' })), ...c.ended.map((id) => ({ href: to('rivals', c.id), what: id, why: 'Its work is done, or was renamed.', kind: 'Left the record' }))] })).filter((c) => c.all.length);
+  const fed = findings(k, seen), fresh = fed.filter((r) => FED[r.turn]).length;
   const asksNew = (r) => r.work.filter((w) => turn(w) === 'New question').length, moved = k.rows.filter((r) => loud.some((c) => c.id === r.id)).sort((a, b) => asksNew(b) - asksNew(a)), rest = k.rows.filter((r) => !moved.includes(r)), calm = rest.filter((r) => !r.shared && still(r));
   const group = (name, all) => (all.length ? html`<div class="group"><strong>${name}</strong><b class="num">${all.length}</b></div>${all.map((r) => row(r, moved.indexOf(r)))}` : ''), system = k.system || 'Shared system';
   const tab = (id, words, n) => html`<a href="${id ? to('market', id) : to('market')}" ${wanted === id ? html`aria-current="true"` : ''}>${words} <b class="num">${n}</b></a>`;
   return html`${head(told.length ? sentence(told.slice(0, 2).join(', ')) : aside ? 'No new threats' : asks.length ? `${plural(asks.length, 'question')} for you` : 'Nothing new', `${told.length || aside ? `Since your ${seen.first ? 'first look' : 'last reading'}, ${ago(seen.at, now)}. ${aside}` : `${!seen ? 'This browser keeps nothing, so changes cannot be marked.' : seen.first === false ? `Marked as read ${ago(seen.at, now).toLowerCase()}, and no verdict, priority or question is new since.` : 'What changes from now on is marked here.'} ${plural(k.tracked, 'rival')} followed.`}${k.updated !== null && now - k.updated > 7 * DAY ? ` The record itself is from ${ago(k.updated, now)}.` : ''}`)}
-    <div class="tabs"><nav aria-label="What to show">${tab('', 'Every project', k.rows.length)}${fresh.length ? tab('new', 'Changes', fresh.reduce((n, c) => n + c.all.length, 0)) : ''}${asks.length ? tab('questions', 'Questions for you', asks.length) : ''}</nav>
+    <div class="tabs"><nav aria-label="What to show">${tab('', 'Every project', k.rows.length)}${fed.length ? tab('feed', 'Feed', fresh ? `${fresh} new` : fed.length) : ''}${asks.length ? tab('questions', 'Questions for you', asks.length) : ''}</nav>
       <span class="legend">${VERDICTS.slice(0, 3).map((v) => html`<span class="strip" data-tip="${sentence(MEANS[v])}"><i class="is-${v}"></i>${WORDS[v]}</span>`)}${count('threats') ? html`<span class="strip"><i class="fresh"></i>New</span>` : ''}</span>${news.length ? html`<button type="button" class="tool" id="market-read" data-read>Mark as read</button>` : page.before ? html`<button type="button" class="tool" id="market-undo" data-undo>Undo</button>` : ''}</div>
     ${wanted === 'questions' ? list('asked', ['Question', 'Project', 'Suggested'], [...asks].sort(byNew).map((w) => html`<a class="row" href="${to('finding', w.id)}" data-row><div><h3>${tag(w)}${w.ask || w.title}</h3><small class="two">${w.why}</small></div><span class="clip">${w.project}</span><small>${w.advice || 'Nothing yet'}</small></a>`))
-      : wanted === 'new' ? list('news', ['', 'What changed'], fresh.map((c) => html`<div class="group"><strong>${c.id}</strong><b class="num">${c.all.length}</b></div>${c.all.map((n) => html`<a class="row" href="${n.href}" data-row><span class="verdict">${icon(KINDS[n.kind])}${n.kind}</span><div><h3>${n.what}</h3><small class="two">${sentence(n.why)}</small></div></a>`)}`))
+      : wanted === 'feed' ? feedView(k, fed, by)
       : list('market', ['Project', 'Roadmap', 'Rivals', 'What comes first', 'Needs you'], html`${group('Changed since you last read', moved)}${group(moved.some((r) => r.shared) ? `The rest of ${system.toLowerCase()}` : system, rest.filter((r) => r.shared))}${group(moved.length ? 'Other projects' : 'Projects', rest.filter((r) => !r.shared && !calm.includes(r)))}${calm.length ? html`<details class="more" id="market-calm"><summary>${plural(calm.length, 'project')} with nothing to do: ${calm.map((r) => r.id).join(', ')}</summary>${calm.map((r) => row(r, -1))}</details>` : ''}`)}`;
 };
 /** Everything around one project: what to do about it, then who is there. */
@@ -418,6 +435,8 @@ $('#theme').addEventListener('click', () => { const next = document.documentElem
 
 $('#search').addEventListener('input', (event) => { page.query = event.target.value.trim().toLowerCase(); draw(true); });
 $('#search').addEventListener('keydown', (event) => { if (event.key === 'Enter') $('.found a')?.click(); });
+// An address can name one rival on a project's page.
+const land = () => { const [at, , id] = route(), rival = at === 'rivals' && id && document.getElementById(`rival-${id}`); if (!rival) return; const group = rival.closest('details'); if (group) group.open = true; rival.focus({ preventScroll: true }); rival.scrollIntoView({ block: 'center' }); };
 // A click goes somewhere new, at its top. Anything else goes back: to the same height, the same open groups and the link that was followed.
 const places = new Map();
 // The open job lights up the claim it corrects and the rivals behind it, until another is opened.
@@ -427,12 +446,13 @@ const stay = () => { const list = document.querySelector('.stay'); if (list) lis
 new ResizeObserver(stay).observe($('#content')); addEventListener('resize', stay); addEventListener('toggle', (event) => { if (event.target.matches?.('.job')) { tie(); stay(); } }, true);
 addEventListener('click', (event) => { const link = event.target.closest('a[href^="#/"]'); if (link) { places.set(location.hash, { y: scrollY, open: [...document.querySelectorAll('#content details[open][id]')].map((d) => d.id), from: link.getAttribute('href') }); places.went = true; } }, true);
 addEventListener('hashchange', () => {
-  const back = places.went ? null : places.get(location.hash); places.went = false;
+  const back = places.went ? null : places.get(location.hash), filter = document.activeElement?.id.startsWith('feed-') && document.activeElement.id; places.went = false;
   page.query = ''; page.began = false; $('#search').value = ''; draw(true);
   if (back) document.querySelectorAll('#content details[id]').forEach((d) => { d.open = back.open.includes(d.id); });
   const from = back && [...document.querySelectorAll('#content a')].find((a) => a.getAttribute('href') === back.from);
-  (from || $('#content')).focus({ preventScroll: true }); scrollTo(0, back?.y || 0);
+  (from || (filter && document.getElementById(filter)) || $('#content')).focus({ preventScroll: true }); scrollTo(0, back?.y || 0); if (!back) land();
 });
+addEventListener('chief:model', () => setTimeout(land), { once: true });
 $('#content').addEventListener('click', (event) => {
   const range = event.target.closest('[data-range]'), stage = event.target.closest('[data-stage]'), copy = event.target.closest('[data-copy]');
   if (event.target.closest('[data-read]')) { const { key } = page.model.market; page.before = kept(key); seenMarket(page.model.market, Date.now()); draw(); if (kept(key) === page.before && $('#market-read')) $('#market-read').textContent = 'Could not be saved'; $('#content').focus({ preventScroll: true }); }
@@ -450,6 +470,7 @@ $('#content').addEventListener('click', (event) => {
 });
 addEventListener('click', (event) => { if ($('#key[open]') && !event.target.closest('#key')) $('#key').open = false; });
 $('#content').addEventListener('input', (event) => { if (event.target.type === 'range') event.target.parentElement.style.setProperty('--at', `${event.target.value}%`); });
+$('#content').addEventListener('change', (event) => { if (event.target.matches('[data-go]')) location.hash = event.target.value; });
 $('#content').addEventListener('error', (event) => { if (event.target.tagName === 'IMG') event.target.closest('.frame').classList.add('missing'); }, true);
 addEventListener('keydown', (event) => {
   if (event.metaKey || event.ctrlKey || event.altKey) return;

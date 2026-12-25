@@ -40,7 +40,8 @@ Claude, Codex and OpenCode sessions are in the observatory only.
 
 The Market screen shows what changes around each project: its rivals with a verdict, the nearest threat (the one whose
 work is most urgent), and what to do first. A project opens in place, with each question, its suggested answer and a
-button that copies it. Its own page adds what the project says of itself that a rival has made untrue or
+button that copies it. The feed lists
+every verdict by day, new ones first, for one project, verdict or kind; the filters are in the address. Its own page adds what the project says of itself that a rival has made untrue or
 contested. There each question lists its choices, the suggested one first, and picking one copies the question with that answer.
 Claims and rivals carry the number of the work that answers them, and those of the open one are lit. The heading counts new verdicts, work, priorities and questions since you last marked it as
 read, or since your first look, which your browser remembers. A question that is only reworded is not counted. It reads
