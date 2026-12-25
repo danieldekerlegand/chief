@@ -208,7 +208,7 @@ def read_market(path: Path, trackers: list[dict[str, Any]], projects: list[dict[
     judged = {entry["project"] for competitor in record["competitors"] for entry in competitor["projects"]}
     apart, unread = sorted((judged | {impact["project"] for impact in record["impacts"]}) - set(places)), set()
     for impact in record["impacts"]:
-        lost = [name for name in impact["competitors"] if name not in known]
+        lost = [name for name in impact["competitors"] if name not in known] + [name for name in impact.get("after", []) if all(name != other["id"] for other in record["impacts"])]
         here, board = places.get(impact["project"]), boards.get(impact["project"], set())
         # Without the project's checkout, or a board that reads, a link may well be right: that is said, and is not a fault.
         if here and board is not None:

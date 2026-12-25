@@ -93,6 +93,9 @@ test('a market record says what surrounds each project, and never guesses', () =
   assert.deepEqual(m.work.map((w) => w.id), ['big', 'small'], 'what matters most comes first');
   assert.deepEqual([m.work[0].rivals.length, m.work[0].items.map((i) => i.item?.title ?? null)], [1, ['Known', null]]);
   assert.equal(build({}, NOW).market, null);
+  const order = (...impacts) => build({ projects: [], market: { ...m.record, impacts } }, NOW).market.work.map((w) => w.id);
+  assert.deepEqual(order({ ...work('last', 'high', []), after: ['first'] }, work('other', 'high', []), work('first', 'low', [])), ['other', 'first', 'last'], 'work stands below what it waits for');
+  assert.deepEqual(order({ ...work('x', 'high', []), after: ['y', 'gone'] }, { ...work('y', 'high', []), after: ['x'] }), ['x', 'y'], 'and two that wait for each other still show');
   assert.deepEqual(m.work.map((w) => w.board), ['here', 'here']);
   assert.equal(build({ workspace: { system: { name: 'Core' } }, projects: [{ id: 'z', name: 'z' }], market: { updated: '2026-12-24', competitors: [], impacts: [], scans: [] } }, NOW).market.rows[0].id, 'z', 'every project has a row, and half a system breaks nothing');
   const before = { ...m.record, competitors: [rival('a', [judged('p', 'ignore', null), judged('q', 'ignore', null)])], impacts: [m.record.impacts[0]] };

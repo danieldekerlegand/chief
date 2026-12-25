@@ -142,6 +142,8 @@ function market(record, projects, workspace) {
   const rivals = [...new Map(record.competitors.flatMap((c) => c.projects.map((j) => ({ ...c, owner: c.kind === 'open-source' && c.id.includes('/') ? c.id.slice(0, c.id.lastIndexOf('/') + 1) : '', project: j.project, verdict: j.verdict, why: j.why, judged: time(j.judgedAt) }))).map((r) => [`${r.project}|${r.id}`, r])).values()];
   const work = record.impacts.map((i) => ({ ...i, rivals: i.competitors.map((id) => record.competitors.find((c) => c.id === id)).filter(Boolean),
     items: i.items.map((id) => ({ id, item: projects.find((p) => p.id === i.project)?.items.find((one) => one.id === id) || null })), board: ((p) => (!p ? 'away' : p.issue ? 'unread' : p.items.length ? 'here' : 'none'))(projects.find((p) => p.id === i.project)) })).sort((a, b) => WEIGHT[a.impact] - WEIGHT[b.impact]);
+  // What has to wait stands below what it waits for. Two that wait for each other keep their order.
+  for (const w of [...work]) { const last = Math.max(-1, ...(w.after || []).map((id) => work.findIndex((one) => one.id === id))); if (last > work.indexOf(w) && !work[last].after?.includes(w.id)) { work.splice(last + 1, 0, w); work.splice(work.indexOf(w), 1); } }
   const names = [...new Set([...rivals.map((r) => r.project), ...work.map((w) => w.project), ...shared, ...projects.map((p) => p.id), ...(record.scans || []).map((s) => s.project)])];
   const rows = names.map((name) => {
     const theirs = rivals.filter((r) => r.project === name), scan = record.scans?.find((s) => s.project === name);
