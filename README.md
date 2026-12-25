@@ -11,7 +11,7 @@ without taking control of those native harnesses.
 
 chief started as a Ralph-loop tasklist runner and is now an observer-first observatory: contracts, collectors, chiefd and a portfolio app. The direction from here: make chief the easy way to follow many long-running gauntlet loops across repos, machines, harnesses (Claude Code, Codex, Antigravity, Devin, OpenCode) and companies — by owning the README tracker this page is drawn with, reading each harness's own state read-only, and using Git and GitHub as the transport and the second display.
 
-**46 of 67 items done** — 10 todo · 2 in-progress · 2 review · 1 decision owed · 5 blocked · 1 parked · 46 done. *Updated 2026-12-25 08:30.*
+**46 of 67 items done** — 10 todo · 2 in-progress · 2 review · 1 decision owed · 5 blocked · 1 parked · 46 done. *Updated 2026-12-25 08:35.*
 
 <img src=".github/roadmap/overall.svg" width="640" alt="46 of 67 items done">
 
@@ -21,7 +21,7 @@ chief started as a Ralph-loop tasklist runner and is now an observer-first obser
 
 | Loop lane | Status | Working on | Round | Harness · machine | Updated | Latest |
 |---|---|---|---|---|---|---|
-| Backlog and observatory UI | ▶ active | `market-project-page` · building | 0 | claude-code · claude.ai cloud session | 2026-12-25 08:30 | The Market screen and its record wait for the operator's look. The pages behind it are next, then the loop writer. |
+| Backlog and observatory UI | ▶ active | `market-project-page` · judging | 1 | claude-code · claude.ai cloud session | 2026-12-25 08:35 | A project's own page: its rivals, the claims they put in doubt and what answers them. |
 
 **Waiting on the operator:** `import-chief-cloud` Import chief-cloud behind event/account seams (migration inventory first)
 

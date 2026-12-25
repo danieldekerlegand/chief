@@ -40,7 +40,8 @@ Claude, Codex and OpenCode sessions are in the observatory only.
 
 The Market screen shows what changes around each project: its rivals with a verdict, the nearest threat (the one whose
 work is most urgent), and what to do first. A project opens in place, with each question, its suggested answer and a
-button that copies it. The heading counts new verdicts, work, priorities and questions since you last marked it as
+button that copies it. Its own page adds what the project says of itself that a rival has made untrue or
+contested. The heading counts new verdicts, work, priorities and questions since you last marked it as
 read, or since your first look, which your browser remembers. A question that is only reworded is not counted. It reads
 `private.market`, one `chief.market/v1` file a private workspace writes, or `portfolio/market.json` in that workspace
 when no file is named, and is empty without one. `workspace.system`, a `name` and a list of `projects`, puts projects that work as one system above the rest.
