@@ -72,6 +72,7 @@ done
 case "$mode" in
   list) f="$GH_FIX/$slug.runs$one.json"; echo "$slug$one $sha" >> "$GH_FIX/calls"
         [ ! -f "$f.gone" ] || { echo "HTTP 404: workflow ${one#.} not found on the default branch" >&2; exit 1; }
+        [ ! -f "$f.old" ] || [ -z "$sha" ] || { echo "unknown flag: --commit" >&2; exit 1; }
         [ ! -f "$f.gone2" ] || { echo "could not find any workflows named ${one#.}" >&2; exit 1; }
         [ -z "$sha" ] || [ ! -f "$f" ] || { jq --arg s "$sha" 'map(select(.headSha == $s))' "$f"; exit; } ;;
   view) f="$GH_FIX/$slug.jobs.$id.json" ;;
@@ -204,6 +205,10 @@ runs "CI success $OTHER 9" "CI success $BUSY 8" > "$FIX/acme/cg-busy.runs.ci.yml
 busy "crowded out, no commit asked about" "$CIGATE_PASSED" "" "passed on 1111111" 2
 busy "crowded out, this commit's own run" "$CIGATE_PASSED" "$BUSY" "passed on ${BUSY:0:7}" 2
 runs "CI success $OTHER 9" > "$FIX/acme/cg-busy.runs.ci.yml.json"
+mv "$FIX/acme/cg-busy.runs.ci.yml.json" "$WORK/away"
+busy "no commit asked about, and it is not" "$CIGATE_UNKNOWN" "" "GitHub did not answer" 3; mv "$WORK/away" "$FIX/acme/cg-busy.runs.ci.yml.json"
+: > "$FIX/acme/cg-busy.runs.ci.yml.json.old"
+busy "a gh too old to ask for one commit" "$CIGATE_UNKNOWN" "$BUSY" "too old" 3; rm "$FIX/acme/cg-busy.runs.ci.yml.json.old"
 busy "crowded out, and this commit has none" "$CIGATE_DEAD" "$BUSY" "has no run of its own" 3
 printf '[]\n' > "$FIX/acme/cg-busy.runs.ci.yml.json"
 busy "crowded out by others, and never ran" "$CIGATE_DEAD" "$BUSY" "no run recorded" 3
@@ -226,6 +231,11 @@ busy "a workflow GitHub still knows by an older name" "$CIGATE_PASSED" "$BUSY" "
 runs "CI success $OTHER 5" "CI success $BUSY 4" "CI cancelled $BUSY 3" > "$FIX/acme/cg-busy.runs.json"; busy "run again on this commit" "$CIGATE_PASSED" "$BUSY" "the run of this commit passed" 1
 runs "CI success $OTHER 5" "CI cancelled $BUSY 4" > "$FIX/acme/cg-busy.runs.json"; busy "the newest of all" "$CIGATE_PASSED" "" "passed on 1111111" 1
 
+# The busy workflow may be this one: its run of an older commit lies behind its own newer ones.
+runs "CI success $OTHER 7" "CI cancelled $OTHER 6" "CI success $OTHER 5" > "$FIX/acme/cg-busy.runs.json"; runs "CI failure $OTHER 7" "CI success $BUSY 2" > "$FIX/acme/cg-busy.runs.ci.yml.json"
+busy "an older commit, behind a full list of the same workflow" "$CIGATE_PASSED" "$BUSY" "the run of this commit passed" 2; rm "$FIX/acme/cg-busy.runs.ci.yml.json"
+runs "CI cancelled $OTHER 5" > "$FIX/acme/cg-busy.runs.json"; busy "another commit's cancelled run" "$CIGATE_DEAD" "$BUSY" "(${BUSY:0:7}) has no run of its own" 1
+for n in abc 0 1.5 99999999999999999999 ""; do [ "$(CIGATE_RUN_LIMIT="$n" bash -c '. "$1"; echo "$CIGATE_RUN_LIMIT"' _ "$ROOT/engine/cigate.sh")" = 100 ] || fail "CIGATE_RUN_LIMIT='$n' was taken"; done
 busy "a commit that is not here" "$CIGATE_UNKNOWN" abcdef1 "no commit of this checkout" 0
 runs "CI failure $OTHER 3" "CI success $BUSY 2" > "$FIX/acme/cg-busy.runs.json"
 busy "seven characters, behind a newer run" "$CIGATE_PASSED" "${BUSY:0:7}" "the run of this commit passed on ${BUSY:0:7}" 1

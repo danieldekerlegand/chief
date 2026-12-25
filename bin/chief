@@ -178,7 +178,7 @@ Usage:
        [--head|--sha SHA]     \`--records\` reads it BACKWARDS off completed/: which gates
        [--records] [paths…]   executed for the merges that already happened, offline.
                               Per repo, the state of the most recent run of every workflow it
-                              DECLARES: RAN AND PASSED · RAN AND FAILED · DID NOT RUN (no run
+                              DECLARES (with --head or --sha, that commit's own run): RAN AND PASSED · RAN AND FAILED · DID NOT RUN (no run
                               ever, a run that completed without executing a single step, or a
                               green run that never covered the commit asked about). A repo with
                               no workflows is not flagged. Also the TRIGGER MISMATCH: a workflow

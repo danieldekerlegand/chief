@@ -56,7 +56,7 @@ CIGATE_MISMATCH_TAG="trigger mismatch: "
 
 CIGATE_WORKFLOW_DIR=".github/workflows"
 CIGATE_RUN_LIMIT="${CIGATE_RUN_LIMIT:-100}"   # how far back one `gh run list` looks
-case "$CIGATE_RUN_LIMIT" in 0*|*[!0-9]*) CIGATE_RUN_LIMIT=100 ;; esac
+case "$CIGATE_RUN_LIMIT" in 0*|*[!0-9]*|??????*) CIGATE_RUN_LIMIT=100 ;; esac
 
 # cigate_label TOKEN — the operator-facing name of a state.
 cigate_label() {
@@ -453,18 +453,18 @@ EOF
     failure|timed_out)
       cigate_started "$slug" "$id"
       case "$?" in
-        0) printf '%s\t%s executed and went red (%s, %s)\n' "$CIGATE_FAILED" "$which" "${head:0:7}" "$when" ;;
-        1) printf '%s\t%s (%s) completed without executing a single step — the job never started\n' \
-             "$CIGATE_DEAD" "$which" "$when" ;;
-        *) printf '%s\t%s reported "%s" (%s) and whether it ever started could not be measured\n' \
-             "$CIGATE_UNKNOWN" "$which" "$concl" "$when" ;;
+        0) printf '%s\t%s executed and went red (%s, %s)%s\n' "$CIGATE_FAILED" "$which" "${head:0:7}" "$when" "$none" ;;
+        1) printf '%s\t%s (%s) completed without executing a single step — the job never started%s\n' \
+             "$CIGATE_DEAD" "$which" "$when" "$none" ;;
+        *) printf '%s\t%s reported "%s" (%s) and whether it ever started could not be measured%s\n' \
+             "$CIGATE_UNKNOWN" "$which" "$concl" "$when" "$none" ;;
       esac ;;
     startup_failure|skipped|cancelled|action_required|stale|neutral)
-      printf '%s\t%s never produced a verdict — GitHub reported "%s" (%s)\n' \
-        "$CIGATE_DEAD" "$which" "$concl" "$when" ;;
+      printf '%s\t%s never produced a verdict — GitHub reported "%s" (%s)%s\n' \
+        "$CIGATE_DEAD" "$which" "$concl" "$when" "$none" ;;
     *)
-      printf '%s\t%s reported "%s" (%s), which chief does not interpret\n' \
-        "$CIGATE_UNKNOWN" "$which" "$concl" "$when" ;;
+      printf '%s\t%s reported "%s" (%s), which chief does not interpret%s\n' \
+        "$CIGATE_UNKNOWN" "$which" "$concl" "$when" "$none" ;;
   esac
 }
 
