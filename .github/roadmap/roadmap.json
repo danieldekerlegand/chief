@@ -3,7 +3,7 @@
   "project": "chief",
   "title": "chief — roadmap and loop tracker",
   "lede": "chief started as a Ralph-loop tasklist runner and is now an observer-first observatory: contracts, collectors, chiefd and a portfolio app. The direction from here: make chief the easy way to follow many long-running gauntlet loops across repos, machines, harnesses (Claude Code, Codex, Antigravity, Devin, OpenCode) and companies — by owning the README tracker this page is drawn with, reading each harness's own state read-only, and using Git and GitHub as the transport and the second display.",
-  "updated": "2026-12-25T06:41:09+00:00",
+  "updated": "2026-12-25T07:42:17+00:00",
   "nextUp": "the three operator decisions in wave 1, then green CI with the Python suites in the gate.",
   "waves": [
     {
@@ -119,17 +119,21 @@
       "wave": 1,
       "id": "decide-chief-cloud-future",
       "title": "chief-cloud: a read-only multi-machine sync and hosted view, or archive",
-      "status": "decision",
+      "status": "done",
       "category": "unblock",
-      "source": "rosetta tracking-source-survey Q2"
+      "source": "rosetta tracking-source-survey Q2",
+      "doneAt": "2026-12-25T07:42:17+00:00",
+      "note": "Operator, 2026-12-25: keep it, as a read-only view across the operator's machines."
     },
     {
       "wave": 1,
       "id": "decide-option-ab-separate",
       "title": "Keep Option A/B (moving tracker data or loop management) a separate quiet-time decision",
-      "status": "decision",
+      "status": "done",
       "category": "unblock",
-      "source": "rosetta tracking-source-survey Q3"
+      "source": "rosetta tracking-source-survey Q3",
+      "doneAt": "2026-12-25T07:42:17+00:00",
+      "note": "Operator, 2026-12-25: trackers stay where they are and chief reads them. Moving them stays a separate decision."
     },
     {
       "wave": 1,
@@ -1422,10 +1426,10 @@
     {
       "id": "impact-links",
       "title": "Snapshot: a finding can carry a verdict and link to the project, plan or roadmap item it affects",
-      "status": "todo",
+      "status": "in-progress",
       "category": "unblock",
       "source": "owner request 2026-12-24",
-      "note": "Extends finding in portfolio.schema.json and the collector. A record without links stays valid.",
+      "note": "Done when: a workspace's market record (chief.market/v1) reaches the snapshot with a verdict for each project and links to the roadmap items and plan each finding touches; a link that leads nowhere is named; a snapshot without a record stays valid.",
       "wave": 7
     },
     {
@@ -1495,7 +1499,7 @@
       "status": "blocked",
       "category": "replace",
       "source": "portfolio-monorepo ADR",
-      "note": "Waits on decide-chief-cloud-future"
+      "note": "Chief-cloud is kept (decide-chief-cloud-future), but the operator also said the repositories stay separate. Waits for the operator to say whether this import is dropped."
     },
     {
       "wave": 8,
