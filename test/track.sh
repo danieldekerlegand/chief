@@ -591,9 +591,11 @@ g merge mx && fail "PART K · the crossed branches do not conflict"; [ "$(git -C
 at merge > "$WORK/out" 2>&1 || fail "PART K · crossed branches: $(cat "$WORK/out")"
 [ "$(state '[.items[] | select(.id | startswith("only-")) | "\(.id)\(.rounds | length)"] | sort | join(" ")')" = 'only-x1 only-y1' ] || fail "PART K · crossed branches lost something: $(cat "$STATE")"
 # Put back, after the crossing, to what one of the two ancestors had: that is an answer too.
-over; g checkout -q -B open main; at set a in-progress >/dev/null; save open; g checkout -q -B x open; at set a 'done' >/dev/null; save x; g checkout -q -B y open; at round b --score 4 >/dev/null; save y
+# Every report has a time of its own: git joins two of one second by itself, and nothing conflicts.
+on_day() { edit ".updated = \"2026-01-0$1T00:00:00Z\"" >/dev/null; }
+over; g checkout -q -B open main; at set a in-progress >/dev/null; on_day 1; save open; g checkout -q -B x open; at set a 'done' >/dev/null; on_day 2; save x; g checkout -q -B y open; at round b --score 4 >/dev/null; on_day 3; save y
 for f in x:y y:x; do g checkout -q -B "m${f%:*}" "${f%:*}"; g merge --no-edit "${f#*:}" || true; [ -z "$(git -C "$M" ls-files -u)" ] || at merge >/dev/null; g commit -q --no-edit || true; done
-at set a in-progress >/dev/null; save back; g checkout -q mx; at round a --score 9 >/dev/null; edit '.updated = "2026-01-09T00:00:00Z"' >/dev/null; save on
+at set a in-progress >/dev/null; on_day 8; save back; g checkout -q mx; at round a --score 9 >/dev/null; on_day 9; save on
 g merge my && fail "PART K · the item put back does not conflict"; refused_merge "an item put back after a crossing" 'items · a · status: '; over
 # What is remembered of an issue goes with that issue.
 at_issue() { edit "(.items[] | select(.id == \"a\")).extensions.github = $1"; }
