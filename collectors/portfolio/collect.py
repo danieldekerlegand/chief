@@ -197,7 +197,10 @@ def read_market(path: Path, trackers: list[dict[str, Any]], projects: list[dict[
         return None, [f"its schemaVersion is {version}, which this chief does not read"], []
     errors = validate_schema(record, _load_schema(schema), schema_path=schema)
     if errors:
-        return None, [f"invalid: {errors[0]}" + (f" (and {len(errors) - 1} more)" if len(errors) > 1 else "")], []
+        at = re.match(r"\$\.(competitors|impacts)\[(\d+)\]", errors[0])
+        entry = record[at[1]][int(at[2])] if at else None
+        named = f"{entry['id']}: " if isinstance(entry, dict) and isinstance(entry.get("id"), str) else ""
+        return None, [f"invalid: {named}{errors[0]}" + (f" (and {len(errors) - 1} more)" if len(errors) > 1 else "")], []
     known = Counter(entry["id"] for entry in record["competitors"])
     issues = [f"the work {name} is listed {times} times" for name, times in Counter(impact["id"] for impact in record["impacts"]).items() if times > 1]
     places = {project["id"]: Path(project["path"]) for project in projects}

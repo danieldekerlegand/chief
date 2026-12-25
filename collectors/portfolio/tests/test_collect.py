@@ -202,6 +202,12 @@ class CollectorTests(unittest.TestCase):
                                ("Orchard studio kit\n==================\n\nBookings for studios.\n\nLicence\n=======\n\nMIT, see the file.\n", "Bookings for studios")):
                 (repo/"README.md").write_text(text); self.assertEqual(about(repo), said)
 
+    def test_what_breaks_a_market_record_is_named_where_it_has_a_name(self):
+        record=json.loads(MARKET.read_text()); record["competitors"][0]["projects"][0]["verdict"]="scary"
+        self.assertIn(f"invalid: {record['competitors'][0]['id']}: $.competitors[0].projects[0].verdict", self.market(record)[1]["message"])
+        record["competitors"][0]="not a rival"
+        self.assertIn("invalid: $.competitors[0]", self.market(record)[1]["message"])
+
     def test_a_market_record_that_cannot_be_trusted_is_not_shown_and_says_why(self):
         record=json.loads(MARKET.read_text()); record["competitors"][0]["projects"][0]["verdict"]="scary"
         for bad, said in ((record,"scary"),("{","unreadable"),({**json.loads(MARKET.read_text()),"schemaVersion":"chief.market/v2"},"v2")):
