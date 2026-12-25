@@ -11,9 +11,9 @@ without taking control of those native harnesses.
 
 chief started as a Ralph-loop tasklist runner and is now an observer-first observatory: contracts, collectors, chiefd and a portfolio app. The direction from here: make chief the easy way to follow many long-running gauntlet loops across repos, machines, harnesses (Claude Code, Codex, Antigravity, Devin, OpenCode) and companies — by owning the README tracker this page is drawn with, reading each harness's own state read-only, and using Git and GitHub as the transport and the second display.
 
-**42 of 60 items done** — 5 todo · 2 in-progress · 4 decision owed · 6 blocked · 1 parked · 42 done. *Updated 2026-12-25 06:08.*
+**43 of 60 items done** — 5 todo · 2 in-progress · 3 decision owed · 6 blocked · 1 parked · 43 done. *Updated 2026-12-25 06:34.*
 
-<img src=".github/roadmap/overall.svg" width="640" alt="42 of 60 items done">
+<img src=".github/roadmap/overall.svg" width="640" alt="43 of 60 items done">
 
 *One segment per item: green done · striped blue in progress · purple in review · amber decision owed · red blocked · light grey parked · grey not started.*
 
@@ -21,16 +21,16 @@ chief started as a Ralph-loop tasklist runner and is now an observer-first obser
 
 | Loop lane | Status | Working on | Round | Harness · machine | Updated | Latest |
 |---|---|---|---|---|---|---|
-| Backlog and observatory UI | ▶ active | `tracker-merge-conflicts` · build | 5 | claude-code · claude.ai cloud session | 2026-12-25 06:08 | chief track merge is accepted. Pull request 3 into main is open: macOS is green in full for the first time, and the one Linux failure, a test that depended on the second, is fixed. |
+| Backlog and observatory UI | ▶ active | `loop-sidecar-kit` · waiting | 0 | claude-code · claude.ai cloud session | 2026-12-25 06:34 | Option 0 is approved, so loops may write status files. Building the writer starts once pull request 3 is merged. |
 
-**Waiting on the operator:** `decide-option0` Approve Option 0: per-run chief.loop-run/v1 sidecars, Git as transport, opt-in read-only collection · `decide-chief-cloud-future` chief-cloud: a read-only multi-machine sync and hosted view, or archive · `decide-option-ab-separate` Keep Option A/B (moving tracker data or loop management) a separate quiet-time decision · `decide-active-seconds` Unmeasured runtime.activeSeconds: change the contract or keep a generic observation
+**Waiting on the operator:** `decide-chief-cloud-future` chief-cloud: a read-only multi-machine sync and hosted view, or archive · `decide-option-ab-separate` Keep Option A/B (moving tracker data or loop management) a separate quiet-time decision · `decide-active-seconds` Unmeasured runtime.activeSeconds: change the contract or keep a generic observation
 
-**Recently done:** `tracker-merge-conflicts` (2026-12-25) · `claude-loop-schedule` (2026-12-25) · `session-correlation` (2026-12-25) · `portfolio-board` (2026-12-25) · `shots-pipeline` (2026-12-25)
+**Recently done:** `decide-option0` (2026-12-25) · `tracker-merge-conflicts` (2026-12-25) · `claude-loop-schedule` (2026-12-25) · `session-correlation` (2026-12-25) · `portfolio-board` (2026-12-25)
 
 | Wave | Theme | Focus | Progress |
 |---|---|---|---|
 | 0 | Shipped | Observer-first: contracts, collectors, chiefd, portfolio | <img src=".github/roadmap/wave-0.svg" width="220" alt="6 of 6"> 6 / 6 |
-| 1 | Decisions owed | The rosetta survey's questions and the adapter source policy | <img src=".github/roadmap/wave-1.svg" width="220" alt="2 of 6"> 2 / 6 |
+| 1 | Decisions owed | The rosetta survey's questions and the adapter source policy | <img src=".github/roadmap/wave-1.svg" width="220" alt="3 of 6"> 3 / 6 |
 | 2 | Truth and green | Red CI, the Python suites outside the gate, stale records | <img src=".github/roadmap/wave-2.svg" width="220" alt="9 of 12"> 9 / 12 |
 | 3 | README trackers as a chief capability | The renderer, contract and portfolio board behind every repo's tracker | <img src=".github/roadmap/wave-3.svg" width="220" alt="7 of 7"> 7 / 7 |
 | 4 | Harness adapters | Each harness's own state, read-only, into chief.* records | <img src=".github/roadmap/wave-4.svg" width="220" alt="6 of 9"> 6 / 9 |
@@ -63,7 +63,7 @@ chief started as a Ralph-loop tasklist runner and is now an observer-first obser
 | 0 | `portfolio-chiefd` | Portfolio collector, chiefd (SSE, SQLite history) and the observatory app | done | feature | collectors/portfolio, services/chiefd |
 | 0 | `portable-observation-doc` | Provider-neutral observation design | done | feature | PR #1 |
 | 0 | `readme-tracker-v0` | README tracker v0: roadmap.json → SVG bars and a README section, in ten repos<br>*This page. Seeds wave 3.* | done | feature | scripts/roadmap-tracker.mjs |
-| 1 | `decide-option0` | Approve Option 0: per-run chief.loop-run/v1 sidecars, Git as transport, opt-in read-only collection | decision | unblock | rosetta tracking-source-survey Q1 |
+| 1 | `decide-option0` | Approve Option 0: per-run chief.loop-run/v1 sidecars, Git as transport, opt-in read-only collection<br>*Operator, 2026-12-25: yes. A loop that opts in writes one chief.loop-run/v1 file per run in its own repository, Git carries it, and chief only reads it, where that is switched on.* | done | unblock | rosetta tracking-source-survey Q1 |
 | 1 | `decide-chief-cloud-future` | chief-cloud: a read-only multi-machine sync and hosted view, or archive | decision | unblock | rosetta tracking-source-survey Q2 |
 | 1 | `decide-option-ab-separate` | Keep Option A/B (moving tracker data or loop management) a separate quiet-time decision | decision | unblock | rosetta tracking-source-survey Q3 |
 | 1 | `decide-active-seconds` | Unmeasured runtime.activeSeconds: change the contract or keep a generic observation | decision | unblock | portable-gauntlet-observation Q2 |

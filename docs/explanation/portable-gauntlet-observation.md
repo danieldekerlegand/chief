@@ -112,6 +112,7 @@ Questions for the operator:
 
 1. Is one `chief.loop-run/v1` sidecar per actual workflow invocation, with linked
    `chief.round/v1` records, the intended shared format for all providers?
+   **Approved on 2026-12-25**, with the adoption and transport above: opt-in, carried by Git, read-only for Chief.
 2. How should the required `runtime.activeSeconds` be handled for sources that do not measure
    active time: retain those as generic tracker observations, or separately approve a contract
    change/approximation rule?
