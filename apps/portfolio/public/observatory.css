@@ -192,3 +192,4 @@ main { overflow-wrap: break-word; } .trail > li, .doubt > *, .answers { grid-tem
 @media (max-width: 600px) { #lost { padding-inline: 24px; } .market .line > .row { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 14px; padding-block: 10px; } .market .line > .row > * { flex: none; max-width: 100%; } .market .line > .row > h3 { flex: 1 1 40%; } .market .line > .row > .due { order: 1; display: flex; gap: 8px; } .market .line > .row > :nth-child(4) { order: 2; flex: 1 0 100%; } .market .line > .row > :nth-child(2), .market .line > .row > :nth-child(3) { order: 3; } .market .line > .row :is(.bar, .strip), .market ~ .legend, .tabs .legend { display: none; } }
 @media (max-width: 600px) { .tabs .wide { display: none; } }
 @media (max-width: 360px) { :is(.filters, .tabs) nav b { display: none; } .filters nav a { padding-inline: 5px; } }
+.empty details { font-size: 13px; } .empty summary { cursor: pointer; }

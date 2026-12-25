@@ -3,7 +3,7 @@
   "project": "chief",
   "title": "chief — roadmap and loop tracker",
   "lede": "chief started as a Ralph-loop tasklist runner and is now an observer-first observatory: contracts, collectors, chiefd and a portfolio app. The direction from here: make chief the easy way to follow many long-running gauntlet loops across repos, machines, harnesses (Claude Code, Codex, Antigravity, Devin, OpenCode) and companies — by owning the README tracker this page is drawn with, reading each harness's own state read-only, and using Git and GitHub as the transport and the second display.",
-  "updated": "2026-12-25T14:29:49+00:00",
+  "updated": "2026-12-25T15:05:35+00:00",
   "nextUp": "the market views in wave 7, then the writer that lets any loop report itself.",
   "waves": [
     {
@@ -1707,10 +1707,10 @@
     {
       "id": "market-states-a11y-copy",
       "title": "Market views: responsive, keyboard, contrast, stale-data states and copy",
-      "status": "in-progress",
+      "status": "review",
       "category": "feature",
       "source": "owner request 2026-12-24",
-      "note": "Judge with invented sample data only: this repo is public.",
+      "note": "Five rounds: 5, 4, 7, 8, 7. Clearly preferred to the old version each time, never a 9. The last two gaps are mended and not judged again. Still open: small link areas on a phone, and wide screens stay half empty.",
       "target": 9,
       "wave": 7,
       "rounds": [
@@ -1741,6 +1741,13 @@
           "blockers": 0,
           "majors": 0,
           "note": "Preferred, 8 against 5, no serious fault. The phone list is denser, a lost connection has its own strip, and an error can be tried again. The heading leads to what is new."
+        },
+        {
+          "at": "2026-12-25T15:05:27+00:00",
+          "score": 7,
+          "blockers": 0,
+          "majors": 2,
+          "note": "Two judges, both 7, against 5 for the old version. Each named one gap: a project's own page was silent about a broken record, and an outage hid how old the page was. Both mended."
         }
       ]
     },
@@ -2126,15 +2133,15 @@
   "loops": [
     {
       "id": "chief-main",
-      "status": "active",
+      "status": "blocked",
       "item": "market-states-a11y-copy",
       "harness": "claude-code",
       "machine": "claude.ai cloud session",
-      "summary": "The market screens at every size, by keyboard, and when something is old or missing.",
+      "summary": "The market screens and the desktop app are built and wait for the operator: accept them, or ask for more rounds?",
       "title": "Backlog and observatory UI",
       "round": 5,
-      "updatedAt": "2026-12-25T14:29:49+00:00",
-      "stage": "judging"
+      "updatedAt": "2026-12-25T15:05:35+00:00",
+      "stage": "review"
     }
   ]
 }
