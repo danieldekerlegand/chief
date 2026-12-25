@@ -3,7 +3,7 @@
   "project": "chief",
   "title": "chief — roadmap and loop tracker",
   "lede": "chief started as a Ralph-loop tasklist runner and is now an observer-first observatory: contracts, collectors, chiefd and a portfolio app. The direction from here: make chief the easy way to follow many long-running gauntlet loops across repos, machines, harnesses (Claude Code, Codex, Antigravity, Devin, OpenCode) and companies — by owning the README tracker this page is drawn with, reading each harness's own state read-only, and using Git and GitHub as the transport and the second display.",
-  "updated": "2026-12-25T09:55:29+00:00",
+  "updated": "2026-12-25T10:01:53+00:00",
   "nextUp": "the market views in wave 7, then the writer that lets any loop report itself.",
   "waves": [
     {
@@ -1613,10 +1613,10 @@
     {
       "id": "impact-view",
       "title": "Impact view: from one finding to the plans and roadmap items it affects, and back",
-      "status": "in-progress",
+      "status": "review",
       "category": "feature",
       "source": "owner request 2026-12-24",
-      "note": "Needs impact-links.",
+      "note": "Five rounds: 7, 8, 7, 8, 7. Clearly preferred to the old page each time, never a 9. The last two complaints are reworked and not judged again. Still open: the text that says a roadmap row came from a finding does not name it until the row is chosen.",
       "target": 9,
       "wave": 7,
       "rounds": [
@@ -1647,6 +1647,13 @@
           "blockers": 0,
           "majors": 0,
           "note": "Preferred, 8 against 4, with nothing major. Findings opened with a tally of rivals. The nearest rival's own reason leads now, the freeing step comes first, and the roadmap item links to its question."
+        },
+        {
+          "at": "2026-12-25T10:01:47+00:00",
+          "score": 7,
+          "blockers": 0,
+          "majors": 1,
+          "note": "Two judges, both 7 against 4. A finding opened with a rival's general line instead of the fact, and one page wrongly said no claim was in doubt. Both reworked: the fact leads, and a claim doubted by a related finding is shown and linked."
         }
       ]
     },
@@ -2053,14 +2060,14 @@
     {
       "id": "chief-main",
       "status": "active",
-      "item": "impact-view",
+      "item": "market-desktop",
       "harness": "claude-code",
       "machine": "claude.ai cloud session",
-      "summary": "From one finding to the plans and roadmap items it touches, and back.",
+      "summary": "The desktop app opens on the Market screen and says when a new threat appears.",
       "title": "Backlog and observatory UI",
-      "round": 5,
-      "updatedAt": "2026-12-25T09:55:29+00:00",
-      "stage": "judging"
+      "round": 1,
+      "updatedAt": "2026-12-25T10:01:53+00:00",
+      "stage": "building"
     }
   ]
 }
