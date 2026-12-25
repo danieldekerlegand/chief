@@ -130,7 +130,7 @@ class CollectorTests(unittest.TestCase):
 
     def test_a_folder_that_moved_or_is_shut_is_named(self):
         with tempfile.TemporaryDirectory(suffix="[1]") as d:
-            root=Path(d); config=root/'config.json'; shut=set()
+            root=Path(d).resolve(); config=root/'config.json'; shut=set()
             for name in ('dev/open/.git','dev/shut/.git','dev/.hidden','private/runs','empty'): (root/name).mkdir(parents=True)
             (root/'private/runs/a.json').write_text('{"runs":[{"id":"r"}]}'); (root/'file').write_text('')
             access=lambda path, mode: str(path) not in shut
