@@ -26,13 +26,16 @@ npm run portfolio:collect
 npm run portfolio:serve
 ```
 
-`npm run portfolio:board` writes the same snapshot as one Markdown page, `apps/portfolio/board/README.md`:
+`npm run portfolio:board` collects anew and writes the snapshot as one Markdown page, `apps/portfolio/board/README.md`:
 every repository's roadmap bar, the open loops with how long ago each reported, the decisions waiting on
 the operator and the latest before/after images. The page quotes private repositories, so that directory is
 ignored by Git; pass `--out` a directory in a private repository to read it on GitHub. A repository joins
 the board by having a [README tracker](../../docs/reference/readme-tracker.md). A tracker that cannot be
 read is listed with the reason and question marks, never as zero, and a repository without one is named. The loops are
-those of the trackers, the tracker sites, the run files and chief's own live runs (`observers.chiefRuns`); single
+those of the trackers, the tracker sites, the run files, the `state.json` and `ledger.json` files below
+`observers.trackerRoots` and chief's own live runs (`observers.chiefRuns`). A tasklist that a chief run parked for you
+is listed as waiting, with its age, until a later run says something else of it. A tracker written as prose, such as
+`RUNNING.md`, and folders whose name starts with a dot are not read, unless a pattern names the folder. Single
 Claude, Codex and OpenCode sessions are in the observatory only.
 
 `trackers` names sites of `<page>/state.json` files. Each page is one entry, and so is every row of a

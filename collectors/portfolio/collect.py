@@ -135,7 +135,7 @@ def scan_projects(root: Path, exclude: set[str], roadmap_names: list[str]) -> tu
 
 
 def parse_competitors(path: Path) -> list[dict[str, Any]]:
-    if not path.is_file():
+    if not os.path.isfile(path) or not os.access(path, os.R_OK):
         return []
     project = "portfolio"
     findings = []
@@ -420,12 +420,15 @@ def collect(config_path: Path) -> dict[str, Any]:
     if private:
         sources.append({"id": "private", "kind": "private-workspace", "location": str(private_root), "status": "ok"})
     run_pattern = private.get("runs", "portfolio/runs/*.json")
-    runs, run_issues = external_runs(private_root, run_pattern) if private else ([], [])
+    runs, run_issues = [], []
+    for pattern in (run_pattern if isinstance(run_pattern, list) else [run_pattern]) if private else []:
+        found, issues = external_runs(private_root, pattern)
+        runs, run_issues = runs + found, run_issues + issues
     # A folder that nobody named need not be there.
     if "runs" not in private and not runs and any(issue.endswith("no such file or folder") for issue in run_issues):
         run_issues = []
     if run_issues:
-        sources.append({"id": "runs", "kind": "external-runs", "location": run_pattern, "status": "degraded", "message": "; ".join([f"{len(runs)} imported", *run_issues])})
+        sources.append({"id": "runs", "kind": "external-runs", "location": ", ".join(run_pattern) if isinstance(run_pattern, list) else run_pattern, "status": "degraded", "message": "; ".join([f"{len(runs)} imported", *run_issues])})
     loop_runs: list[dict[str, Any]] = []
     if private:
         loop_patterns = private.get("loopRuns", "portfolio/loop-runs/*.json")
@@ -436,6 +439,9 @@ def collect(config_path: Path) -> dict[str, Any]:
     research_sources_found, research = research_sources(private_root, private.get("research", "portfolio/sources/*.json")) if private else ([], [])
     sources.extend(research_sources_found)
     for index, tracker in enumerate(config.get("trackers", [])):
+        if not tracker.get("root"):
+            sources.append({"id": f"tracker-{index}", "kind": tracker.get("kind", "tracker"), "location": "", "status": "missing", "message": "its entry in the configuration names no root"})
+            continue
         tracker_root = Path(tracker["root"]).expanduser()
         kind = tracker.get("kind", "tracker")
         found, issues = read_site(tracker_root, tracker.get("project") or ("insimul" if kind == "vibe-trackers" else kind), "site-" + hashlib.sha256(str(tracker_root).encode()).hexdigest()[:8])

@@ -3,7 +3,7 @@
   "project": "chief",
   "title": "chief — roadmap and loop tracker",
   "lede": "chief started as a Ralph-loop tasklist runner and is now an observer-first observatory: contracts, collectors, chiefd and a portfolio app. The direction from here: make chief the easy way to follow many long-running gauntlet loops across repos, machines, harnesses (Claude Code, Codex, Antigravity, Devin, OpenCode) and companies — by owning the README tracker this page is drawn with, reading each harness's own state read-only, and using Git and GitHub as the transport and the second display.",
-  "updated": "2026-12-25T01:58:49+00:00",
+  "updated": "2026-12-25T02:03:02+00:00",
   "nextUp": "the three operator decisions in wave 1, then green CI with the Python suites in the gate.",
   "waves": [
     {
@@ -569,10 +569,10 @@
       "wave": 3,
       "id": "portfolio-board",
       "title": "A generated cross-repo board (a README like vibe-trackers') with every repo's bars and live loops",
-      "status": "in-progress",
+      "status": "review",
       "category": "feature",
       "source": "~/vibe-trackers README",
-      "note": "Six rounds: 7, 7, 7, 7, 7, 6. Both majors of the last one are fixed since and not judged again: a folder that moved or cannot be listed is named, and what loop-run manifests ask, chief's own live runs and repositories without a tracker are on the page. Left: two clones of one repository count twice.",
+      "note": "Seven rounds: 7, 7, 7, 7, 7, 6, 6. Both majors of the last one are fixed since and not judged again: observed trackers are on the page, and so is every tasklist a chief run parked for you. Left, documented: two clones count twice, and trackers written as prose are not read.",
       "rounds": [
         {
           "at": "2026-12-24T10:02:03+00:00",
@@ -615,6 +615,13 @@
           "blockers": 0,
           "majors": 2,
           "note": "The operator's extra round. A folder that had moved or could not be listed still looked quiet, and decisions in loop-run manifests and live chief runs were left out unsaid."
+        },
+        {
+          "at": "2026-12-25T02:03:01+00:00",
+          "score": 6,
+          "blockers": 0,
+          "majors": 2,
+          "note": "The operator's second extra round. Every number matched an independent count. Loops that only observers.trackerRoots reads were left out unsaid, and a tasklist that a chief run parked for the operator read as plain active."
         }
       ]
     },
@@ -1762,10 +1769,10 @@
       "item": "tracker-merge-conflicts",
       "harness": "claude-code",
       "machine": "claude.ai cloud session",
-      "summary": "The board, Claude schedules and session correlation are with fresh critics, one round each. chief track merge has had three; what the last one found is fixed, and round 4 is next.",
+      "summary": "The board had its extra round (6), both majors are fixed, and it waits for the operator. Claude schedules and session correlation are with a fresh critic, and chief track merge is with its fourth.",
       "title": "Backlog and observatory UI",
       "round": 4,
-      "updatedAt": "2026-12-25T01:58:49+00:00",
+      "updatedAt": "2026-12-25T02:03:02+00:00",
       "stage": "build"
     }
   ]

@@ -1,4 +1,5 @@
 import json
+import os
 import tempfile
 import unittest
 from pathlib import Path
@@ -149,9 +150,28 @@ class CollectorTests(unittest.TestCase):
             self.assertEqual(said["workspace"][0], "ok")
             _, said=sources(private, trackers=[{"root":str(root/name)} for name in ("empty","file","gone")])
             self.assertEqual([said[f"tracker-{n}"][0] for n in range(3)], ["degraded","degraded","missing"])
+            _, said=sources({**private,"runs":["runs/*.json","gone/*.json"]}, trackers=[{}])
+            self.assertIn("gone/*.json: no such", said["runs"][1]); self.assertIn("names no root", said["tracker-0"][1])
+            shut.add(str(root/'observed')); (root/'observed').mkdir()
+            _, said=sources(private, observers={"chiefRuns":str(root/'observed')})
+            self.assertIn("cannot be listed", said["observer-chief-legacy"][1])
             shut |= {str(root/'private'), str(root/'dev')}
             got, said=sources(private)
             self.assertEqual((said["workspace"], said["private"], got["runs"]), (("missing","it cannot be listed"), ("missing","it cannot be listed"), []))
+
+    @unittest.skipIf(os.geteuid() == 0, "root may read everything")
+    def test_a_shut_folder_costs_nothing_else(self):
+        with tempfile.TemporaryDirectory() as d:
+            root=Path(d); config=root/'config.json'
+            for name in ('dev/strategy','site','seen/in'): (root/name).mkdir(parents=True)
+            config.write_text(json.dumps({"workspace":{"root":str(root/'dev')},"private":{"root":str(root/'dev'),"competitors":"strategy/C.md","ideas":"strategy/i.json"},
+                                          "trackers":[{"root":str(root/'site')}],"observers":{"trackerRoots":[str(root/'seen')]}}))
+            shut=[root/'dev/strategy',root/'site',root/'seen/in']
+            for path in shut: path.chmod(0)
+            try: said={x["id"]: x["status"] for x in collect(config)["sources"]}
+            finally:
+                for path in shut: path.chmod(0o755)
+            self.assertEqual((said["workspace"],said["tracker-0"],said["observer-tracker-files"]),("degraded","degraded","degraded"))
 
     def test_a_tracker_that_cannot_be_looked_for_is_not_absent(self):
         with tempfile.TemporaryDirectory() as d:

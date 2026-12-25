@@ -10,7 +10,7 @@
 // Zero dependencies; Node 18+.
 
 import { accessSync, constants, copyFileSync, existsSync, mkdirSync, readFileSync, realpathSync, rmSync, statSync, writeFileSync } from 'node:fs';
-import { dirname, extname, isAbsolute, join, relative, resolve } from 'node:path';
+import { basename, dirname, extname, isAbsolute, join, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { CODE, ITEM_STATUSES, LOOP_ICON, bar, cell, fmtDate } from './roadmap-tracker.mjs';
 
@@ -59,9 +59,19 @@ function loops(snapshot) {
     rows.push({ project: r.project, title: r.title || r.id, status: r.status, said: r.nativeStatus, on: [r.stage, r.progressLabel || (typeof r.progress === 'number' ? `${r.progress}%` : '')], round: r.round ?? undefined, where: [r.lane], at: r.updated, summary: r.summary });
   }
   // A run of chief's own scheduler says so in its registry. One that ended, or whose process is gone, is not open.
-  for (const o of (snapshot.observations || []).filter((x) => x.kind === 'legacy-run' && ['active', 'paused'].includes(x.status))) {
+  for (const o of (snapshot.observations || []).filter((x) => x.kind === 'legacy-run' && (['active', 'paused'].includes(x.status) || x.attributes?.processAlive === null))) {
     const a = o.attributes || {};
-    rows.push({ project: o.title, title: 'chief run', status: o.status, on: a.tasklists || [], where: [a.provider, a.model], at: o.updatedAt, summary: '' });
+    rows.push({ project: o.title, title: 'chief run', status: o.status, said: o.status === 'unknown' ? 'in another container' : '', on: a.tasklists || [], where: [a.provider, a.model], at: o.updatedAt, summary: '' });
+  }
+  // Tracker files that only an observer reads, and no tracker site above. Pages repeat each other's rows, and the newest counts.
+  const sites = (snapshot.sources || []).filter((s) => /^tracker-\d+$/.test(s.id) && s.location).map((s) => s.location.replace(/\/*$/, '/')), known = new Map();
+  for (const o of (snapshot.observations || []).filter((x) => x.kind === 'tracker-state' && !sites.some((site) => x.provenance.source.startsWith(site)))) {
+    const file = o.provenance.source, root = o.attributes?.root ?? dirname(file), id = `${root} ${o.id.split(`/${basename(file)}:`).pop()} ${o.title}`;
+    if (!known.has(id) || Date.parse(o.updatedAt) > Date.parse(known.get(id).o.updatedAt)) known.set(id, { o, root });
+  }
+  for (const { o, root } of known.values()) {
+    const a = o.attributes || {}, project = basename(root) === 'trackers' ? basename(dirname(root)) : basename(root);
+    rows.push({ project, title: o.title, status: o.status === 'waiting' ? 'queued' : o.status, said: a.nativeStatus, on: [a.stage, typeof a.progress === 'number' ? `${a.progress}%` : ''], round: a.round, where: [a.lane], at: o.updatedAt, summary: a.summary });
   }
   const rank = (s) => (ORDER.includes(s) ? ORDER.indexOf(s) : ORDER.length);
   return rows.filter((l) => !ENDED.includes(l.status))
@@ -90,7 +100,7 @@ export function board(snapshot, now = Date.now()) {
   L.push(`# ${text(snapshot.workspace?.name || 'Portfolio')}: roadmaps and loops`, '');
   const absent = (snapshot.sources || []).some((s) => s.kind === 'git-workspace' && s.status === 'missing');
   if (absent) L.push('**The workspace folder could not be read, so no repository is counted here.**', '');
-  else L.push(`**${n(items, 'done')} of ${items.length} items done across ${read.length} ${read.length === 1 ? 'repository' : 'repositories'}** — ${ITEM_STATUSES.filter((s) => n(items, s)).map((s) => `${n(items, s)} ${s === 'decision' ? 'decision owed' : s}`).join(' · ') || 'nothing tracked yet'}. *Collected ${fmtDate(snapshot.generatedAt)}.*`, '');
+  else L.push(`**${n(items, 'done')} of ${items.length} items done across ${read.length} ${read.length === 1 ? 'repository' : 'repositories'}** — ${ITEM_STATUSES.filter((s) => n(items, s)).map((s) => `${n(items, s)} ${s === 'decision' ? 'decision owed' : s}`).join(' · ') || 'nothing tracked yet'}. *Collected ${fmtDate(snapshot.generatedAt)}, ${age(snapshot.generatedAt, now)}.*`, '');
 
   L.push('## Loops', '');
   const lanes = loops(snapshot);
@@ -102,7 +112,7 @@ export function board(snapshot, now = Date.now()) {
   }
   // A source that could not be read is not a source with nothing running.
   // The observers of single sessions are not named here, for sessions are not on this page.
-  const unread = (snapshot.sources || []).filter((s) => s.status !== 'ok' && (s.kind === 'native-observer' ? s.id === 'observer-chief-legacy' && s.status === 'unavailable' : s.kind !== 'readme-tracker'));
+  const unread = (snapshot.sources || []).filter((s) => s.status !== 'ok' && (s.kind === 'native-observer' ? ['observer-chief-legacy', 'observer-tracker-files'].includes(s.id) : s.kind !== 'readme-tracker'));
   const dark = all.filter((t) => !t.state);
   if (!lanes.length) L.push(unread.length || dark.length ? '*No loop is open in the sources that could be read.*' : '*No loop is open in any tracked repository.*');
   if (unread.length || dark.length) L.push('', '**Not fully read, so loops may be missing:**', '');
@@ -112,10 +122,18 @@ export function board(snapshot, now = Date.now()) {
 
   const owed = items.filter((i) => i.status === 'decision');
   const asked = (snapshot.loopRuns || []).flatMap((r) => (r.operatorDecisions || []).filter((d) => d.status === 'pending').map((d) => ({ ...d, project: r.project })));
-  if (owed.length || asked.length) {
+  // What a run of chief's own stopped for. The last word on a tasklist counts, whichever run said it.
+  const last = new Map();
+  for (const o of (snapshot.observations || []).filter((x) => x.kind === 'activity-event' && x.attributes?.tasklist && x.attributes.nativeState)) {
+    const key = `${o.attributes.repo} ${o.attributes.tasklist}`;
+    if (!last.has(key) || !(Date.parse(o.updatedAt) < Date.parse(last.get(key).updatedAt))) last.set(key, o);
+  }
+  const parked = [...last.values()].filter((o) => /^awaiting-/.test(o.attributes.nativeState));
+  if (owed.length || asked.length || parked.length) {
     L.push('## Waiting on the operator', '');
     for (const i of owed) L.push(`- **${text(i.project)}** \`${text(i.id)}\` ${text(i.title)}`);
     for (const d of asked) L.push(`- **${text(d.project)}** \`${text(d.id)}\` ${text(d.title)}${d.question ? `: ${text(d.question)}` : ''}`);
+    for (const o of parked) L.push(`- **${text(basename(o.attributes.repo || ''))}** \`${text(o.attributes.tasklist)}\` chief run ${text(o.attributes.nativeState.replace('-', ' '))}, ${age(o.updatedAt, now)}${o.attributes.detail ? `: ${text(o.attributes.detail)}` : ''}`);
     L.push('');
   }
 

@@ -121,7 +121,7 @@ def read_site(root: Path, project: str, site: str = "vibe") -> tuple[list[dict[s
     nav, (paths, issues) = {}, matching(root, "*/state.json")
     if not paths and not issues:
         issues.append(f"{root}: no page in it")
-    if (root / "nav.json").is_file():
+    if os.path.isfile(root / "nav.json"):
         try:
             data = load_json(root / "nav.json")
             nav = {str(entry.get("key") or entry.get("id")): entry for entry in _dicts(data.get("nav")) + _dicts(data.get("archived"))}

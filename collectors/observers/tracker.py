@@ -6,6 +6,7 @@ everything else remains in the source document.
 from __future__ import annotations
 
 import json
+import os
 import re
 from datetime import datetime
 from pathlib import Path
@@ -43,22 +44,25 @@ class TrackerAdapter:
             self.name, observed_at,
             capabilities={"sessionInventory": False, "liveness": False, "events": False},
         )
-        existing = [root for root in self.roots if root.exists()]
-        missing = [root for root in self.roots if not root.exists()]
+        existing = [root for root in self.roots if os.path.exists(root)]
+        missing = [root for root in self.roots if not os.path.exists(root)]
         if missing:
             batch.issues.extend(f"tracker root not found: {path}" for path in missing)
         if not existing:
             batch.status = "unavailable"
             return batch
 
-        paths: set[Path] = set()
+        paths: dict[Path, Path] = {}
         for root in existing:
             if root.is_file():
-                paths.add(root)
+                paths.setdefault(root, root.parent)
             else:
-                for name in self.names:
-                    paths.update(root.rglob(name))
+                shut = lambda error: batch.issues.append(f"cannot list {error.filename}: {error.strerror}")
+                for folder, folders, files in os.walk(root, onerror=shut):
+                    folders[:] = [name for name in folders if not name.startswith(".")]  # never into .git
+                    paths.update({Path(folder) / name: root for name in self.names if name in files})
         for path in sorted(paths):
+            self.root = paths[path]
             if path.suffix.lower() == ".json":
                 self._collect_json(path, observed_at, batch)
             else:
@@ -81,6 +85,7 @@ class TrackerAdapter:
             suffix = identifier or (str(position) if len(records) > 1 else path.parent.name)
             progress = row.get("progress")
             attributes: dict[str, Any] = {
+                "root": str(self.root),
                 "nativeStatus": native_status or None,
                 "progress": progress if isinstance(progress, (int, float)) else None,
             }

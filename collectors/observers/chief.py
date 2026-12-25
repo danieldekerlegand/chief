@@ -59,17 +59,27 @@ class ChiefAdapter:
             batch.issues.append(f"Chief runs directory {'cannot be listed' if os.path.isdir(self.runs_dir) else 'not found'}: {self.runs_dir}")
             return batch
 
+        try:
+            here = f"ns:{os.readlink('/proc/self/ns/pid').partition('[')[2].rstrip(']')}"
+        except OSError:
+            here = None
         run_files = sorted(self.runs_dir.glob("*.run"))
         run_ids: set[str] = set()
         for path in run_files:
             fields = _key_values(path)
+            if not fields:
+                batch.issues.append(f"cannot read {path}")
+                continue
             run_id = fields.get("runid") or path.stem
             run_ids.add(run_id)
             try:
                 pid = int(path.stem)
             except ValueError:
                 pid = 0
-            is_alive = bool(pid and self.alive(pid))
+            # A pid means something only in the namespace that gave it out. One from another, a container say,
+            # is neither alive nor dead here.
+            foreign = fields.get("ns", "").startswith("ns:") and here not in (None, fields["ns"])
+            is_alive = None if foreign else bool(pid and self.alive(pid))
             event_path = Path(fields.get("events") or self.runs_dir / f"{run_id}.events.jsonl")
             last_event = _last_event(event_path)
             raw_state = str(last_event.get("state") or "") if last_event else ""
@@ -77,7 +87,7 @@ class ChiefAdapter:
             if raw_event == "run.finished":
                 status = TERMINAL.get(raw_state, "unknown")
             else:
-                status = "active" if is_alive else "gone"
+                status = "unknown" if foreign else "active" if is_alive else "gone"
             event_updated = parse_time(last_event.get("ts")) if last_event else None
             updated = event_updated or file_time(event_path) or file_time(path)
             batch.observations.append(Observation(
@@ -123,7 +133,7 @@ class ChiefAdapter:
                     attributes={
                         "runId": event.get("runId"), "event": event_name,
                         "nativeState": event.get("state"), "tasklist": event.get("name"),
-                        "story": event.get("story"), "detail": event.get("detail"),
+                        "repo": event.get("repo"), "story": event.get("story"), "detail": event.get("detail"),
                         "usage": event.get("usage"), "limit": event.get("limit"),
                         "hasRegistryEntry": run_id in run_ids,
                     },

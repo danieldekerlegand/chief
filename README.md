@@ -11,7 +11,7 @@ without taking control of those native harnesses.
 
 chief started as a Ralph-loop tasklist runner and is now an observer-first observatory: contracts, collectors, chiefd and a portfolio app. The direction from here: make chief the easy way to follow many long-running gauntlet loops across repos, machines, harnesses (Claude Code, Codex, Antigravity, Devin, OpenCode) and companies — by owning the README tracker this page is drawn with, reading each harness's own state read-only, and using Git and GitHub as the transport and the second display.
 
-**38 of 60 items done** — 5 todo · 6 in-progress · 4 decision owed · 6 blocked · 1 parked · 38 done. *Updated 2026-12-25 01:58.*
+**38 of 60 items done** — 5 todo · 5 in-progress · 1 review · 4 decision owed · 6 blocked · 1 parked · 38 done. *Updated 2026-12-25 02:03.*
 
 <img src=".github/roadmap/overall.svg" width="640" alt="38 of 60 items done">
 
@@ -21,7 +21,7 @@ chief started as a Ralph-loop tasklist runner and is now an observer-first obser
 
 | Loop lane | Status | Working on | Round | Harness · machine | Updated | Latest |
 |---|---|---|---|---|---|---|
-| Backlog and observatory UI | ▶ active | `tracker-merge-conflicts` · build | 4 | claude-code · claude.ai cloud session | 2026-12-25 01:58 | The board, Claude schedules and session correlation are with fresh critics, one round each. chief track merge has had three; what the last one found is fixed, and round 4 is next. |
+| Backlog and observatory UI | ▶ active | `tracker-merge-conflicts` · build | 4 | claude-code · claude.ai cloud session | 2026-12-25 02:03 | The board had its extra round (6), both majors are fixed, and it waits for the operator. Claude schedules and session correlation are with a fresh critic, and chief track merge is with its fourth. |
 
 **Waiting on the operator:** `decide-option0` Approve Option 0: per-run chief.loop-run/v1 sidecars, Git as transport, opt-in read-only collection · `decide-chief-cloud-future` chief-cloud: a read-only multi-machine sync and hosted view, or archive · `decide-option-ab-separate` Keep Option A/B (moving tracker data or loop management) a separate quiet-time decision · `decide-active-seconds` Unmeasured runtime.activeSeconds: change the contract or keep a generic observation
 
@@ -85,7 +85,7 @@ chief started as a Ralph-loop tasklist runner and is now an observer-first obser
 | 3 | `tracker-renderer-home` | chief owns the renderer; repos vendor it under a byte-identical drift gate<br>*Done when: one original, vendored copies compared byte for byte, drift fails --check.* · rounds 7 → 8 → 8 → 9 → 9 | done | feature | scripts/roadmap-tracker.mjs |
 | 3 | `chief-track-cli` | chief track set\|round\|loop\|shot: one CLI for every repo's tracker<br>*Accepted by the operator (5, 8, 7, 8, 9). Every subcommand works from any repo and a refused one changes nothing.* · rounds 5 → 8 → 7 → 8 → 9 | done | feature | backlog scan 2026-12-23 |
 | 3 | `tracker-collector` | The portfolio collector reads every repo's .github/roadmap/roadmap.json<br>*Accepted by the operator (9, 8, 8, 9, 8, 9). The snapshot carries every scanned repo's tracker, unreadable ones named, drift reported.* · rounds 9 → 8 → 8 → 9 → 8 → 9 | done | feature | collectors/portfolio/collect.py |
-| 3 | `portfolio-board` | A generated cross-repo board (a README like vibe-trackers') with every repo's bars and live loops<br>*Six rounds: 7, 7, 7, 7, 7, 6. Both majors of the last one are fixed since and not judged again: a folder that moved or cannot be listed is named, and what loop-run manifests ask, chief's own live runs and repositories without a tracker are on the page. Left: two clones of one repository count twice.* · rounds 7 → 7 → 7 → 7 → 7 → 6 | in-progress | feature | ~/vibe-trackers README |
+| 3 | `portfolio-board` | A generated cross-repo board (a README like vibe-trackers') with every repo's bars and live loops<br>*Seven rounds: 7, 7, 7, 7, 7, 6, 6. Both majors of the last one are fixed since and not judged again: observed trackers are on the page, and so is every tasklist a chief run parked for you. Left, documented: two clones count twice, and trackers written as prose are not read.* · rounds 7 → 7 → 7 → 7 → 7 → 6 → 6 | review | feature | ~/vibe-trackers README |
 | 3 | `vibe-trackers-adapter` | Project vibe-trackers and cuneiform-loops state into the same board, read-only<br>*Read against the real sites, tested on invented ones. Done when: every open row is on the board once, with its own status, and nothing unknown reads as zero or done.* · rounds 8 → 6 → 9 → 9 | done | feature | rosetta tracking-source-survey |
 | 3 | `shots-pipeline` | Before/after screenshots: resize, commit, caption, show on the board<br>*Accepted by the operator (6, 7, 9, 7, 7, 8). One command resizes, stores and captions a before/after pair and shows it on the board. Not checked: sips on a real Mac.* · rounds 6 → 7 → 9 → 7 → 7 → 8 | done | feature | argos .github/ux-progress |
 | 4 | `claude-hooks-sidecar` | Claude Code hooks (Stop, SubagentStop) write loop-run sidecars and tracker rows | todo | feature | gap: attribution 'hook' exists, nothing uses it |
@@ -505,7 +505,7 @@ tree at once.
 
 ## Status
 
-**v0.9.108** (current version: [`VERSION`](VERSION)) — extracted from a production setup where it drives real multi-tasklist
+**v0.9.109** (current version: [`VERSION`](VERSION)) — extracted from a production setup where it drives real multi-tasklist
 programs, then generalized: self-installing/updating, a cross-repo run monitor,
 hardened merge safety (no-work guard, verify-failure re-engagement, mid-merge
 crash recovery), and offline end-to-end tests. Known limit: parallel drivers rely on the
