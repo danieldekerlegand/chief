@@ -99,7 +99,9 @@ test('a market record says what surrounds each project, and never guesses', () =
   assert.deepEqual(changes(m, digest(m.record, NOW)), [], 'nothing changed');
   for (const junk of [null, {}, 5, 'x', [], { at: NOW, verdicts: {}, work: 5 }]) assert.deepEqual(changes(m, junk), [], 'a first visit, or junk, compares with nothing');
   const after = { ...m.record, competitors: [], impacts: [{ ...m.record.impacts[0], operator: true }] };
-  assert.deepEqual(changes(build({ projects: [{ id: 'p', name: 'p' }], market: after }, NOW).market, digest(m.record, NOW)).map((c) => [c.id, c.gone, c.pressed.length, c.done]), [['p', 2, 1, 1]], 'what left the record is a change too');
+  assert.deepEqual(changes(build({ projects: [{ id: 'p', name: 'p' }], market: after }, NOW).market, digest(m.record, NOW)).map((c) => [c.id, c.gone, c.pressed.length, c.done]), [['p', 2, 1, 1], ['q', 0, 0, 0]], 'what left the record is a change too');
+  assert.equal(changes(build({ projects: [], market: { ...m.record, impacts: [{ ...m.record.impacts[1], operator: true }] } }, NOW).market, digest(m.record, NOW))[0].pressed[0].turn, 'New question');
+  assert.deepEqual(changes(build({ projects: [], market: { ...m.record, competitors: [], impacts: [] } }, NOW).market, digest(m.record, NOW)).map((c) => [c.id, c.gone, c.dropped, c.done]).sort(), [['p', 2, 0, 2], ['q', 0, 1, 0]], 'and so is a project that left it');
   assert.deepEqual(changes(m, digest(before, NOW)).map((c) => [c.id, c.threats.map((r) => r.id), c.gone, c.work.map((w) => w.id)]), [['p', ['a', 'b'], 0, ['big']]]);
 });
 

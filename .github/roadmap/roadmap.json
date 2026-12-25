@@ -3,7 +3,7 @@
   "project": "chief",
   "title": "chief — roadmap and loop tracker",
   "lede": "chief started as a Ralph-loop tasklist runner and is now an observer-first observatory: contracts, collectors, chiefd and a portfolio app. The direction from here: make chief the easy way to follow many long-running gauntlet loops across repos, machines, harnesses (Claude Code, Codex, Antigravity, Devin, OpenCode) and companies — by owning the README tracker this page is drawn with, reading each harness's own state read-only, and using Git and GitHub as the transport and the second display.",
-  "updated": "2026-12-25T08:07:38+00:00",
+  "updated": "2026-12-25T08:16:53+00:00",
   "nextUp": "the market views in wave 7, then the writer that lets any loop report itself.",
   "waves": [
     {
@@ -1452,6 +1452,13 @@
           "blockers": 0,
           "majors": 0,
           "note": "A README's second heading could hide its first sentence, and two pieces of work with one id went unnoticed. Mended."
+        },
+        {
+          "at": "2026-12-25T08:16:53+00:00",
+          "score": 9,
+          "blockers": 0,
+          "majors": 0,
+          "note": "First pass at 9. A README's odd fences and abbreviations are read better since."
         }
       ]
     },
@@ -1478,6 +1485,13 @@
           "blockers": 0,
           "majors": 2,
           "note": "The projects started too low and a question page did not help to answer it. The table comes first now, and a question carries its choices."
+        },
+        {
+          "at": "2026-12-25T08:16:53+00:00",
+          "score": 5,
+          "blockers": 0,
+          "majors": 3,
+          "note": "Rows hid questions, the news named nobody and a tag was cut off. A briefing names it now, and every row counts its own questions."
         }
       ]
     },
@@ -1919,8 +1933,8 @@
       "machine": "claude.ai cloud session",
       "summary": "The market record and its screen are built and being judged. The loop writer comes after.",
       "title": "Backlog and observatory UI",
-      "round": 2,
-      "updatedAt": "2026-12-25T08:07:38+00:00",
+      "round": 3,
+      "updatedAt": "2026-12-25T08:16:53+00:00",
       "stage": "judging"
     }
   ]

@@ -189,6 +189,7 @@ class CollectorTests(unittest.TestCase):
             for text, said in (("# Orchard\n\n> **Status:** Current\n\n[![ci](a)](b)\n\n<!-- roadmap:start -->\n## Loops\nRendered here.\n<!-- roadmap:end -->\n\n**Bookings for [small studios](x).** It keeps\ntheir week.\n", "Bookings for small studios"),
                                ("# Orchard\nBookings, e.g. for studios\nthat share a room. More.\n", "Bookings, e.g. for studios that share a room"), ("# Orchard\n\n| a | b |\n|---|---|\n", ""),
                                ("<h1>Orchard Studio Kit</h1>\n\n> [!NOTE]\n> Being rewritten soon.\n\n[Docs](a) · [Chat](b)\n\nUse `<file>` to open a studio by Dr. Vane. More.\n", "Use <file> to open a studio by Dr. Vane"),
+                               ("# Orchard\n\n~~~\nnpm install thing\n~~~\n\nBookings &amp; rooms for U.S. studios. More.\n", "Bookings & rooms for U.S. studios"),
                                ("Orchard studio kit\n==================\n\nBookings for studios.\n\nLicence\n=======\n\nMIT, see the file.\n", "Bookings for studios")):
                 (repo/"README.md").write_text(text); self.assertEqual(about(repo), said)
 

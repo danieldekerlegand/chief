@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import argparse
 import hashlib
+import html
 import json
 import os
 import re
@@ -91,10 +92,10 @@ def active_tasklists(repo: Path) -> list[Path]:
 def about(repo: Path) -> str:
     """What a repository says it is: the first sentence of its README's own prose, past badges, banners and a rendered roadmap."""
     try:
-        text = (repo / "README.md").read_text(encoding="utf-8", errors="replace")[:60_000]
+        text = (repo / "README.md").read_text(encoding="utf-8", errors="replace")[:20_000]
     except OSError:
         return ""
-    text = re.sub(r"<!-- *([\w-]+):start.*?(?:<!-- *\1:end[^>]*-->|\Z)|<!--.*?-->|^```.*?^```|<h1.*?</h1>|^[^\n]+\n=+ *$", "", text, flags=re.S | re.M)
+    text = re.sub(r"<!-- *([\w-]+):start.*?(?:<!-- *\1:end[^>]*-->|\Z)|<!--.*?-->|^(?:```|~~~).*?^(?:```|~~~)|<h1.*?</h1>|^[^\n]+\n=+ *$", "", text, flags=re.S | re.M)
     for block in re.split(r"\n\s*\n", text):
         lines = [line.strip().lstrip("> ") for line in block.strip().splitlines()]
         while lines and (not lines[0] or lines[0].startswith("#")):
@@ -105,10 +106,11 @@ def about(repo: Path) -> str:
         if said.startswith("[!") or not re.search(r"\w", links.sub("", said)):
             continue
         # What stands between backticks is the README's own words, tags and all.
-        said = re.sub(r"`([^`]*)`|<[^>]+>", lambda found: found[1] or "", links.sub(r"\1", said)).replace("*", "").strip()
+        said = re.sub(r"`([^`]*)`|<[^>]+>", lambda found: found[1] or "", links.sub(r"\1", said)).replace("*", "")
+        said = html.unescape(said).strip()
         if re.match(r"Status:|[|\-=+]|\d+\. ", said) or re.match(r"\d+ of \d+ ", said) or len(said) < 12:
             continue
-        sentence = re.match(r".*?(?<!\b[A-Z][a-z])[.!?](?=\s+[A-Z“\"]|$)", said)
+        sentence = re.match(r".*?(?<!\b[A-Z][a-z])(?<!\b[A-Z])[.!?](?=\s+[A-Z“\"]|$)", said)
         said = (sentence[0] if sentence else said).rstrip(".")
         return said if len(said) <= 200 else said[:199].rsplit(" ", 1)[0] + "…"
     return ""
