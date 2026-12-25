@@ -20,12 +20,14 @@ const tell = ({ title, body, to }) => core.invoke('notify', { title, body, to })
 const here = new Map();
 const market = async (model) => {
   if (!model.market) return;
-  // Where what was told is lost, what was read says where to go on from.
-  const key = `told:${model.market.key}`, last = kept(model.market.key), seen = readable(last) ? last : { at: null }, read = seen.at, before = here.get(key) || whole(kept(key)) || (seen.verdicts && { read, verdicts: seen.verdicts });
-  const { notes, known } = threats(model.market, before?.verdicts ?? null, read !== before?.read, seen.verdicts);
+  // What was read last is where news starts from, and then what was told since. A look that had to start anew says
+  // nothing of what was read before it.
+  const key = `told:${model.market.key}`, seen = kept(model.market.key), told = here.get(key) || whole(kept(key));
+  const before = readable(seen) && (!told || (!seen.first && seen.at > told.read)) ? { read: seen.at, verdicts: seen.verdicts } : told;
+  const { notes, known } = threats(model.market, before?.verdicts ?? null);
   // Nobody has seen what could not be shown, so that is tried again with the next reading.
   for (const note of notes) if (!await tell(note)) for (const one of note.about) known[one] = before.verdicts[one] ?? '';
-  const now = { version: 1, read, verdicts: known };
+  const now = { version: 1, read: before?.read ?? 0, verdicts: known };
   here.set(key, now);
   try { localStorage.setItem(key, JSON.stringify(now)); } catch { /* kept above */ }
 };
@@ -38,10 +40,11 @@ const rest = async (notes, model) => {
 };
 
 // Readings can come close together: one is told in full before the next.
-let turn = Promise.resolve(), shown = '', last = null, lines = { waiting: 0, decisions: [], threats: [], loops: [], unread: [] };
+let turn = Promise.resolve(), shown = '', silent = '', last = null, lines = { waiting: 0, decisions: [], threats: [], loops: [], unread: [] };
 const list = async (model) => {
   const now = menu(model, Date.now(), model.market ? changes(model.market, kept(model.market.key)) : []), text = JSON.stringify(now);
   lines = now;
+  if (silent) return core.invoke('set_menu', { menu: { ...now, status: silent } });
   // One that fails is tried again with the next reading, and never keeps the rest from being told.
   if (text !== shown) await core.invoke('set_menu', { menu: now }).then(() => { shown = text; }, () => { shown = ''; });
 };
@@ -49,12 +52,13 @@ addEventListener('chief:model', async ({ detail: model }) => {
   // The app opens on every project and what changed around it, where the first reading has a record of that.
   if (!last && !location.hash && model.market) history.replaceState(null, '', '#/market');
   last = model;
+  silent = '';
   await list(model);
   const notes = news(model);
   await (turn = turn.then(() => rest(notes, model)).then(() => market(model)));
 });
 addEventListener('chief:seen', () => last && list(last));
-addEventListener('chief:offline', ({ detail }) => { shown = ''; core.invoke('set_menu', { menu: { ...lines, status: detail === 'unavailable' ? 'The observer is not answering' : 'The observer answered with an error' } }); });
+addEventListener('chief:offline', ({ detail }) => { shown = ''; silent = detail === 'unavailable' ? 'The observer is not answering' : 'The observer answered with an error'; core.invoke('set_menu', { menu: { ...lines, status: silent } }); });
 event.listen('open', take).then(take);
 event.listen('refresh', async () => {
   let why = 'The observer is not answering.';
@@ -65,7 +69,9 @@ event.listen('refresh', async () => {
   if (why) core.invoke('notify', { title: 'The sources were not read', body: plain(why, 200) });
 });
 // A link out of the app belongs in the browser.
-addEventListener('click', (click) => {
+const leave = (click) => {
   const out = click.target.closest('a[target="_blank"]');
   if (out) { click.preventDefault(); core.invoke('open_link', { url: out.href }).catch(() => tell({ title: 'The link could not be opened', body: plain(out.href, 200) })); }
-});
+};
+addEventListener('click', leave);
+addEventListener('auxclick', (click) => click.button === 1 && leave(click));

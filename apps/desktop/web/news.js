@@ -17,14 +17,13 @@ function far(loop) {
     address of a finding names the rival too, because a finding can be gone by the time it is opened. */
 const told = (market, r) => { const [work] = about(market, r); return work ? way('finding', work.id, r.project, r.id) : way('rivals', r.project, r.id); };
 
-/** Each rival that became a threat to a project since `known`: every verdict told or seen before, by project and
-    rival. It is null at the first reading, which tells nothing. A rival that leaves the record is remembered, and
-    one that goes and comes back is not told again before the market was `read`. What was a threat already when the
-    market was read, in `seen`, is no news either. A note names who it is `about`. */
-export function threats(market, known, read = true, seen = {}) {
+/** Each rival that became a threat to a project since `known`: every verdict read or told before, by project and
+    rival. It is null at the first reading, which tells nothing. What was a threat stays one until the market is read
+    again, so one that goes and comes back before then is told once. A note names who it is `about`. */
+export function threats(market, known) {
   if (!market) return { notes: [], known };
-  const now = { ...known }, by = new Map(), fresh = market.rivals.filter((r) => known && r.verdict === 'threat' && ![known, seen].some((said) => said[`${r.project}|${r.id}`] === 'threat'));
-  for (const r of market.rivals) if (read || now[`${r.project}|${r.id}`] !== 'threat') now[`${r.project}|${r.id}`] = r.verdict;
+  const now = { ...known }, by = new Map(), fresh = market.rivals.filter((r) => known && r.verdict === 'threat' && known[`${r.project}|${r.id}`] !== 'threat');
+  for (const r of market.rivals) if (now[`${r.project}|${r.id}`] !== 'threat') now[`${r.project}|${r.id}`] = r.verdict;
   for (const r of fresh) by.set(r.project, [...(by.get(r.project) || []), r.name]);
   // A few are named; of many, each project says how many are its own.
   const body = [...by].sort((a, b) => b[1].length - a[1].length).map(([project, names]) => (fresh.length > 6 ? `${names.length} to ${project}` : `${project}: ${names.join(', ')}`)).join(fresh.length > 6 ? ', ' : '; ');

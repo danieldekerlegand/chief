@@ -499,7 +499,7 @@ def collect(config_path: Path) -> dict[str, Any]:
     def text(one: Any, key: str) -> bool:
         return isinstance(one, dict) and isinstance(one.get(key), str) and bool(one[key].strip())
     extras = setting(workspace, "system", False, lambda s: text(s, "name") and isinstance(s.get("projects"), list) and all(isinstance(name, str) for name in s["projects"]), "a name and a list of projects", config_path, sources)
-    extras |= setting(workspace, "links", True, lambda one: text(one, "name") and text(one, "url") and re.fullmatch(r"https?://[^/\s]\S*", one["url"], re.I), "a name and a web address for each", config_path, sources)
+    extras |= setting(workspace, "links", True, lambda one: text(one, "name") and text(one, "url") and re.fullmatch(r"https?://[^/\s\[\]:@?#%<>^|\\]+(:\d{1,4}|:[1-5]\d{4}|:6[0-4]\d{3}|:65[0-4]\d\d|:655[0-2]\d|:6553[0-5])?([/?#]\S*)?", one["url"], re.I), "a name and a web address for each", config_path, sources)
     market_path = private_root / str(private.get("market") or "portfolio/market.json")
     market = None
     if private and (private.get("market") or os.path.lexists(market_path)):

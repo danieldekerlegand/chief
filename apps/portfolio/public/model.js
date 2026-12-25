@@ -158,7 +158,7 @@ function market(record, projects, workspace) {
 
 // What a reader has seen, small enough to keep in the browser, and what is different since. Anything else kept there is a first visit.
 /** Where a browser keeps what was read of a workspace's market. */
-export const seenKey = (workspace) => `market-seen:${workspace?.config || workspace?.root || ''}`;
+export const seenKey = (workspace) => `market-seen:${[workspace?.config, workspace?.root].filter(Boolean).join('|')}`;
 export const readable = (seen) => typeof seen?.at === 'number' && [seen.verdicts, seen.work].every((part) => part && typeof part === 'object' && !Array.isArray(part) && Object.values(part).every((said) => typeof said === 'string'));
 const pressing = (i) => `${i.impact}${i.operator ? ', asks' : ''}`;
 export const digest = (record, now) => ({ at: now, verdicts: Object.fromEntries(record.competitors.flatMap((c) => c.projects.map((j) => [`${j.project}|${c.id}`, j.verdict]))), work: Object.fromEntries(record.impacts.map((i) => [`${i.project}|${i.id}`, pressing(i)])) });

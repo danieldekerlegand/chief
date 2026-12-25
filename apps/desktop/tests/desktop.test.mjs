@@ -139,6 +139,20 @@ test('the page opens on the market, keeps the menu true, and tells a threat once
   assert.deepEqual(await unread.notes(pair('threat')), [], 'nor what was read meanwhile');
   half.set(calm.market.key, JSON.stringify(digest(pair('ignore').market.record, NOW + 3))); half.set(`told:${calm.market.key}`, 'half');
   assert.equal((await (await start('lost', half)).notes(pair('threat'))).length, 2, 'what was told is lost: it goes on from what was read');
+  // What was marked as read is where news starts from: also for a rival that had left, or came back within one reading.
+  const only = (id, verdict) => ({ ...pair(verdict), market: { ...pair(verdict).market, rivals: pair(verdict).market.rivals.filter((one) => one.id === id) } }), left = new Map(), mark = (model, at) => { const { verdicts, work } = digest(model.market.record, at); left.set(calm.market.key, JSON.stringify({ at, work, verdicts })); };
+  mark(pair('ignore'), NOW); const back = await start('back', left); await back.notes(pair('ignore'));
+  assert.equal((await back.notes(pair('threat'))).length, 2);
+  left.set(calm.market.key, JSON.stringify({ at: NOW + 1, work: {}, verdicts: { 'pier|a/x': 'threat' } }));
+  assert.deepEqual([await back.notes(only('a/x', 'threat')), await back.notes(pair('threat'))], [[], ['#/rivals/pier/a%2Fkeeper']], 'left, marked, and back');
+  mark(pair('ignore'), NOW + 2);
+  assert.equal((await back.notes(pair('threat'))).length, 2, 'eased, marked, and back at once');
+  mark(pair('ignore'), NOW + 1);
+  assert.deepEqual(await back.notes(pair('threat')), [], 'undoing the mark tells nothing again');
+  left.set(calm.market.key, JSON.stringify({ ...digest(pair('threat').market.record, NOW + 9), first: true })); left.set(`told:${calm.market.key}`, JSON.stringify({ version: 1, read: NOW, verdicts: { 'pier|a/x': 'ignore', 'pier|a/keeper': 'threat' } }));
+  assert.deepEqual(await (await start('anew', left)).notes(pair('threat')), ['#/rivals/pier/a%2Fx'], 'what was read is lost: it goes on from what was told');
+  const still = await start('still', left); await still.notes(pair('threat')); await still.say('chief:offline', 'unavailable');
+  assert.equal((await still.say('chief:seen')).at(-1)[1].menu.status, 'The observer is not answering');
   const late = await start('late', new Map());
   await late.notes(read([])); await late.notes(calm);
   assert.equal(late.place.hash, '', 'a record that comes later moves nobody');

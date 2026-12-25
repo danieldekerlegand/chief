@@ -13,15 +13,17 @@ cannot do by itself:
   Starting the app tells nothing of these, and neither does a status nobody can read.
 - **A notification for each new threat** to a project, also one found while the app was closed. More than two at once
   are one notification. The menu keeps them until you mark the market as read. What counts
-  is the verdict you last marked as read: a rival that was a threat then, goes and comes back is no news.
+  is what you last marked as read: a rival that was a threat then, goes and comes back is no news.
 - **What could not be shown is tried again** with the next reading. On macOS the app cannot know that: a notification
   you have not allowed is lost, and the menu still lists the threat, decision or loop.
 - **Clicking a notification opens its page**: the finding, the decision or the loop. On macOS it has an Open button too.
   This was tried on Linux; on macOS it follows from the source of the notification plugin and was not tried.
-  There, macOS may put a notification straight into Notification Center while Chief is in front.
+  There, macOS may put a notification straight into Notification Center while Chief is in front, and one left
+  from an earlier run opens the app and not its page.
 - **Links.** `chief://loop/ID`, `chief://decision/ID`, `chief://finding/ID` and the other pages of the observatory open the app
   there. Write a slash inside an ID as `%2F`, as the address of its page does. Links work once the app is
   installed: an AppImage and `npm run dev` do not register them.
+- **Links to your other tools**, named in the configuration under `workspace.links`, open in the browser.
 - **One copy.** Starting it again brings the running one forward. Closing the window keeps the menu.
   On a desktop that shows no tray, such as plain GNOME, start the app again to get the window back.
 
