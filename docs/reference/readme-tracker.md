@@ -34,6 +34,7 @@ no `.chief/config`. The vendored copy takes the same commands, except `init`, `v
 | `chief track comment [--pr <number>] [--dry-run]` | Say on a pull request what it changes in the tracker, [in one comment](#on-a-pull-request) |
 | `chief track link <id> [--issue <number\|none>] [--dry-run]` | Open an issue for an item, tie it to one that exists, or let go of it. Run again, it says which it is |
 | `chief track sync [--dry-run]` | Bring linked items, their [issues and a board](#issues-and-a-board) in line, both ways |
+| `chief track merge [--take ours\|theirs]` | Settle a git [merge conflict](#two-branches-one-tracker) in the tracker |
 
 A command that would leave the state unsound (an unknown status, a wave or item that does not exist, an
 option it does not take) exits 2 and changes nothing.
@@ -192,6 +193,27 @@ goes there, and one moved to a column that no status goes to leaves the item as 
 Anyone who may label an issue can add an item this way, and anyone who may edit the board can move one. Two
 trackers in one repository need a label each. When a merge leaves two items on one issue, `sync` leaves both alone and
 says so.
+
+## Two branches, one tracker
+
+Two branches that both report to the tracker conflict when they meet: each has drawn the section and the bars its
+own way. In the middle of the merge, rebase or cherry-pick, run
+
+```bash
+chief track merge
+```
+
+It takes git's three versions of the state and joins them item by item. What only one side added or changed is kept.
+Rounds and shots of both sides stay, in the order they happened, and of two reports on one loop the newer one counts.
+Then it draws the section and the bars anew and stages them, and you go on with `git merge --continue` or
+`git rebase --continue`. A rebase stops once for every commit that conflicts, and takes the command each time.
+
+Where both sides say something different of the same thing, such as two statuses for one item, it names every such
+place, changes nothing and exits 2. Then either settle `roadmap.json` by hand and run it again, or let `--take ours` or
+`--take theirs` decide all of them. *Ours* is what `HEAD` has: in a rebase, that is the branch you rebase onto. A
+conflict anywhere else, in the README too, is left to you.
+
+GitHub cannot do this by itself. A pull request with such a conflict says so until its branch has taken in its base.
 
 ## Keeping copies identical
 

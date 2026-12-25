@@ -3,7 +3,7 @@
   "project": "chief",
   "title": "chief — roadmap and loop tracker",
   "lede": "chief started as a Ralph-loop tasklist runner and is now an observer-first observatory: contracts, collectors, chiefd and a portfolio app. The direction from here: make chief the easy way to follow many long-running gauntlet loops across repos, machines, harnesses (Claude Code, Codex, Antigravity, Devin, OpenCode) and companies — by owning the README tracker this page is drawn with, reading each harness's own state read-only, and using Git and GitHub as the transport and the second display.",
-  "updated": "2026-12-25T01:06:55+00:00",
+  "updated": "2026-12-25T01:09:59+00:00",
   "nextUp": "the three operator decisions in wave 1, then green CI with the Python suites in the gate.",
   "waves": [
     {
@@ -1665,24 +1665,25 @@
     },
     {
       "id": "tracker-merge-conflicts",
-      "status": "todo",
+      "status": "in-progress",
       "category": "fix",
       "source": "found by chief-main",
       "wave": 8,
-      "title": "Two branches that both report to the tracker always conflict: on its updated line, the README section and the bars"
+      "title": "Two branches that both report to the tracker always conflict: on its updated line, the README section and the bars",
+      "note": "Done when: after a merge, rebase or cherry-pick that conflicts in the tracker, one command (chief track merge, or the vendored renderer's merge) settles it: what each side added or changed is kept, item by item, a loop's newest report wins, rounds and shots of both stay, the README section and the bars are drawn anew, and the settled files are staged. Where both sides say something different of the same thing nothing is written and each such place is named, and --take decides them. Conflicts elsewhere, in the README too, are left to the person. The other commands name it when they meet a conflict. Tested, documented, and in the loop brief."
     }
   ],
   "loops": [
     {
       "id": "chief-main",
       "status": "active",
-      "item": "cigate-run-window",
+      "item": "tracker-merge-conflicts",
       "harness": "claude-code",
       "machine": "claude.ai cloud session",
-      "summary": "chief cigate asks about each workflow by its own runs: third critic under way. The observatory, the desktop app and the first-start screen wait for the operator.",
+      "summary": "chief cigate waits for its fourth critic. A command that settles merge conflicts in the tracker is built and goes to its first critic. The observatory, the desktop app and the first-start screen wait for the operator.",
       "title": "Backlog and observatory UI",
-      "round": 4,
-      "updatedAt": "2026-12-25T01:06:55+00:00",
+      "round": 1,
+      "updatedAt": "2026-12-25T01:09:59+00:00",
       "stage": "build"
     }
   ]

@@ -20,6 +20,7 @@
 //   node scripts/roadmap-tracker.mjs comment [--pr <number>] [--dry-run]     say on a pull request what it changes here
 //   node scripts/roadmap-tracker.mjs link <id> [--issue <number|none>] [--dry-run] tie an item to a GitHub issue
 //   node scripts/roadmap-tracker.mjs sync [--dry-run]                             linked issues and the board, both ways
+//   node scripts/roadmap-tracker.mjs merge [--take ours|theirs]             settle a git merge conflict in the tracker
 //
 // Item status: todo | in-progress | review | decision | blocked | parked | done
 // Loop status (chief.lane/v1 words): queued | active | paused | blocked | complete | incomplete | cancelled
@@ -31,6 +32,7 @@ import { spawnSync } from 'node:child_process';
 import { copyFileSync, readdirSync, readFileSync, writeFileSync, mkdirSync, existsSync, linkSync, realpathSync, renameSync, rmSync, statSync } from 'node:fs';
 import { basename, dirname, join, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { isDeepStrictEqual as same } from 'node:util';
 
 const ROOT = resolve(process.env.ROADMAP_ROOT || join(dirname(fileURLToPath(import.meta.url)), '..'));
 const STATE = join(ROOT, '.github/roadmap/roadmap.json');
@@ -52,7 +54,9 @@ function die(msg) { console.error(`roadmap-tracker: ${msg}`); process.exit(2); }
 function load(text, name = STATE) {
   if (text === undefined && !existsSync(STATE)) die(`no state file at ${STATE}; 'chief track init' starts one`);
   let s;
-  try { s = JSON.parse(text ?? readFileSync(STATE, 'utf8')); } catch (e) { die(`${name} is not valid JSON: ${e.message}`); }
+  text ??= readFileSync(STATE, 'utf8');
+  if (/^<{7} /m.test(text)) die(`${name} has a merge conflict in it; 'chief track merge', or this file's own merge command, settles it`);
+  try { s = JSON.parse(text); } catch (e) { die(`${name} is not valid JSON: ${e.message}`); }
   if (!VERSIONS.includes(s?.schemaVersion)) die(`schemaVersion is ${JSON.stringify(s?.schemaVersion)}; this renderer reads ${VERSIONS.join(' and ')}`);
   for (const k of ['waves', 'items', 'loops']) if (!Array.isArray(s[k] ??= []) || s[k].some((x) => x === null || typeof x !== 'object')) die(`"${k}" must be a list of objects`);
   return s;
@@ -62,7 +66,9 @@ function load(text, name = STATE) {
 function commit(s, at = nowIso()) {
   s.schemaVersion = VERSIONS.at(-1);
   s.updated = at;
-  publish(s, { [STATE]: JSON.stringify(s, null, 2) + '\n', ...compose(s) });
+  const page = { [STATE]: JSON.stringify(s, null, 2) + '\n', ...compose(s) };
+  publish(s, page);
+  return Object.keys(page);
 }
 // One writer per repository at a time. Several lanes report to one file, and a command that read it
 // before another wrote it would put the old state back.
@@ -728,6 +734,36 @@ function keep(changes) {
   commit(s);
 }
 
+// ---------- merging ----------
+// What two sides made of one base. What only one changed is taken from it; lists are matched by id, and rounds and
+// shots only ever grow. clash(at, ours, theirs) decides where both say something different of the same thing.
+function meet(b, o, t, at, clash) {
+  if (same(o, t) || same(t, b)) return o;
+  if (same(o, b)) return t;
+  const [list, , field] = at, all = (test) => [o, t].every(test);
+  if (list === 'loops' && at.length === 2 && o && t) return Date.parse(t.updatedAt) > Date.parse(o.updatedAt) ? t : o;
+  if (field === 'doneAt' && o && t) return Date.parse(t) < Date.parse(o) ? t : o;
+  if (all(Array.isArray) && ['rounds', 'shots'].includes(field)) {
+    const has = (l, x) => l.some((y) => same(x, y)), was = b ?? [];
+    const added = [...o.filter((x) => !has(was, x)), ...t.filter((x) => !has(was, x) && !has(o, x))];
+    return [...was.filter((x) => has(o, x) && has(t, x)), ...added.sort((x, y) => (Date.parse(x.at) || 0) - (Date.parse(y.at) || 0))];
+  }
+  if (all(Array.isArray) && at.length === 1 && ['waves', 'items', 'loops'].includes(list)) {
+    const ids = (l) => (l ?? []).map((x) => String(x.id)), find = (l, id) => l?.find((x) => String(x.id) === id);
+    const order = new Set(same(ids(o), ids(b)) ? [...ids(t), ...ids(o)] : [...ids(o), ...ids(t)]);
+    return [...order].map((id) => meet(find(b, id), find(o, id), find(t, id), [...at, id], clash)).filter((x) => x !== undefined);
+  }
+  if (all((x) => x && typeof x === 'object' && !Array.isArray(x))) {
+    const made = {};
+    for (const k of new Set([...Object.keys(o), ...Object.keys(t)])) {
+      const v = meet(b?.[k], o[k], t[k], [...at, k], clash);
+      if (v !== undefined) made[k] = v;
+    }
+    return made;
+  }
+  return clash(at, o, t);
+}
+
 const COMMANDS = {
   render(args) {
     if (args.some((a) => a !== '--check')) die(`render takes only --check, not ${args.join(' ')}`);
@@ -803,6 +839,41 @@ const COMMANDS = {
     const wave = s.waves.find((w) => String(w.id) === o.wave) || die(`no wave ${o.wave}; add it to "waves" in ${relative(ROOT, STATE)}`);
     s.items.push({ id, status: 'todo', category: 'feature', source: '', ...o, wave: wave.id });
     commit(s);
+  },
+  // From git's own three versions, not from the text it left behind, in which an item may be cut in half.
+  merge(args) {
+    const [{ take }] = parse(args, '', ['take']);
+    if (take !== undefined && !['ours', 'theirs'].includes(take)) die(`--take must be ours or theirs, not "${take}"`);
+    const state = relative(ROOT, STATE), held = {};
+    for (const line of git('ls-files', '-u', '-z', '--', relative(ROOT, OUT), 'README.md').split('\0').filter(Boolean)) {
+      const [, stage, path] = line.match(/ (\d)\t([^]*)$/);
+      (held[path] ??= []).push(stage);
+    }
+    if (!Object.keys(held).length) {
+      if (/^<{7} /m.test(existsSync(STATE) ? readFileSync(STATE, 'utf8') : '')) die(`${state} was added with its conflict in it. Bring that back with git checkout -m -- ${state}, and run this again`);
+      return console.log('no merge conflict in the tracker');
+    }
+    let s;
+    if (!held[state] || !/^<{7} /m.test(existsSync(STATE) ? readFileSync(STATE, 'utf8') : '<<<<<<< ')) s = load();   // settled, by git or by hand
+    else {
+      const side = (stage, name) => { const x = load(git('show', `:${stage}:./${state}`), `the tracker of ${name}`); sound(x); return x; };
+      if (!['2', '3'].every((stage) => held[state].includes(stage))) die(`one side has removed ${state}; keep it with git add, or remove it with git rm`);
+      const base = held[state].includes('1') ? side(1, 'the common ancestor') : {}, ours = side(2, 'ours'), theirs = side(3, 'theirs'), open = [];
+      for (const x of [base, ours, theirs]) { delete x.updated; x.schemaVersion = VERSIONS.at(-1); }
+      s = meet(base, ours, theirs, [], (at, o, t) => {
+        if (!take) open.push(`  ${at.join(' · ')}: ours ${o === undefined ? 'has none' : clip(JSON.stringify(o), 160)}, theirs ${t === undefined ? 'has none' : clip(JSON.stringify(t), 160)}`);
+        return take === 'theirs' ? t : o;
+      });
+      if (open.length) die(`both sides changed the same, and differently:\n${open.join('\n')}\nNothing was changed. --take ours or --take theirs decides all of these; ours is what HEAD has, which in a rebase is the branch you rebase onto`);
+      for (const it of s.items) if (it.status !== 'done') delete it.doneAt;
+    }
+    const written = commit(s).map((path) => relative(ROOT, path));
+    const mine = held['README.md'] && /^(<{7}|>{7}) /m.test(readFileSync(README, 'utf8'));   // a conflict outside the section
+    git('add', '--', ...written.filter((path) => path !== 'README.md' || !mine));
+    const gone = Object.keys(held).filter((path) => /\/wave-[^/]*\.svg$/.test(path) && !written.includes(path));
+    if (gone.length) git('rm', '-q', '-f', '--', ...gone);   // the bar of a wave that is no more
+    const left = git('diff', '--name-only', '--diff-filter=U');
+    console.log(`the tracker's conflict is settled and staged${left ? `. Still open:\n${left.replace(/^/gm, '  ')}` : '; go on with the merge or the rebase'}`);
   },
   // Writes nothing here, and on GitHub only what the commit already says. Only a GitHub App may make a check
   // run, and in Actions gh is one; a person's own gh makes commit statuses.

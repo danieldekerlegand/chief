@@ -444,4 +444,42 @@ echo broken > "$SET/portfolio.json"; "$ROOT/bin/chief" track follow "$HOME/my co
 [ "$(cat "$SET/portfolio.json")" = broken ] && [ ! -e "$SET/portfolio.json.new" ] || fail "PART H · broken settings were replaced"
 echo "  ok   PART H — follow names another folder in one change, and a refusal changes nothing"
 
+# ── PART K ── two branches, one tracker ──────────────────────────────────────
+# Both report, both draw the section and the bars: git cannot join that, and `merge` does.
+M="$WORK/joined"; STATE="$M/.github/roadmap/roadmap.json"; mkdir -p "$M/.github/roadmap"; export GIT_AUTHOR_NAME=t GIT_AUTHOR_EMAIL=t@t GIT_COMMITTER_NAME=t GIT_COMMITTER_EMAIL=t@t
+g() { git -C "$M" "$@" >/dev/null 2>&1; }
+at() { ( cd "$M" && "$ROOT/bin/chief" track "$@" ); }
+save() { g add -A && g commit -q -m "$1"; }
+g init -q -b main; printf '# joined\n\nIntro.\n\n## Usage\n\nsteps\n' > "$M/README.md"
+echo '{"schemaVersion": "chief.readme-tracker/v1", "project": "j", "waves": [{"id": 1, "theme": "First"}, {"id": 2, "theme": "Second"}], "items": [{"id": "a", "wave": 1, "title": "A", "status": "todo"}, {"id": "b", "wave": 1, "title": "B", "status": "todo", "note": "old"}], "loops": []}' > "$STATE"
+at merge | has -q '^no merge conflict' || fail "PART K · merge outside a merge"
+at round a --score 5 >/dev/null; at loop lane --status active --summary start >/dev/null; save base
+g checkout -q -b side; at add from-side --wave 2 --title S >/dev/null; at round a --score 8 >/dev/null; at set b 'done' >/dev/null; at loop lane --summary older >/dev/null; save side
+sleep 1.1; g checkout -q main; at add from-main --wave 1 --title M >/dev/null; at round a --score 9 >/dev/null; at set b todo --note 'new' >/dev/null; at loop lane --summary newer >/dev/null; save main
+joined() {  # $1 = label: what both sides said is there, whichever is ours
+  [ "$(state '[([.items[].id] | sort | join(",")), ([.items[0].rounds[].score] | join(",")), .items[1].status, .items[1].note, (.items[1].doneAt != null), .loops[0].summary, (.loops | length)] | map(tostring) | join(" ")')" = 'a,b,from-main,from-side 5,8,9 done new true newer 1' ] || fail "PART K · $1: $(cat "$STATE")"
+  at --check 2>/dev/null || fail "PART K · $1: the section or a bar is stale"
+  [ -z "$(git -C "$M" diff --name-only)$(git -C "$M" ls-files -u)" ] || fail "PART K · $1: not everything was staged: $(git -C "$M" status --short)"
+}
+g merge side && fail "PART K · the fixture does not conflict"
+before="$(cksum < "$STATE")"; at set a 'done' > "$WORK/out" 2>&1 || true; has -q 'chief track merge' < "$WORK/out" || fail "PART K · a command that meets the conflict does not name the way out"
+[ "$(cksum < "$STATE")" = "$before" ] || fail "PART K · a command wrote into a conflict"
+at merge > "$WORK/out" || fail "PART K · merge: $(cat "$WORK/out")"; joined "a merge"; has -q 'go on with the merge' < "$WORK/out" || fail "PART K · merge said $(cat "$WORK/out")"
+g commit --no-edit || fail "PART K · the merge could not be concluded"
+g checkout -q side; g rebase main~1 && fail "PART K · the rebase does not conflict"
+at merge >/dev/null || fail "PART K · in a rebase"; joined "a rebase"; GIT_EDITOR=true g rebase --continue || fail "PART K · the rebase could not go on"
+# Two answers to one question are the operator's to settle.
+g checkout -q -b left main; at set from-main review --note L >/dev/null; printf 'left\n' >> "$M/README.md"; save left
+g checkout -q -b right main; at set from-main 'done' >/dev/null; printf 'right\n' >> "$M/README.md"; save right
+g merge left && fail "PART K · the second fixture does not conflict"
+before="$(cksum "$STATE" "$M/README.md")"; at merge > "$WORK/out" 2>&1 && fail "PART K · two statuses were joined: $(cat "$WORK/out")"
+has -q 'items · from-main · status: ours "done", theirs "review"' < "$WORK/out" || fail "PART K · the contradiction is not named: $(cat "$WORK/out")"
+[ "$(cksum "$STATE" "$M/README.md")" = "$before" ] && [ -n "$(git -C "$M" ls-files -u)" ] || fail "PART K · a refusal changed something"
+at merge --take theirs > "$WORK/out" || fail "PART K · --take: $(cat "$WORK/out")"
+[ "$(state '.items[] | select(.id == "from-main") | [.status, .note, .doneAt] | map(tostring) | join(" ")')" = 'review L null' ] || fail "PART K · theirs was not taken: $(cat "$STATE")"
+# The text below the section conflicts too, and that is not the tracker's.
+[ "$(git -C "$M" diff --name-only --diff-filter=U)" = README.md ] && has -q '  README.md' < "$WORK/out" && grep -q '^<<<<<<<' "$M/README.md" || fail "PART K · a conflict outside the section was staged: $(cat "$WORK/out")"
+grep -v '^\(<<<<<<<\|=======\|>>>>>>>\)' "$M/README.md" > "$WORK/readme"; cp "$WORK/readme" "$M/README.md"; at --check || fail "PART K · the section inside a README that conflicts is stale"
+echo "  ok   PART K — a conflict in the tracker is settled item by item, a contradiction is named, and other text is left alone"
+
 echo "TRACK PASS — one CLI drives any repo's tracker, refusals write nothing, and a drifted copy fails"

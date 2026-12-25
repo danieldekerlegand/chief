@@ -9,7 +9,8 @@ the operator and then follows what is here.
 
 ## The loop
 
-1. **Sync and orient.** `git pull --rebase`. Read `CLAUDE.md` or `AGENTS.md` (authoritative for gates and conventions),
+1. **Sync and orient.** `git pull --rebase`. Where the tracker conflicts, `node scripts/roadmap-tracker.mjs merge` settles
+   it; then `git rebase --continue`. Read `CLAUDE.md` or `AGENTS.md` (authoritative for gates and conventions),
    `ROADMAP.md` where the repository has them, and `.github/roadmap/roadmap.json`.
 2. **Announce the lane.** `node scripts/roadmap-tracker.mjs loop <lane> --status active --title "<what this
    lane works on>" --harness <claude-code|codex|antigravity|devin|opencode> --machine "<where>"`.
