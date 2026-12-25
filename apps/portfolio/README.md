@@ -43,7 +43,7 @@ page's `runs`; a page takes its status from its rows. `project` says which proje
 A status, a count or a file that cannot be read is reported as unknown or named on the Sources page.
 
 `private.loopRuns` is one glob or a list of them, each relative to `private.root` unless it is absolute
-or starts with `~`. A matching file that is not a valid `chief.loop-run/v1` manifest is named, with the
+or starts with `~`. Loops write such files with [`chief track run`](../../docs/reference/loop-runs.md). A matching file that is not a valid `chief.loop-run/v1` manifest is named, with the
 reason, on the Sources page.
 
 `portfolio.json` is local configuration and may point at private repositories. Generated

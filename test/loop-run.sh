@@ -1,0 +1,121 @@
+#!/usr/bin/env bash
+# test/loop-run.sh — `chief track run`: the one file per run that a loop writes and Chief reads.
+#
+#   PART A  a whole run, told by a repository with no tracker, is a valid chief.loop-run/v1 record at EVERY step.
+#           What nobody said is null in it.
+#   PART B  a refused command changes nothing.
+#   PART C  a run that is given up leaves nothing that reads as still going.
+#   PART D  the collector and the board read it where they are told to, once, and never write to it.
+#   PART E  `chief track skill` gives a repository all that a loop without chief needs.
+set -euo pipefail
+
+ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"; . "$ROOT/test/lib.sh"
+WORK="$(mktemp -d)"
+trap 'rm -rf "$WORK"' EXIT
+fail() { echo "LOOP-RUN FAIL: $*" >&2; exit 1; }
+for tool in node python3; do command -v "$tool" >/dev/null 2>&1 || { echo "LOOP-RUN SKIP — $tool not installed"; exit 0; }; done
+
+DEV="$WORK/dev"; REPO="$DEV/harbour"; mkdir -p "$REPO/src"; git -C "$REPO" init -q
+export CLAUDECODE=1 CLAUDE_CODE_SESSION_ID=session-one
+run() { ( cd "$REPO/src" && "$ROOT/bin/chief" track run "$@" ) > "$WORK/said" 2>&1; }
+valid() { python3 "$ROOT/collectors/gauntlet/validate_observation.py" "$1" > "$WORK/valid" 2>&1 || fail "$2: $(cat "$WORK/valid")"; }
+file() { ls "$REPO/.github/loop-runs/$1"-2*.json | tail -1; }
+ok() { run "$@" || fail "refused: $* — $(cat "$WORK/said")"; valid "$(file "$2")" "after $*"; }
+at() { jq -r "$2" "$(file "$1")"; }
+is() { [ "$(at "$1" "$2")" = "$3" ] || fail "$4: $(at "$1" "$2")"; }
+
+# ── PART A ───────────────────────────────────────────────────────────────────
+ok start web --title "Port the web app" --stages "map: Map: the code; port: Port it"
+is web '"\(.project) \(.status) \(.lanes[0].stages | map(.title) | join("|"))"' 'harbour active Map: the code|Port it' "PART A · the start"
+is web '[.runtime | .activeSeconds, .activeApproximate, .pausedSeconds] | tostring' '[null,false,null]' "PART A · a time nobody measured"
+ok round web map running
+ok round web map judging; is web '.lanes[0].stages[0].status' judging "PART A · a stage under judgement"
+ok round web map failed --score 6 --bar 9 --blockers 0 --majors 2 --note "two gaps"
+is web '.lanes[0].stages[0] | [.status, (.rounds | length), .rounds[0].measurements.majors, (.rounds[0].startedAt != null)] | tostring' '["running",1,2,true]' "PART A · one round, from its start to its verdict"
+ok round web map void
+ok round web map passed --score 9.5
+is web '.lanes[0].stages[0] | [.roundSummary.observed, .roundSummary.void, .roundSummary.current, .rounds[2].startedAt, .result.score, .result.scoreBar] | tostring' '[3,1,3,null,9.5,9]' "PART A · the count of rounds"
+ok stage web map passed --summary Mapped
+ok ask web store --question "Which store?" --options "pg: Postgres; lite: SQLite" --stage port
+is web '.lanes[0].stages[1].status' blocked "PART A · a stage that waits"
+CLAUDE_CODE_SESSION_ID=session-two ok answer web store lite
+is web '[.lanes[0].stages[1].status, .operatorDecisions[0].selectedOptionId] | tostring' '["queued","lite"]' "PART A · an answer"
+ok report web --status paused --summary "usage limit"
+ok stage web port running --cap 2; is web '.status' active "PART A · a paused run that went on"
+is web '[.nativeSessions[] | "\(.externalId) \(.status) \(.links[0].stageId)"] | join("|")' 'session-one unknown port|session-two unknown port' "PART A · its sessions"
+ok stage web extra skipped --title "An extra"; ok stage web port capped
+ok finish web complete --summary "All done" --active-seconds 5400
+is web '[.status, .runtime.activeSeconds, .runtime.activeApproximate, .runtime.pauseReasons[0], .lanes[0].progress.percent, .lanes[0].summary] | tostring' '["complete",5400,true,"usage limit",100,"All done"]' "PART A · the end"
+[ ! -e "$REPO/README.md" ] && [ ! -e "$REPO/.github/roadmap" ] || fail "PART A · a run made a tracker"
+# A linked worktree belongs to its repository, not to its branch.
+git -C "$REPO" -c user.name=t -c user.email=t@t commit -q --allow-empty -m x; git -C "$REPO" worktree add -q "$WORK/lane-a" 2>/dev/null
+( cd "$WORK/lane-a" && "$ROOT/bin/chief" track run start tree --title T --stages a --harness codex ) >/dev/null 2>&1
+[ "$(jq -r '"\(.project) \(.nativeSessions | length)"' "$WORK"/lane-a/.github/loop-runs/tree-*.json)" = "harbour 0" ] || fail "PART A · a worktree's project, or a session of another harness"
+echo "  ok   PART A — a run is a valid record at every step, and what was not said is null"
+
+# ── PART B ───────────────────────────────────────────────────────────────────
+ok start pier --title Pier --stages "one: One; two: Two" --session none
+is pier '.nativeSessions | length' 0 "PART B · --session none"
+ok stage pier one running --cap 1 --session none; ok round pier one failed --session none; ok ask pier q --question Q --options "a: A" --session none
+cp "$(file pier)" "$WORK/before"
+no() { local why="$1"; shift; run "$@" && fail "PART B · accepted: $*"; grep -qF -- "$why" "$WORK/said" || fail "PART B · $*: $(cat "$WORK/said")"; cmp -s "$WORK/before" "$(file pier)" || fail "PART B · $* changed the file"; }
+no 'has a run that has not ended' start pier --title again --stages a
+no 'is past the cap of 1' round pier one running
+no 'has no stage three' round pier three running
+no 'a stage must be one of' stage pier one finished
+no 'a round must be one of' round pier one done
+no '--score must be a number from 1 to 10' round pier two passed --score 11
+no 'two is not-started, q is unanswered' finish pier complete
+no 'the answer must be one of a' answer pier q b
+no 'has asked q already' ask pier q --question Q --options "a: A"
+no 'takes "id: Title' ask pier r --question Q --options "a b: A"
+no 'names a twice' ask pier r --question Q --options "a: A; a: B"
+no '--status must be one of active, paused, blocked' report pier --status complete
+no 'quay has no open run' report quay --status active
+no 'web has no open run' round web map running
+no 'a lane is lower-case' start Quay --title Q --stages a
+no "--title says" start quay --stages a
+no '--stages needs at least one' start quay --title Q
+no 'run takes start' begin quay
+no 'unknown option --blocker ' round pier one passed --blocker 1
+[ "$(ls "$REPO/.github/loop-runs" | wc -l | tr -d ' ')" = 2 ] || fail "PART B · a refusal left a file"
+ok stage pier two running --session none; ok round pier two running --session none; cp "$(file pier)" "$WORK/before"
+no 'round 1 of two has no verdict yet' stage pier two passed
+printf '{"torn' > "$REPO/.github/loop-runs/quay-20260101t000000z.json"; no 'cannot be read' start quay --title Q --stages a
+rm "$REPO/.github/loop-runs/quay-20260101t000000z.json"
+echo "  ok   PART B — a refused command says why and changes nothing"
+
+# ── PART C ───────────────────────────────────────────────────────────────────
+ok finish pier cancelled --session none
+is pier '[.lanes[0].stages[1].status, .lanes[0].stages[1].rounds[0].status, .operatorDecisions[0].status] | tostring' '["paused","unknown","withdrawn"]' "PART C · a run that was given up"
+sleep 1; ok start pier --title "Pier again" --stages one; is pier '.title' 'Pier again' "PART C · the next run"
+[ "$(ls "$REPO"/.github/loop-runs/pier-* | wc -l | tr -d ' ')" = 2 ] || fail "PART C · the next run replaced the last"
+ok round pier one running
+echo "  ok   PART C — a run that is given up leaves nothing going, and the next is a file of its own"
+
+# ── PART D ───────────────────────────────────────────────────────────────────
+# A second checkout holds an older copy of the same run.
+mkdir -p "$DEV/copy/.github/loop-runs" "$WORK/private"; jq '.observedAt = "2020-01-01T00:00:00+00:00" | .title = "Old copy"' "$(file pier)" > "$DEV/copy/.github/loop-runs/${RANDOM}.json"
+sum() { cat "$REPO"/.github/loop-runs/*.json | cksum; }
+before="$(sum)"
+collect() { printf '{"workspace": {"root": "%s"}, "private": {"root": "%s"%s}}' "$DEV" "$WORK/private" "$1" > "$WORK/portfolio.json"; python3 "$ROOT/collectors/portfolio/collect.py" --config "$WORK/portfolio.json" --output "$WORK/snapshot.json" >/dev/null; }
+collect ''; [ "$(jq '.loopRuns | length' "$WORK/snapshot.json")" = 0 ] || fail "PART D · read without being told to"
+collect ", \"loopRuns\": \"$DEV/*/.github/loop-runs/*.json\""
+[ "$(jq -r '[.loopRuns[].title] | sort | join("|")' "$WORK/snapshot.json")" = 'Pier|Pier again|Port the web app' ] || fail "PART D · what was read: $(jq -c '[.loopRuns[].title], .sources' "$WORK/snapshot.json")"
+node "$ROOT/scripts/portfolio-board.mjs" --snapshot "$WORK/snapshot.json" --out "$WORK/board" >/dev/null || fail "PART D · the board"
+grep -qF '| harbour | Pier again | ▶ active | one · 0 of 1 closed | 1 |' "$WORK/board/README.md" || fail "PART D · the board's row: $(grep Pier "$WORK/board/README.md")"
+[ "$(sum)" = "$before" ] || fail "PART D · a reader changed a file"
+echo "  ok   PART D — read where the configuration says, each run once, and never written"
+
+# ── PART E ───────────────────────────────────────────────────────────────────
+( cd "$REPO/src" && "$ROOT/bin/chief" track skill ) > "$WORK/said" 2>&1 || fail "PART E · $(cat "$WORK/said")"
+cmp -s "$ROOT/scripts/roadmap-tracker.mjs" "$REPO/scripts/roadmap-tracker.mjs" || fail "PART E · the script is not there"
+grep -q '^name: loop-status$' "$REPO/.claude/skills/loop-status/SKILL.md" || fail "PART E · the skill is not there"
+# Every command that the skill shows is one the copied script takes.
+sed -n 's/^\$T \([a-z]*\) .*/\1/p' "$REPO/.claude/skills/loop-status/SKILL.md" | sort -u | tr '\n' ' ' > "$WORK/shown"
+[ "$(cat "$WORK/shown")" = 'answer ask finish report round stage start ' ] || fail "PART E · the skill shows: $(cat "$WORK/shown")"
+( cd "$REPO" && node scripts/roadmap-tracker.mjs run round pier one passed ) > "$WORK/said" 2>&1 || fail "PART E · the copy: $(cat "$WORK/said")"
+( cd "$REPO" && echo '// changed' >> scripts/roadmap-tracker.mjs && "$ROOT/bin/chief" track skill ) > "$WORK/said" 2>&1 && fail "PART E · a copy that drifted was passed over"
+grep -qF "chief track vendor" "$WORK/said" || fail "PART E · the way out: $(cat "$WORK/said")"
+echo "  ok   PART E — the skill and the script are all that a loop's repository needs"
+echo "LOOP-RUN PASS — one file per run, valid at every step, read once and only where it is switched on"

@@ -1,6 +1,6 @@
 # Portable gauntlet observations across native harnesses
 
-> **Status:** Draft · **Updated:** 2026-10-24 · **Owner:** chief
+> **Status:** Current · **Updated:** 2026-12-25 · **Owner:** chief
 
 This design describes how a native loop can expose portable, read-only observations to Chief
 without changing its tracker, harness, or execution model. It follows
@@ -51,11 +51,9 @@ The mapping rules are:
 - Preserve unknown facts as unknown. Do not manufacture start times, active duration, pause
   duration, provider IDs, severity, capture time, or hashes to satisfy a schema.
 
-There is a contract-level limit to resolve before projecting sparse tracker rows: `loop-run/v1`
-requires a numeric `runtime.activeSeconds`, while many trackers do not record active duration.
-Until a source can support that value or the contract explicitly defines an approved approximation,
-an adapter should retain the generic source observation rather than emit a misleading run
-manifest. Similarly, a source without explicit finding severity cannot be losslessly converted to
+`runtime.activeSeconds` in `loop-run/v1` may be `null`, shown as unknown, because many loops do not
+measure it. A tracker row that says neither when its run began nor what its stages are is still kept as a
+generic source observation, not made into a run manifest. Similarly, a source without explicit finding severity cannot be losslessly converted to
 `finding/v1`.
 
 ## Current Chief boundary
@@ -116,9 +114,8 @@ Questions for the operator:
 2. How should the required `runtime.activeSeconds` be handled for sources that do not measure
    active time: retain those as generic tracker observations, or separately approve a contract
    change/approximation rule?
-   **Decided on 2026-12-25**: the contract will allow `null`, shown as unknown. That change comes with the writer.
+   **Decided on 2026-12-25**: the contract allows `null`, shown as unknown.
 
-This is a Phase 1 design only. It adds no adapter, UI, runtime behavior, contract change, session
-provider, or synchronization service. It does not change existing loop files or execute a
-workflow. Phase 2 is gated on approval; migration remains separately gated on explicit approval
-at a quiet point.
+Phase 2, the writer, is built: [`chief track run`](../reference/loop-runs.md) writes the record and
+`chief track skill` teaches a loop to. It adds no synchronization service, changes no existing loop file and
+runs no workflow. Moving existing loops to it remains separately gated on explicit approval at a quiet point.

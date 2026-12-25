@@ -49,8 +49,8 @@ function loops(snapshot) {
   for (const r of snapshot.loopRuns || []) {
     const providers = [...new Set((r.nativeSessions || []).map((x) => x.provider).filter(Boolean))];
     for (const lane of r.lanes || []) {
-      const p = lane.progress || {}, stage = (lane.stages || []).find((x) => x.status === 'active');
-      rows.push({ project: r.project, title: `${r.title}: ${lane.title || lane.id}`, status: lane.status, on: [stage?.title, p.total ? `${p.completed} of ${p.total} ${p.metric || 'complete'}` : ''], round: stage?.roundSummary?.current ?? undefined, where: providers, at: r.observedAt, summary: lane.summary });
+      const p = lane.progress || {}, stage = (lane.stages || []).find((x) => ['running', 'judging'].includes(x.status));
+      rows.push({ project: r.project, title: (lane.title || lane.id) === r.title ? r.title : `${r.title}: ${lane.title || lane.id}`, status: lane.status, on: [stage?.title, p.total ? `${p.completed} of ${p.total} ${p.metric || 'complete'}` : ''], round: stage?.roundSummary?.current ?? undefined, where: providers, at: r.observedAt, summary: lane.summary });
     }
   }
   // A tracker site's page repeats what its own loop rows say, so the rows stand for it.
@@ -132,7 +132,7 @@ export function board(snapshot, now = Date.now()) {
   if (owed.length || asked.length || parked.length) {
     L.push('## Waiting on the operator', '');
     for (const i of owed) L.push(`- **${text(i.project)}** \`${text(i.id)}\` ${text(i.title)}`);
-    for (const d of asked) L.push(`- **${text(d.project)}** \`${text(d.id)}\` ${text(d.title)}${d.question ? `: ${text(d.question)}` : ''}`);
+    for (const d of asked) L.push(`- **${text(d.project)}** \`${text(d.id)}\` ${text(d.title)}${d.question && d.question !== d.title ? `: ${text(d.question)}` : ''}`);
     for (const o of parked) L.push(`- **${text(basename(o.attributes.repo || ''))}** \`${text(o.attributes.tasklist)}\` chief run ${text(o.attributes.nativeState.replace('-', ' '))}, ${age(o.updatedAt, now)}${o.attributes.detail ? `: ${text(o.attributes.detail)}` : ''}`);
     L.push('');
   }

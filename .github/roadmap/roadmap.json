@@ -3,7 +3,7 @@
   "project": "chief",
   "title": "chief — roadmap and loop tracker",
   "lede": "chief started as a Ralph-loop tasklist runner and is now an observer-first observatory: contracts, collectors, chiefd and a portfolio app. The direction from here: make chief the easy way to follow many long-running gauntlet loops across repos, machines, harnesses (Claude Code, Codex, Antigravity, Devin, OpenCode) and companies — by owning the README tracker this page is drawn with, reading each harness's own state read-only, and using Git and GitHub as the transport and the second display.",
-  "updated": "2026-12-25T06:41:09+00:00",
+  "updated": "2026-12-25T07:45:52+00:00",
   "nextUp": "the three operator decisions in wave 1, then green CI with the Python suites in the gate.",
   "waves": [
     {
@@ -1036,9 +1036,10 @@
       "wave": 5,
       "id": "loop-sidecar-kit",
       "title": "A reusable writer (script + skill) so /loop and workflow scripts emit loop-run/v1",
-      "status": "todo",
+      "status": "in-progress",
       "category": "feature",
-      "source": "portable-gauntlet-observation Phase 2"
+      "source": "portable-gauntlet-observation Phase 2",
+      "note": "Done when: a loop in any repository, with or without a tracker or chief, writes one chief.loop-run/v1 file per run through chief track run; the record validates after every command and holds null for what nobody said (activeSeconds included); a refused command changes nothing; a skill teaches Claude Code to; and the collector and board read the files only where the configuration names them, each run once."
     },
     {
       "wave": 5,
@@ -1133,7 +1134,7 @@
       "title": "Agent SDK gauntlet runner apps/console-run (US-1…7)",
       "status": "done",
       "category": "feature",
-      "source": "tasks/chief/129-chief-console.json",
+      "source": "tasks/chief/completed/129-chief-console.json",
       "note": "Accepted by the operator (4, 5, 6, 6, 8). Not checked: a paid run, the real CLI's permission matching, the macOS Keychain.",
       "rounds": [
         {
@@ -1805,11 +1806,11 @@
       "item": "loop-sidecar-kit",
       "harness": "claude-code",
       "machine": "claude.ai cloud session",
-      "summary": "Both questions about status files are answered. Building the writer starts once pull request 3 is merged.",
+      "summary": "Building the writer for loop status files: chief track run, and a skill that uses it.",
       "title": "Backlog and observatory UI",
-      "round": 0,
-      "updatedAt": "2026-12-25T06:41:09+00:00",
-      "stage": "waiting"
+      "round": 1,
+      "updatedAt": "2026-12-25T07:45:52+00:00",
+      "stage": "building"
     }
   ]
 }

@@ -300,7 +300,7 @@ jobs:
         run: bash test/doc-claims.sh
 
       - name: README tracker (chief track in any repo; refusals write nothing; a drifted renderer fails)
-        run: bash test/track.sh && bash test/track-sync.sh && node scripts/roadmap-tracker.mjs --check
+        run: bash test/track.sh && bash test/track-sync.sh && bash test/loop-run.sh && node scripts/roadmap-tracker.mjs --check
 
       - name: Gauntlet runner (rehearsal calls nothing; the key is never written down; the collector finds the run)
         run: bash test/console-dry-run.sh && bash test/console-credential.sh && bash test/console-observed.sh

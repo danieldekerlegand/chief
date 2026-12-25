@@ -173,8 +173,9 @@ Usage:
                               \`track link\` and \`track sync\` tie items to issues and a Projects board.
                               \`track merge\` settles a git merge conflict in the tracker.
                               \`track follow <folder>\` has Chief Observatory read the repositories
-                              in that folder.
-                              See docs/reference/readme-tracker.md
+                              in that folder. \`track run\` writes one status file per run of a loop,
+                              with or without a tracker, and \`track skill\` teaches Claude Code to.
+                              See docs/reference/readme-tracker.md and docs/reference/loop-runs.md
   chief cigate [-a] [-v]      DID THE DECLARED CI GATE ACTUALLY RUN? A report, never a block.
        [--head|--sha SHA]     \`--records\` reads it BACKWARDS off completed/: which gates
        [--records] [paths…]   executed for the merges that already happened, offline.
@@ -1265,6 +1266,14 @@ cmd_track() {
     [ "$ours" != "$copy" ] || { echo "chief track: this is chief's own checkout — its renderer is the original" >&2; return 2; }
     mkdir -p "$repo/scripts" && cp "$ours" "$copy" || return 1
     echo "vendored scripts/roadmap-tracker.mjs — commit it, and run it with --check in CI"
+    return 0
+  fi
+  if [ "${1:-}" = skill ]; then
+    [ "$#" = 1 ] || { echo "chief track: skill takes no arguments" >&2; return 2; }
+    mkdir -p "$repo/.claude/skills/loop-status" "$repo/scripts" && cp "$TEMPLATES/loop-status-skill.md" "$repo/.claude/skills/loop-status/SKILL.md" || return 1
+    [ -e "$copy" ] || cp "$ours" "$copy" || return 1
+    echo "wrote .claude/skills/loop-status/SKILL.md, which uses scripts/roadmap-tracker.mjs — commit both"
+    cmp -s "$ours" "$copy" || { echo "chief track: scripts/roadmap-tracker.mjs is not chief $VERSION's — run 'chief track vendor'" >&2; return 1; }
     return 0
   fi
   if [ "${1:-}" = init ]; then

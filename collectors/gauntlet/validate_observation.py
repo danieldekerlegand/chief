@@ -201,6 +201,8 @@ def validate_semantics(data: dict[str, Any]) -> list[str]:
             errors.append(f"operator decision {decision['id']}: resolved decision requires a selection")
 
     runtime = data.get("runtime", {})
+    if runtime.get("activeSeconds") is None and runtime.get("activeApproximate"):
+        errors.append("runtime: activeSeconds is unknown, so it cannot be approximate")
     if runtime.get("pausedSecondsKnown") is False and runtime.get("pausedSeconds") is not None:
         errors.append("runtime: pausedSeconds must be null while its duration is unknown")
     if runtime.get("pausedSecondsKnown") is True and runtime.get("pausedSeconds") is None:

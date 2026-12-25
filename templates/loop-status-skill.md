@@ -1,0 +1,36 @@
+---
+name: loop-status
+description: Record what a long-running loop is doing in a status file, .github/loop-runs/<lane>-<time>.json, that Chief Observatory reads. Use it when a /loop, a workflow script or a gauntlet with stages and critic rounds starts, moves on, waits for the operator or ends, and the repository has no README tracker for it.
+---
+
+# Loop status
+
+One run of a loop is one file, `.github/loop-runs/<lane>-<time>.json`, and the session that coordinates the loop
+is its only writer. The commands below write it; never edit it by hand. Run them from the repository:
+
+```sh
+T="node scripts/roadmap-tracker.mjs run"      # or: chief track run
+$T start <lane> --title "What this run is for" --stages "map: Map the code; port: Port the screens"
+$T round <lane> <stage> running               # a round begins …
+$T round <lane> <stage> failed --score 6 --bar 9 --blockers 0 --majors 2 --note "One line"    # … and its verdict: passed, failed, void or capped
+$T stage <lane> <stage> passed --summary "What came of it"      # or running, blocked, capped, failed, skipped
+$T report <lane> --status paused --summary "Why, and what is next"     # or active, blocked
+$T ask <lane> <question-id> --question "Which store?" --options "pg: Postgres; lite: SQLite" --stage <stage>
+$T answer <lane> <question-id> <option>       # only what the operator said
+$T finish <lane> complete --summary "What was done"    # or incomplete, cancelled
+```
+
+- A lane is lower-case letters, digits and dashes. Two loops at once need two lanes.
+- `start` refuses while the lane's last run is open. A session that takes over goes on with that run. One that
+  begins again ends it first, as `incomplete`.
+- Report at the points where the loop stops to think anyway: a stage begins or ends, a round has its verdict, the
+  loop waits or ends. Not on every step.
+- Say only what you know. Leave out a score nobody gave. Pass `--active-seconds` to `report` or `finish` only
+  when the loop measured its time at work; otherwise it stays unknown.
+- Choose no answer for the operator. `ask`, then wait.
+- Commit the file with the work, by its path, and push as you do anyway:
+  `git add .github/loop-runs && git commit -m "…" -- .github/loop-runs`. Nothing else carries it.
+- The file holds titles, notes and the session's id, and everyone who can read the repository can read them. Put nothing private in one that
+  is public; `--session none` leaves the id out.
+- Has the repository a tracker (`.github/roadmap/roadmap.json`), report there (`loop`, `round`, `set`) and use
+  this only for a run that has stages of its own. The same work reported to both is shown twice.

@@ -18,6 +18,7 @@ REPO_ROOT = Path(__file__).resolve().parents[2]
 if str(REPO_ROOT) not in sys.path:
     sys.path.insert(0, str(REPO_ROOT))
 
+from collectors.observers.base import parse_time
 from collectors.observers.chief import ChiefAdapter
 from collectors.observers.claude import ClaudeAdapter
 from collectors.observers.claude_files import ClaudeFilesAdapter
@@ -237,7 +238,8 @@ def loop_run_manifests(private_root: Path, patterns: str | list[str]) -> tuple[l
     """Import every valid loop-run manifest, and name every file that is not one.
 
     A pattern is relative to the private workspace unless it is absolute or starts
-    with ``~``, so a manifest can be read where its run wrote it.
+    with ``~``, so a manifest can be read where its run wrote it. Two checkouts of one
+    repository hold the same runs: of each, the copy that was written last counts.
     """
     paths: dict[Path, Path] = {}
     issues: list[str] = []
@@ -249,7 +251,7 @@ def loop_run_manifests(private_root: Path, patterns: str | list[str]) -> tuple[l
         issues += unseen
         for path in found:
             paths.setdefault(path.resolve(), path)
-    runs = []
+    runs: dict[str, dict[str, Any]] = {}
     for path in paths.values():
         try:
             data = load_json(path)
@@ -268,8 +270,9 @@ def loop_run_manifests(private_root: Path, patterns: str | list[str]) -> tuple[l
         item = dict(data)
         item["extensions"] = dict(item.get("extensions", {}))
         item["extensions"]["chief.portfolio"] = {"source": str(path)}
-        runs.append(item)
-    return runs, issues
+        if item["id"] not in runs or parse_time(item["observedAt"]) > parse_time(runs[item["id"]]["observedAt"]):
+            runs[item["id"]] = item
+    return list(runs.values()), issues
 
 
 def native_observations(settings: dict[str, Any], root: Path | None = None) -> dict[str, Any]:

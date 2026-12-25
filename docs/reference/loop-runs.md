@@ -1,0 +1,64 @@
+# Loop status files (`chief track run`)
+
+> **Status:** Current · **Updated:** 2026-12-25 · **Owner:** chief
+
+A loop that opts in writes one file per run into its own repository, and Git carries it to wherever Chief reads
+it. The file is a [`chief.loop-run/v1`](../../packages/contracts/loop-run.schema.json) record: its stages, critic
+rounds, questions for the operator and the sessions that worked on it. Chief only reads it. Why it is done this
+way is in [the design](../explanation/portable-gauntlet-observation.md).
+
+Use it for a loop whose repository has no [README tracker](readme-tracker.md), or for a run that has stages of its
+own. The same work reported to both is shown twice.
+
+## Opting in
+
+`chief track skill`, in the loop's repository, puts the instructions for Claude Code in
+`.claude/skills/loop-status/SKILL.md`, and the script beside it as `scripts/roadmap-tracker.mjs` when it is not
+there yet. The skill is chief's, like the script: running the command again replaces it. Commit both. Any other
+harness, or a workflow script, runs the same commands: they need Node 18 and Git, and neither chief nor a tracker.
+
+## Commands
+
+`chief track run <command>`, or `node scripts/roadmap-tracker.mjs run <command>`:
+
+| Command | Does |
+|---|---|
+| `start <lane> --title … --stages "id: Title; id: Title" [--summary …] [--project …] [--harness …]` | Begin a run. Refused while the lane has one that has not ended |
+| `stage <lane> <stage> <status> [--title …] [--cap N] [--summary …]` | Move a stage, or add one. `not-started` · `queued` · `blocked` · `running` · `judging` · `paused` · `passed` · `capped` · `failed` · `skipped` |
+| `round <lane> <stage> <status> [--score N] [--bar N] [--blockers N] [--majors N] [--note …] [--phase …]` | Begin a round (`queued` · `running` · `builder-complete` · `judging`), or give it its verdict (`passed` · `failed` · `void` · `capped`). A verdict with no round open is a round of its own, whose start is unknown |
+| `report <lane> [--status active\|paused\|blocked] [--summary …] [--active-seconds N]` | Say how the run stands |
+| `ask <lane> <question> --question … --options "id: Label; id: Label" [--title …] [--stage …]` | Put a question to the operator. The stage it holds up is `blocked` |
+| `answer <lane> <question> <option>` | Record what the operator said |
+| `finish <lane> <complete\|incomplete\|cancelled> [--summary …] [--active-seconds N]` | End the run. `complete` is refused while a stage or a question is open |
+
+Each takes `--session <id>`, the harness's own id for the session that reports, or `none`. In Claude Code it is
+known without it. A command that is refused exits 2 and changes nothing.
+
+`--harness` is `claude`, `codex`, `opencode`, `chief`, `devin`, `amp` or `other`.
+
+## What stays unknown
+
+The writer records what it is told and when. Time at work (`runtime.activeSeconds`) is `null` until the loop
+says it, and approximate then. Time paused is always `null`: a session that dies says nothing about when. A session's
+status is `unknown`, because only its harness knows whether it still runs. A round left open when the run ends is
+`unknown` too.
+
+A run whose loop died still reads `active` in the file. The observatory shows when it last reported, and the next
+session in that lane goes on with the run or ends it.
+
+## Reading them
+
+Name the files in the collector's configuration, narrowly. That is the switch: without it Chief reads none.
+
+```json
+{"private": {"root": "~/Development/private", "loopRuns": ["~/Development/*/.github/loop-runs/*.json"]}}
+```
+
+A file that is not a valid record is named on the Sources page, with the reason. Two checkouts of one repository
+hold the same runs, and of each run the copy written last counts.
+
+To check a file by hand:
+
+```sh
+python3 collectors/gauntlet/validate_observation.py path/to/.github/loop-runs/web-20261225t074413z.json
+```

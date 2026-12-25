@@ -52,6 +52,13 @@ class ObservationContractTests(unittest.TestCase):
         self.assertFalse(data["runtime"]["pausedSecondsKnown"])
         self.assertEqual(data["operatorDecisions"][0]["status"], "pending")
 
+    def test_a_loop_that_does_not_measure_its_time_says_so(self):
+        data = self.fixture()
+        data["runtime"] |= {"activeSeconds": None, "activeApproximate": False}
+        self.assertEqual(MODULE.validate(data), [])
+        data["runtime"]["activeApproximate"] = True
+        self.assertIn("runtime: activeSeconds is unknown, so it cannot be approximate", MODULE.validate(data))
+
     def test_bad_progress_and_broken_dependency_are_rejected(self):
         data = copy.deepcopy(self.fixture())
         data["lanes"][0]["progress"]["completed"] = 8
