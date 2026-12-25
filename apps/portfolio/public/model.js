@@ -174,9 +174,11 @@ export function changes(market, seen) {
   }).filter((c) => c.loud || c.others || c.waiting || c.dropped).sort((a, b) => b.loud - a.loud);
 }
 
-/** How far the answer to a finding is: nothing, waiting on the reader, an idea, on a roadmap, or begun. */
+/** How far a piece of work is: waiting on the reader, on no roadmap yet, planned there, or begun. */
 export const STAGES = ['asks', 'none', 'idea', 'planned', 'begun'];
-export const stage = (one) => { const items = one.work.flatMap((w) => w.items.map((i) => i.item).filter(Boolean)); return !one.work.length ? 'none' : one.work.some((w) => w.operator) ? 'asks' : items.some((i) => i.status !== 'todo') ? 'begun' : items.length ? 'planned' : 'idea'; };
+export const stage = (w) => { const items = w.items.map((i) => i.item).filter(Boolean); return w.operator ? 'asks' : items.some((i) => i.status !== 'todo') ? 'begun' : items.length ? 'planned' : 'idea'; };
+/** Whether a finding has work that far along, or, for 'none', is a threat nobody answers. */
+export const reached = (one, s) => (s === 'none' ? one.verdict === 'threat' && !one.work.length : one.work.some((w) => stage(w) === s));
 
 /** Every verdict with its day, and what is new since a reading: one list, newest first, of what matters most first within a day. */
 export function findings(market, seen) {

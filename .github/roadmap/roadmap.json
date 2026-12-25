@@ -3,7 +3,7 @@
   "project": "chief",
   "title": "chief — roadmap and loop tracker",
   "lede": "chief started as a Ralph-loop tasklist runner and is now an observer-first observatory: contracts, collectors, chiefd and a portfolio app. The direction from here: make chief the easy way to follow many long-running gauntlet loops across repos, machines, harnesses (Claude Code, Codex, Antigravity, Devin, OpenCode) and companies — by owning the README tracker this page is drawn with, reading each harness's own state read-only, and using Git and GitHub as the transport and the second display.",
-  "updated": "2026-12-25T09:26:28+00:00",
+  "updated": "2026-12-25T09:31:38+00:00",
   "nextUp": "the market views in wave 7, then the writer that lets any loop report itself.",
   "waves": [
     {
@@ -1566,10 +1566,10 @@
     {
       "id": "market-feed",
       "title": "Market feed: changes in open-source projects and private companies, filtered by project and verdict",
-      "status": "in-progress",
+      "status": "review",
       "category": "feature",
       "source": "owner request 2026-12-24",
-      "note": "Needs impact-links.",
+      "note": "Five rounds: 6, 6, 7, 6, 6. Clearly preferred to the old list each time, never a 9. The last two complaints are mended and not judged again. Still open: the title does not follow the filters, and the summary pushes the first finding down.",
       "target": 9,
       "wave": 7,
       "rounds": [
@@ -1600,6 +1600,13 @@
           "blockers": 0,
           "majors": 2,
           "note": "Preferred, 6 against 5; the main screen alone got 8. Some counts disagreed with the rows below them, and the project's name scrolled away. A rival has one row now, every count is of rows, and each row names its project."
+        },
+        {
+          "at": "2026-12-25T09:31:38+00:00",
+          "score": 6,
+          "blockers": 0,
+          "majors": 2,
+          "note": "Two judges, 7 and 6, against 5 for the old list both times. The summary counted rivals where the rows showed jobs, and the j key stopped at a folded line. Both mended."
         }
       ]
     },
@@ -2016,14 +2023,14 @@
     {
       "id": "chief-main",
       "status": "active",
-      "item": "market-feed",
+      "item": "impact-view",
       "harness": "claude-code",
       "machine": "claude.ai cloud session",
-      "summary": "What was found around every project, by day, project, verdict and kind.",
+      "summary": "From one finding to the plans and roadmap items it touches, and back.",
       "title": "Backlog and observatory UI",
-      "round": 5,
-      "updatedAt": "2026-12-25T09:26:28+00:00",
-      "stage": "judging"
+      "round": 1,
+      "updatedAt": "2026-12-25T09:31:38+00:00",
+      "stage": "building"
     }
   ]
 }
