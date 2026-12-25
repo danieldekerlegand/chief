@@ -3,7 +3,7 @@
   "project": "chief",
   "title": "chief — roadmap and loop tracker",
   "lede": "chief started as a Ralph-loop tasklist runner and is now an observer-first observatory: contracts, collectors, chiefd and a portfolio app. The direction from here: make chief the easy way to follow many long-running gauntlet loops across repos, machines, harnesses (Claude Code, Codex, Antigravity, Devin, OpenCode) and companies — by owning the README tracker this page is drawn with, reading each harness's own state read-only, and using Git and GitHub as the transport and the second display.",
-  "updated": "2026-12-25T08:26:13+00:00",
+  "updated": "2026-12-25T08:30:48+00:00",
   "nextUp": "the three operator decisions in wave 1, then green CI with the Python suites in the gate.",
   "waves": [
     {
@@ -753,6 +753,13 @@
           "blockers": 0,
           "majors": 1,
           "note": "A critic sent while the run was on hold was not recorded. Fixed, and a round or a status now takes a paused loop up again too."
+        },
+        {
+          "at": "2026-12-25T08:30:48+00:00",
+          "score": 7,
+          "blockers": 0,
+          "majors": 1,
+          "note": "Another session that only looked after the item made a stopped loop read active again. Fixed, with three minors."
         }
       ]
     },
@@ -1867,10 +1874,10 @@
       "item": "claude-hooks-sidecar",
       "harness": "claude-code",
       "machine": "claude.ai cloud session",
-      "summary": "The status files wait for the operator's word. The Claude Code hooks are with their fourth critic.",
+      "summary": "The status files wait for the operator's word. The Claude Code hooks are with their fifth and last critic.",
       "title": "Backlog and observatory UI",
-      "round": 4,
-      "updatedAt": "2026-12-25T08:26:13+00:00",
+      "round": 5,
+      "updatedAt": "2026-12-25T08:30:48+00:00",
       "stage": "critic"
     }
   ]

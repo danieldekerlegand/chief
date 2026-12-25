@@ -47,6 +47,8 @@ hook "$(event SessionEnd s1)"; ok loop web --status active --round 3; [ "$(row)"
 ok run report web; hook "$(event SessionEnd s1 '{"reason":"other"}')"; held "PART A · the end" 'Its session ended'; ok run report web --summary "Back"; [ "$(run .status)" = active ] || fail "PART A · a report took nothing up"; again "PART A · after the end"
 ok add imp --wave 1 --title Import; ok loop web --item imp
 for report in "round imp --score 7" "set imp review"; do hook "$(event SessionEnd s1)"; ok $report; [ "$(row)" = 'active critic' ] || fail "PART A · $report took nothing up: $(row)"; ok run report web; done
+# Somebody else's session that looks after the item is not the loop.
+hook "$(event StopFailure s1 '{"error":"rate_limit"}')"; CLAUDE_CODE_SESSION_ID=op ok set imp in-progress; CLAUDE_CODE_SESSION_ID=op ok round imp --score 8; held "PART A · another session set its item" 'The account reached its limit'; again "PART A · the loop itself"
 echo "  ok   PART A — a halted loop is on hold with the reason, and its next report takes it up again"
 
 # ── PART B ───────────────────────────────────────────────────────────────────
@@ -82,6 +84,9 @@ hook "$(event SessionEnd s1)"; [ "$(cat "$REPO"/.github/loop-runs/*.json | jq -r
 # The loop works in a worktree, and the session stands in the main checkout. That one's copy of the run is not its own.
 git -C "$REPO" add -A; git -C "$REPO" -c user.name=t -c user.email=t@t commit -qm x; git -C "$REPO" worktree add -q "$WORK/tree"
 ( cd "$WORK/tree" && CLAUDE_CODE_SESSION_ID=s3 "$ROOT/bin/chief" track run report web --summary "In the tree" && CLAUDE_CODE_SESSION_ID=s3 "$ROOT/bin/chief" track loop web ) >/dev/null 2>&1
+ok run round web docs running; agent Start e1; ( cd "$WORK/tree" && "$ROOT/bin/chief" track run report web ) >/dev/null 2>&1
+agent Stop e1; [ "$(jq '[.nativeSessions[] | select(.externalId == "e1")] | length' "$WORK"/tree/.github/loop-runs/web-*.json)" = 1 ] || fail "PART C · the loop moved to another worktree while its agent worked"
+ok run round web docs passed; ( cd "$WORK/tree" && CLAUDE_CODE_SESSION_ID=s3 "$ROOT/bin/chief" track run report web ) >/dev/null 2>&1
 hook "$(event SessionEnd s3)"; going "PART C · another checkout's copy"
 [ "$(cat "$WORK"/tree/.github/loop-runs/web-*.json "$WORK/tree/.github/roadmap/roadmap.json" | jq -r '.status // .loops[0].status' | tr '\n' ' ')" = 'paused paused ' ] || fail "PART C · a loop in a worktree"
 # Another session finishes the loop there: the end of the first one is nothing to it, and its old copy stays as it is.
@@ -99,6 +104,8 @@ echo "  ok   PART C — a subagent is recorded where it was sent, and a loop is 
 cp "$REPO/.github/roadmap/roadmap.json" "$WORK/state"; printf '<<<<<<< HEAD\n' > "$REPO/.github/roadmap/roadmap.json"
 hook "$(event SessionEnd s1)"; [ "$(run .status)" = paused ] || fail "PART D · a tracker in a conflict kept the run's file from being written"
 cp "$WORK/state" "$REPO/.github/roadmap/roadmap.json"
+F="$(ls "$REPO"/.github/loop-runs/web-*.json)"; cp "$F" "$WORK/run"; ok loop web --status active --stage critic; printf '<<<<<<< HEAD\n' > "$F"
+hook "$(event SessionEnd s1)"; [ "$(row)" = 'paused Its session ended' ] || fail "PART D · a run's file in a conflict kept the tracker from being written: $(row)"; cp "$WORK/run" "$F"
 cp "$REPO/scripts/roadmap-tracker.mjs" "$WORK/script"; sed -i.bak 's/^  hook(/  hock(/' "$REPO/scripts/roadmap-tracker.mjs"; hook "$(event Stop s1 "$QUIET")"
 rm "$REPO/scripts/roadmap-tracker.mjs"; hook "$(event Stop s1 "$QUIET")"; cp "$WORK/script" "$REPO/scripts/roadmap-tracker.mjs"
 printf 'not json' | ( cd "$REPO" && node scripts/roadmap-tracker.mjs hook ) > "$WORK/out" 2>/dev/null || fail "PART D · no event"

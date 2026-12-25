@@ -11,7 +11,7 @@ without taking control of those native harnesses.
 
 chief started as a Ralph-loop tasklist runner and is now an observer-first observatory: contracts, collectors, chiefd and a portfolio app. The direction from here: make chief the easy way to follow many long-running gauntlet loops across repos, machines, harnesses (Claude Code, Codex, Antigravity, Devin, OpenCode) and companies — by owning the README tracker this page is drawn with, reading each harness's own state read-only, and using Git and GitHub as the transport and the second display.
 
-**44 of 60 items done** — 3 todo · 3 in-progress · 1 review · 2 decision owed · 6 blocked · 1 parked · 44 done. *Updated 2026-12-25 08:26.*
+**44 of 60 items done** — 3 todo · 3 in-progress · 1 review · 2 decision owed · 6 blocked · 1 parked · 44 done. *Updated 2026-12-25 08:30.*
 
 <img src=".github/roadmap/overall.svg" width="640" alt="44 of 60 items done">
 
@@ -21,7 +21,7 @@ chief started as a Ralph-loop tasklist runner and is now an observer-first obser
 
 | Loop lane | Status | Working on | Round | Harness · machine | Updated | Latest |
 |---|---|---|---|---|---|---|
-| Backlog and observatory UI | ▶ active | `claude-hooks-sidecar` · critic | 4 | claude-code · claude.ai cloud session | 2026-12-25 08:26 | The status files wait for the operator's word. The Claude Code hooks are with their fourth critic. |
+| Backlog and observatory UI | ▶ active | `claude-hooks-sidecar` · critic | 5 | claude-code · claude.ai cloud session | 2026-12-25 08:30 | The status files wait for the operator's word. The Claude Code hooks are with their fifth and last critic. |
 
 **Waiting on the operator:** `decide-chief-cloud-future` chief-cloud: a read-only multi-machine sync and hosted view, or archive · `decide-option-ab-separate` Keep Option A/B (moving tracker data or loop management) a separate quiet-time decision
 
@@ -88,7 +88,7 @@ chief started as a Ralph-loop tasklist runner and is now an observer-first obser
 | 3 | `portfolio-board` | A generated cross-repo board (a README like vibe-trackers') with every repo's bars and live loops<br>*Accepted by the operator on 2026-12-25 after seven rounds: 7, 7, 7, 7, 7, 6, 6. The last round's two majors were fixed afterwards and not judged again. Left, documented: two clones count twice, and trackers written as prose are not read.* · rounds 7 → 7 → 7 → 7 → 7 → 6 → 6 | done | feature | ~/vibe-trackers README |
 | 3 | `vibe-trackers-adapter` | Project vibe-trackers and cuneiform-loops state into the same board, read-only<br>*Read against the real sites, tested on invented ones. Done when: every open row is on the board once, with its own status, and nothing unknown reads as zero or done.* · rounds 8 → 6 → 9 → 9 | done | feature | rosetta tracking-source-survey |
 | 3 | `shots-pipeline` | Before/after screenshots: resize, commit, caption, show on the board<br>*Accepted by the operator (6, 7, 9, 7, 7, 8). One command resizes, stores and captions a before/after pair and shows it on the board. Not checked: sips on a real Mac.* · rounds 6 → 7 → 9 → 7 → 7 → 8 | done | feature | argos .github/ux-progress |
-| 4 | `claude-hooks-sidecar` | Claude Code hooks (Stop, SubagentStop) write loop-run sidecars and tracker rows<br>*Done when: chief track hooks adds Claude Code hooks to a repository and keeps its other settings; a loop whose session fails, ends, or stops with nothing scheduled is paused with the reason, in its run file and its tracker row, until it reports again; a subagent is recorded where it worked; nothing is said of a session that goes on or cannot be told; and a hook never fails a session.* · rounds 5 → 6 → 7 | in-progress | feature | gap: attribution 'hook' exists, nothing uses it |
+| 4 | `claude-hooks-sidecar` | Claude Code hooks (Stop, SubagentStop) write loop-run sidecars and tracker rows<br>*Done when: chief track hooks adds Claude Code hooks to a repository and keeps its other settings; a loop whose session fails, ends, or stops with nothing scheduled is paused with the reason, in its run file and its tracker row, until it reports again; a subagent is recorded where it worked; nothing is said of a session that goes on or cannot be told; and a hook never fails a session.* · rounds 5 → 6 → 7 → 7 | in-progress | feature | gap: attribution 'hook' exists, nothing uses it |
 | 4 | `claude-transcript-adapter` | Read ~/.claude/projects JSONL and sessions read-only<br>*Accepted by the operator (7, 7, 7, 7, 7, 8). Every recent session is listed with its state, branch and last activity, and no conversation text is copied. Left, documented: once Claude starts again, a session killed mid-turn reads as active for up to 15 minutes. Not checked on macOS.* · rounds 7 → 7 → 7 → 7 → 7 → 8 | done | feature | gap analysis |
 | 4 | `claude-loop-schedule` | Observe /loop iterations, wakeups, scheduled tasks and cloud sessions<br>*Accepted by the operator on 2026-12-25 after seven rounds: 7, 6, 6, 5, 6, 6, 6. The last round's two majors were fixed afterwards and not judged again. Left: a branch made inside a fork, and one hour a year when the clocks go back.* · rounds 7 → 6 → 6 → 5 → 6 → 6 → 6 | done | feature | gap analysis |
 | 4 | `codex-rollout-adapter` | Codex: read session rollouts and goals for status, turns and liveness<br>*Accepted by the operator (7, 9, 7, 8, 9). Checked against files Codex 0.180 wrote: each thread shows its branch, goal and how its last turn went, and a killed one never reads as running.* · rounds 7 → 9 → 7 → 8 → 9 | done | feature | native-observation-adapters.md |
@@ -505,7 +505,7 @@ tree at once.
 
 ## Status
 
-**v0.9.119** (current version: [`VERSION`](VERSION)) — extracted from a production setup where it drives real multi-tasklist
+**v0.9.120** (current version: [`VERSION`](VERSION)) — extracted from a production setup where it drives real multi-tasklist
 programs, then generalized: self-installing/updating, a cross-repo run monitor,
 hardened merge safety (no-work guard, verify-failure re-engagement, mid-merge
 crash recovery), and offline end-to-end tests. Known limit: parallel drivers rely on the

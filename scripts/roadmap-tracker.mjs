@@ -608,8 +608,11 @@ const OUTSIDE = ['CronCreate', 'RemoteTrigger', 'send_later', 'create_trigger', 
 function beckoned(path) {
   try { const all = readFileSync(path); return OUTSIDE.some((tool) => all.includes(`${tool}","input":`)); } catch { return undefined; }
 }
-// A session that reports on a loop's item is that loop at work. A person who does is not.
-function working(s, id) { if (process.env.CLAUDECODE) for (const l of s.loops) if (l.item === id) takeUp(l); }
+// The loop's own session that reports on its item is the loop at work. Another one that does, or a person, is not.
+function working(s, id) {
+  const { loops } = minded(), session = process.env.CLAUDECODE && process.env.CLAUDE_CODE_SESSION_ID;
+  for (const l of s.loops) if (session && l.item === id && loops[l.id]?.session === session) takeUp(l);
+}
 // A loop that a hook put on hold is at work again when it reports.
 function takeUp(l) {
   if (!l.extensions?.held) return;
@@ -1206,8 +1209,11 @@ const COMMANDS = {
     if (!id || (!agent && !halt)) return;
     // The loop may report from any worktree of this repository, wherever the session stands. Each is done by a process of its own.
     if (!root) {
-      for (const { root: at, agents, ...own } of claims(id).filter((x) => x.loops.length || x.runs.length || x.agents[agent])) {
-        spawnSync(process.execPath, [fileURLToPath(import.meta.url), 'hook', at], { env: { ...process.env, ROADMAP_ROOT: at }, input: JSON.stringify({ ...e, halt, own }), stdio: ['pipe', 'ignore', 'inherit'] });
+      const all = claims(id), sent = all.find((x) => x.agents[agent])?.agents[agent];
+      // The runs and the tracker each by themselves: one that cannot be read does not keep the other from being written.
+      const jobs = all.flatMap((x) => [...(x.runs.length || x.agents[agent] ? [{ at: x.root, own: { runs: x.runs, loops: [] } }] : []), ...(x.loops.length && !agent ? [{ at: x.root, own: { runs: [], loops: x.loops } }] : [])]);
+      for (const { at, own } of jobs) {
+        spawnSync(process.execPath, [fileURLToPath(import.meta.url), 'hook', at], { env: { ...process.env, ROADMAP_ROOT: at }, input: JSON.stringify({ ...e, halt, own, sent }), stdio: ['pipe', 'ignore', 'inherit'] });
       }
       return;
     }
@@ -1220,10 +1226,10 @@ const COMMANDS = {
       return note((m) => { m.agents[agent] = { run: run.id, link: { laneId: run.lanes[0].id, ...(open.length === 1 ? open[0] : { stageId: null, roundId: null }) } }; });
     }
     if (agent) {
-      const sent = mine.agents[agent], open = all.find(({ run }) => run.id === sent?.run);
+      const { sent } = e, open = all.find(({ run }) => run.id === sent?.run);
       if (open) {
         const { run } = open, key = `claude:${agent}`, last = run.nativeSessions.at(-1);
-        run.nativeSessions = [{ schemaVersion: 'chief.native-session/v1', id: key, provider: 'claude', externalId: agent, status: 'complete', observedAt: nowIso(), attribution: 'hook', links: [sent.link], extensions: { 'claude-code': { agentType: e.agent_type, parentSessionId: id } } }, ...run.nativeSessions.filter((x) => x.id !== key)];
+        run.nativeSessions = [{ schemaVersion: 'chief.native-session/v1', id: key, provider: 'claude', externalId: agent, status: 'complete', observedAt: nowIso(), attribution: 'hook', links: [...(run.nativeSessions.find((x) => x.id === key)?.links ?? []).filter((x) => !same(x, sent.link)), sent.link], extensions: { 'claude-code': { agentType: e.agent_type, parentSessionId: id } } }, ...run.nativeSessions.filter((x) => x.id !== key)];
         saveRun(open, { hook: true, harness: 'claude', session: id, seen: last?.attribution === 'hook' ? last.status : undefined }, '');
       }
       return note((m) => { delete m.agents[agent]; });

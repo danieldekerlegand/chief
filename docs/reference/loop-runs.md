@@ -50,11 +50,11 @@ to commit. Other settings stay as they are. They call the repository's own copy 
 
 This holds for a run's file and for a loop in the [README tracker](readme-tracker.md) alike, and only for a loop that this
 session was the last to report. It finds the loop in any worktree of the repository, wherever the session stands, and not in another repository or clone.
-The loop's next report makes it `active` again; in the tracker a `round` or `set` for the loop's item is one too. When a hook cannot tell whether a session
+The loop's next report makes it `active` again; in the tracker a `round` or `set` for the loop's item is one too, from the same session. A session that takes the loop over says so with `loop` first. When a hook cannot tell whether a session
 will go on, it says nothing: a session that has ever asked something outside itself to start it again, a scheduled task or
 a watched pull request for one, is not taken for halted at the end of a turn. It never stops or starts a session, and never fails one.
 
-What a hook writes is in the working copy until somebody commits it: a session that has ended does not. On the same
+What a hook writes is in the working copy until somebody commits it: a session that has ended does not. The next one commits it before it pulls. On the same
 machine Chief reads it all the same, where that working copy [is named](#reading-them). A session that was killed says nothing. One that you interrupted is not taken for halted: you are there, and it mostly goes on. Where another
 `Stop` hook keeps a session going, the loop reads `paused` until its next report.
 Which session reported last is kept in the checkout's Git directory (`roadmap-loops.json`), and is not committed.

@@ -9,7 +9,7 @@ the operator and then follows what is here.
 
 ## The loop
 
-1. **Sync and orient.** `git pull --rebase`. Where the tracker conflicts, `node scripts/roadmap-tracker.mjs merge` settles
+1. **Sync and orient.** `git pull --rebase`. Commit first what a hook left in the tracker when the last session ended. Where the tracker conflicts, `node scripts/roadmap-tracker.mjs merge` settles
    it; then `git rebase --continue`. Read `CLAUDE.md` or `AGENTS.md` (authoritative for gates and conventions),
    `ROADMAP.md` where the repository has them, and `.github/roadmap/roadmap.json`.
 2. **Announce the lane.** `node scripts/roadmap-tracker.mjs loop <lane> --status active --title "<what this
