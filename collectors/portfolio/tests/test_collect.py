@@ -186,10 +186,10 @@ class CollectorTests(unittest.TestCase):
     def test_links_to_other_tools_are_web_addresses_or_left_out(self):
         with tempfile.TemporaryDirectory() as d:
             root=Path(d); (root/"dev").mkdir(); good={"name":"Studio","url":"http://127.0.0.1:9/"}
-            for links, kept in (([good],True),([good,{"name":"x","url":"javascript:alert(1)"}],False),([{"url":"https://a.example"}],False),("x",False)):
+            for links, kept in (([good],True),([good,{"name":"x","url":"javascript:alert(1)"},{"name":"y","url":"https://a b/"},4],False),([good,{"url":"https://a.example"}],False),("x",None)):
                 (root/"config.json").write_text(json.dumps({"workspace":{"root":str(root/"dev"),"links":links}}))
                 snapshot=collect(root/"config.json")
-                self.assertEqual(snapshot["workspace"].get("links"), [good] if kept else None); self.assertEqual(any(s["id"]=="links" for s in snapshot["sources"]), not kept)
+                self.assertEqual(snapshot["workspace"].get("links"), None if kept is None else [good]); self.assertEqual(any(s["id"]=="links" for s in snapshot["sources"]), not kept)
 
     def test_a_project_is_described_by_its_readme_and_not_by_its_last_commit(self):
         with tempfile.TemporaryDirectory() as d:

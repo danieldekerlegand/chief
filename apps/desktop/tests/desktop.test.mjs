@@ -84,6 +84,40 @@ test('a new threat is told once, and opens its finding', () => {
   assert.deepEqual(menu(now, NOW).threats, []);
 });
 
+test('the finding that is about a rival comes before one that only names it, and many are counted by project', () => {
+  const rival = (id, project) => ({ id, name: id, kind: 'open-source', url: '', projects: [{ project, verdict: 'threat', why: '', judgedAt: null }] }), work = (id, impact, competitors) => ({ id, project: 'pier', title: id, why: '', detail: '', impact, category: 'fix', operator: false, competitors, items: [], plan: null });
+  const market = (competitors, impacts = []) => read([], [], { market: { schemaVersion: 'chief.market/v1', updated: stamp, competitors, scans: [], impacts } }).market;
+  assert.equal(threats(market([rival('own', 'pier')], [work('wide', 'high', ['other', 'own']), work('mine', 'low', ['own'])]), {}).notes[0].to, '#/finding/mine');
+  const many = [...Array.from({ length: 28 }, (_, i) => rival(`r${i}`, 'gull')), rival('s', 'constructor')];
+  assert.deepEqual(threats(market(many), {}).notes.map((n) => [n.title, n.body]), [['29 new threats', '28 to gull, 1 to constructor']]);
+});
+
+test('the page opens on the market, keeps the menu true, and tells a threat once', async () => {
+  const market = (verdict) => ({ market: { schemaVersion: 'chief.market/v1', updated: stamp, competitors: [{ id: 'a/keeper', name: 'keeper', kind: 'open-source', url: '', projects: [{ project: 'pier', verdict, why: 'So', judgedAt: null }] }], scans: [], impacts: [] } });
+  const start = async (tag, store, full = false) => {
+    const calls = [], on = new Map(), place = { hash: '' };
+    Object.assign(globalThis, { window: { __TAURI__: { core: { invoke: async (name, what) => { calls.push([name, what]); } }, event: { listen: async () => {} } } }, document: { getElementById: () => ({ value: '' }) }, location: place, history: { replaceState: (a, b, to) => { place.hash = to; } },
+      addEventListener: (name, act) => on.set(name, act), localStorage: { getItem: (key) => store.get(key) ?? null, setItem: (key, value) => { if (full) throw new Error('full'); store.set(key, value); } } });
+    await import(`../dist/desktop.js?${tag}`);
+    const say = async (name, detail) => { await on.get(name)({ detail }); return calls.splice(0); };
+    return { place, say, notes: async (model) => (await say('chief:model', model)).filter(([name]) => name === 'notify').map(([, note]) => note.to) };
+  };
+  const store = new Map(), calm = read([], [], market('ignore')), threat = read([], [], market('threat')), one = await start('one', store);
+  assert.deepEqual([await one.notes(calm), one.place.hash], [[], '#/market']);
+  store.set(calm.market.key, JSON.stringify(digest(calm.market.record, NOW)));
+  const two = await start('two', store), said = await two.say('chief:model', threat);
+  assert.deepEqual(said.filter(([name]) => name !== 'wanted').map(([name, what]) => [name, name === 'notify' ? what.to : what.menu.threats.length]), [['set_menu', 1], ['notify', '#/rivals/pier/a%2Fkeeper']], 'found while it was closed');
+  assert.deepEqual(await two.notes(threat), []);
+  store.set(calm.market.key, JSON.stringify(digest(threat.market.record, NOW)));
+  assert.equal((await two.say('chief:seen')).find(([name]) => name === 'set_menu')[1].menu.threats.length, 0, 'marked as read');
+  const late = await start('late', new Map());
+  await late.notes(read([])); await late.notes(calm);
+  assert.equal(late.place.hash, '', 'a record that comes later moves nobody');
+  const full = await start('full', new Map(), true);
+  assert.deepEqual([await full.notes(calm), await full.notes(threat), await full.notes(threat)], [[], ['#/rivals/pier/a%2Fkeeper'], []], 'nothing can be kept');
+  for (const [i, broken] of ['{}', '[]', '5', 'half'].entries()) assert.deepEqual(await (await start(`broken${i}`, new Map([[`told:${threat.market.key}`, broken]]))).notes(threat), [], broken);
+});
+
 test('many changes at once are not many notifications', () => {
   const news = teller(), ids = Array.from({ length: 9 }, (_, i) => `l${i}`);
   news(read(ids.map((id) => [id, 'active'])));

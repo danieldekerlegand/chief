@@ -11,9 +11,10 @@ cannot do by itself:
 - **A notification for each change**: a new decision, or a loop that finished, paused, was blocked, failed or
   was stopped. Each change is told once. Of more than four together, three are told and the rest counted.
   Starting the app tells nothing of these, and neither does a status nobody can read.
-- **A notification for each new threat** to a project, also one found while the app was closed. More than two at once
+- **A notification each time a rival becomes a threat** to a project, also when that was found while the app was closed. More than two at once
   are one notification. The menu keeps them until you mark the market as read.
-- **Clicking a notification opens its page**: the finding, the decision or the loop.
+- **Clicking a notification opens its page**: the finding, the decision or the loop. On macOS it has an Open button too.
+  This was tried on Linux; on macOS it follows from the source of the notification plugin and was not tried.
 - **Links.** `chief://loop/ID`, `chief://decision/ID`, `chief://finding/ID` and the other pages of the observatory open the app
   there. Write a slash inside an ID as `%2F`, as the address of its page does. Links work once the app is
   installed: an AppImage and `npm run dev` do not register them.

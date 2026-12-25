@@ -494,9 +494,13 @@ def collect(config_path: Path) -> dict[str, Any]:
         private = {}
     competitor_path = private_root / private.get("competitors", "")
     ideas_path = private_root / private.get("ideas", "")
-    text, web = (lambda one, key: isinstance(one, dict) and isinstance(one.get(key), str) and one[key].strip()), re.compile(r"https?://[^/\s]\S*")
+    text, web = (lambda one, key: isinstance(one, dict) and isinstance(one.get(key), str) and one[key].strip()), re.compile(r"https?://[^/\s]\S*", re.I)
     extras = setting(workspace, "system", lambda s: text(s, "name") and isinstance(s.get("projects"), list) and all(isinstance(name, str) for name in s["projects"]), "a name and a list of projects", {"kind": "workspace-system", "location": str(config_path)}, sources)
-    extras |= setting(workspace, "links", lambda all_: isinstance(all_, list) and all(text(one, "name") and text(one, "url") and web.fullmatch(one["url"]) for one in all_), "a name and a web address for each", {"kind": "workspace-links", "location": str(config_path)}, sources)
+    extras |= setting(workspace, "links", lambda all_: isinstance(all_, list), "a list", {"kind": "workspace-links", "location": str(config_path)}, sources)
+    for one in list(extras.get("links", [])):
+        if not (text(one, "name") and text(one, "url") and web.fullmatch(one["url"])):
+            extras["links"].remove(one)
+            sources.append({"id": "links", "kind": "workspace-links", "location": str(config_path), "status": "invalid", "message": f"a link needs a name and a web address, so this one is left out: {one}"})
     market_path = private_root / str(private.get("market") or "portfolio/market.json")
     market = None
     if private and (private.get("market") or os.path.lexists(market_path)):

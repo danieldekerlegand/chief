@@ -16,7 +16,7 @@ use tauri::{
 };
 use tauri_plugin_autostart::{MacosLauncher, ManagerExt as AutostartManagerExt};
 use tauri_plugin_deep_link::DeepLinkExt;
-use tauri_plugin_notification::NotificationExt;
+use tauri_plugin_notification::{Action, ActionType, NotificationExt};
 use tauri_plugin_opener::OpenerExt;
 use tauri_plugin_shell::{process::CommandEvent, ShellExt};
 
@@ -142,7 +142,10 @@ fn set_menu(app: AppHandle, menu: Summary) -> Result<(), String> {
 
 #[tauri::command]
 fn notify(app: AppHandle, title: String, body: String, to: Option<String>) -> Result<(), String> {
-    app.notification().builder().title(title).body(body).extra("to", to).show().map_err(|error| error.to_string())
+    let note = app.notification().builder().title(title).body(body).extra("to", to);
+    // macOS reports a click only on a notification that has a button.
+    let note = if cfg!(target_os = "macos") { note.action_type_id("page") } else { note };
+    note.show().map_err(|error| error.to_string())
 }
 
 #[tauri::command]
@@ -188,6 +191,7 @@ pub fn run() {
             keep_chiefd(handle.clone());
             // A click on a notification opens the page it is about.
             let clicked = handle.clone();
+            app.notification().register_action_types(vec![ActionType::builder("page").actions(vec![Action::builder("open", "Open").build()]).build()])?;
             app.notification().on_action(move |action| {
                 let to = action.notification().and_then(|note| note.extra().get("to")).and_then(|to| to.as_str());
                 show(&clicked, to.filter(|page| page.starts_with("#/")));

@@ -3,7 +3,7 @@
   "project": "chief",
   "title": "chief — roadmap and loop tracker",
   "lede": "chief started as a Ralph-loop tasklist runner and is now an observer-first observatory: contracts, collectors, chiefd and a portfolio app. The direction from here: make chief the easy way to follow many long-running gauntlet loops across repos, machines, harnesses (Claude Code, Codex, Antigravity, Devin, OpenCode) and companies — by owning the README tracker this page is drawn with, reading each harness's own state read-only, and using Git and GitHub as the transport and the second display.",
-  "updated": "2026-12-25T10:09:49+00:00",
+  "updated": "2026-12-25T10:26:32+00:00",
   "nextUp": "the market views in wave 7, then the writer that lets any loop report itself.",
   "waves": [
     {
@@ -1665,7 +1665,16 @@
       "source": "owner request 2026-12-24",
       "note": "Builds on desktop-native-shell.",
       "target": 9,
-      "wave": 7
+      "wave": 7,
+      "rounds": [
+        {
+          "at": "2026-12-25T10:26:32+00:00",
+          "score": 6,
+          "blockers": 1,
+          "majors": 3,
+          "note": "On macOS a click on a notification would have done nothing: the plugin waits only where there is a button. Marking as read left the menu stale, a told threat could miss the screen, and a click could open the wrong finding. All mended, with tests for the page's side."
+        }
+      ]
     },
     {
       "id": "market-states-a11y-copy",
@@ -2065,8 +2074,8 @@
       "machine": "claude.ai cloud session",
       "summary": "The desktop app opens on the Market screen and says when a new threat appears.",
       "title": "Backlog and observatory UI",
-      "round": 1,
-      "updatedAt": "2026-12-25T10:09:49+00:00",
+      "round": 2,
+      "updatedAt": "2026-12-25T10:26:32+00:00",
       "stage": "judging"
     }
   ]

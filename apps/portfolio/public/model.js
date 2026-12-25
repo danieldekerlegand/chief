@@ -180,6 +180,9 @@ export const stage = (w) => { const items = w.items.map((i) => i.item).filter(Bo
 /** Whether a finding has work that far along, or, for 'none', is a threat nobody answers. */
 export const reached = (one, s) => (s === 'none' ? one.verdict === 'threat' && !one.work.length : one.work.some((w) => stage(w) === s));
 
+/** Work that is first of all about this rival stands for it; what only mentions it is told where there is no such work. */
+export const about = (market, r) => { const named = market.work.filter((w) => w.project === r.project && w.competitors.includes(r.id)), own = named.filter((w) => w.competitors[0] === r.id); return own.length ? own : named; };
+
 /** Every verdict with its day, and what is new since a reading: one list, newest first, of what matters most first within a day. */
 export function findings(market, seen) {
   const news = changes(market, seen), moved = news.flatMap((c) => [...c.work, ...c.pressed]), work = news.flatMap((c) => [...c.work, ...c.pressed].map((w) => ({ project: c.id, id: w.id, what: w.rivals.map((r) => r.name).join(', ') || w.title, why: w.why, turn: w.turn, at: null, verdict: '', kind: '', work: [w] })));
@@ -187,9 +190,7 @@ export function findings(market, seen) {
   const judgement = (r) => { const was = readable(seen) ? seen.verdicts[`${r.project}|${r.id}`] : r.verdict; return was === r.verdict ? '' : r.verdict === 'threat' ? 'New threat' : was === 'threat' ? 'No longer a threat' : 'New verdict'; };
   // A rival has one row. Where its verdict is not the news, new work that is first of all about it can be.
   const turn = (r) => { const said = judgement(r), mine = ['', 'New verdict'].includes(said) && moved.filter((w) => w.project === r.project && w.competitors[0] === r.id); return (mine && (mine.find((w) => w.turn === 'New question') || mine[0])?.turn) || said; };
-  // Work that is first of all about this rival stands for it; what only mentions it is told where there is no such work.
-  const about = (r) => { const named = market.work.filter((w) => w.project === r.project && w.competitors.includes(r.id)), own = named.filter((w) => w.competitors[0] === r.id); return own.length ? own : named; };
-  const judged = market.rivals.map((r) => ({ project: r.project, id: r.id, what: r.name, why: r.why, about: r.about, turn: turn(r), at: r.judged, verdict: r.verdict, kind: r.kind, owner: r.owner, stars: r.stars, url: r.url, work: about(r) }));
+  const judged = market.rivals.map((r) => ({ project: r.project, id: r.id, what: r.name, why: r.why, about: r.about, turn: turn(r), at: r.judged, verdict: r.verdict, kind: r.kind, owner: r.owner, stars: r.stars, url: r.url, work: about(market, r) }));
   // What a rival's row tells already is not told again on its own.
   const own = work.filter((w) => !judged.some((r) => !['', 'New verdict'].includes(r.turn) && r.work.some((one) => one.id === w.id && one.project === w.project)));
   const rank = (one) => VERDICTS.indexOf(one.verdict) * 2 - (one.work.length ? 1 : 0);
