@@ -12,6 +12,7 @@
     "roadmap": {"type": "array", "items": {"$ref": "#/$defs/roadmapItem"}},
     "trackers": {"type": "array", "items": {"$ref": "#/$defs/tracker"}},
     "competitors": {"type": "array", "items": {"$ref": "#/$defs/finding"}},
+    "market": {"anyOf": [{"$ref": "market.schema.json"}, {"type": "null"}]},
     "ideas": {"type": "array", "items": {"$ref": "#/$defs/finding"}},
     "runs": {"type": "array", "items": {"$ref": "#/$defs/run"}},
     "loopRuns": {"type": "array", "items": {"$ref": "loop-run.schema.json"}},

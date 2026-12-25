@@ -28,7 +28,7 @@ from collectors.observers.git import GitAdapter
 from collectors.observers.tracker import TrackerAdapter
 from collectors.portfolio.correlate import correlate
 from collectors.portfolio.tracker_sites import matching, load_json, read_site, status_word
-from collectors.gauntlet.validate_observation import validate as validate_loop_run
+from collectors.gauntlet.validate_observation import CONTRACT_DIR, _load_schema, validate as validate_loop_run, validate_schema
 from collectors.gauntlet.validate_tracker import VERSION as TRACKER_VERSION, critic_rounds, validate as validate_readme_tracker
 
 STATUS = {
@@ -154,6 +154,38 @@ def parse_competitors(path: Path) -> list[dict[str, Any]]:
         verdict = cells[-1] if len(cells) > 3 else "known"
         findings.append({"id": stable_id(project, cells[0]), "project": project, "title": cells[0], "status": verdict.upper()[:80], "summary": summary[:800], "source": f"{path}:{line_no}", "url": "", "features": []})
     return findings
+
+
+def read_market(path: Path, trackers: list[dict[str, Any]]) -> tuple[dict[str, Any] | None, list[str]]:
+    """The workspace's market record, and what is wrong with it. One that breaks its contract is not shown in part."""
+    schema = CONTRACT_DIR / "market.schema.json"
+    try:
+        record = load_json(path)
+    except (ValueError, OSError) as exc:
+        return None, [f"unreadable: {exc}"]
+    version = record.get("schemaVersion") if isinstance(record, dict) else None
+    if version != "chief.market/v1" and str(version).startswith("chief.market/"):
+        return None, [f"its schemaVersion is {version}, which this chief does not read"]
+    errors = validate_schema(record, _load_schema(schema), schema_path=schema)
+    if errors:
+        return None, [f"invalid: {errors[0]}" + (f" (and {len(errors) - 1} more)" if len(errors) > 1 else "")]
+    known = {entry["id"] for entry in record["competitors"]}
+    boards = {tracker["project"]: {item["id"] for item in tracker["state"]["items"]} for tracker in trackers if tracker["state"]}
+    issues = []
+    for impact in record["impacts"]:
+        lost = [name for name in impact["competitors"] if name not in known]
+        # A project that is not checked out here has no board to look on, which is not a fault.
+        lost += [item for item in impact["items"] if item not in boards.get(impact["project"], {item})]
+        if lost:
+            issues.append(f"{impact['id']} names {', '.join(lost)}, which cannot be found")
+    return record, issues
+
+
+def market_findings(record: dict[str, Any], path: Path) -> list[dict[str, Any]]:
+    """One finding for each project a competitor was judged for, in the shape the hand-written register gives."""
+    return [{"id": stable_id(judged["project"], entry["id"]), "project": judged["project"], "title": entry["name"], "status": judged["verdict"].upper(),
+             "summary": (judged["why"] or entry.get("about", ""))[:800], "source": str(path), "url": entry["url"], "features": []}
+            for entry in record["competitors"] for judged in entry["projects"]]
 
 
 def parse_ideas(path: Path) -> list[dict[str, Any]]:
@@ -410,7 +442,14 @@ def collect(config_path: Path) -> dict[str, Any]:
         private = {}
     competitor_path = private_root / private.get("competitors", "")
     ideas_path = private_root / private.get("ideas", "")
-    competitors = parse_competitors(competitor_path)
+    market_path = private_root / private.get("market", "portfolio/market.json")
+    market = None
+    if private and ("market" in private or os.path.lexists(market_path)):
+        market, market_issues = read_market(market_path, trackers)
+        said = [f"{len(market['competitors'])} competitors, {len(market['impacts'])} {'piece' if len(market['impacts']) == 1 else 'pieces'} of work"] if market else []
+        sources.append({"id": "market", "kind": "market-record", "location": str(market_path), "status": "degraded" if market_issues else "ok", "message": "; ".join([*said, *market_issues])})
+    # The register's own tables are only guessed at, so they are read only when there is no record.
+    competitors = market_findings(market, market_path) if market else parse_competitors(competitor_path)
     try:
         ideas = parse_ideas(ideas_path)
     except (OSError, ValueError) as exc:  # one half-written file must not cost every other source
@@ -453,7 +492,7 @@ def collect(config_path: Path) -> dict[str, Any]:
     correlate(observed["nativeSessions"], projects, loop_runs)
     for batch in observed["adapters"]:
         sources.append({"id": f"observer-{batch['adapter']}", "kind": "native-observer", "location": batch["adapter"], "status": batch["status"], "message": "; ".join(batch.get("issues", []))})
-    return {"schemaVersion": "chief.portfolio/v1", "generatedAt": datetime.now(timezone.utc).isoformat(), "workspace": {"name": workspace.get("name", root.name), "root": str(root), "config": str(config_path)}, "projects": projects, "roadmap": roadmap, "trackers": trackers, "competitors": competitors, "ideas": ideas, "runs": runs, "loopRuns": loop_runs, "nativeSessions": observed["nativeSessions"], "observations": observed["observations"], "events": observed["events"], "research": research, "gauntlets": gauntlets, "sources": sources}
+    return {"schemaVersion": "chief.portfolio/v1", "generatedAt": datetime.now(timezone.utc).isoformat(), "workspace": {"name": workspace.get("name", root.name), "root": str(root), "config": str(config_path)}, "projects": projects, "roadmap": roadmap, "trackers": trackers, "competitors": competitors, "market": market, "ideas": ideas, "runs": runs, "loopRuns": loop_runs, "nativeSessions": observed["nativeSessions"], "observations": observed["observations"], "events": observed["events"], "research": research, "gauntlets": gauntlets, "sources": sources}
 
 
 def main() -> None:

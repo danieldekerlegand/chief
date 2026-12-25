@@ -1,6 +1,6 @@
 # Chief observability contracts
 
-**Status:** Current · **Updated:** 2026-10-21 · **Owner:** chief
+**Status:** Current · **Updated:** 2026-12-25 · **Owner:** chief
 
 These JSON Schema contracts are Chief's portable boundary between coding harness adapters,
 gauntlet trackers, private Rosetta data, and user interfaces. Each record carries a
@@ -19,6 +19,7 @@ an existing value.
 | [`operator-decision.schema.json`](operator-decision.schema.json) | `chief.operator-decision/v1` | A choice reserved for the operator |
 | [`evidence.schema.json`](evidence.schema.json) | `chief.evidence/v1` | Content-addressable or externally referenced proof |
 | [`normalized-event.schema.json`](normalized-event.schema.json) | `chief.normalized-event/v1` | Provider-neutral lifecycle observation |
+| [`market.schema.json`](market.schema.json) | `chief.market/v1` | A private workspace's competitors with a verdict for each project, and the roadmap items each finding touches. The workspace writes it, and Chief shows it |
 | [`readme-tracker.schema.json`](readme-tracker.schema.json) | `chief.readme-tracker/v1` | A repository's roadmap items, waves, loops, critic rounds and shots, as rendered into its README |
 
 The root loop-run contract references the entity contracts rather than copying their definitions.

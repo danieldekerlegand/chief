@@ -10,6 +10,7 @@ from collect import REPO_ROOT, collect, external_runs, gauntlet_compendium, link
 from collectors.gauntlet.validate_observation import validate, validate_schema
 
 TRACKER=Path(__file__).resolve().parents[3]/'packages/contracts/fixtures/readme-tracker.json'
+MARKET=TRACKER.with_name("market.json")
 PORTFOLIO=TRACKER.parents[1]/'portfolio.schema.json'
 FIXTURE=Path(__file__).resolve().parents[3]/'packages/contracts/fixtures/insimul-current-lanes.json'
 
@@ -127,6 +128,45 @@ class CollectorTests(unittest.TestCase):
             self.assertIn("3 read", source["message"])
             self.assertIn("finished", source["message"])
             self.assertIn("drifted: renderer", source["message"])
+
+    def market(self, record, **private):
+        """A workspace whose one project is orchard, with this market record; and a register that would be guessed at."""
+        with tempfile.TemporaryDirectory() as d:
+            root=Path(d); tracker=json.loads(TRACKER.read_text()); tracker["items"][0]["id"]="first-item"; tracker["loops"]=[]
+            for name in ("dev/orchard/.git","dev/orchard/.github/roadmap","private/portfolio","private/strategy"): (root/name).mkdir(parents=True)
+            (root/"dev/orchard/.github/roadmap/roadmap.json").write_text(json.dumps(tracker))
+            (root/"private/strategy/C.md").write_text("### orchard — 1\n| project | why | verdict |\n|---|---|---|\n| **Guess** | a | b | threat |\n")
+            if record is not None: (root/"private/portfolio/market.json").write_text(record if isinstance(record,str) else json.dumps(record))
+            (root/"config.json").write_text(json.dumps({"workspace":{"root":str(root/"dev")},"private":{"root":str(root/"private"),"competitors":"strategy/C.md",**private}}))
+            snapshot=collect(root/"config.json")
+            self.assertEqual(validate_schema(snapshot, json.loads(PORTFOLIO.read_text()), schema_path=PORTFOLIO), [])
+            return snapshot, next((s for s in snapshot["sources"] if s["id"]=="market"), None)
+
+    def test_a_market_record_is_carried_whole_and_replaces_the_guess(self):
+        good=json.loads(MARKET.read_text())
+        snapshot, source=self.market(good)
+        self.assertEqual(snapshot["market"], good)
+        self.assertEqual((source["status"], source["message"]), ("ok", "2 competitors, 1 piece of work"))
+        self.assertEqual([(c["project"],c["title"],c["status"]) for c in snapshot["competitors"]], [("orchard","slotkeeper","THREAT"),("gull","slotkeeper","IGNORE"),("orchard","Mooring Co","UNJUDGED")])
+        self.assertEqual(len({c["id"] for c in snapshot["competitors"]}), 3)
+
+    def test_a_market_link_that_leads_nowhere_is_named(self):
+        record=json.loads(MARKET.read_text()); record["impacts"][0].update(items=["first-item","gone"], competitors=["example/slotkeeper","example/lost"])
+        record["impacts"].append({**record["impacts"][0],"id":"elsewhere","project":"gull","items":["anything"],"competitors":[]})
+        snapshot, source=self.market(record)
+        self.assertEqual(source["status"], "degraded"); self.assertIn("hold-a-slot names example/lost, gone,", source["message"])
+        self.assertNotIn("elsewhere", source["message"]); self.assertEqual(len(snapshot["market"]["impacts"]), 2)
+
+    def test_a_market_record_that_cannot_be_trusted_is_not_shown_and_says_why(self):
+        record=json.loads(MARKET.read_text()); record["competitors"][0]["projects"][0]["verdict"]="scary"
+        for bad, said in ((record,"scary"),("{","unreadable"),({**json.loads(MARKET.read_text()),"schemaVersion":"chief.market/v2"},"v2")):
+            snapshot, source=self.market(bad)
+            self.assertIsNone(snapshot["market"]); self.assertEqual(source["status"],"degraded"); self.assertIn(said, source["message"])
+        self.assertEqual([c["title"] for c in snapshot["competitors"]], ["Guess"])
+
+    def test_no_market_record_is_a_fault_only_when_one_was_named(self):
+        self.assertEqual((self.market(None)[0]["market"], self.market(None)[1]), (None, None))
+        self.assertIn("unreadable", self.market(None, market="portfolio/market.json")[1]["message"])
 
     def test_a_folder_that_moved_or_is_shut_is_named(self):
         with tempfile.TemporaryDirectory(suffix="[1]") as d:

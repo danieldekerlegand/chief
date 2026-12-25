@@ -42,6 +42,7 @@ def default_config(path: Path) -> dict[str, Any]:
         config["private"] = {
             "root": str(rosetta),
             "competitors": "strategy/COMPETITORS.md",
+            "market": "portfolio/market.json",
             "ideas": "portfolio/ideas.json",
             "gauntlets": "docs/reference/gauntlet-loops/" + "README.md",
             "runs": "portfolio/runs/*.json",
