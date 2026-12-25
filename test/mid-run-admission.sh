@@ -83,8 +83,9 @@ if [ "$name" = alpha ] && [ "${MRA_OFFER:-1}" = 1 ] && [ ! -f "$MRA_WORK/offered
   # the cwd upward, and a worktree resolves to a state root the driver never reads.
   ( cd "$MRA_REPO" && "$MRA_CHIEF" offer gamma ) > "$MRA_WORK/offer.log" 2>&1 \
     || echo "offer exited $?" >> "$MRA_WORK/offer.log"
+  # Until the registry names it: its state file is there a moment earlier.
   i=0
-  while [ ! -f "$ST/gamma.state" ] && [ "$i" -lt 60 ]; do sleep 1; i=$(( i + 1 )); done
+  while ! grep -qs '^names=.*gamma' "$MRA_RUNS"/*.run && [ "$i" -lt 60 ]; do sleep 1; i=$(( i + 1 )); done
   # THE TWO SURFACES AN OPERATOR WATCHES A RUN WITH, read while the run is live —
   # afterwards the registry entry is gone and there is nothing left to ask.
   cat "$MRA_RUNS"/*.run > "$MRA_WORK/runfile.mid" 2>/dev/null || true
