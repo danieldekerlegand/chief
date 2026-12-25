@@ -11,9 +11,9 @@ without taking control of those native harnesses.
 
 chief started as a Ralph-loop tasklist runner and is now an observer-first observatory: contracts, collectors, chiefd and a portfolio app. The direction from here: make chief the easy way to follow many long-running gauntlet loops across repos, machines, harnesses (Claude Code, Codex, Antigravity, Devin, OpenCode) and companies — by owning the README tracker this page is drawn with, reading each harness's own state read-only, and using Git and GitHub as the transport and the second display.
 
-**44 of 60 items done** — 5 todo · 2 in-progress · 2 decision owed · 6 blocked · 1 parked · 44 done. *Updated 2026-12-25 06:41.*
+**46 of 67 items done** — 5 todo · 2 in-progress · 7 review · 1 decision owed · 5 blocked · 1 parked · 46 done. *Updated 2026-12-25 15:05.*
 
-<img src=".github/roadmap/overall.svg" width="640" alt="44 of 60 items done">
+<img src=".github/roadmap/overall.svg" width="640" alt="46 of 67 items done">
 
 *One segment per item: green done · striped blue in progress · purple in review · amber decision owed · red blocked · light grey parked · grey not started.*
 
@@ -21,22 +21,22 @@ chief started as a Ralph-loop tasklist runner and is now an observer-first obser
 
 | Loop lane | Status | Working on | Round | Harness · machine | Updated | Latest |
 |---|---|---|---|---|---|---|
-| Backlog and observatory UI | ▶ active | `loop-sidecar-kit` · waiting | 0 | claude-code · claude.ai cloud session | 2026-12-25 06:41 | Both questions about status files are answered. Building the writer starts once pull request 3 is merged. |
+| Backlog and observatory UI | ⛔ blocked | `market-states-a11y-copy` · review | 5 | claude-code · claude.ai cloud session | 2026-12-25 15:05 | The market screens and the desktop app are built and wait for the operator: accept them, or ask for more rounds? |
 
-**Waiting on the operator:** `decide-chief-cloud-future` chief-cloud: a read-only multi-machine sync and hosted view, or archive · `decide-option-ab-separate` Keep Option A/B (moving tracker data or loop management) a separate quiet-time decision
+**Waiting on the operator:** `import-chief-cloud` Import chief-cloud behind event/account seams (migration inventory first)
 
-**Recently done:** `decide-active-seconds` (2026-12-25) · `decide-option0` (2026-12-25) · `tracker-merge-conflicts` (2026-12-25) · `claude-loop-schedule` (2026-12-25) · `session-correlation` (2026-12-25)
+**Recently done:** `decide-chief-cloud-future` (2026-12-25) · `decide-option-ab-separate` (2026-12-25) · `decide-active-seconds` (2026-12-25) · `decide-option0` (2026-12-25) · `tracker-merge-conflicts` (2026-12-25)
 
 | Wave | Theme | Focus | Progress |
 |---|---|---|---|
 | 0 | Shipped | Observer-first: contracts, collectors, chiefd, portfolio | <img src=".github/roadmap/wave-0.svg" width="220" alt="6 of 6"> 6 / 6 |
-| 1 | Decisions owed | The rosetta survey's questions and the adapter source policy | <img src=".github/roadmap/wave-1.svg" width="220" alt="4 of 6"> 4 / 6 |
+| 1 | Decisions owed | The rosetta survey's questions and the adapter source policy | <img src=".github/roadmap/wave-1.svg" width="220" alt="6 of 6"> 6 / 6 |
 | 2 | Truth and green | Red CI, the Python suites outside the gate, stale records | <img src=".github/roadmap/wave-2.svg" width="220" alt="9 of 12"> 9 / 12 |
 | 3 | README trackers as a chief capability | The renderer, contract and portfolio board behind every repo's tracker | <img src=".github/roadmap/wave-3.svg" width="220" alt="7 of 7"> 7 / 7 |
 | 4 | Harness adapters | Each harness's own state, read-only, into chief.* records | <img src=".github/roadmap/wave-4.svg" width="220" alt="6 of 9"> 6 / 9 |
 | 5 | Loop kit | What a /loop or workflow needs to report itself | <img src=".github/roadmap/wave-5.svg" width="220" alt="3 of 4"> 3 / 4 |
 | 6 | GitHub as the second display | Checks, PR comments, issues and Projects | <img src=".github/roadmap/wave-6.svg" width="220" alt="3 of 3"> 3 / 3 |
-| 7 | UI gauntlet | The observatory and desktop app, until the judge is wowed | <img src=".github/roadmap/wave-7.svg" width="220" alt="3 of 3"> 3 / 3 |
+| 7 | UI gauntlet | The observatory and desktop app, until the judge is wowed | <img src=".github/roadmap/wave-7.svg" width="220" alt="3 of 10"> 3 / 10 |
 | 8 | Later | Imports, extraction and upkeep | <img src=".github/roadmap/wave-8.svg" width="220" alt="3 of 10"> 3 / 10 |
 
 ### Before / after
@@ -64,8 +64,8 @@ chief started as a Ralph-loop tasklist runner and is now an observer-first obser
 | 0 | `portable-observation-doc` | Provider-neutral observation design | done | feature | PR #1 |
 | 0 | `readme-tracker-v0` | README tracker v0: roadmap.json → SVG bars and a README section, in ten repos<br>*This page. Seeds wave 3.* | done | feature | scripts/roadmap-tracker.mjs |
 | 1 | `decide-option0` | Approve Option 0: per-run chief.loop-run/v1 sidecars, Git as transport, opt-in read-only collection<br>*Operator, 2026-12-25: yes. A loop that opts in writes one chief.loop-run/v1 file per run in its own repository, Git carries it, and chief only reads it, where that is switched on.* | done | unblock | rosetta tracking-source-survey Q1 |
-| 1 | `decide-chief-cloud-future` | chief-cloud: a read-only multi-machine sync and hosted view, or archive | decision | unblock | rosetta tracking-source-survey Q2 |
-| 1 | `decide-option-ab-separate` | Keep Option A/B (moving tracker data or loop management) a separate quiet-time decision | decision | unblock | rosetta tracking-source-survey Q3 |
+| 1 | `decide-chief-cloud-future` | chief-cloud: a read-only multi-machine sync and hosted view, or archive<br>*Operator, 2026-12-25: keep it, as a read-only view across the operator's machines.* | done | unblock | rosetta tracking-source-survey Q2 |
+| 1 | `decide-option-ab-separate` | Keep Option A/B (moving tracker data or loop management) a separate quiet-time decision<br>*Operator, 2026-12-25: trackers stay where they are and chief reads them. Moving them stays a separate decision.* | done | unblock | rosetta tracking-source-survey Q3 |
 | 1 | `decide-active-seconds` | Unmeasured runtime.activeSeconds: change the contract or keep a generic observation<br>*Operator, 2026-12-25: make it optional. A loop that cannot measure its active time writes null, and it is shown as unknown. The contract changes together with the writer (loop-sidecar-kit).* | done | unblock | portable-gauntlet-observation Q2 |
 | 1 | `decide-adapter-sources` | Adapter source policy: documented sources only, or best-effort reads of SQLite/undocumented files<br>*Operator, 2026-12-24: adapters may read tools' undocumented local files, SQLite included, strictly read-only.* | done | unblock | native-harness-observer-first ADR |
 | 1 | `decide-tracker-contract` | Adopt chief.readme-tracker as a contract (the roadmap.json this page renders)<br>*The operator's launch prompt for this lane asks for the contract by name.* | done | unblock | backlog scan 2026-12-23 |
@@ -106,8 +106,15 @@ chief started as a Ralph-loop tasklist runner and is now an observer-first obser
 | 6 | `github-issues-projects` | Map tracker items to issues and a Projects board, both ways<br>*Accepted by the operator (4, 6, 7, 8, 8). The first run on real issues or a real board is the operator's: --dry-run first.* · rounds 4 → 6 → 7 → 8 → 8 | done | feature | gap analysis |
 | 7 | `observatory-ui-wow` | Observatory redesign: bars, loop drill-down, timelines, shots, until the judge is wowed<br>*Accepted by the operator (6, 6, 7, 6, 6, the lower of two blind judges each time; the old page scored 3). Both majors of the last round are fixed since and not judged again. Left, minor: seven days of rounds crowd, proposed loops and decision options give nothing to copy, Activity has no filter.* · rounds 6 → 6 → 7 → 6 → 6 (target 9) | done | feature | owner request 2026-12-23 |
 | 7 | `desktop-native-shell` | Desktop app: a native tray summary, deep links, per-loop notifications instead of an iframe<br>*Accepted by the operator (5, 7, 6, 6, 7, never a blocker). Every major found is fixed. Not checked: anything on a real Mac beyond the build, an installed package opening chief:// links, a real desktop's tray and notifications.* · rounds 5 → 7 → 6 → 6 → 7 (target 9) | done | feature | apps/desktop |
+| 7 | `impact-links` | Snapshot: a finding can carry a verdict and link to the project, plan or roadmap item it affects<br>*Five rounds: 7, 8, 8, 9, 8, never two nines running. The two gaps the last one found are mended and not judged again. Nothing known is open.* · rounds 7 → 8 → 8 → 9 → 8 | review | unblock | owner request 2026-12-24 |
+| 7 | `market-overview` | Market overview: every project with its status and what changed around it<br>*Five rounds: 5, 6, 5, 6, 6. Clearly preferred to the old screen each time, never a 9. The last two big complaints are reworked and not judged again. Still open: search does not put rivals first, and nothing on screen mentions the j and k keys.* · rounds 5 → 6 → 5 → 6 → 6 (target 9) | review | feature | owner request 2026-12-24 |
+| 7 | `market-project-page` | Project page: competitors with verdicts, claims at risk, implied work, a link to progress<br>*Five rounds: 7, 6, 7, 6, 6. Clearly preferred to the old page each time, never a 9. The last two complaints are reworked and not judged again. Still open: some rival notes read like working notes.* · rounds 7 → 6 → 7 → 6 → 6 (target 9) | review | feature | owner request 2026-12-24 |
+| 7 | `market-feed` | Market feed: changes in open-source projects and private companies, filtered by project and verdict<br>*Five rounds: 6, 6, 7, 6, 6. Clearly preferred to the old list each time, never a 9. The last two complaints are mended and not judged again. Still open: the title does not follow the filters, and the summary pushes the first finding down.* · rounds 6 → 6 → 7 → 6 → 6 (target 9) | review | feature | owner request 2026-12-24 |
+| 7 | `impact-view` | Impact view: from one finding to the plans and roadmap items it affects, and back<br>*Five rounds: 7, 8, 7, 8, 7. Clearly preferred to the old page each time, never a 9. The last two complaints are reworked and not judged again. Still open: the text that says a roadmap row came from a finding does not name it until the row is chosen.* · rounds 7 → 8 → 7 → 8 → 7 (target 9) | review | feature | owner request 2026-12-24 |
+| 7 | `market-desktop` | Desktop: notify on a new threat, open straight to the finding<br>*Five rounds: 6, 8, 8, 8.5, 8. The last fault is mended and seen working, and not judged again. Still open: a try on a real Mac, where clicking a notification, the menu bar and links are not proven.* · rounds 6 → 8 → 8 → 8.5 → 8 (target 9) | review | feature | owner request 2026-12-24 |
+| 7 | `market-states-a11y-copy` | Market views: responsive, keyboard, contrast, stale-data states and copy<br>*Five rounds: 5, 4, 7, 8, 7. Clearly preferred to the old version each time, never a 9. The last two gaps are mended and not judged again. Still open: small link areas on a phone, and wide screens stay half empty.* · rounds 5 → 4 → 7 → 8 → 7 (target 9) | review | feature | owner request 2026-12-24 |
 | 7 | `observatory-first-run` | A first start says what to do, not that nine sources failed<br>*Accepted by the operator (6, 7, 7, 8, 8, no major left). Left: offer the repositories found in other folders, say what each source would add, and a plainer example.* · rounds 6 → 7 → 7 → 8 → 8 | done | feature | found by chief-main |
-| 8 | `import-chief-cloud` | Import chief-cloud behind event/account seams (migration inventory first)<br>*Waits on decide-chief-cloud-future* | blocked | replace | portfolio-monorepo ADR |
+| 8 | `import-chief-cloud` | Import chief-cloud behind event/account seams (migration inventory first)<br>*Chief-cloud is kept (decide-chief-cloud-future), and the operator also said the repositories stay separate. Is this import dropped?* | decision | replace | portfolio-monorepo ADR |
 | 8 | `rosetta-watch-extract` | Extract rosetta's competitor watch into chief; keep strategy private | todo | replace | ROADMAP monorepo row |
 | 8 | `evidence-manifests` | First-class evidence: screenshots, video, logs, hashes, object storage | todo | feature | ROADMAP monorepo row |
 | 8 | `otel-signals` | OpenTelemetry-compatible run signals | todo | feature | ROADMAP monorepo row |

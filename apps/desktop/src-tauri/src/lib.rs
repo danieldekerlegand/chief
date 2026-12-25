@@ -16,7 +16,7 @@ use tauri::{
 };
 use tauri_plugin_autostart::{MacosLauncher, ManagerExt as AutostartManagerExt};
 use tauri_plugin_deep_link::DeepLinkExt;
-use tauri_plugin_notification::NotificationExt;
+use tauri_plugin_notification::{Action, ActionType, NotificationExt};
 use tauri_plugin_opener::OpenerExt;
 use tauri_plugin_shell::{process::CommandEvent, ShellExt};
 
@@ -35,6 +35,7 @@ struct Summary {
     status: String,
     waiting: usize,
     decisions: Vec<Line>,
+    threats: Vec<Line>,
     loops: Vec<Line>,
     unread: Vec<Line>,
 }
@@ -55,7 +56,7 @@ fn show(app: &AppHandle, page: Option<&str>) {
 /// `chief://loop/orchard%2Fmain` is the page `#/loop/orchard%2Fmain`. Anything else opens nothing.
 fn page_of(link: &str) -> Option<String> {
     let path = link.strip_prefix("chief://")?.trim_end_matches('/');
-    let known = ["loops", "loop", "decisions", "decision", "sessions", "projects", "project", "shots", "history", "library", "sources"];
+    let known = ["loops", "loop", "decisions", "decision", "sessions", "projects", "project", "market", "rivals", "finding", "shots", "history", "library", "sources"];
     let plain = path.len() < 500 && path.chars().all(|c| c.is_ascii_alphanumeric() || "/%-_.~:!*'()".contains(c));
     let whole = path.split('%').skip(1).all(|rest| rest.len() > 1 && rest.bytes().take(2).all(|b| b.is_ascii_hexdigit()));
     (plain && whole && known.contains(&path.split('/').next()?)).then(|| format!("#/{path}"))
@@ -83,7 +84,7 @@ fn mark(waiting: bool) -> Image<'static> {
 fn build_menu(app: &AppHandle, summary: &Summary) -> tauri::Result<Menu<Wry>> {
     let word = |id: &str, text: &str, enabled: bool| MenuItem::with_id(app, id, text, enabled, None::<&str>);
     let mut lines: Vec<Box<dyn IsMenuItem<Wry>>> = vec![Box::new(word("status", &summary.status, false)?)];
-    for (title, group) in [("Waiting on you", &summary.decisions), ("Running", &summary.loops), ("Not read", &summary.unread)] {
+    for (title, group) in [("Waiting on you", &summary.decisions), ("New threats", &summary.threats), ("Running", &summary.loops), ("Not read", &summary.unread)] {
         if group.is_empty() {
             continue;
         }
@@ -140,8 +141,14 @@ fn set_menu(app: AppHandle, menu: Summary) -> Result<(), String> {
 }
 
 #[tauri::command]
-fn notify(app: AppHandle, title: String, body: String) -> Result<(), String> {
-    app.notification().builder().title(title).body(body).show().map_err(|error| error.to_string())
+async fn notify(app: AppHandle, title: String, body: String, to: Option<String>) -> Result<(), String> {
+    // The plugin does not say when nothing is there to show it, as can be at login.
+    #[cfg(target_os = "linux")]
+    tauri::async_runtime::spawn_blocking(notify_rust::get_server_information).await.map_err(|error| error.to_string())?.map_err(|error| error.to_string())?;
+    let note = app.notification().builder().title(title).body(body).extra("to", to);
+    // macOS reports a click only on a notification that has a button.
+    let note = if cfg!(target_os = "macos") { note.action_type_id("page") } else { note };
+    note.show().map_err(|error| error.to_string())
 }
 
 #[tauri::command]
@@ -185,6 +192,13 @@ pub fn run() {
             let handle = app.handle().clone();
             app.manage(Wanted::default());
             keep_chiefd(handle.clone());
+            // A click on a notification opens the page it is about.
+            let clicked = handle.clone();
+            app.notification().register_action_types(vec![ActionType::builder("page").actions(vec![Action::builder("open", "Open").build()]).build()])?;
+            app.notification().on_action(move |action| {
+                let to = action.notification().and_then(|note| note.extra().get("to")).and_then(|to| to.as_str());
+                show(&clicked, to.filter(|page| page.starts_with("#/")));
+            })?;
             let first = Summary { status: "Reading your workspace…".into(), ..Default::default() };
             TrayIconBuilder::with_id("chief")
                 .icon(mark(false))
@@ -228,6 +242,7 @@ mod tests {
     fn a_link_opens_a_page_of_the_app_and_nothing_else() {
         assert_eq!(page_of("chief://loop/orchard%2Fmain").as_deref(), Some("#/loop/orchard%2Fmain"));
         assert_eq!(page_of("chief://loop/a%20(b)!").as_deref(), Some("#/loop/a%20(b)!"));
+        assert_eq!(page_of("chief://finding/hold-a-slot").as_deref(), Some("#/finding/hold-a-slot"));
         assert_eq!(page_of("chief://decisions/").as_deref(), Some("#/decisions"));
         for refused in ["https://example.org/loop/a", "chief://", "chief://settings", "chief://loop/<script>", "chief://loop/a b", "chief://loop/%", "chief://loop/%2", "chief://loop/%zz", "--hidden"] {
             assert_eq!(page_of(refused), None, "{refused}");

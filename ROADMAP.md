@@ -34,7 +34,7 @@ a separately configured source. The boundary and migration rules are recorded in
 | ✅ | Local `chiefd` API, SSE updates, and durable SQLite history | `services/chiefd` |
 | ✅ | Live observatory UI for loops, decisions, backlog, projects, roadmaps, history, research, and sources | `apps/portfolio` |
 | ✅ | Installable macOS/Linux Tauri tray shell with autostart and notifications | `apps/desktop` |
-| ⬜ | Import the former Chief Cloud control plane behind the engine's existing event and account seams | migration inventory required before source movement |
+| ⬜ | Import the former Chief Cloud control plane behind the engine's existing event and account seams | on hold: on 2026-12-25 the operator kept Chief Cloud as a read-only view across machines, in its own repository, and has still to say whether this import is dropped |
 | ⬜ | Extract Rosetta's reusable competitor watch and source adapters while preserving its private strategy as workspace data | compatibility collector reads Rosetta in place first |
 | ⬜ | Emit OpenTelemetry-compatible run signals and add optional trace-backend adapters | preserve Chief NDJSON as the local source contract |
 | ⬜ | Make evidence manifests first-class for screenshots, video, logs, documents, hashes, and object-storage references | `packages/contracts/portfolio.schema.json` seeds the record |

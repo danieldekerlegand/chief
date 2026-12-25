@@ -3,8 +3,8 @@
   "project": "chief",
   "title": "chief — roadmap and loop tracker",
   "lede": "chief started as a Ralph-loop tasklist runner and is now an observer-first observatory: contracts, collectors, chiefd and a portfolio app. The direction from here: make chief the easy way to follow many long-running gauntlet loops across repos, machines, harnesses (Claude Code, Codex, Antigravity, Devin, OpenCode) and companies — by owning the README tracker this page is drawn with, reading each harness's own state read-only, and using Git and GitHub as the transport and the second display.",
-  "updated": "2026-12-25T06:41:09+00:00",
-  "nextUp": "the three operator decisions in wave 1, then green CI with the Python suites in the gate.",
+  "updated": "2026-12-25T15:05:35+00:00",
+  "nextUp": "the market views in wave 7, then the writer that lets any loop report itself.",
   "waves": [
     {
       "id": 0,
@@ -119,17 +119,21 @@
       "wave": 1,
       "id": "decide-chief-cloud-future",
       "title": "chief-cloud: a read-only multi-machine sync and hosted view, or archive",
-      "status": "decision",
+      "status": "done",
       "category": "unblock",
-      "source": "rosetta tracking-source-survey Q2"
+      "source": "rosetta tracking-source-survey Q2",
+      "doneAt": "2026-12-25T07:42:17+00:00",
+      "note": "Operator, 2026-12-25: keep it, as a read-only view across the operator's machines."
     },
     {
       "wave": 1,
       "id": "decide-option-ab-separate",
       "title": "Keep Option A/B (moving tracker data or loop management) a separate quiet-time decision",
-      "status": "decision",
+      "status": "done",
       "category": "unblock",
-      "source": "rosetta tracking-source-survey Q3"
+      "source": "rosetta tracking-source-survey Q3",
+      "doneAt": "2026-12-25T07:42:17+00:00",
+      "note": "Operator, 2026-12-25: trackers stay where they are and chief reads them. Moving them stays a separate decision."
     },
     {
       "wave": 1,
@@ -1420,13 +1424,341 @@
       "doneAt": "2026-12-25T01:13:20+00:00"
     },
     {
+      "id": "impact-links",
+      "title": "Snapshot: a finding can carry a verdict and link to the project, plan or roadmap item it affects",
+      "status": "review",
+      "category": "unblock",
+      "source": "owner request 2026-12-24",
+      "note": "Five rounds: 7, 8, 8, 9, 8, never two nines running. The two gaps the last one found are mended and not judged again. Nothing known is open.",
+      "wave": 7,
+      "rounds": [
+        {
+          "at": "2026-12-25T07:48:31+00:00",
+          "score": 7,
+          "blockers": 0,
+          "majors": 1,
+          "note": "A plan that points nowhere was not noticed; it is now looked for in the project and the private workspace."
+        },
+        {
+          "at": "2026-12-25T07:58:23+00:00",
+          "score": 8,
+          "blockers": 0,
+          "majors": 0,
+          "note": "Names projects outside the workspace, refuses a plan that is not a file, and a broken shared system no longer stops the screens."
+        },
+        {
+          "at": "2026-12-25T08:07:38+00:00",
+          "score": 8,
+          "blockers": 0,
+          "majors": 0,
+          "note": "A README's second heading could hide its first sentence, and two pieces of work with one id went unnoticed. Mended."
+        },
+        {
+          "at": "2026-12-25T08:16:53+00:00",
+          "score": 9,
+          "blockers": 0,
+          "majors": 0,
+          "note": "First pass at 9. A README's odd fences and abbreviations are read better since."
+        },
+        {
+          "at": "2026-12-25T08:24:33+00:00",
+          "score": 8,
+          "blockers": 0,
+          "majors": 0,
+          "note": "One README's first words sat too far down to be found, and half a character in the record stopped the reading. Both mended."
+        }
+      ]
+    },
+    {
+      "id": "market-overview",
+      "title": "Market overview: every project with its status and what changed around it",
+      "status": "review",
+      "category": "feature",
+      "source": "owner request 2026-12-24",
+      "note": "Five rounds: 5, 6, 5, 6, 6. Clearly preferred to the old screen each time, never a 9. The last two big complaints are reworked and not judged again. Still open: search does not put rivals first, and nothing on screen mentions the j and k keys.",
+      "target": 9,
+      "wave": 7,
+      "rounds": [
+        {
+          "at": "2026-12-25T07:58:23+00:00",
+          "score": 5,
+          "blockers": 0,
+          "majors": 5,
+          "note": "It did not say what changed, called an unsearched project safe, and its first card led nowhere. All three are mended."
+        },
+        {
+          "at": "2026-12-25T08:07:38+00:00",
+          "score": 6,
+          "blockers": 0,
+          "majors": 2,
+          "note": "The projects started too low and a question page did not help to answer it. The table comes first now, and a question carries its choices."
+        },
+        {
+          "at": "2026-12-25T08:16:53+00:00",
+          "score": 5,
+          "blockers": 0,
+          "majors": 3,
+          "note": "Rows hid questions, the news named nobody and a tag was cut off. A briefing names it now, and every row counts its own questions."
+        },
+        {
+          "at": "2026-12-25T08:24:33+00:00",
+          "score": 6,
+          "blockers": 0,
+          "majors": 2,
+          "note": "Two judges, both 6: new questions were undercounted, and blocked work did not show. Now one list, changed projects first, each opening in place with its question and the suggested answer."
+        },
+        {
+          "at": "2026-12-25T08:30:07+00:00",
+          "score": 6,
+          "blockers": 0,
+          "majors": 2,
+          "note": "Two judges, both 6 against 3 for the old screen. New threats were counted and not explained, and the roadmap's colours had no key. Both reworked."
+        }
+      ]
+    },
+    {
+      "id": "market-project-page",
+      "title": "Project page: competitors with verdicts, claims at risk, implied work, a link to progress",
+      "status": "review",
+      "category": "feature",
+      "source": "owner request 2026-12-24",
+      "note": "Five rounds: 7, 6, 7, 6, 6. Clearly preferred to the old page each time, never a 9. The last two complaints are reworked and not judged again. Still open: some rival notes read like working notes.",
+      "target": 9,
+      "wave": 7,
+      "rounds": [
+        {
+          "at": "2026-12-25T08:39:52+00:00",
+          "score": 7,
+          "blockers": 0,
+          "majors": 1,
+          "note": "Preferred, 7 against 4. A claim that no longer held did not show the work that mends it. Each claim is one story now, and search finds rivals."
+        },
+        {
+          "at": "2026-12-25T08:44:46+00:00",
+          "score": 6,
+          "blockers": 0,
+          "majors": 2,
+          "note": "Preferred, 6 against 4. The jobs were split over three lists with no order, and going back lost your place. One numbered list now, with the first job named at the top."
+        },
+        {
+          "at": "2026-12-25T08:50:09+00:00",
+          "score": 7,
+          "blockers": 0,
+          "majors": 1,
+          "note": "Preferred, 7 against 4. The same jobs were printed three times over. Each is told once now, and pointing at a rival, a claim or a job lights up what belongs together."
+        },
+        {
+          "at": "2026-12-25T08:55:01+00:00",
+          "score": 6,
+          "blockers": 0,
+          "majors": 2,
+          "note": "Preferred, 6 against 5; 8 on looks alone. Shortened reasons could not be read by keyboard and the lit numbers were too faint. Both mended, and a question now lists its choices to pick from."
+        },
+        {
+          "at": "2026-12-25T09:00:15+00:00",
+          "score": 6,
+          "blockers": 0,
+          "majors": 2,
+          "note": "Two judges, both 6, against 5 and 4 for the old page. A click could light the wrong job, and a heading broke at the small size. Both reworked: a short list where the open job stays lit with its claim and rivals."
+        }
+      ]
+    },
+    {
+      "id": "market-feed",
+      "title": "Market feed: changes in open-source projects and private companies, filtered by project and verdict",
+      "status": "review",
+      "category": "feature",
+      "source": "owner request 2026-12-24",
+      "note": "Five rounds: 6, 6, 7, 6, 6. Clearly preferred to the old list each time, never a 9. The last two complaints are mended and not judged again. Still open: the title does not follow the filters, and the summary pushes the first finding down.",
+      "target": 9,
+      "wave": 7,
+      "rounds": [
+        {
+          "at": "2026-12-25T09:12:05+00:00",
+          "score": 6,
+          "blockers": 0,
+          "majors": 2,
+          "note": "Preferred, 6 against 5. Threats came after six rows about the same rivals, and nothing said how far the work on them is. One row a rival now, with its questions, its work and where each stands."
+        },
+        {
+          "at": "2026-12-25T09:17:28+00:00",
+          "score": 6,
+          "blockers": 0,
+          "majors": 2,
+          "note": "Preferred, 6 against 5; 7 on looks. The summary made ideas sound like work under way, and keyboard focus could hide behind the pinned bars. A tally now says how far each answer is and narrows the list."
+        },
+        {
+          "at": "2026-12-25T09:21:51+00:00",
+          "score": 7,
+          "blockers": 0,
+          "majors": 1,
+          "note": "Preferred, 7 against 5. The first screen showed one project, so news on two others waited below the fold. A line for each project now says how many threats are new and how far the answers are."
+        },
+        {
+          "at": "2026-12-25T09:26:28+00:00",
+          "score": 6,
+          "blockers": 0,
+          "majors": 2,
+          "note": "Preferred, 6 against 5; the main screen alone got 8. Some counts disagreed with the rows below them, and the project's name scrolled away. A rival has one row now, every count is of rows, and each row names its project."
+        },
+        {
+          "at": "2026-12-25T09:31:38+00:00",
+          "score": 6,
+          "blockers": 0,
+          "majors": 2,
+          "note": "Two judges, 7 and 6, against 5 for the old list both times. The summary counted rivals where the rows showed jobs, and the j key stopped at a folded line. Both mended."
+        }
+      ]
+    },
+    {
+      "id": "impact-view",
+      "title": "Impact view: from one finding to the plans and roadmap items it affects, and back",
+      "status": "review",
+      "category": "feature",
+      "source": "owner request 2026-12-24",
+      "note": "Five rounds: 7, 8, 7, 8, 7. Clearly preferred to the old page each time, never a 9. The last two complaints are reworked and not judged again. Still open: the text that says a roadmap row came from a finding does not name it until the row is chosen.",
+      "target": 9,
+      "wave": 7,
+      "rounds": [
+        {
+          "at": "2026-12-25T09:40:46+00:00",
+          "score": 7,
+          "blockers": 0,
+          "majors": 2,
+          "note": "Preferred, 7 against 4; the way to a roadmap item and back got 8. At the small size a question's answers sat below the fold and a claim was squeezed into a thin column. What matters most for that kind of finding comes first now."
+        },
+        {
+          "at": "2026-12-25T09:45:55+00:00",
+          "score": 8,
+          "blockers": 0,
+          "majors": 0,
+          "note": "Preferred, 8 against 3, with nothing major. Blocked work did not say why. It now gives the reason and that step to copy, or the way to the question it waits on, and a copied roadmap item is complete."
+        },
+        {
+          "at": "2026-12-25T09:51:47+00:00",
+          "score": 7,
+          "blockers": 0,
+          "majors": 1,
+          "note": "Preferred, 7 against 4; the finding itself held at 8. The longer label ran into the titles on the roadmap list. Mended, and a claim now shows the project's exact sentences beside the rival, with wording to use instead."
+        },
+        {
+          "at": "2026-12-25T09:55:29+00:00",
+          "score": 8,
+          "blockers": 0,
+          "majors": 0,
+          "note": "Preferred, 8 against 4, with nothing major. Findings opened with a tally of rivals. The nearest rival's own reason leads now, the freeing step comes first, and the roadmap item links to its question."
+        },
+        {
+          "at": "2026-12-25T10:01:47+00:00",
+          "score": 7,
+          "blockers": 0,
+          "majors": 1,
+          "note": "Two judges, both 7 against 4. A finding opened with a rival's general line instead of the fact, and one page wrongly said no claim was in doubt. Both reworked: the fact leads, and a claim doubted by a related finding is shown and linked."
+        }
+      ]
+    },
+    {
+      "id": "market-desktop",
+      "title": "Desktop: notify on a new threat, open straight to the finding",
+      "status": "review",
+      "category": "feature",
+      "source": "owner request 2026-12-24",
+      "note": "Five rounds: 6, 8, 8, 8.5, 8. The last fault is mended and seen working, and not judged again. Still open: a try on a real Mac, where clicking a notification, the menu bar and links are not proven.",
+      "target": 9,
+      "wave": 7,
+      "rounds": [
+        {
+          "at": "2026-12-25T10:26:32+00:00",
+          "score": 6,
+          "blockers": 1,
+          "majors": 3,
+          "note": "On macOS a click on a notification would have done nothing: the plugin waits only where there is a button. Marking as read left the menu stale, a told threat could miss the screen, and a click could open the wrong finding. All mended, with tests for the page's side."
+        },
+        {
+          "at": "2026-12-25T10:45:43+00:00",
+          "score": 8,
+          "blockers": 0,
+          "majors": 1,
+          "note": "The app held up; the major was a stray folder of sample screenshots committed by mistake, now gone. A threat nobody could show at login is told later, and the menu names every project's first threat before any second."
+        },
+        {
+          "at": "2026-12-25T11:04:34+00:00",
+          "score": 8,
+          "blockers": 0,
+          "majors": 0,
+          "note": "No blockers or majors on Linux. A decision or loop that could not be shown was lost, and one failure of two told the other again. Both mended, a rival that comes and goes is told once, and an old notification still leads to its rival."
+        },
+        {
+          "at": "2026-12-25T11:15:08+00:00",
+          "score": 8.5,
+          "blockers": 0,
+          "majors": 0,
+          "note": "No blockers or majors. A late notification could say what no longer held; it is checked against the current reading now. A link that fails says so, and a market record gone missing no longer looks as if there never was one."
+        },
+        {
+          "at": "2026-12-25T11:29:32+00:00",
+          "score": 8,
+          "blockers": 0,
+          "majors": 1,
+          "note": "Two judges, both 8, with one fault found by both: a threat that left or eased, was marked as read and came back was listed and not told. What was marked as read is now where news starts from, seen working in the app."
+        }
+      ]
+    },
+    {
+      "id": "market-states-a11y-copy",
+      "title": "Market views: responsive, keyboard, contrast, stale-data states and copy",
+      "status": "review",
+      "category": "feature",
+      "source": "owner request 2026-12-24",
+      "note": "Five rounds: 5, 4, 7, 8, 7. Clearly preferred to the old version each time, never a 9. The last two gaps are mended and not judged again. Still open: small link areas on a phone, and wide screens stay half empty.",
+      "target": 9,
+      "wave": 7,
+      "rounds": [
+        {
+          "at": "2026-12-25T13:36:29+00:00",
+          "score": 5,
+          "blockers": 0,
+          "majors": 5,
+          "note": "Preferred, 7 against 5 on looks. In use both got 5: the skip link left the page, a refresh lost your place and a lost connection was hardly mentioned. All reworked."
+        },
+        {
+          "at": "2026-12-25T14:01:19+00:00",
+          "score": 4,
+          "blockers": 1,
+          "majors": 2,
+          "note": "8 against 5 on looks. In use a 4: the last repair cut off the suggested answers. They read in full again, and a check now looks for cut text on every page."
+        },
+        {
+          "at": "2026-12-25T14:14:24+00:00",
+          "score": 7,
+          "blockers": 0,
+          "majors": 1,
+          "note": "Preferred, 7 against 5. The line after an outage missed what had gone. It counts that now, and a broken market record leaves the last whole one on screen with the repair beside it."
+        },
+        {
+          "at": "2026-12-25T14:29:48+00:00",
+          "score": 8,
+          "blockers": 0,
+          "majors": 0,
+          "note": "Preferred, 8 against 5, no serious fault. The phone list is denser, a lost connection has its own strip, and an error can be tried again. The heading leads to what is new."
+        },
+        {
+          "at": "2026-12-25T15:05:27+00:00",
+          "score": 7,
+          "blockers": 0,
+          "majors": 2,
+          "note": "Two judges, both 7, against 5 for the old version. Each named one gap: a project's own page was silent about a broken record, and an outage hid how old the page was. Both mended."
+        }
+      ]
+    },
+    {
       "wave": 8,
       "id": "import-chief-cloud",
       "title": "Import chief-cloud behind event/account seams (migration inventory first)",
-      "status": "blocked",
+      "status": "decision",
       "category": "replace",
       "source": "portfolio-monorepo ADR",
-      "note": "Waits on decide-chief-cloud-future"
+      "note": "Chief-cloud is kept (decide-chief-cloud-future), and the operator also said the repositories stay separate. Is this import dropped?"
     },
     {
       "wave": 8,
@@ -1801,15 +2133,15 @@
   "loops": [
     {
       "id": "chief-main",
-      "status": "active",
-      "item": "loop-sidecar-kit",
+      "status": "blocked",
+      "item": "market-states-a11y-copy",
       "harness": "claude-code",
       "machine": "claude.ai cloud session",
-      "summary": "Both questions about status files are answered. Building the writer starts once pull request 3 is merged.",
+      "summary": "The market screens and the desktop app are built and wait for the operator: accept them, or ask for more rounds?",
       "title": "Backlog and observatory UI",
-      "round": 0,
-      "updatedAt": "2026-12-25T06:41:09+00:00",
-      "stage": "waiting"
+      "round": 5,
+      "updatedAt": "2026-12-25T15:05:35+00:00",
+      "stage": "review"
     }
   ]
 }

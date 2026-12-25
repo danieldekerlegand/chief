@@ -7,7 +7,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
-import { build, loopStatus, stageStatus } from '../public/model.js';
+import { build, changes, digest, findings, stage, reached, loopStatus, stageStatus } from '../public/model.js';
 import { axis, climb, html, link, meter, shot } from '../public/parts.js';
 
 const NOW = Date.UTC(2026, 11, 24, 12), ago = (hours) => new Date(NOW - hours * 3600e3).toISOString();
@@ -81,12 +81,49 @@ test('what a source wrote is never markup, and only the web is a link', () => {
   assert.doesNotMatch(shot({ before: null, after: 'javascript:alert(1)', caption: '<i>', at: null }, NOW, '').markup, /src="javascript:|<i>/);
 });
 
+test('a market record says what surrounds each project, and never guesses', () => {
+  const judged = (project, verdict, judgedAt) => ({ project, verdict, judgedAt, why: '' }), rival = (id, projects) => ({ id, name: id, kind: 'company', url: '', stars: null, projects });
+  const work = (id, impact, items) => ({ id, project: 'p', title: id, impact, competitors: ['a', 'lost'], items, plan: null, operator: false, why: '' });
+  const state = { project: 'p', title: 'P', waves: [{ id: 1, theme: 'One' }], loops: [], items: [{ id: 'known', wave: 1, title: 'Known', status: 'todo' }] };
+  const m = build({ workspace: { system: { name: 'Core', projects: ['q', 'quiet'] } }, projects: [{ id: 'p', name: 'p' }], trackers: [{ project: 'p', path: '/w/p', source: 's', state, rounds: {}, counts: {}, issue: null }],
+    market: { updated: '2026-12-24', competitors: [rival('a', [judged('p', 'threat', '2026-12-20'), judged('q', 'ignore', null)]), rival('b', [judged('p', 'threat', '2026-12-23')])], impacts: [work('small', 'low', []), work('big', 'high', ['known', 'gone'])], scans: [{ project: 'p', at: '2026-12-24', complete: false }] } }, NOW).market;
+  const row = Object.fromEntries(m.rows.map((r) => [r.id, r]));
+  assert.deepEqual([row.p.counts.threat, row.p.nearest.id, row.p.partly, row.p.shared], [2, 'a', true, false]);
+  assert.deepEqual([row.q.counts.ignore, row.q.nearest, row.q.scanned, row.q.shared, row.quiet.rivals.length], [1, null, null, true, 0]);
+  assert.deepEqual(m.work.map((w) => w.id), ['big', 'small'], 'what matters most comes first');
+  assert.deepEqual([m.work[0].rivals.length, m.work[0].items.map((i) => i.item?.title ?? null)], [1, ['Known', null]]);
+  assert.equal(build({}, NOW).market, null);
+  const order = (...impacts) => build({ projects: [], market: { ...m.record, impacts } }, NOW).market.work.map((w) => w.id);
+  assert.deepEqual(order({ ...work('last', 'high', []), after: ['first'] }, work('other', 'high', []), work('first', 'low', [])), ['other', 'first', 'last'], 'work stands below what it waits for');
+  assert.deepEqual(order({ ...work('x', 'high', []), after: ['y', 'gone'] }, { ...work('y', 'high', []), after: ['x'] }), ['x', 'y'], 'and two that wait for each other still show');
+  assert.deepEqual(m.work.map((w) => w.board), ['here', 'here']);
+  assert.equal(build({ workspace: { system: { name: 'Core' } }, projects: [{ id: 'z', name: 'z' }], market: { updated: '2026-12-24', competitors: [], impacts: [], scans: [] } }, NOW).market.rows[0].id, 'z', 'every project has a row, and half a system breaks nothing');
+  const before = { ...m.record, competitors: [rival('a', [judged('p', 'ignore', null), judged('q', 'ignore', null)])], impacts: [m.record.impacts[0]] };
+  assert.deepEqual(changes(m, digest(m.record, NOW)), [], 'nothing changed');
+  assert.deepEqual(findings(m, digest(m.record, NOW)).filter((one) => one.turn), [], 'and the feed marks nothing as new');
+  assert.equal(findings(m, null).length, m.rivals.length, 'a first look lists every verdict once');
+  assert.ok(findings(m, digest(before, NOW)).some((one) => one.turn === 'New threat' && one.id === 'a' && one.project === 'p'), 'a verdict that moved says how');
+  assert.ok(findings(m, digest(before, NOW)).filter((one) => !one.verdict).every((one) => !findings(m, digest(before, NOW)).some((r) => r.turn === 'New threat' && r.work.some((w) => w.id === one.id))), 'new work on a new threat is told once, with it');
+  const asksB = { ...work('ask', 'high', []), operator: true, competitors: ['b'] }, told = findings(build({ projects: [], market: { ...m.record, impacts: [...m.record.impacts, asksB] } }, NOW).market, digest(m.record, NOW));
+  assert.deepEqual([told.length, told.find((one) => one.turn)?.id, told.find((one) => one.turn)?.verdict], [m.rivals.length, 'b', 'threat'], 'a new question on a rival already judged is told on its row');
+  const answer = (over, status) => stage({ operator: false, items: status ? [{ item: { status } }] : [], ...over });
+  assert.deepEqual([answer({ operator: true }, 'passed'), answer({}), answer({}, 'todo'), answer({}, 'running')], ['asks', 'idea', 'planned', 'begun'], 'an idea on no roadmap is not called begun');
+  assert.deepEqual(['asks', 'idea', 'none'].map((s) => reached({ verdict: 'threat', work: [{ operator: true, items: [] }, { operator: false, items: [] }] }, s)), [true, true, false], 'a finding counts under every state its work is in');
+  for (const junk of [null, {}, 5, 'x', [], { at: NOW, verdicts: {}, work: 5 }]) assert.deepEqual(changes(m, junk), [], 'a first visit, or junk, compares with nothing');
+  const after = { ...m.record, competitors: [], impacts: [{ ...m.record.impacts[0], operator: true }] };
+  assert.deepEqual(changes(build({ projects: [{ id: 'p', name: 'p' }], market: after }, NOW).market, digest(m.record, NOW)).map((c) => [c.id, c.gone, c.pressed.length, c.done]), [['p', 2, 1, 1], ['q', 0, 0, 0]], 'what left the record is a change too');
+  assert.equal(changes(build({ projects: [], market: { ...m.record, impacts: [{ ...m.record.impacts[1], operator: true }] } }, NOW).market, digest(m.record, NOW))[0].pressed[0].turn, 'New question');
+  assert.deepEqual(changes(build({ projects: [], market: { ...m.record, competitors: [], impacts: [] } }, NOW).market, digest(m.record, NOW)).map((c) => [c.id, c.gone, c.dropped, c.done]).sort(), [['p', 2, 0, 2], ['q', 0, 1, 0]], 'and so is a project that left it');
+  assert.deepEqual(changes(m, digest(before, NOW)).map((c) => [c.id, c.threats.map((r) => r.id), c.gone, c.work.map((w) => w.id)]), [['p', ['a', 'b'], 0, ['big']]]);
+});
+
 test('the demo workspace fills every screen', () => {
   const dir = mkdtempSync(join(tmpdir(), 'chief-demo-'));
   try {
     execFileSync(process.execPath, [fileURLToPath(new URL('../demo/demo.mjs', import.meta.url)), dir]);
     const m = build(JSON.parse(readFileSync(join(dir, 'snapshot.json'), 'utf8')));
     for (const part of ['loops', 'decisions', 'sessions', 'projects', 'shots', 'proposed', 'research', 'ideas', 'sources']) assert.ok(m[part].length, part);
+    assert.ok(m.market.rows.length >= 6 && m.market.work.length && m.market.rows.some((r) => r.shared));
     assert.ok(new Set(m.loops.map((l) => l.group)).size >= 6);
   } finally { rmSync(dir, { recursive: true, force: true }); }
 });

@@ -1,9 +1,12 @@
 # Decision: Chief is the development-operations monorepo
 
-> **Status:** Current · **Updated:** 2026-12-24 · **Owner:** chief
+> **Status:** Current · **Updated:** 2026-12-25 · **Owner:** chief
 
 > **Amended by** [Chief observes native coding harnesses first](native-harness-observer-first.md), which
 > replaces the execution-first path this record describes. The monorepo decision itself stands.
+
+> **2026-12-25:** the operator keeps Chief Cloud as a read-only view across machines, and keeps the repositories
+> separate. Whether its import below is dropped is still to be answered.
 
 **Phase:** decided
 

@@ -1,0 +1,56 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://chief.dev/contracts/market.schema.json",
+  "title": "Chief market record",
+  "description": "What a private workspace knows about the competitors of its projects, and which of its own plans each finding touches. Written by that workspace; Chief only reads it.",
+  "type": "object",
+  "required": ["schemaVersion", "updated", "competitors", "impacts"],
+  "properties": {
+    "schemaVersion": {"const": "chief.market/v1"},
+    "updated": {"type": "string", "description": "The newest date in the record"},
+    "competitors": {"type": "array", "items": {"$ref": "#/$defs/competitor"}},
+    "impacts": {"type": "array", "items": {"$ref": "#/$defs/impact"}},
+    "scans": {"type": "array", "description": "When each project's competitors were last looked for", "items": {"$ref": "#/$defs/scan"}},
+    "leftOut": {"type": "array", "description": "Judgements the writer could not carry over, by name", "items": {"type": "string"}}
+  },
+  "$defs": {
+    "competitor": {
+      "type": "object",
+      "description": "Null is not known, and never zero or no.",
+      "required": ["id", "name", "kind", "url", "projects"],
+      "properties": {
+        "id": {"type": "string", "description": "owner/repo, or a company's name"}, "name": {"type": "string"},
+        "kind": {"enum": ["open-source", "company"]}, "url": {"type": "string"}, "about": {"type": "string"},
+        "stars": {"type": ["integer", "null"]}, "licence": {"type": ["string", "null"]}, "pushed": {"type": ["string", "null"]},
+        "archived": {"type": "boolean"}, "notFound": {"type": "boolean", "description": "The last scan did not find it under this name"},
+        "nextReadAt": {"type": ["string", "null"], "description": "When a page read by hand is due again"},
+        "projects": {"type": "array", "items": {"$ref": "#/$defs/judgement"}}
+      }
+    },
+    "judgement": {
+      "type": "object",
+      "required": ["project", "verdict", "judgedAt", "why"],
+      "properties": {
+        "project": {"type": "string"},
+        "verdict": {"enum": ["threat", "socket", "ignore", "unjudged"], "description": "threat: does this project's job. socket: does a neighbouring job, to bind and not to build. ignore: neither. unjudged: nobody has said"},
+        "judgedAt": {"type": ["string", "null"]}, "why": {"type": "string"}
+      }
+    },
+    "impact": {
+      "type": "object",
+      "description": "One piece of work that a finding creates for a project.",
+      "required": ["id", "project", "title", "impact", "competitors", "items", "plan", "operator"],
+      "properties": {
+        "id": {"type": "string"}, "project": {"type": "string"}, "title": {"type": "string"}, "detail": {"type": "string"},
+        "category": {"type": "string"}, "impact": {"enum": ["high", "medium", "low"]}, "why": {"type": "string"},
+        "operator": {"type": "boolean", "description": "The operator has to decide it"}, "ask": {"type": ["string", "null"], "description": "The question to answer, when the operator has to"}, "options": {"type": "array", "description": "The answers to choose from. Where there is advice, the first is the one it advises", "items": {"type": "object", "additionalProperties": false, "required": ["choice", "means"], "properties": {"choice": {"type": "string", "minLength": 1}, "means": {"type": "string", "description": "What choosing it brings"}}}}, "advice": {"type": ["string", "null"], "description": "What the writer would choose, and why"},
+        "after": {"type": "array", "items": {"type": "string"}, "description": "Ids of work in this record that has to be done first"},
+        "claim": {"type": ["object", "null"], "description": "What the project says of itself, where the work is about that", "additionalProperties": false, "required": ["says", "standing"], "properties": {"says": {"type": "string", "minLength": 1}, "standing": {"enum": ["broken", "contested", "unproven"], "description": "broken: a rival made it untrue. contested: a rival says it too, or soon will. unproven: nobody has checked"}, "instead": {"type": ["string", "null"], "description": "What can still be said"}, "words": {"type": "array", "description": "The sentences that say it, word for word, each with the file it is in", "items": {"type": "object", "additionalProperties": false, "required": ["text", "file"], "properties": {"text": {"type": "string", "minLength": 1}, "file": {"type": "string", "minLength": 1}}}}}},
+        "competitors": {"type": "array", "items": {"type": "string"}, "description": "Ids of competitors in this record"},
+        "items": {"type": "array", "items": {"type": "string"}, "description": "Ids of items on the project's roadmap tracker"},
+        "plan": {"type": ["string", "null"], "description": "A document in the project or in the private workspace"}
+      }
+    },
+    "scan": {"type": "object", "required": ["project", "at", "complete"], "properties": {"project": {"type": "string"}, "at": {"type": ["string", "null"]}, "complete": {"type": "boolean"}}}
+  }
+}
