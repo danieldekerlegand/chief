@@ -11,9 +11,9 @@ without taking control of those native harnesses.
 
 chief started as a Ralph-loop tasklist runner and is now an observer-first observatory: contracts, collectors, chiefd and a portfolio app. The direction from here: make chief the easy way to follow many long-running gauntlet loops across repos, machines, harnesses (Claude Code, Codex, Antigravity, Devin, OpenCode) and companies — by owning the README tracker this page is drawn with, reading each harness's own state read-only, and using Git and GitHub as the transport and the second display.
 
-**35 of 60 items done** — 5 todo · 9 in-progress · 4 decision owed · 6 blocked · 1 parked · 35 done. *Updated 2026-12-25 01:22.*
+**36 of 60 items done** — 5 todo · 6 in-progress · 2 review · 4 decision owed · 6 blocked · 1 parked · 36 done. *Updated 2026-12-25 01:28.*
 
-<img src=".github/roadmap/overall.svg" width="640" alt="35 of 60 items done">
+<img src=".github/roadmap/overall.svg" width="640" alt="36 of 60 items done">
 
 *One segment per item: green done · striped blue in progress · purple in review · amber decision owed · red blocked · light grey parked · grey not started.*
 
@@ -21,11 +21,11 @@ chief started as a Ralph-loop tasklist runner and is now an observer-first obser
 
 | Loop lane | Status | Working on | Round | Harness · machine | Updated | Latest |
 |---|---|---|---|---|---|---|
-| Backlog and observatory UI | ▶ active | `cigate-run-window` · build | 5 | claude-code · claude.ai cloud session | 2026-12-25 01:22 | chief cigate has its first 9 and is with its last critic; chief track merge has its round 1 findings fixed and goes to its second. The operator gave one more round each to the board, shots, session correlation, the Claude session adapter and Claude schedules; it is under way. |
+| Backlog and observatory UI | ▶ active | `tracker-merge-conflicts` · build | 2 | claude-code · claude.ai cloud session | 2026-12-25 01:28 | chief cigate is done (9, 9). The board and shots had their extra round and wait for the operator again; session correlation, the Claude session adapter and Claude schedules are in theirs. chief track merge goes to its second critic. |
 
 **Waiting on the operator:** `decide-option0` Approve Option 0: per-run chief.loop-run/v1 sidecars, Git as transport, opt-in read-only collection · `decide-chief-cloud-future` chief-cloud: a read-only multi-machine sync and hosted view, or archive · `decide-option-ab-separate` Keep Option A/B (moving tracker data or loop management) a separate quiet-time decision · `decide-active-seconds` Unmeasured runtime.activeSeconds: change the contract or keep a generic observation
 
-**Recently done:** `tracker-collector` (2026-12-25) · `codex-rollout-adapter` (2026-12-25) · `loop-init` (2026-12-25) · `chief-track-cli` (2026-12-25) · `observatory-ui-wow` (2026-12-25)
+**Recently done:** `cigate-run-window` (2026-12-25) · `tracker-collector` (2026-12-25) · `codex-rollout-adapter` (2026-12-25) · `loop-init` (2026-12-25) · `chief-track-cli` (2026-12-25)
 
 | Wave | Theme | Focus | Progress |
 |---|---|---|---|
@@ -37,7 +37,7 @@ chief started as a Ralph-loop tasklist runner and is now an observer-first obser
 | 5 | Loop kit | What a /loop or workflow needs to report itself | <img src=".github/roadmap/wave-5.svg" width="220" alt="3 of 4"> 3 / 4 |
 | 6 | GitHub as the second display | Checks, PR comments, issues and Projects | <img src=".github/roadmap/wave-6.svg" width="220" alt="3 of 3"> 3 / 3 |
 | 7 | UI gauntlet | The observatory and desktop app, until the judge is wowed | <img src=".github/roadmap/wave-7.svg" width="220" alt="3 of 3"> 3 / 3 |
-| 8 | Later | Imports, extraction and upkeep | <img src=".github/roadmap/wave-8.svg" width="220" alt="1 of 10"> 1 / 10 |
+| 8 | Later | Imports, extraction and upkeep | <img src=".github/roadmap/wave-8.svg" width="220" alt="2 of 10"> 2 / 10 |
 
 ### Before / after
 
@@ -85,9 +85,9 @@ chief started as a Ralph-loop tasklist runner and is now an observer-first obser
 | 3 | `tracker-renderer-home` | chief owns the renderer; repos vendor it under a byte-identical drift gate<br>*Done when: one original, vendored copies compared byte for byte, drift fails --check.* · rounds 7 → 8 → 8 → 9 → 9 | done | feature | scripts/roadmap-tracker.mjs |
 | 3 | `chief-track-cli` | chief track set\|round\|loop\|shot: one CLI for every repo's tracker<br>*Accepted by the operator (5, 8, 7, 8, 9). Every subcommand works from any repo and a refused one changes nothing.* · rounds 5 → 8 → 7 → 8 → 9 | done | feature | backlog scan 2026-12-23 |
 | 3 | `tracker-collector` | The portfolio collector reads every repo's .github/roadmap/roadmap.json<br>*Accepted by the operator (9, 8, 8, 9, 8, 9). The snapshot carries every scanned repo's tracker, unreadable ones named, drift reported.* · rounds 9 → 8 → 8 → 9 → 8 → 9 | done | feature | collectors/portfolio/collect.py |
-| 3 | `portfolio-board` | A generated cross-repo board (a README like vibe-trackers') with every repo's bars and live loops<br>*Built as npm run portfolio:board, into a Git-ignored directory. Done when: bars, live loops, decisions and shots from every repo on one page.* · rounds 7 → 7 → 7 → 7 → 7 | in-progress | feature | ~/vibe-trackers README |
+| 3 | `portfolio-board` | A generated cross-repo board (a README like vibe-trackers') with every repo's bars and live loops<br>*Six rounds: 7, 7, 7, 7, 7, 6. Both majors of the last one are fixed since and not judged again: a folder that moved or cannot be listed is named, and what loop-run manifests ask, chief's own live runs and repositories without a tracker are on the page. Left: two clones of one repository count twice.* · rounds 7 → 7 → 7 → 7 → 7 → 6 | review | feature | ~/vibe-trackers README |
 | 3 | `vibe-trackers-adapter` | Project vibe-trackers and cuneiform-loops state into the same board, read-only<br>*Read against the real sites, tested on invented ones. Done when: every open row is on the board once, with its own status, and nothing unknown reads as zero or done.* · rounds 8 → 6 → 9 → 9 | done | feature | rosetta tracking-source-survey |
-| 3 | `shots-pipeline` | Before/after screenshots: resize, commit, caption, show on the board<br>*Built into chief track shot. Done when: a screenshot from anywhere lands in the repo at 1400px or less, captioned, and shows on the README and the board.* · rounds 6 → 7 → 9 → 7 → 7 | in-progress | feature | argos .github/ux-progress |
+| 3 | `shots-pipeline` | Before/after screenshots: resize, commit, caption, show on the board<br>*Six rounds: 6, 7, 9, 7, 7, 8, with nothing major in the last. Its minors are fixed since: a cut-off PNG is refused, an ignored image is said, every refusal is one line, and the next resizer is tried. Not checked: sips on a real Mac.* · rounds 6 → 7 → 9 → 7 → 7 → 8 | review | feature | argos .github/ux-progress |
 | 4 | `claude-hooks-sidecar` | Claude Code hooks (Stop, SubagentStop) write loop-run sidecars and tracker rows | todo | feature | gap: attribution 'hook' exists, nothing uses it |
 | 4 | `claude-transcript-adapter` | Read ~/.claude/projects JSONL, sessions and todos read-only<br>*Built, checked against a real session. Done when: every recent session is listed with its branch and last activity, a dead one never reads as running, and no conversation text is copied.* · rounds 7 → 7 → 7 → 7 → 7 | in-progress | feature | gap analysis |
 | 4 | `claude-loop-schedule` | Observe /loop iterations, wakeups, scheduled tasks and cloud sessions<br>*Built with the transcript adapter. Done when: a session's wakeups, next wakeup, schedules and cloud timers are in the snapshot, and one that fired or was cancelled is not.* · rounds 7 → 6 → 6 → 5 → 6 | in-progress | feature | gap analysis |
@@ -115,7 +115,7 @@ chief started as a Ralph-loop tasklist runner and is now an observer-first obser
 | 8 | `bash32-upkeep` | Hold the bash-3.2 and shellcheck bar | in-progress | fix | ROADMAP |
 | 8 | `conflict-predictor` | Conflict-predictor binding behind touches | parked | feature | ROADMAP open threads |
 | 8 | `gen-dependency-check` | chief gen -n accepts circular and unknown dependencies and exits 0<br>*Accepted by the operator (8, 8, 8, 8, 9; nothing major in any). Left: a circle through a tasklist staged in --out is not seen. Not checked: bash 3.2 by hand.* · rounds 8 → 8 → 8 → 8 → 9 | done | fix | found by chief-main |
-| 8 | `cigate-run-window` | chief cigate looks at the last 100 runs of every workflow, so a busy one can hide the gate's own run<br>*Done when: however many runs a repository has had lately, `chief cigate` reports each declared workflow by its own run: the newest one for the commit asked about, otherwise the workflow's newest; it asks GitHub again only where the last 100 runs do not settle it; when that question is not answered the workflow is UNKNOWN, never "did not run" and never passed; a workflow without any run still reads DID NOT RUN; nothing else in the report changes; tested.* · rounds 6 → 8 → 8 → 9 | in-progress | fix | found by chief-main |
+| 8 | `cigate-run-window` | chief cigate looks at the last 100 runs of every workflow, so a busy one can hide the gate's own run<br>*Done: 6, 8, 8, 9, 9. However busy a repository is, each workflow is reported by its own run, and no answer reads as unknown. Left, documented: after a workflow's file is renamed, the old file's runs answer for it until its first run.* · rounds 6 → 8 → 8 → 9 → 9 | done | fix | found by chief-main |
 | 8 | `tracker-merge-conflicts` | Two branches that both report to the tracker always conflict: on its updated line, the README section and the bars<br>*Done when: after a merge, rebase or cherry-pick that conflicts in the tracker, one command (chief track merge, or the vendored renderer's merge) settles it: what each side added or changed is kept, item by item, a loop's newest report wins, rounds and shots of both stay, the README section and the bars are drawn anew, and the settled files are staged. Where both sides say something different of the same thing nothing is written and each such place is named, and --take decides them. Conflicts elsewhere, in the README too, are left to the person. The other commands name it when they meet a conflict. Tested, documented, and in the loop brief.* · rounds 6 | in-progress | fix | found by chief-main |
 
 </details>
@@ -505,7 +505,7 @@ tree at once.
 
 ## Status
 
-**v0.9.105** (current version: [`VERSION`](VERSION)) — extracted from a production setup where it drives real multi-tasklist
+**v0.9.106** (current version: [`VERSION`](VERSION)) — extracted from a production setup where it drives real multi-tasklist
 programs, then generalized: self-installing/updating, a cross-repo run monitor,
 hardened merge safety (no-work guard, verify-failure re-engagement, mid-merge
 crash recovery), and offline end-to-end tests. Known limit: parallel drivers rely on the

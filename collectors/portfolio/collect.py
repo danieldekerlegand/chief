@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import argparse
-import glob
 import hashlib
 import json
 import os
@@ -28,7 +27,7 @@ from collectors.observers.collect import collect as collect_observations
 from collectors.observers.git import GitAdapter
 from collectors.observers.tracker import TrackerAdapter
 from collectors.portfolio.correlate import correlate
-from collectors.portfolio.tracker_sites import load_json, read_site, status_word
+from collectors.portfolio.tracker_sites import matching, load_json, read_site, status_word
 from collectors.gauntlet.validate_observation import validate as validate_loop_run
 from collectors.gauntlet.validate_tracker import VERSION as TRACKER_VERSION, critic_rounds, validate as validate_readme_tracker
 
@@ -206,10 +205,8 @@ def gauntlet_compendium(path: Path) -> list[dict[str, Any]]:
 
 def external_runs(private_root: Path, pattern: str) -> tuple[list[dict[str, Any]], list[str]]:
     """Every run in the matching files, and every file or entry that could not be used."""
-    runs, issues = [], []
-    if not glob.has_magic(pattern) and not (private_root / pattern).is_file():
-        issues.append(f"{pattern}: no such file")
-    for path in sorted(private_root.glob(pattern)):
+    runs, (paths, issues) = [], matching(private_root, pattern)
+    for path in paths:
         try:
             data = load_json(path)
             entries = data["runs"]
@@ -247,11 +244,10 @@ def loop_run_manifests(private_root: Path, patterns: str | list[str]) -> tuple[l
         if not isinstance(pattern, str):
             issues.append(f"loopRuns pattern {pattern!r} is not text")
             continue
-        expanded = os.path.join(glob.escape(str(private_root)), os.path.expanduser(pattern))
-        if not glob.has_magic(pattern) and not os.path.exists(expanded.replace(glob.escape(str(private_root)), str(private_root), 1)):
-            issues.append(f"{pattern}: no such file")
-        for name in sorted(glob.glob(expanded, recursive=True)):
-            paths.setdefault(Path(name).resolve(), Path(name))
+        found, unseen = matching(private_root, pattern)
+        issues += unseen
+        for path in found:
+            paths.setdefault(path.resolve(), path)
     runs = []
     for path in paths.values():
         try:
@@ -336,8 +332,12 @@ def readme_trackers(projects: list[dict[str, Any]]) -> list[dict[str, Any]]:
     trackers = []
     for project in projects:
         path = Path(project["path"]) / ".github" / "roadmap" / "roadmap.json"
-        if not os.path.lexists(path):
+        try:
+            os.lstat(path)
+        except (FileNotFoundError, NotADirectoryError):
             continue
+        except OSError:
+            pass  # there may be one, and reading it says what is wrong
         entry: dict[str, Any] = {"project": project["id"], "path": project["path"], "source": str(path), "state": None, "counts": None, "rounds": {}, "renderer": "unknown", "issue": None}
         renderer = Path(project["path"]) / RENDERER
         try:
@@ -354,6 +354,9 @@ def readme_trackers(projects: list[dict[str, Any]]) -> list[dict[str, Any]]:
             entry["issue"] = f"unreadable: {exc}"
         else:
             errors = validate_readme_tracker(state)
+            version = str(state.get("schemaVersion")) if isinstance(state, dict) else ""
+            if errors and version.startswith("chief.readme-tracker/") and version not in ("chief.readme-tracker/v0", TRACKER_VERSION):
+                errors = [f"schemaVersion is {version}, newer than this chief reads"]
             if errors:
                 more = f" (and {len(errors) - 1} more)" if len(errors) > 1 else ""
                 entry["issue"] = f"invalid: {errors[0]}{more}"
@@ -385,8 +388,15 @@ def collect(config_path: Path) -> dict[str, Any]:
     root = Path(workspace["root"]).expanduser().resolve()
     exclude = set(config.get("scan", {}).get("exclude", []))
     names = config.get("scan", {}).get("roadmap_names", ["ROADMAP.md"])
+    workspace_source = {"id": "workspace", "kind": "git-workspace", "location": str(root), "status": "ok"}
+    if not os.path.isdir(root) or not os.access(root, os.R_OK | os.X_OK):
+        workspace_source |= {"status": "missing"} | ({"message": "it cannot be listed"} if os.path.isdir(root) else {})
+    else:
+        shut = [entry.name for entry in sorted(os.scandir(root), key=lambda item: item.name) if entry.name not in exclude and not entry.name.startswith(".") and entry.is_dir() and not os.access(entry.path, os.R_OK | os.X_OK)]
+        if shut:
+            workspace_source |= {"status": "degraded", "message": f"cannot be read: {', '.join(shut)}"}
     projects, roadmap = scan_projects(root, exclude, names)
-    sources = [{"id": "workspace", "kind": "git-workspace", "location": str(root), "status": "ok" if root.is_dir() else "missing"}]
+    sources = [workspace_source]
     trackers = readme_trackers(projects)
     if trackers:
         issues = [f"{entry['project']}: {entry['issue']}" for entry in trackers if entry["issue"]]
@@ -394,6 +404,9 @@ def collect(config_path: Path) -> dict[str, Any]:
         sources.append({"id": "readme-trackers", "kind": "readme-tracker", "location": str(root), "status": "degraded" if issues else "ok", "message": "; ".join([f"{sum(entry['state'] is not None for entry in trackers)} read", *issues])})
     private = config.get("private", {})
     private_root = Path(private.get("root", "")).expanduser()
+    if private and (not os.path.isdir(private_root) or not os.access(private_root, os.R_OK | os.X_OK)):
+        sources.append({"id": "private", "kind": "private-workspace", "location": str(private_root), "status": "missing"} | ({"message": "it cannot be listed"} if os.path.isdir(private_root) else {}))
+        private = {}
     competitor_path = private_root / private.get("competitors", "")
     ideas_path = private_root / private.get("ideas", "")
     competitors = parse_competitors(competitor_path)
@@ -405,15 +418,20 @@ def collect(config_path: Path) -> dict[str, Any]:
     default_gauntlets = "docs/reference/gauntlet-loops/" + "README.md"
     gauntlets = gauntlet_compendium(private_root / private.get("gauntlets", default_gauntlets)) if private else []
     if private:
-        sources.append({"id": "private", "kind": "private-workspace", "location": str(private_root), "status": "ok" if private_root.exists() else "missing"})
+        sources.append({"id": "private", "kind": "private-workspace", "location": str(private_root), "status": "ok"})
     run_pattern = private.get("runs", "portfolio/runs/*.json")
     runs, run_issues = external_runs(private_root, run_pattern) if private else ([], [])
+    # A folder that nobody named need not be there.
+    if "runs" not in private and not runs and any(issue.endswith("no such file or folder") for issue in run_issues):
+        run_issues = []
     if run_issues:
         sources.append({"id": "runs", "kind": "external-runs", "location": run_pattern, "status": "degraded", "message": "; ".join([f"{len(runs)} imported", *run_issues])})
     loop_runs: list[dict[str, Any]] = []
     if private:
         loop_patterns = private.get("loopRuns", "portfolio/loop-runs/*.json")
         loop_runs, loop_issues = loop_run_manifests(private_root, loop_patterns)
+        if "loopRuns" not in private and not loop_runs and any(issue.endswith("no such file or folder") for issue in loop_issues):
+            loop_issues = []
         sources.append({"id": "loop-runs", "kind": "loop-run-manifests", "location": ", ".join(map(str, loop_patterns)) if isinstance(loop_patterns, list) else str(loop_patterns), "status": "degraded" if loop_issues else "ok", "message": "; ".join([f"{len(loop_runs)} imported" if loop_runs or loop_issues else "no file matches", *loop_issues])})
     research_sources_found, research = research_sources(private_root, private.get("research", "portfolio/sources/*.json")) if private else ([], [])
     sources.extend(research_sources_found)
@@ -422,7 +440,7 @@ def collect(config_path: Path) -> dict[str, Any]:
         kind = tracker.get("kind", "tracker")
         found, issues = read_site(tracker_root, tracker.get("project") or ("insimul" if kind == "vibe-trackers" else kind), "site-" + hashlib.sha256(str(tracker_root).encode()).hexdigest()[:8])
         runs.extend(found)
-        sources.append({"id": f"tracker-{index}", "kind": kind, "location": str(tracker_root), "status": "missing" if not tracker_root.exists() else "degraded" if issues else "ok", "message": "; ".join([f"{len(found)} runs", *issues])})
+        sources.append({"id": f"tracker-{index}", "kind": kind, "location": str(tracker_root), "status": "missing" if not os.path.exists(tracker_root) else "degraded" if issues else "ok", "message": "; ".join([f"{len(found)} runs", *issues])})
     link_gauntlet_runs(gauntlets, runs)
     observed = native_observations(config.get("observers", {}), root)
     correlate(observed["nativeSessions"], projects, loop_runs)

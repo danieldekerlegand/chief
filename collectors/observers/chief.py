@@ -54,9 +54,9 @@ class ChiefAdapter:
             self.name, observed_at,
             capabilities={"sessionInventory": True, "liveness": True, "events": True},
         )
-        if not self.runs_dir.is_dir():
+        if not os.path.isdir(self.runs_dir) or not os.access(self.runs_dir, os.R_OK | os.X_OK):
             batch.status = "unavailable"
-            batch.issues.append(f"Chief runs directory not found: {self.runs_dir}")
+            batch.issues.append(f"Chief runs directory {'cannot be listed' if os.path.isdir(self.runs_dir) else 'not found'}: {self.runs_dir}")
             return batch
 
         run_files = sorted(self.runs_dir.glob("*.run"))

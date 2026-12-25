@@ -138,7 +138,8 @@ function item(s, id) { return s.items.find((i) => i.id === id) || die(`no item $
 const MAX_WIDTH = 1400, MAX_BYTES = 2_000_000;
 // [type, width] of a PNG or JPEG, read from its own header; null for anything else.
 function imageSize(b) {
-  if (b.length > 24 && b.readUInt32BE(0) === 0x89504e47) return ['png', b.readUInt32BE(16)];
+  // A PNG says where it ends; one that does not was cut off.
+  if (b.length > 24 && b.readUInt32BE(0) === 0x89504e47) return b.includes('IEND') ? ['png', b.readUInt32BE(16)] : null;
   if (b.length < 4 || b.readUInt16BE(0) !== 0xffd8) return null;
   for (let at = 2; at + 9 < b.length && b[at] === 0xff; at += 2 + b.readUInt16BE(at + 2)) {
     const marker = b[at + 1];   // SOF0…SOF15, minus the three that are not frame headers
@@ -146,7 +147,7 @@ function imageSize(b) {
   }
   return null;
 }
-// The first resizer this machine has. Each writes a JPEG no wider than MAX_WIDTH, or this fails.
+// The first resizer here that can: one may refuse a picture that another takes. Each writes a JPEG no wider than MAX_WIDTH, or this fails.
 function shrink(from, to, width) {
   const tools = [
     ['sips', ['--resampleWidth', String(Math.min(width, MAX_WIDTH)), '-s', 'format', 'jpeg', '-s', 'formatOptions', '85', from, '--out', to]],
@@ -154,13 +155,15 @@ function shrink(from, to, width) {
     ['convert', [from, '-resize', `${MAX_WIDTH}x>`, '-background', 'white', '-flatten', '-quality', '85', to]],
     ['ffmpeg', ['-y', '-loglevel', 'error', '-i', from, '-vf', `scale=${Math.min(width, MAX_WIDTH)}:-2`, '-q:v', '3', to]],
   ];
+  const failed = [];
   for (const [tool, args] of tools) {
     const run = spawnSync(tool, args, { stdio: 'ignore' });
     if (run.error?.code === 'ENOENT') continue;
     const size = run.status === 0 && existsSync(to) && imageSize(readFileSync(to));
     if (size && size[1] <= MAX_WIDTH) return;
-    die(`${tool} could not shrink ${from}`);
+    failed.push(tool);
   }
+  if (failed.length) die(`${failed.join(' and ')} could not shrink ${from}`);
   die(`${from} is wider than ${MAX_WIDTH}px or larger than 2 MB, and there is nothing here to shrink it with; install ImageMagick, or resize it first`);
 }
 function esc(t) { return String(t ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'); }
@@ -772,19 +775,6 @@ function meet(bases, o, t, at, clash) {
   }
   return clash(at, o, t);
 }
-// Where one side removed what the other goes on naming: a wave with a new item in it, an item a loop is on.
-function rejoin(s, sides, take, open) {
-  for (const [kind, from, key] of [['waves', 'items', 'wave'], ['items', 'loops', 'item'], ['waves', 'items', 'wave']]) {
-    for (const x of [...s[from]]) {
-      const is = (y) => String(y.id) === String(x[key]), holder = ['ours', 'theirs'].find((name) => sides[name][kind].some(is));
-      if (x[key] === undefined || s[kind].some(is) || !holder) continue;
-      if (!take) open.push(`  ${kind} · ${x[key]}: ${holder} has it, and the other side removed it; ${from} · ${x.id} names it`);
-      else if (take === holder) s[kind].push(sides[holder][kind].find(is));
-      else if (key === 'item') delete x.item;
-      else s.items = s.items.filter((y) => y !== x);
-    }
-  }
-}
 // The versions of the state that git could not join, stage → blob; none outside a conflict.
 function stages() {
   const run = spawnSync('git', ['-C', ROOT, 'ls-files', '-u', '-z', '--', relative(ROOT, STATE)], { encoding: 'utf8' });
@@ -841,7 +831,7 @@ const COMMANDS = {
       const from = [resolve(o[which]), join(ROOT, o[which])].find((p) => existsSync(p) && statSync(p).isFile());
       if (!from) die(`--${which}: no file at ${o[which]}`);
       const size = imageSize(readFileSync(from));
-      if (!size) die(`--${which}: ${o[which]} is not a PNG or JPEG`);
+      if (!size) die(`--${which}: ${o[which]} is not a whole PNG or JPEG`);
       shots.push({ which, from, type: size[0], width: size[1], small: size[1] <= MAX_WIDTH && statSync(from).size <= MAX_BYTES });
     }
     mkdirSync(dir, { recursive: true });
@@ -857,6 +847,8 @@ const COMMANDS = {
     const sh = { ...o, at };
     (it.shots ??= []).push(sh);
     commit(s, sh.at);
+    const ignored = spawnSync('git', ['-C', ROOT, 'check-ignore', '--', ...['before', 'after'].filter((k) => o[k]).map((k) => o[k])], { encoding: 'utf8' }).stdout?.trim();
+    if (ignored) console.error(`roadmap-tracker: Git ignores ${ignored.replace(/\n/g, ' and ')}; add it with git add -f, or GitHub shows a broken picture`);
   },
   add(args) {
     const [id, o] = parse(args, 'id', ['wave', 'title', 'status', 'source', 'category', 'note', 'target']);
@@ -887,12 +879,22 @@ const COMMANDS = {
       const older = merging ? spawnSync('git', ['-C', ROOT, 'merge-base', '--all', 'HEAD', merging], { encoding: 'utf8' }).stdout.split('\n').filter(Boolean) : [];
       // Of several common ancestors git makes one by joining them as text, which may be no tracker at all.
       const bases = older.length > 1 ? older.filter((sha) => git('ls-tree', '--name-only', sha, '--', `./${state}`)).map((sha) => read(sha, `the common ancestor ${sha.slice(0, 7)}`)) : of[1] ? [read(':1', 'the common ancestor')] : [];
-      const ours = read(':2', 'ours'), theirs = read(':3', 'theirs'), open = [];
+      const ours = read(':2', 'ours'), theirs = read(':3', 'theirs'), sides = { ours, theirs }, open = [];
       const s = meet(bases.length ? bases : [undefined], ours, theirs, [], (at, o, t) => {
         if (!take) open.push(`  ${at.join(' · ')}: ours ${o === undefined ? 'has none' : clip(JSON.stringify(o), 160)}, theirs ${t === undefined ? 'has none' : clip(JSON.stringify(t), 160)}`);
         return take === 'theirs' ? t : o;
       });
-      rejoin(s, { ours, theirs }, take, open);
+      // Where one side removed what the other goes on naming: a wave with a new item in it, an item a loop is on.
+      for (const [kind, from, key] of [['waves', 'items', 'wave'], ['items', 'loops', 'item'], ['waves', 'items', 'wave']]) {
+        for (const x of [...s[from]]) {
+          const is = (y) => String(y.id) === String(x[key]), holder = ['ours', 'theirs'].find((name) => sides[name][kind].some(is));
+          if (x[key] === undefined || s[kind].some(is) || !holder) continue;
+          if (!take) open.push(`  ${kind} · ${x[key]}: ${holder} has it, and the other side removed it; ${from} · ${x.id} names it`);
+          else if (take === holder) s[kind].push(sides[holder][kind].find(is));
+          else if (key === 'item') delete x.item;
+          else s.items = s.items.filter((y) => y !== x);
+        }
+      }
       if (open.length) die(`both sides changed the same, and differently:\n${open.join('\n')}\nNothing was changed. --take ours or --take theirs decides all of these; ours is what HEAD has, which in a rebase is the branch you rebase onto`);
       for (const it of s.items) if (it.status !== 'done') delete it.doneAt;
       written = commit(s).map(by);
@@ -1018,7 +1020,8 @@ if (process.argv[1] && realpathSync(process.argv[1]) === fileURLToPath(import.me
   if (!Object.hasOwn(COMMANDS, cmd)) die(`unknown command ${cmd}; one of ${Object.keys(COMMANDS).join(', ')}`);
   if (cmd !== 'merge' && !args.includes('--check') && !['checks', 'comment'].includes(cmd) && Object.keys(stages()).length) die(`${relative(ROOT, STATE)} is in a merge conflict; 'chief track merge', or this file's own merge command, settles it`);
   if (!args.includes('--check') && !['checks', 'comment', 'link', 'sync'].includes(cmd)) lock();
-  COMMANDS[cmd](args);
+  // A file or folder that the system refuses is said in one line, like every other refusal.
+  try { COMMANDS[cmd](args); } catch (e) { if (!e.syscall) throw e; die(e.message); }
 }
 
 export { COLOR, ITEM_STATUSES, LOOP_ICON, bar, cell, counts, fmtDate };

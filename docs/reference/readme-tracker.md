@@ -28,7 +28,7 @@ no `.chief/config`. The vendored copy takes the same commands, except `init`, `v
 | `chief track set <id> <status> [--note …]` | Move an item |
 | `chief track round <id> [--score N] [--blockers N] [--majors N] [--note …]` | Record a critic's round |
 | `chief track loop <lane> [--status …] [--item <id>] [--round N] [--stage …] [--harness …] [--machine …] [--summary …] [--title …]` | Report what a loop is doing |
-| `chief track shot <id> --before <path> --after <path> [--caption …]` | Show a before/after pair. The images may be anywhere: they are copied in, and shrunk when wider than 1400 px or larger than 2 MB (with `sips`, ImageMagick or ffmpeg) |
+| `chief track shot <id> --before <path> --after <path> [--caption …]` | Show a before/after pair, PNG or JPEG. The images may be anywhere: they are copied in, and shrunk when wider than 1400 px or larger than 2 MB (with `sips`, ImageMagick or ffmpeg) |
 | `chief track add <id> --wave N --title … [--status …] [--category …] [--source …] [--note …] [--target N]` | Add an item |
 | `chief track checks [--sha <commit>] [--dry-run]` | Show a pushed commit's loops [on GitHub](#on-github) |
 | `chief track comment [--pr <number>] [--dry-run]` | Say on a pull request what it changes in the tracker, [in one comment](#on-a-pull-request) |

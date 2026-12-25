@@ -9,7 +9,7 @@
 // ignored by Git. Point --out at a private repository to read the board on GitHub.
 // Zero dependencies; Node 18+.
 
-import { copyFileSync, existsSync, mkdirSync, readFileSync, realpathSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { accessSync, constants, copyFileSync, existsSync, mkdirSync, readFileSync, realpathSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { dirname, extname, isAbsolute, join, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { CODE, ITEM_STATUSES, LOOP_ICON, bar, cell, fmtDate } from './roadmap-tracker.mjs';
@@ -23,7 +23,7 @@ const ENDED = ['complete', 'completed', 'cancelled', 'planned', 'proposed'];
 const ORDER = ['active', 'blocked', 'paused', 'incomplete', 'queued'];
 
 function die(msg) { console.error(`portfolio-board: ${msg}`); process.exit(2); }
-// Text from another repository is data: shown as written, never as markup of ours.
+// Text from another repository is data: HTML in it is shown as written. Markdown counts, as in that repository's README.
 function text(t) { return cell(String(t ?? '').replace(new RegExp(`${CODE}|[&<>]`, 'g'), (m) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' })[m] ?? m)); }
 function slug(t) { return String(t).replace(/[^A-Za-z0-9._-]+/g, '-').replace(/^\.+/, ''); }
 
@@ -58,6 +58,11 @@ function loops(snapshot) {
   for (const r of (snapshot.runs || []).filter((x) => !followed.has(x.id))) {
     rows.push({ project: r.project, title: r.title || r.id, status: r.status, said: r.nativeStatus, on: [r.stage, r.progressLabel || (typeof r.progress === 'number' ? `${r.progress}%` : '')], round: r.round ?? undefined, where: [r.lane], at: r.updated, summary: r.summary });
   }
+  // A run of chief's own scheduler says so in its registry. One that ended, or whose process is gone, is not open.
+  for (const o of (snapshot.observations || []).filter((x) => x.kind === 'legacy-run' && ['active', 'paused'].includes(x.status))) {
+    const a = o.attributes || {};
+    rows.push({ project: o.title, title: 'chief run', status: o.status, on: a.tasklists || [], where: [a.provider, a.model], at: o.updatedAt, summary: '' });
+  }
   const rank = (s) => (ORDER.includes(s) ? ORDER.indexOf(s) : ORDER.length);
   return rows.filter((l) => !ENDED.includes(l.status))
     .sort((a, b) => rank(a.status) - rank(b.status) || (Date.parse(b.at) || 0) - (Date.parse(a.at) || 0));
@@ -69,7 +74,7 @@ function image(tracker, path) {
   try {
     const file = realpathSync(join(tracker.path, path));
     const inside = relative(realpathSync(tracker.path), file);
-    return !IMAGES.includes(extname(file).toLowerCase()) || inside.startsWith('..') || isAbsolute(inside) || !statSync(file).isFile() ? null : file;
+    return !IMAGES.includes(extname(file).toLowerCase()) || inside.startsWith('..') || isAbsolute(inside) || !statSync(file).isFile() ? null : (accessSync(file, constants.R_OK), file);
   } catch { return null; }
 }
 
@@ -83,7 +88,7 @@ export function board(snapshot, now = Date.now()) {
   const n = (list, status) => list.filter((i) => i.status === status).length;
   const L = [MARK];
   L.push(`# ${text(snapshot.workspace?.name || 'Portfolio')}: roadmaps and loops`, '');
-  const absent = (snapshot.sources || []).some((s) => s.kind === 'git-workspace' && s.status !== 'ok');
+  const absent = (snapshot.sources || []).some((s) => s.kind === 'git-workspace' && s.status === 'missing');
   if (absent) L.push('**The workspace folder could not be read, so no repository is counted here.**', '');
   else L.push(`**${n(items, 'done')} of ${items.length} items done across ${read.length} ${read.length === 1 ? 'repository' : 'repositories'}** — ${ITEM_STATUSES.filter((s) => n(items, s)).map((s) => `${n(items, s)} ${s === 'decision' ? 'decision owed' : s}`).join(' · ') || 'nothing tracked yet'}. *Collected ${fmtDate(snapshot.generatedAt)}.*`, '');
 
@@ -96,7 +101,8 @@ export function board(snapshot, now = Date.now()) {
     }
   }
   // A source that could not be read is not a source with nothing running.
-  const unread = (snapshot.sources || []).filter((s) => s.status !== 'ok' && !['readme-tracker', 'native-observer'].includes(s.kind));
+  // The observers of single sessions are not named here, for sessions are not on this page.
+  const unread = (snapshot.sources || []).filter((s) => s.status !== 'ok' && (s.kind === 'native-observer' ? s.id === 'observer-chief-legacy' && s.status === 'unavailable' : s.kind !== 'readme-tracker'));
   const dark = all.filter((t) => !t.state);
   if (!lanes.length) L.push(unread.length || dark.length ? '*No loop is open in the sources that could be read.*' : '*No loop is open in any tracked repository.*');
   if (unread.length || dark.length) L.push('', '**Not fully read, so loops may be missing:**', '');
@@ -105,9 +111,11 @@ export function board(snapshot, now = Date.now()) {
   L.push('');
 
   const owed = items.filter((i) => i.status === 'decision');
-  if (owed.length) {
+  const asked = (snapshot.loopRuns || []).flatMap((r) => (r.operatorDecisions || []).filter((d) => d.status === 'pending').map((d) => ({ ...d, project: r.project })));
+  if (owed.length || asked.length) {
     L.push('## Waiting on the operator', '');
     for (const i of owed) L.push(`- **${text(i.project)}** \`${text(i.id)}\` ${text(i.title)}`);
+    for (const d of asked) L.push(`- **${text(d.project)}** \`${text(d.id)}\` ${text(d.title)}${d.question ? `: ${text(d.question)}` : ''}`);
     L.push('');
   }
 
@@ -121,6 +129,8 @@ export function board(snapshot, now = Date.now()) {
   for (const t of all.filter((x) => !x.state)) L.push(`| **${text(t.project)}** | *not read:* ${text(t.issue)} | ? | ? | ? | ? | ? |`);
   if (!all.length) L.push(absent ? '*Not read.*' : '*No scanned repository has a `.github/roadmap/roadmap.json`. `chief track init` starts one.*');
   L.push('', '*One segment per item: green done · striped blue in progress · purple in review · amber decision owed · red blocked · light grey parked · grey not started.*', '');
+  const bare = (snapshot.projects || []).filter((p) => !all.some((t) => t.project === p.id)).map((p) => text(p.name));
+  if (bare.length && all.length) L.push(`**No tracker:** ${bare.join(', ')}.`, '');
   const drifted = all.filter((t) => t.renderer === 'drifted').map((t) => text(t.project));
   if (drifted.length) L.push(`**Renderer drifted from chief's:** ${drifted.join(', ')}. Run \`chief track vendor\` there.`, '');
 
@@ -131,7 +141,7 @@ export function board(snapshot, now = Date.now()) {
     L.push('');
   }
 
-  const shots = read.flatMap((t) => t.state.items.flatMap((i) => (i.shots || []).map((shot) => ({ ...shot, tracker: t, item: i }))))
+  const shots = read.flatMap((t) => t.state.items.flatMap((i) => (i.shots || []).map((shot) => ({ ...shot, tracker: t, item: i })).reverse()))
     .sort((a, b) => Date.parse(b.at) - Date.parse(a.at)).slice(0, MAX_SHOTS);
   if (shots.length) {
     L.push('## Before and after', '');

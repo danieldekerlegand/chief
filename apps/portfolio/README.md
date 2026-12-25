@@ -31,7 +31,9 @@ every repository's roadmap bar, the open loops with how long ago each reported, 
 the operator and the latest before/after images. The page quotes private repositories, so that directory is
 ignored by Git; pass `--out` a directory in a private repository to read it on GitHub. A repository joins
 the board by having a [README tracker](../../docs/reference/readme-tracker.md). A tracker that cannot be
-read is listed with the reason and question marks, never as zero.
+read is listed with the reason and question marks, never as zero, and a repository without one is named. The loops are
+those of the trackers, the tracker sites, the run files and chief's own live runs (`observers.chiefRuns`); single
+Claude, Codex and OpenCode sessions are in the observatory only.
 
 `trackers` names sites of `<page>/state.json` files. Each page is one entry, and so is every row of a
 page's `runs`; a page takes its status from its rows. `project` says which project a site's loops belong to.

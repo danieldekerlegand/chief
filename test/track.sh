@@ -20,7 +20,7 @@ mkdir -p "$REPO/.github/roadmap/shots" "$REPO/src/deep"
 git -C "$REPO" init -q
 printf '# fixture\n\nOne paragraph.\n\n## Usage\n' > "$REPO/README.md"
 # A PNG header is all the importer reads: 8 bytes of magic, the IHDR length and name, the width.
-png() { printf '\211PNG\r\n\032\n\0\0\0\rIHDR\0\0%b\0\0\0\1\10\2\0\0\0' "$1"; }
+png() { printf '\211PNG\r\n\032\n\0\0\0\rIHDR\0\0%b\0\0\0\1\10\2\0\0\0IEND' "$1"; }
 png '\003\040' > "$WORK/small.png"          # 800 px
 png '\013\270' > "$WORK/wide.png"           # 3000 px
 cat > "$STATE" <<'JSON'
@@ -173,6 +173,12 @@ for n in -2:a -1:b; do cmp -s "$REPO/$(state ".items[1].shots[${n%:*}].after")" 
 track add five --wave 1 --title Five >/dev/null; track add six --wave 1 --title Six >/dev/null; for i in five six; do track shot "$i" --after "$WORK/a.png" >/dev/null; done
 jq '.items[0].shots = [{"at": "2099-01-01T00:00:00Z", "after": "newest.png", "caption": "the newest"}]' "$STATE" > "$WORK/s" && cp "$WORK/s" "$STATE"; track >/dev/null
 grep -qF 'the newest' "$REPO/README.md" || fail "PART F · the README leaves out the newest shot because its item comes first"
+# Cut off, ignored by Git, or into a folder that takes nothing: said in one line.
+head -c 30 "$WORK/small.png" > "$WORK/cut.png"; before="$(cksum < "$STATE")"; ( refused shot two --after "$WORK/cut.png" ) || exit 1
+echo '*.png' > "$REPO/.gitignore"; track shot two --after "$WORK/small.png" > "$WORK/out" 2>&1 || fail "PART F · an ignored shot"; rm "$REPO/.gitignore"
+has -q 'git add -f' < "$WORK/out" || fail "PART F · nothing says that Git ignores the shot"
+echo file > "$REPO/.github/roadmap/shots/three"; track add three --wave 1 --title Three >/dev/null; track shot three --after "$WORK/small.png" > "$WORK/out" 2>&1 && fail "PART F · a shot into a file"
+[ "$(grep -c . "$WORK/out")" -le 2 ] && has -q '^roadmap-tracker: ' < "$WORK/out" || fail "PART F · a refusal of the system is a stack trace: $(cat "$WORK/out")"
 echo "  ok   PART F — a wide screenshot is shrunk, and a failed resize records nothing"
 
 # ── PART G ── starting one ───────────────────────────────────────────────────

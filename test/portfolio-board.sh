@@ -95,6 +95,21 @@ python3 "$ROOT/collectors/portfolio/collect.py" --config "$WORK/portfolio.json" 
 render "$OUT" >/dev/null || fail "PART D · render two sites"
 has 'Second pier' "PART D · a page of the same name on another site"
 [ "$(cat "$OUT"/board-assets/shot-beta-* | tr -d '\n' | wc -c | tr -d ' ')" = 10 ] || fail "PART D · one shot replaced another"
+# What a manifest asks, a live run of chief's own, and a repository without a tracker are on the page too.
+mkdir -p "$DEV/plain" "$WORK/runs" "$WORK/private/manifests"; git -C "$DEV/plain" init -q
+jq '.operatorDecisions = [(.operatorDecisions[0] | .title = "Feet or metres" | .question = "Which?"), (.operatorDecisions[0] | .id = "d-shut" | .status = "withdrawn" | .resolvedAt = "2026-10-22T00:00:00Z")]' "$ROOT/packages/contracts/fixtures/insimul-current-lanes.json" > "$WORK/private/manifests/m.json"
+printf 'runid=live\nrepo=/w/orchard\nnames=12-prune 13-graft\nprovider=claude\n' > "$WORK/runs/$$.run"; printf 'runid=dead\nrepo=/w/crashed\n' > "$WORK/runs/4194399.run"
+config() { printf '{"workspace": {"root": "%s"}, "private": {"root": "%s", "runs": "%s", "loopRuns": "manifests/*.json"}, "observers": {"chiefRuns": "%s"}}' "$DEV" "$WORK/private" "$1" "$2" > "$WORK/portfolio.json"
+  python3 "$ROOT/collectors/portfolio/collect.py" --config "$WORK/portfolio.json" --output "$WORK/snapshot.json" >/dev/null && render "$OUT" >/dev/null || fail "PART D · $1"; }
+config "runs/*.json" "$WORK/runs"
+has '`B7-clothing-ruling` Feet or metres: Which?' "PART D · a decision a manifest waits on"
+! grep -qF 'd-shut' "$PAGE" || fail "PART D · a decision that was made is still asked"
+has '| orchard | chief run | ▶ active | 12-prune · 13-graft |' "PART D · a live chief run"
+! grep -qF 'crashed' "$PAGE" || fail "PART D · a run whose process is gone is listed as open"
+has '**No tracker:** plain.' "PART D · a repository without a tracker"
+config "elsewhere/*.json" "$WORK/no-runs"
+has 'elsewhere/*.json: no such file or folder' "PART D · a folder of run files that moved"
+has 'Chief runs directory not found' "PART D · chief's own runs that are not where they were"
 echo "  ok   PART D — a source that could not be read is named, not shown as quiet"
 
 mkdir -p "$WORK/theirs/board-assets"; echo '# Mine' > "$WORK/theirs/README.md"; echo keep > "$WORK/theirs/board-assets/f"

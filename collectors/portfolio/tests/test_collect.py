@@ -77,9 +77,9 @@ class CollectorTests(unittest.TestCase):
             root=Path(d); private=root/'private'; elsewhere=root/'home'/'run'; private.mkdir(); elsewhere.mkdir(parents=True)
             (elsewhere/'run.json').write_text(FIXTURE.read_text())
             with patch.dict('os.environ',{'HOME':str(root/'home')}):
-                for patterns in (str(elsewhere/'*.json'), '~/run/*.json', ['none/*.json','~/run/*.json',str(elsewhere/'*.json')]):
+                for patterns, said in ((str(elsewhere/'*.json'),[]), ('~/run/*.json',[]), (['none/*.json','~/run/*.json',str(elsewhere/'*.json')],['none/*.json: no such file or folder'])):
                     runs, issues=loop_run_manifests(private,patterns)
-                    self.assertEqual((len(runs),issues),(1,[]),patterns)
+                    self.assertEqual((len(runs),issues),(1,said),patterns)
 
     def test_a_lost_loop_run_degrades_its_source(self):
         with tempfile.TemporaryDirectory() as d:
@@ -126,5 +126,38 @@ class CollectorTests(unittest.TestCase):
             self.assertIn("3 read", source["message"])
             self.assertIn("finished", source["message"])
             self.assertIn("drifted: renderer", source["message"])
+
+    def test_a_folder_that_moved_or_is_shut_is_named(self):
+        with tempfile.TemporaryDirectory(suffix="[1]") as d:
+            root=Path(d); config=root/'config.json'; shut=set()
+            for name in ('dev/open/.git','dev/shut/.git','dev/.hidden','private/runs','empty'): (root/name).mkdir(parents=True)
+            (root/'private/runs/a.json').write_text('{"runs":[{"id":"r"}]}'); (root/'file').write_text('')
+            access=lambda path, mode: str(path) not in shut
+            def sources(private, **more):
+                config.write_text(json.dumps({"workspace":{"root":str(root/'dev')},"private":private,**more}))
+                with patch('os.access', access): got=collect(config)
+                return got, {x["id"]: (x["status"], x.get("message","")) for x in got["sources"]}
+            private={"root":str(root/'private'),"runs":"runs/*.json"}
+            got, said=sources(private)
+            self.assertEqual((len(got["runs"]), "runs" in said, said["workspace"][0], said["loop-runs"]), (1, False, "ok", ("ok","no file matches")))
+            _, said=sources({**private,"runs":"moved/*.json","loopRuns":"moved/*/run.json"})
+            self.assertIn("moved/*.json: no such file or folder", said["runs"][1]); self.assertEqual(said["loop-runs"][0], "degraded")
+            shut |= {str(root/'private/runs'), str(root/'dev/shut'), str(root/'dev/.hidden')}
+            _, said=sources(private)
+            self.assertIn("runs: cannot be listed", said["runs"][1]); self.assertEqual(said["workspace"], ("degraded","cannot be read: shut"))
+            _, said=sources(private, scan={"exclude":["shut"]})
+            self.assertEqual(said["workspace"][0], "ok")
+            _, said=sources(private, trackers=[{"root":str(root/name)} for name in ("empty","file","gone")])
+            self.assertEqual([said[f"tracker-{n}"][0] for n in range(3)], ["degraded","degraded","missing"])
+            shut |= {str(root/'private'), str(root/'dev')}
+            got, said=sources(private)
+            self.assertEqual((said["workspace"], said["private"], got["runs"]), (("missing","it cannot be listed"), ("missing","it cannot be listed"), []))
+
+    def test_a_tracker_that_cannot_be_looked_for_is_not_absent(self):
+        with tempfile.TemporaryDirectory() as d:
+            with patch('os.lstat', side_effect=PermissionError(13,'Permission denied')): tracker=readme_trackers([{"id":"p","path":d}])[0]
+            self.assertIn("unreadable", tracker["issue"])
+            path=Path(d)/'.github/roadmap/roadmap.json'; path.parent.mkdir(parents=True); path.write_text('{"schemaVersion":"chief.readme-tracker/v9"}')
+            self.assertIn("newer than this chief reads", readme_trackers([{"id":"p","path":d}])[0]["issue"])
 
 if __name__ == "__main__": unittest.main()

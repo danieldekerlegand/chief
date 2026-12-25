@@ -3,7 +3,7 @@
   "project": "chief",
   "title": "chief — roadmap and loop tracker",
   "lede": "chief started as a Ralph-loop tasklist runner and is now an observer-first observatory: contracts, collectors, chiefd and a portfolio app. The direction from here: make chief the easy way to follow many long-running gauntlet loops across repos, machines, harnesses (Claude Code, Codex, Antigravity, Devin, OpenCode) and companies — by owning the README tracker this page is drawn with, reading each harness's own state read-only, and using Git and GitHub as the transport and the second display.",
-  "updated": "2026-12-25T01:22:25+00:00",
+  "updated": "2026-12-25T01:28:22+00:00",
   "nextUp": "the three operator decisions in wave 1, then green CI with the Python suites in the gate.",
   "waves": [
     {
@@ -569,10 +569,10 @@
       "wave": 3,
       "id": "portfolio-board",
       "title": "A generated cross-repo board (a README like vibe-trackers') with every repo's bars and live loops",
-      "status": "in-progress",
+      "status": "review",
       "category": "feature",
       "source": "~/vibe-trackers README",
-      "note": "Built as npm run portfolio:board, into a Git-ignored directory. Done when: bars, live loops, decisions and shots from every repo on one page.",
+      "note": "Six rounds: 7, 7, 7, 7, 7, 6. Both majors of the last one are fixed since and not judged again: a folder that moved or cannot be listed is named, and what loop-run manifests ask, chief's own live runs and repositories without a tracker are on the page. Left: two clones of one repository count twice.",
       "rounds": [
         {
           "at": "2026-12-24T10:02:03+00:00",
@@ -608,6 +608,13 @@
           "blockers": 0,
           "majors": 1,
           "note": "Round 5 of 5 (7, 7, 7, 7, 7). A configured file that had moved looked quiet; fixed. Your call: another round, or stop here."
+        },
+        {
+          "at": "2026-12-25T01:26:41+00:00",
+          "score": 6,
+          "blockers": 0,
+          "majors": 2,
+          "note": "The operator's extra round. A folder that had moved or could not be listed still looked quiet, and decisions in loop-run manifests and live chief runs were left out unsaid."
         }
       ]
     },
@@ -655,10 +662,10 @@
       "wave": 3,
       "id": "shots-pipeline",
       "title": "Before/after screenshots: resize, commit, caption, show on the board",
-      "status": "in-progress",
+      "status": "review",
       "category": "feature",
       "source": "argos .github/ux-progress",
-      "note": "Built into chief track shot. Done when: a screenshot from anywhere lands in the repo at 1400px or less, captioned, and shows on the README and the board.",
+      "note": "Six rounds: 6, 7, 9, 7, 7, 8, with nothing major in the last. Its minors are fixed since: a cut-off PNG is refused, an ignored image is said, every refusal is one line, and the next resizer is tried. Not checked: sips on a real Mac.",
       "rounds": [
         {
           "at": "2026-12-24T10:02:03+00:00",
@@ -694,6 +701,13 @@
           "blockers": 0,
           "majors": 1,
           "note": "Round 5 of 5 (6, 7, 9, 7, 7). The README showed the last items' shots, not the newest; fixed. Your call: another round, or stop here."
+        },
+        {
+          "at": "2026-12-25T01:26:41+00:00",
+          "score": 8,
+          "blockers": 0,
+          "majors": 0,
+          "note": "The operator's extra round: 27 real files, every one landed right. Minor: some refusals were stack traces, a cut-off PNG was taken, and an ignored image said nothing."
         }
       ]
     },
@@ -1640,12 +1654,12 @@
     },
     {
       "id": "cigate-run-window",
-      "status": "in-progress",
+      "status": "done",
       "category": "fix",
       "source": "found by chief-main",
       "wave": 8,
       "title": "chief cigate looks at the last 100 runs of every workflow, so a busy one can hide the gate's own run",
-      "note": "Done when: however many runs a repository has had lately, `chief cigate` reports each declared workflow by its own run: the newest one for the commit asked about, otherwise the workflow's newest; it asks GitHub again only where the last 100 runs do not settle it; when that question is not answered the workflow is UNKNOWN, never \"did not run\" and never passed; a workflow without any run still reads DID NOT RUN; nothing else in the report changes; tested.",
+      "note": "Done: 6, 8, 8, 9, 9. However busy a repository is, each workflow is reported by its own run, and no answer reads as unknown. Left, documented: after a workflow's file is renamed, the old file's runs answer for it until its first run.",
       "rounds": [
         {
           "at": "2026-12-24T23:01:44+00:00",
@@ -1674,8 +1688,16 @@
           "blockers": 0,
           "majors": 0,
           "note": "1,040 histories, 240 of them on bash 3.2 built from Apple's source: no wrong verdict. Four trivial minors."
+        },
+        {
+          "at": "2026-12-25T01:26:40+00:00",
+          "score": 9,
+          "blockers": 0,
+          "majors": 0,
+          "note": "The second 9 in a row, on the same code: 360 more histories, no mismatch, and no failure ever read as passed or as never run."
         }
-      ]
+      ],
+      "doneAt": "2026-12-25T01:26:41+00:00"
     },
     {
       "id": "tracker-merge-conflicts",
@@ -1700,13 +1722,13 @@
     {
       "id": "chief-main",
       "status": "active",
-      "item": "cigate-run-window",
+      "item": "tracker-merge-conflicts",
       "harness": "claude-code",
       "machine": "claude.ai cloud session",
-      "summary": "chief cigate has its first 9 and is with its last critic; chief track merge has its round 1 findings fixed and goes to its second. The operator gave one more round each to the board, shots, session correlation, the Claude session adapter and Claude schedules; it is under way.",
+      "summary": "chief cigate is done (9, 9). The board and shots had their extra round and wait for the operator again; session correlation, the Claude session adapter and Claude schedules are in theirs. chief track merge goes to its second critic.",
       "title": "Backlog and observatory UI",
-      "round": 5,
-      "updatedAt": "2026-12-25T01:22:25+00:00",
+      "round": 2,
+      "updatedAt": "2026-12-25T01:28:22+00:00",
       "stage": "build"
     }
   ]

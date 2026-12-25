@@ -6,7 +6,9 @@ a page has them its own status comes from them and never from its prose.
 """
 from __future__ import annotations
 
+import glob
 import json
+import os
 import re
 from datetime import datetime
 from pathlib import Path
@@ -90,6 +92,23 @@ def progress_of(state: dict[str, Any]) -> tuple[float | None, str]:
     return None, ""
 
 
+def matching(root: Path, pattern: str) -> tuple[list[Path], list[str]]:
+    """The files a pattern names, and every folder on the way to them that is not there or cannot be listed.
+
+    A glob passes over both in silence, and what it did not see then looks like nothing.
+    """
+    parts = Path(os.path.join(glob.escape(str(root)), os.path.expanduser(pattern))).parts
+    fixed = next((n for n, part in enumerate(parts) if glob.has_magic(part) and glob.has_magic(re.sub(r"\[([*?[])]", "", part))), len(parts) - 1)
+    issues = []
+    for depth in range(fixed, len(parts)):
+        here = glob.glob(os.path.join(*parts[:depth]), recursive=True)
+        if depth == fixed and not any(map(os.path.isdir, here)):
+            return [], [f"{pattern}: no such file or folder"]
+        issues += [f"{folder}: cannot be listed" for folder in here if os.path.isdir(folder) and not os.access(folder, os.R_OK | os.X_OK)]
+    found = sorted(map(Path, glob.glob(os.path.join(*parts), recursive=True)))
+    return found, issues or ([f"{pattern}: no such file"] if not found and fixed == len(parts) - 1 and not glob.has_magic(pattern) else [])
+
+
 def read_site(root: Path, project: str, site: str = "vibe") -> tuple[list[dict[str, Any]], list[str]]:
     """Every page and loop row below ``root``, and every file that could not be read.
 
@@ -99,9 +118,9 @@ def read_site(root: Path, project: str, site: str = "vibe") -> tuple[list[dict[s
     that repeats the fewest, which is the loop's own rather than an overview of them all.
     The id is the loop: pages do title one loop differently, so two titles are not two loops.
     """
-    if not root.is_dir():
-        return [], []
-    nav, issues = {}, []
+    nav, (paths, issues) = {}, matching(root, "*/state.json")
+    if not paths and not issues:
+        issues.append(f"{root}: no page in it")
     if (root / "nav.json").is_file():
         try:
             data = load_json(root / "nav.json")
@@ -109,7 +128,7 @@ def read_site(root: Path, project: str, site: str = "vibe") -> tuple[list[dict[s
         except (ValueError, OSError, AttributeError) as exc:
             issues.append(f"{root / 'nav.json'}: unreadable: {exc}")
     pages, reports = [], {}
-    for path in sorted(root.glob("*/state.json")):
+    for path in paths:
         try:
             state = load_json(path)
         except (ValueError, OSError) as exc:
