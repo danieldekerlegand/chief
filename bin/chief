@@ -1281,15 +1281,15 @@ cmd_track() {
     [ "$#" = 1 ] || { echo "chief track: hooks takes no arguments" >&2; return 2; }
     command -v jq >/dev/null 2>&1 || { echo "chief track: hooks needs jq on PATH" >&2; return 2; }
     [ -e "$copy" ] || { echo "chief track: there is no scripts/roadmap-tracker.mjs for a hook to call — 'chief track skill' or 'chief track vendor' puts it there" >&2; return 2; }
-    grep -q '^  hook() {' "$copy" || { echo "chief track: scripts/roadmap-tracker.mjs is too old to have a hook — run 'chief track vendor'" >&2; return 2; }
+    grep -q '^  hook(' "$copy" || { echo "chief track: scripts/roadmap-tracker.mjs is too old to have a hook — run 'chief track vendor'" >&2; return 2; }
     local settings="$repo/.claude/settings.json"
     mkdir -p "$repo/.claude" || return 1
     # Everything else in the file stays. A second run replaces chief's own lines and adds none.
-    { if [ -s "$settings" ]; then cat "$settings"; else echo '{}'; fi; } | jq '
-      "ROADMAP_ROOT=\"$(git rev-parse --show-toplevel 2>/dev/null)\" node \"$CLAUDE_PROJECT_DIR/scripts/roadmap-tracker.mjs\" hook" as $command
-      | reduce ("Stop", "StopFailure", "SubagentStop", "SessionEnd") as $event (.;
+    { if grep -q '[^[:space:]]' "$settings" 2>/dev/null; then cat "$settings"; else echo '{}'; fi; } | jq '
+      "cd \"$CLAUDE_PROJECT_DIR\" && node \"$(git rev-parse --show-toplevel)/scripts/roadmap-tracker.mjs\" hook || :" as $command
+      | reduce ("Stop", "StopFailure", "SubagentStart", "SubagentStop", "SessionEnd") as $event (.;
           .hooks[$event] = ((.hooks[$event] // [] | map(.hooks |= map(select(.command != $command))) | map(select(.hooks != [])))
-            + [{hooks: [{type: "command", command: $command, timeout: 20}]}]))' > "$settings.new" && mv "$settings.new" "$settings" \
+            + [{hooks: [{type: "command", command: $command, timeout: 20}]}]))' > "$settings.new" && cat "$settings.new" > "$settings" && rm -f "$settings.new" \
       || { rm -f "$settings.new"; echo "chief track: .claude/settings.json could not be changed" >&2; return 2; }
     echo "Claude Code tells this repo's loop reports when a session stops, fails or ends — commit .claude/settings.json"
     return 0

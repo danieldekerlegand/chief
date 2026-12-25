@@ -4,7 +4,7 @@
 #   PART A  the command that is installed, run as Claude Code runs it, puts a halted loop on hold with the reason, and
 #           the loop's next report takes it up again. Settings that were there stay.
 #   PART B  it says nothing of a session that goes on, that is not the loop's, or that it cannot tell about.
-#   PART C  a subagent is recorded with the stage and the round it worked in.
+#   PART C  a subagent is recorded with the stage and the round it was sent for, and nowhere when that is not plain.
 #   PART D  it never fails and never prints: a Stop hook that exits 2 keeps the session from stopping.
 set -euo pipefail
 
@@ -44,7 +44,8 @@ hook "$(event Stop s1 "$QUIET")"; held "PART A · nothing scheduled" 'Its sessio
 again "PART A"; [ "$(run '.nativeSessions[-1] | "\(.status) \(.attribution)"')" = 'unknown tracker' ] || fail "PART A · a session that went on"
 hook "$(event StopFailure s1 '{"error":"rate_limit"}')"; held "PART A · a limit" 'The account reached its limit'; [ "$(run '.nativeSessions[-1].status')" = rate-limited ] || fail "PART A · a session at its limit"; again "PART A · after a limit"
 ok run report web --status paused --summary "Out for lunch"; ok run report web --summary "Still out"; [ "$(run .status)" = paused ] || fail "PART A · a pause that the loop itself reported"; again "PART A · after a pause of its own"
-hook "$(event SessionEnd s1 '{"reason":"other"}')"; held "PART A · the end" 'Its session ended'; ok run report web --summary "Back"; [ "$(run .status)" = active ] || fail "PART A · a report took nothing up"; again "PART A · after the end"
+hook "$(event SessionEnd s1)"; ok loop web --status active --round 3; [ "$(row)" = 'active critic' ] || fail "PART A · the reason outlived the pause: $(row)"
+ok run report web; hook "$(event SessionEnd s1 '{"reason":"other"}')"; held "PART A · the end" 'Its session ended'; ok run report web --summary "Back"; [ "$(run .status)" = active ] || fail "PART A · a report took nothing up"; again "PART A · after the end"
 echo "  ok   PART A — a halted loop is on hold with the reason, and its next report takes it up again"
 
 # ── PART B ───────────────────────────────────────────────────────────────────
@@ -54,6 +55,9 @@ hook "$(event Stop s1 '{"background_tasks":[{"id":"x"}],"session_crons":[]}')"; 
 hook "$(event Stop s1 '{"background_tasks":[],"session_crons":[{"id":"x"}]}')"; still "a schedule"
 hook "$(event Stop s1)"; still "a Claude Code that does not say what is scheduled"
 says "$ASKED" "$WOKEN" "$RESULT"; hook "$(event Stop s1 "$QUIET")"; still "a wakeup"
+for tool in mcp__claude-code-remote__send_later CronCreate; do
+  says "$ASKED" "{\"type\":\"assistant\",\"message\":{\"content\":[{\"type\":\"tool_use\",\"id\":\"t\",\"name\":\"$tool\",\"input\":{}}]}}" "$RESULT" "$ASKED"; hook "$(event Stop s1 "$QUIET")"; still "$tool"
+done
 says "$RESULT"; hook "$(event Stop s1 "$QUIET")"; still "a turn whose beginning is not in the transcript"
 hook "$(event Stop s1 "$QUIET" | jq -c '.transcript_path = "/none"')"; still "no transcript"
 hook "$(event SessionEnd s2)"; still "another session"
@@ -64,16 +68,32 @@ ok loop web --status active --stage critic; ok run round web map judging
 echo "  ok   PART B — nothing is said of a session that goes on, is another's, or cannot be told"
 
 # ── PART C ───────────────────────────────────────────────────────────────────
-hook "$(event SubagentStop s1 '{"agent_id":"a7","agent_type":"critic"}')"
-[ "$(run '.nativeSessions[] | select(.externalId == "a7") | "\(.status) \(.attribution) \(.links[0].stageId) \(.links[0].roundId) \(.extensions["claude-code"].agentType)"')" = 'complete hook map map/r1 critic' ] || fail "PART C · $(run .nativeSessions)"
+agent() { hook "$(event "Subagent$1" s1 "{\"agent_id\":\"$2\",\"agent_type\":\"critic\"}")"; }
+where() { run --arg a "$1" '[.nativeSessions[] | select(.externalId == $a) | "\(.status) \(.attribution) \(.links[0].stageId) \(.links[0].roundId) \(.extensions["claude-code"].agentType)"] | join("|")'; }
+run() { jq -r "$@" "$REPO"/.github/loop-runs/web-*.json; }
+agent Start a7; ok run round web map passed; ok run stage web docs running; ok run round web docs running; agent Stop a7
+[ "$(where a7)" = 'complete hook map map/r1 critic' ] || fail "PART C · a round that was over before its critic: $(where a7)"
+ok run round web map running; agent Start a8; agent Stop a8; [ "$(where a8)" = 'complete hook null null critic' ] || fail "PART C · two open rounds: $(where a8)"
+agent Stop a9; [ -z "$(where a9)" ] || fail "PART C · an agent nobody saw start"
+ok run start api --title Api --stages build; agent Start b1; agent Stop b1; [ -z "$(where b1)" ] && [ "$(jq '.nativeSessions | length' "$REPO"/.github/loop-runs/api-*.json)" = 1 ] || fail "PART C · two runs"
 going "PART C · the loop goes on"; hook "$(event SessionEnd s1)"; held "PART C · the session is still the run's" 'Its session ended'; again "PART C"
-echo "  ok   PART C — a subagent is recorded where it worked"
+hook "$(event SessionEnd s1)"; [ "$(cat "$REPO"/.github/loop-runs/*.json | jq -r .status | tr '\n' ' ')" = 'paused paused ' ] || fail "PART C · one of two runs went on"; ok run finish api cancelled; again "PART C"
+# The loop works in a worktree, and the session stands in the main checkout. That one's copy of the run is not its own.
+git -C "$REPO" add -A; git -C "$REPO" -c user.name=t -c user.email=t@t commit -qm x; git -C "$REPO" worktree add -q "$WORK/tree"
+( cd "$WORK/tree" && CLAUDE_CODE_SESSION_ID=s3 "$ROOT/bin/chief" track run report web --summary "In the tree" && CLAUDE_CODE_SESSION_ID=s3 "$ROOT/bin/chief" track loop web ) >/dev/null 2>&1
+hook "$(event SessionEnd s3)"; going "PART C · another checkout's copy"
+[ "$(cat "$WORK"/tree/.github/loop-runs/web-*.json "$WORK/tree/.github/roadmap/roadmap.json" | jq -r '.status // .loops[0].status' | tr '\n' ' ')" = 'paused paused ' ] || fail "PART C · a loop in a worktree"
+echo "  ok   PART C — a subagent is recorded where it was sent, and a loop is found in the worktree it reports from"
 
 # ── PART D ───────────────────────────────────────────────────────────────────
 cp "$REPO/.github/roadmap/roadmap.json" "$WORK/state"; printf '<<<<<<< HEAD\n' > "$REPO/.github/roadmap/roadmap.json"
 hook "$(event SessionEnd s1)"; [ "$(run .status)" = paused ] || fail "PART D · a tracker in a conflict kept the run's file from being written"
 cp "$WORK/state" "$REPO/.github/roadmap/roadmap.json"
+cp "$REPO/scripts/roadmap-tracker.mjs" "$WORK/script"; sed -i.bak 's/^  hook(/  hock(/' "$REPO/scripts/roadmap-tracker.mjs"; hook "$(event Stop s1 "$QUIET")"
+rm "$REPO/scripts/roadmap-tracker.mjs"; hook "$(event Stop s1 "$QUIET")"; cp "$WORK/script" "$REPO/scripts/roadmap-tracker.mjs"
 printf 'not json' | ( cd "$REPO" && node scripts/roadmap-tracker.mjs hook ) > "$WORK/out" 2>/dev/null || fail "PART D · no event"
+mv "$SET" "$WORK/elsewhere.json"; printf ' \n' > "$WORK/elsewhere.json"; chmod 600 "$WORK/elsewhere.json"; ln -s "$WORK/elsewhere.json" "$SET"; ok hooks
+[ -L "$SET" ] && [ "$(jq '.hooks | length' "$WORK/elsewhere.json")" = 5 ] && [ -n "$(find "$WORK/elsewhere.json" -perm 600)" ] || fail "PART D · settings that are a link"
 printf '{' > "$SET"; track hooks && fail "PART D · settings that cannot be read"; [ "$(cat "$SET")" = '{' ] || fail "PART D · the settings were changed"
 echo "  ok   PART D — a hook never fails, and settings that cannot be read are left alone"
 echo "LOOP-HOOKS PASS — a loop whose session is gone does not go on saying that it is active"

@@ -47,7 +47,8 @@ function loops(snapshot) {
     }
   }
   // A run that was given up is unfinished work until the same loop begins another: each run is a file, and stays.
-  const begun = (snapshot.loopRuns || []), later = (r) => begun.some((x) => x.project === r.project && x.definitionId === r.definitionId && Date.parse(x.startedAt) > Date.parse(r.startedAt));
+  // Only a loop that reports itself is named by its definition. The runs of one program are not one loop.
+  const begun = (snapshot.loopRuns || []), later = (r) => r.sources?.[0]?.kind === 'tracker' && r.definitionId === r.lanes?.[0]?.id && begun.some((x) => x.project === r.project && x.definitionId === r.definitionId && Date.parse(x.startedAt) > Date.parse(r.startedAt));
   for (const r of begun.filter((x) => x.status !== 'incomplete' || !later(x))) {
     const providers = [...new Set((r.nativeSessions || []).map((x) => x.provider).filter(Boolean))];
     for (const lane of r.lanes || []) {

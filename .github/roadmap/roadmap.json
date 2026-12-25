@@ -3,7 +3,7 @@
   "project": "chief",
   "title": "chief — roadmap and loop tracker",
   "lede": "chief started as a Ralph-loop tasklist runner and is now an observer-first observatory: contracts, collectors, chiefd and a portfolio app. The direction from here: make chief the easy way to follow many long-running gauntlet loops across repos, machines, harnesses (Claude Code, Codex, Antigravity, Devin, OpenCode) and companies — by owning the README tracker this page is drawn with, reading each harness's own state read-only, and using Git and GitHub as the transport and the second display.",
-  "updated": "2026-12-25T08:02:25+00:00",
+  "updated": "2026-12-25T08:08:56+00:00",
   "nextUp": "the three operator decisions in wave 1, then green CI with the Python suites in the gate.",
   "waves": [
     {
@@ -731,7 +731,16 @@
       "status": "in-progress",
       "category": "feature",
       "source": "gap: attribution 'hook' exists, nothing uses it",
-      "note": "Done when: chief track hooks adds Claude Code hooks to a repository and keeps its other settings; a loop whose session fails, ends, or stops with nothing scheduled is paused with the reason, in its run file and its tracker row, until it reports again; a subagent is recorded where it worked; nothing is said of a session that goes on or cannot be told; and a hook never fails a session."
+      "note": "Done when: chief track hooks adds Claude Code hooks to a repository and keeps its other settings; a loop whose session fails, ends, or stops with nothing scheduled is paused with the reason, in its run file and its tracker row, until it reports again; a subagent is recorded where it worked; nothing is said of a session that goes on or cannot be told; and a hook never fails a session.",
+      "rounds": [
+        {
+          "at": "2026-12-25T08:08:56+00:00",
+          "score": 5,
+          "blockers": 0,
+          "majors": 3,
+          "note": "A loop in a worktree was missed, a session woken by a cloud schedule was called stopped, and a critic could be put under the wrong stage. All fixed, with five minors."
+        }
+      ]
     },
     {
       "wave": 4,
@@ -1062,6 +1071,13 @@
           "blockers": 0,
           "majors": 0,
           "note": "Given-up runs stayed on the board, a session with two runs was linked to neither, and an answer left the run blocked. All fixed. 3,000 random commands broke nothing."
+        },
+        {
+          "at": "2026-12-25T08:08:56+00:00",
+          "score": 7,
+          "blockers": 0,
+          "majors": 1,
+          "note": "The last fix hid the gauntlet runner's unfinished runs from the board, since they share one definition. Fixed, with three minors."
         }
       ]
     },

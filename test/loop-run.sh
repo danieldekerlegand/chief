@@ -51,10 +51,14 @@ is web '[.status, .runtime.activeSeconds, .runtime.activeApproximate, .runtime.p
 git -C "$REPO" -c user.name=t -c user.email=t@t commit -q --allow-empty -m x; git -C "$REPO" worktree add -q "$WORK/lane-a" 2>/dev/null
 ( cd "$WORK/lane-a" && "$ROOT/bin/chief" track run start tree --title T --stages a --harness codex ) >/dev/null 2>&1
 [ "$(jq -r '"\(.project) \(.nativeSessions | length)"' "$WORK"/lane-a/.github/loop-runs/tree-*.json)" = "harbour 0" ] || fail "PART A · a worktree's project, or a session of another harness"
+# So does a clone in a folder of another name, which goes by the runs it holds.
+mkdir "$WORK/harbour-2"; git -C "$WORK/harbour-2" init -q; cp -R "$REPO/.github" "$WORK/harbour-2/"; ( cd "$WORK/harbour-2" && "$ROOT/bin/chief" track run start web --title Second --stages a ) >/dev/null 2>&1
+[ "$(cat "$WORK"/harbour-2/.github/loop-runs/*.json | jq -r .project | sort | uniq -c | tr -d ' \n')" = 2harbour ] || fail "PART A · a second clone is another project"
 # A question may come in the middle of a round, and any number of stages is a valid count.
 ok start many --title Many --stages "$(for n in $(seq 16); do printf 's%s;' "$n"; done)"
 ok round many s1 judging; ok ask many q --question Q --options "a: A" --stage s1; ok report many --status blocked; ok answer many q a; is many .status active "PART A · a run whose last question is answered"; is many '.lanes[0].stages[0].status' judging "PART A · an answer in the middle of a round"
-ok round many s1 passed; for n in 1 2 3 4 5; do ok stage many "s$n" passed; done
+ok round many s1 failed; ok ask many q2 --question Q --options "a: A" --stage s1; ok ask many q3 --question Q --options "a: A" --stage s1; ok answer many q2 a; is many '.lanes[0].stages[0].status' blocked "PART A · a second question"
+ok answer many q3 a; is many '.lanes[0].stages[0].status' running "PART A · an answer between two rounds"; for n in 1 2 3 4 5; do ok stage many "s$n" passed; done
 run ask many r --question R --options "a: A" --stage s1 && fail "PART A · a closed stage waits"; ok finish many cancelled
 echo "  ok   PART A — a run is a valid record at every step, and what was not said is null"
 
@@ -118,6 +122,9 @@ grep -qF '| harbour | Pier again | ▶ active | one · 0 of 1 closed | 1 |' "$WO
 jq '.observedAt = "soon"' "$(file pier)" > "$DEV/copy/.github/loop-runs/soon.json"; collect ", \"loopRuns\": \"$DEV/*/.github/loop-runs/*.json\"" || fail "PART D · a time that is none stopped the collection"
 jq -r '.sources[].message' "$WORK/snapshot.json" | grep -qF 'soon.json: invalid: observedAt is not a time' || fail "PART D · a time that is none was not named"
 ! grep -qF '| Pier |' "$WORK/board/README.md" || fail "PART D · a run that was given up, and begun again, is listed as open"
+# The runs of a program that writes such files itself share a definition, and are not one loop.
+jq '.loopRuns = [.loopRuns[] | select(.title | test("^Pier")) | .definitionId = "a-runner"]' "$WORK/snapshot.json" > "$WORK/other.json"; node "$ROOT/scripts/portfolio-board.mjs" --snapshot "$WORK/other.json" --out "$WORK/board2" >/dev/null
+grep -F '| Pier: ' "$WORK/board2/README.md" >/dev/null || grep -F '| Pier | ' "$WORK/board2/README.md" | grep -qF incomplete || fail "PART D · another program's unfinished run is hidden: $(grep Pier "$WORK/board2/README.md")"
 [ "$(sum)" = "$before" ] || fail "PART D · a reader changed a file"
 echo "  ok   PART D — read where the configuration says, each run once, and never written"
 

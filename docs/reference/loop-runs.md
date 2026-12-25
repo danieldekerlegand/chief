@@ -38,7 +38,7 @@ harness gives both `--session <id>`, its own id for the session, and `--harness`
 ## When the session stops
 
 A session that hits a usage limit cannot report it, and its loop goes on saying `active`. `chief track hooks` adds
-four [Claude Code hooks](https://code.claude.com/docs/en/hooks) to the repository's `.claude/settings.json`, for you
+five [Claude Code hooks](https://code.claude.com/docs/en/hooks) to the repository's `.claude/settings.json`, for you
 to commit. Other settings stay as they are. They call the repository's own copy of the script:
 
 | When | Then |
@@ -46,15 +46,17 @@ to commit. Other settings stay as they are. They call the repository's own copy 
 | The session's turn fails, at a usage limit for one (`StopFailure`) | The loop is `paused`, with the reason |
 | The session ends (`SessionEnd`) | The same |
 | The turn is over, nothing runs in the background, and no wakeup or schedule will start another (`Stop`) | The same |
-| A subagent is done (`SubagentStop`) | It is recorded with the run, the stage and the open round it worked in |
+| A subagent starts and is done (`SubagentStart`, `SubagentStop`) | It is recorded with the run, and with the stage and round that were open when it was sent. With several open, only with the run, and with several runs, not at all |
 
 This holds for a run's file and for a loop in the [README tracker](readme-tracker.md) alike, and only for a loop that this
-session was the last to report. The loop's next report makes it `active` again. When a hook cannot tell whether a session
-will go on, it says nothing. It never stops or starts a session, and never fails one.
+session was the last to report. It finds the loop in any worktree of the repository, wherever the session stands, and not in another repository.
+The loop's next report makes it `active` again. When a hook cannot tell whether a session
+will go on, it says nothing: a session that has ever asked something outside itself to start it again, a scheduled task or
+a watched pull request for one, is not taken for halted at the end of a turn. It never stops or starts a session, and never fails one.
 
 What a hook writes is in the working copy until somebody commits it: a session that has ended does not. On the same
 machine Chief reads it all the same. A session that was killed, or that you interrupted, runs no hook that says so.
-For the tracker, which session reported last is kept in the checkout's Git directory (`roadmap-loops.json`), not in the tracker.
+Which session reported last is kept in the checkout's Git directory (`roadmap-loops.json`), and is not committed.
 
 ## What stays unknown
 
@@ -71,14 +73,16 @@ keep the copy of the session that goes on with it: `git checkout --ours` or `--t
 
 ## Reading them
 
-Name the files in the collector's configuration, narrowly. That is the switch: without it Chief reads none.
+Name the files in the collector's configuration, narrowly. That is the switch: without it Chief reads none of
+those in a repository.
 
 ```json
 {"private": {"root": "~/Development/private", "loopRuns": ["~/Development/*/.github/loop-runs/*.json"]}}
 ```
 
 `private.root` has to be a folder that exists. A file that is not a valid record is named on the Sources page, with the reason. Two checkouts of one repository
-hold the same runs, and of each run the copy written last counts.
+hold the same runs, and of each run the copy written last counts. The portfolio board lists the runs that have not
+ended, and one that was given up as `incomplete` until its lane begins another.
 
 To check a file by hand:
 
