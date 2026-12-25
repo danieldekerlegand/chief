@@ -205,6 +205,7 @@ chief track merge
 
 It takes git's three versions of the state and joins them item by item. What only one side added or changed is kept.
 Rounds and shots of both sides stay, in the order they happened, and of two reports on one loop the newer one counts.
+Where both put waves or items in a new order, that of *ours* counts.
 Then it draws the section and the bars anew and stages them, and you go on with `git merge --continue` or
 `git rebase --continue`. A rebase stops once for every commit that conflicts, and takes the command each time.
 

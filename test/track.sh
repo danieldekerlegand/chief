@@ -590,6 +590,19 @@ for f in x:y y:x; do g checkout -q -B "m${f%:*}" "${f%:*}"; g merge "${f#*:}" ||
 g merge mx && fail "PART K · the crossed branches do not conflict"; [ "$(git -C "$M" merge-base --all my mx | grep -c .)" = 2 ] || fail "PART K · the branches are not crossed"
 at merge > "$WORK/out" 2>&1 || fail "PART K · crossed branches: $(cat "$WORK/out")"
 [ "$(state '[.items[] | select(.id | startswith("only-")) | "\(.id)\(.rounds | length)"] | sort | join(" ")')" = 'only-x1 only-y1' ] || fail "PART K · crossed branches lost something: $(cat "$STATE")"
+# Put back, after the crossing, to what one of the two ancestors had: that is an answer too.
+over; g checkout -q -B open main; at set a in-progress >/dev/null; save open; g checkout -q -B x open; at set a 'done' >/dev/null; save x; g checkout -q -B y open; at round b --score 4 >/dev/null; save y
+for f in x:y y:x; do g checkout -q -B "m${f%:*}" "${f%:*}"; g merge --no-edit "${f#*:}" || true; [ -z "$(git -C "$M" ls-files -u)" ] || at merge >/dev/null; g commit -q --no-edit || true; done
+at set a in-progress >/dev/null; save back; g checkout -q mx; at round a --score 9 >/dev/null; edit '.updated = "2026-01-09T00:00:00Z"' >/dev/null; save on
+g merge my && fail "PART K · the item put back does not conflict"; refused_merge "an item put back after a crossing" 'items · a · status: '; over
+# What is remembered of an issue goes with that issue.
+at_issue() { edit "(.items[] | select(.id == \"a\")).extensions.github = $1"; }
+g checkout -q -B issue main; at_issue '{"issue": "o/r/1", "status": "todo"}' >/dev/null; save issue; g branch -q -f main-then main; g checkout -q -B main
+finished() { at round a --score 9; at_issue '{"issue": "o/r/1", "status": "done", "closed": true}'; }; relinked() { at round a --score 8; at_issue '{"issue": "o/r/2"}'; }; elsewhere() { at round a --score 7; at_issue '{"issue": "o/r/3", "board": "o/1"}'; }
+linked() { state '.items[] | select(.id == "a").extensions.github | tojson'; }
+conflict finished relinked; at merge >/dev/null; [ "$(linked)" = '{"issue":"o/r/2"}' ] || fail "PART K · another issue took over what was known of the first: $(linked)"; over
+conflict elsewhere relinked; refused_merge "two issues" 'extensions · github: '; at merge --take theirs >/dev/null; [ "$(linked)" = '{"issue":"o/r/2"}' ] || fail "PART K · two issues were joined: $(linked)"; over
+g checkout -q -B main main-then
 # One of two common ancestors may have had no tracker yet.
 over; g checkout -q -B bare main; none; save bare; g checkout -q -B x bare; echo x > "$M/x"; save x; g checkout -q -B y bare; g checkout main -- .github; save y
 for f in x:y y:x; do g checkout -q -B "m${f%:*}" "${f%:*}"; g merge --no-edit "${f#*:}"; at round a --score "$([ "$f" = x:y ] && echo 2 || echo 3)" >/dev/null; save again; done

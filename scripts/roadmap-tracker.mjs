@@ -745,7 +745,9 @@ function keep(changes) {
 function meet(bases, o, t, at, clash) {
   const kept = (x) => bases.some((b) => same(b, x)), [list, , field] = at, all = (test) => [o, t].every(test);
   if (same(o, t)) return o;
-  if (kept(o) !== kept(t)) return kept(t) ? o : t;
+  // What one of several bases had may have been put back since, which only the fields can tell.
+  const crossed = bases.length > 1 && at.length < 3 && all((x) => x && typeof x === 'object');
+  if (!crossed && kept(o) !== kept(t)) return kept(t) ? o : t;
   const each = (of) => bases.map((b) => of(b ?? undefined)), find = (l, key, x) => l?.find((y) => String(y[key]) === x);
   if (list === 'loops' && at.length === 2 && o && t) {   // a report without a time is older than any with one
     const [mine, other] = [o, t].map((l) => Date.parse(l.updatedAt) || 0);
@@ -776,6 +778,11 @@ function meet(bases, o, t, at, clash) {
     return order.map((id) => meet(each((b) => find(b, 'id', id)), find(o, 'id', id), find(t, 'id', id), [...at, id], clash)).filter((x) => x !== undefined);
   }
   if (all((x) => x && typeof x === 'object' && !Array.isArray(x))) {
+    // What is remembered of an issue goes with that issue.
+    if (list === 'items' && at[3] === 'github' && at.length === 4 && o.issue !== t.issue) {
+      const was = (x) => bases.some((b) => b?.issue === x.issue);
+      return was(o) === was(t) ? clash(at, o, t) : was(t) ? o : t;
+    }
     const made = {};
     for (const k of new Set([...Object.keys(o), ...Object.keys(t)])) {
       if (list === 'items' && at.length === 2 && ['status', 'doneAt'].includes(k) && o.status !== t.status) continue;
