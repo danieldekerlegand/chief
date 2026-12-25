@@ -6,7 +6,7 @@ from pathlib import Path
 from unittest.mock import patch
 import sys
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from collect import REPO_ROOT, collect, external_runs, gauntlet_compendium, link_gauntlet_runs, loop_run_manifests, roadmap_items, research_sources, readme_trackers
+from collect import REPO_ROOT, about, collect, external_runs, gauntlet_compendium, link_gauntlet_runs, loop_run_manifests, roadmap_items, research_sources, readme_trackers
 from collectors.gauntlet.validate_observation import validate, validate_schema
 
 TRACKER=Path(__file__).resolve().parents[3]/'packages/contracts/fixtures/readme-tracker.json'
@@ -129,12 +129,13 @@ class CollectorTests(unittest.TestCase):
             self.assertIn("finished", source["message"])
             self.assertIn("drifted: renderer", source["message"])
 
-    def market(self, record, **private):
+    def market(self, record, board=True, **private):
         """A workspace whose one project is orchard, with this market record; and a register that would be guessed at."""
         with tempfile.TemporaryDirectory() as d:
             root=Path(d); tracker=json.loads(TRACKER.read_text()); tracker["items"][0]["id"]="first-item"; tracker["loops"]=[]
             for name in ("dev/orchard/.git","dev/orchard/.github/roadmap","private/portfolio","private/strategy"): (root/name).mkdir(parents=True)
-            (root/"dev/orchard/.github/roadmap/roadmap.json").write_text(json.dumps(tracker))
+            if board is not None: (root/"dev/orchard/.github/roadmap/roadmap.json").write_text(json.dumps(tracker) if board else "{")
+            (root/"private/strategy/PLAN.md").write_text("# Plan\n"); (root/"dev/orchard/OWN.md").write_text("# Own\n")
             (root/"private/strategy/C.md").write_text("### orchard — 1\n| project | why | verdict |\n|---|---|---|\n| **Guess** | a | b | threat |\n")
             if record is not None: (root/"private/portfolio/market.json").write_text(record if isinstance(record,str) else json.dumps(record))
             (root/"config.json").write_text(json.dumps({"workspace":{"root":str(root/"dev")},"private":{"root":str(root/"private"),"competitors":"strategy/C.md",**private}}))
@@ -156,6 +157,28 @@ class CollectorTests(unittest.TestCase):
         snapshot, source=self.market(record)
         self.assertEqual(source["status"], "degraded"); self.assertIn("hold-a-slot names example/lost, gone,", source["message"])
         self.assertNotIn("elsewhere", source["message"]); self.assertEqual(len(snapshot["market"]["impacts"]), 2)
+
+    def test_a_market_plan_is_looked_for_in_the_project_and_the_private_workspace(self):
+        def said(project="orchard", board=True, **link):
+            record=json.loads(MARKET.read_text()); record["impacts"][0].update(project=project, **link)
+            source=self.market(record, board)[1]
+            return source["status"], source["message"].partition("work")[2]
+        for plan in ("OWN.md","strategy/PLAN.md#part"): self.assertEqual(said(plan=plan), ("ok",""))
+        for plan in ("nope.md","../../../nope.md","../../config.json"): self.assertEqual(said(plan=plan), ("degraded",f"; hold-a-slot names {plan}, which cannot be found"))
+        self.assertEqual(said("elsewhere", plan="nope.md"), ("ok","; 1 of its links could not be checked here"))
+        self.assertEqual(said(board=None)[0], "degraded"); self.assertEqual(said(board=False), ("ok","; 1 of its links could not be checked here"))
+
+    def test_a_market_record_that_says_a_thing_twice_is_named(self):
+        record=json.loads(MARKET.read_text()); record["competitors"][0]["projects"]*=2; record["competitors"].append(record["competitors"][1]); record["leftOut"]=["One"]
+        _, source=self.market(record)
+        for words in ("Mooring Co is listed 2 times","example/slotkeeper is judged 2 times for orchard","1 left out by its writer"): self.assertIn(words, source["message"])
+
+    def test_a_project_is_described_by_its_readme_and_not_by_its_last_commit(self):
+        with tempfile.TemporaryDirectory() as d:
+            repo=Path(d); self.assertEqual(about(repo), "")
+            for text, said in (("# Orchard\n\n> **Status:** Current\n\n[![ci](a)](b)\n\n<!-- roadmap:start -->\n## Loops\nRendered here.\n<!-- roadmap:end -->\n\n**Bookings for [small studios](x).** It keeps\ntheir week.\n", "Bookings for small studios"),
+                               ("# Orchard\nBookings, e.g. for studios\nthat share a room. More.\n", "Bookings, e.g. for studios that share a room"), ("# Orchard\n\n| a | b |\n|---|---|\n", "")):
+                (repo/"README.md").write_text(text); self.assertEqual(about(repo), said)
 
     def test_a_market_record_that_cannot_be_trusted_is_not_shown_and_says_why(self):
         record=json.loads(MARKET.read_text()); record["competitors"][0]["projects"][0]["verdict"]="scary"

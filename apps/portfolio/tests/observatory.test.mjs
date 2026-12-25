@@ -81,12 +81,27 @@ test('what a source wrote is never markup, and only the web is a link', () => {
   assert.doesNotMatch(shot({ before: null, after: 'javascript:alert(1)', caption: '<i>', at: null }, NOW, '').markup, /src="javascript:|<i>/);
 });
 
+test('a market record says what surrounds each project, and never guesses', () => {
+  const judged = (project, verdict, judgedAt) => ({ project, verdict, judgedAt, why: '' }), rival = (id, projects) => ({ id, name: id, kind: 'company', url: '', stars: null, projects });
+  const work = (id, impact, items) => ({ id, project: 'p', title: id, impact, competitors: ['a', 'lost'], items, plan: null, operator: false, why: '' });
+  const state = { project: 'p', title: 'P', waves: [{ id: 1, theme: 'One' }], loops: [], items: [{ id: 'known', wave: 1, title: 'Known', status: 'todo' }] };
+  const m = build({ workspace: { system: { name: 'Core', projects: ['q', 'quiet'] } }, projects: [{ id: 'p', name: 'p' }], trackers: [{ project: 'p', path: '/w/p', source: 's', state, rounds: {}, counts: {}, issue: null }],
+    market: { updated: '2026-12-24', competitors: [rival('a', [judged('p', 'threat', '2026-12-20'), judged('q', 'ignore', null)]), rival('b', [judged('p', 'threat', '2026-12-23')])], impacts: [work('small', 'low', []), work('big', 'high', ['known', 'gone'])], scans: [{ project: 'p', at: '2026-12-24', complete: false }] } }, NOW).market;
+  const row = Object.fromEntries(m.rows.map((r) => [r.id, r]));
+  assert.deepEqual([row.p.counts.threat, row.p.nearest.id, row.p.partly, row.p.shared], [2, 'a', true, false]);
+  assert.deepEqual([row.q.counts.ignore, row.q.nearest, row.q.scanned, row.q.shared, row.quiet.rivals.length], [1, null, null, true, 0]);
+  assert.deepEqual(m.work.map((w) => w.id), ['big', 'small'], 'what matters most comes first');
+  assert.deepEqual([m.work[0].rivals.length, m.work[0].items.map((i) => i.item?.title ?? null)], [1, ['Known', null]]);
+  assert.equal(build({}, NOW).market, null);
+});
+
 test('the demo workspace fills every screen', () => {
   const dir = mkdtempSync(join(tmpdir(), 'chief-demo-'));
   try {
     execFileSync(process.execPath, [fileURLToPath(new URL('../demo/demo.mjs', import.meta.url)), dir]);
     const m = build(JSON.parse(readFileSync(join(dir, 'snapshot.json'), 'utf8')));
     for (const part of ['loops', 'decisions', 'sessions', 'projects', 'shots', 'proposed', 'research', 'ideas', 'sources']) assert.ok(m[part].length, part);
+    assert.ok(m.market.rows.length >= 6 && m.market.work.length && m.market.rows.some((r) => r.shared));
     assert.ok(new Set(m.loops.map((l) => l.group)).size >= 6);
   } finally { rmSync(dir, { recursive: true, force: true }); }
 });

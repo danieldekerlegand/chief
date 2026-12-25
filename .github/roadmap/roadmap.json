@@ -3,8 +3,8 @@
   "project": "chief",
   "title": "chief — roadmap and loop tracker",
   "lede": "chief started as a Ralph-loop tasklist runner and is now an observer-first observatory: contracts, collectors, chiefd and a portfolio app. The direction from here: make chief the easy way to follow many long-running gauntlet loops across repos, machines, harnesses (Claude Code, Codex, Antigravity, Devin, OpenCode) and companies — by owning the README tracker this page is drawn with, reading each harness's own state read-only, and using Git and GitHub as the transport and the second display.",
-  "updated": "2026-12-25T07:42:17+00:00",
-  "nextUp": "the three operator decisions in wave 1, then green CI with the Python suites in the gate.",
+  "updated": "2026-12-25T07:48:31+00:00",
+  "nextUp": "the market views in wave 7, beside the writer that lets any loop report itself.",
   "waves": [
     {
       "id": 0,
@@ -1430,15 +1430,24 @@
       "category": "unblock",
       "source": "owner request 2026-12-24",
       "note": "Done when: a workspace's market record (chief.market/v1) reaches the snapshot with a verdict for each project and links to the roadmap items and plan each finding touches; a link that leads nowhere is named; a snapshot without a record stays valid.",
-      "wave": 7
+      "wave": 7,
+      "rounds": [
+        {
+          "at": "2026-12-25T07:48:31+00:00",
+          "score": 7,
+          "blockers": 0,
+          "majors": 1,
+          "note": "A plan that points nowhere was not noticed; it is now looked for in the project and the private workspace."
+        }
+      ]
     },
     {
       "id": "market-overview",
       "title": "Market overview: every project with its status and what changed around it",
-      "status": "todo",
+      "status": "in-progress",
       "category": "feature",
       "source": "owner request 2026-12-24",
-      "note": "Status comes from tracker-collector. Shares the design system observatory-ui-wow sets: agree the order first.",
+      "note": "Done when: one screen opens on every project with its roadmap, its rivals by verdict, the nearest threat and the work that follows, the shared system above the rest, and what to act on first at the top; judged on invented data here.",
       "target": 9,
       "wave": 7
     },

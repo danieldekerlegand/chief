@@ -123,13 +123,33 @@ export function group(loop, now) {
 }
 
 export const PROVIDERS = { claude: 'Claude Code', codex: 'Codex', opencode: 'OpenCode', chief: 'Chief', cursor: 'Cursor', gemini: 'Gemini' };
-const SOURCES = { reading: 'The last reading', 'git-workspace': 'Workspace folder', 'private-workspace': 'Private workspace', 'readme-tracker': 'Roadmap tracker', 'loop-run': 'Loop records', 'loop-run-manifests': 'Loop records', 'external-runs': 'Other runs', 'vibe-trackers': 'Loop pages' };
+const SOURCES = { reading: 'The last reading', 'git-workspace': 'Workspace folder', 'private-workspace': 'Private workspace', 'market-record': 'Market record', 'readme-tracker': 'Roadmap tracker', 'loop-run': 'Loop records', 'loop-run-manifests': 'Loop records', 'external-runs': 'Other runs', 'vibe-trackers': 'Loop pages' };
 const sourceName = (source) => {
   const id = String(source.id || ''), who = Object.keys(PROVIDERS).find((p) => id.includes(p)), words = (id || source.kind).replace(/[-_:]/g, ' ');
   if (id === 'observer-git') return 'Git branches';
   if (source.kind === 'native-observer' && who === 'chief') return 'Chief runs';
   return source.kind === 'native-observer' && who ? `${PROVIDERS[who]} sessions` : SOURCES[source.kind] || words.charAt(0).toUpperCase() + words.slice(1);
 };
+
+// What the market record says of each project. The shared system, where the configuration names one, comes first.
+const VERDICTS = ['threat', 'socket', 'ignore', 'unjudged'], WEIGHT = { high: 0, medium: 1, low: 2 };
+function market(record, projects, system) {
+  if (!record) return null;
+  // A repository is known by its owner too: a name alone is often a common word.
+  const rivals = record.competitors.flatMap((c) => c.projects.map((j) => ({ ...c, owner: c.kind === 'open-source' && c.id.includes('/') ? c.id.slice(0, c.id.lastIndexOf('/') + 1) : '', project: j.project, verdict: j.verdict, why: j.why, judged: time(j.judgedAt) })));
+  const work = record.impacts.map((i) => ({ ...i, rivals: i.competitors.map((id) => record.competitors.find((c) => c.id === id)).filter(Boolean),
+    items: i.items.map((id) => ({ id, item: projects.find((p) => p.id === i.project)?.items.find((one) => one.id === id) || null })) })).map((w) => ({ ...w, on: w.items.map((i) => i.item).filter(Boolean) })).sort((a, b) => WEIGHT[a.impact] - WEIGHT[b.impact]);
+  const names = [...new Set([...rivals.map((r) => r.project), ...work.map((w) => w.project), ...(system?.projects || [])])];
+  const rows = names.map((name) => {
+    const theirs = rivals.filter((r) => r.project === name), scan = record.scans?.find((s) => s.project === name);
+    // The threat that asks for the most urgent work leads, then the latest one judged.
+    const asks = work.filter((w) => w.project === name), urgent = (r) => { const at = asks.findIndex((w) => w.competitors.includes(r.id)); return at < 0 ? asks.length : at; };
+    const nearest = theirs.filter((r) => r.verdict === 'threat').sort((a, b) => urgent(a) - urgent(b) || (b.judged ?? 0) - (a.judged ?? 0) || (b.stars ?? 0) - (a.stars ?? 0));
+    return { id: name, project: projects.find((p) => p.id === name || p.name === name) || null, rivals: theirs, work: asks, nearest: nearest[0] || null,
+      counts: Object.fromEntries(VERDICTS.map((v) => [v, theirs.filter((r) => r.verdict === v).length])), scanned: scan ? time(scan.at) : null, partly: scan ? !scan.complete : false, shared: Boolean(system?.projects.includes(name)) };
+  }).sort((a, b) => b.work.filter((w) => w.impact === 'high').length - a.work.filter((w) => w.impact === 'high').length || b.work.length - a.work.length || b.counts.threat - a.counts.threat || a.id.localeCompare(b.id));
+  return { rows, work, rivals, system: system?.name || '', updated: time(record.updated), tracked: record.competitors.length, companies: record.competitors.filter((c) => c.kind === 'company').length };
+}
 
 export function build(snapshot, now = Date.now()) {
   const trackers = (snapshot.trackers || []).filter((t) => t.state).map((t) => ({ project: t.project, ...fromTracker(t) }));
@@ -189,6 +209,6 @@ export function build(snapshot, now = Date.now()) {
     workspace: snapshot.workspace?.name || 'Workspace', root: snapshot.workspace?.root || '', config: snapshot.workspace?.config || '', collected: time(snapshot.generatedAt), loops, decisions, sessions, projects,
     shots: shots.filter((s) => { const key = `${s.before}|${s.after}`; return !seen.has(key) && seen.add(key); }).sort((a, b) => (b.at ?? 0) - (a.at ?? 0)),
     proposed: (snapshot.gauntlets || []).filter((g) => g.kind === 'proposed'), past: (snapshot.gauntlets || []).filter((g) => g.kind !== 'proposed'), research: snapshot.research || [], ideas: snapshot.ideas || [], competitors: snapshot.competitors || [],
-    sources, gaps,
+    sources, gaps, market: market(snapshot.market, projects, snapshot.workspace?.system),
   };
 }

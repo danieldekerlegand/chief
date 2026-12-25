@@ -88,8 +88,32 @@ const nativeSessions = [
 ];
 const project = (name, description, commit, minutes, dirty, worktrees, roadmap) => ({ id: name, name, path: join(root, name), description, tags: [], activity: { branch: 'main', lastCommitAt: ago(minutes), lastCommit: commit, dirtyFiles: dirty, activeTasklists: 0, worktrees, iterating: minutes < D }, roadmap: { source: null, total: 0, complete: 0, active: 0, planned: 0, ...roadmap } });
 const goals = [['Imports finish in ten seconds', 'active'], ['Undo for every bulk edit', 'planned'], ['One schema for every client', 'complete'], ['Streaming exports', 'complete'], ['Retire the nightly job', 'planned']];
+const rival = (id, about, stars, projects, more = {}) => ({ id, name: id.split('/').at(-1), kind: id.includes('/') ? 'open-source' : 'company', url: `https://example.org/${encodeURIComponent(id)}`, about, stars, licence: stars === null ? null : 'MIT', pushed: stars === null ? null : ago(3 * D).slice(0, 10), archived: false, notFound: false, nextReadAt: null,
+  projects: projects.map(([project, verdict, days, why]) => ({ project, verdict, judgedAt: days === null ? null : ago(days * D).slice(0, 10), why })), ...more });
+const impact = (id, project, level, title, why, competitors, items = [], more = {}) => ({ id, project, title, detail: why, category: 'fix', impact: level, why, operator: false, competitors, items, plan: null, ...more });
+const market = {
+  schemaVersion: 'chief.market/v1', updated: ago(5 * H).slice(0, 10), leftOut: [],
+  competitors: [
+    rival('northquay/slotkeeper', 'Bookings for small teams', 4200, [['orchard', 'threat', 0, 'holds a slot for ten minutes while a group decides, and shows everybody else that it is held'], ['gull', 'ignore', 0, 'it sends no messages']]),
+    rival('Mooring Co', 'Sells berth bookings by the month', null, [['orchard', 'threat', 3, 'a studio can move its whole calendar in from a spreadsheet']], { nextReadAt: ago(-20 * D).slice(0, 10) }),
+    rival('openbook/calendar-bridge', 'Two-way calendar sync', 1800, [['orchard', 'socket', 3, 'syncs eleven calendars; bind it before writing a twelfth']]),
+    rival('fernwood/leaf', 'An offline reader', 9100, [['lantern', 'threat', 1, 'a shelf downloads in one tap, and notes survive two devices']]),
+    rival('fernwood/spine', 'Finds a passage from a misspelt name', 2600, [['lantern', 'socket', 1, 'ranks proper names already']]), rival('papertrail/margins', 'Notes in the margin', 640, [['lantern', 'ignore', 8, 'for print layouts only']]),
+    rival('Tidewatch', 'Tide alerts for skippers', null, [['tidewater', 'threat', 2, 'asks each skipper once, feet or metres, and remembers it']]), rival('coastline/soundings', 'Open depth data', 780, [['tidewater', 'socket', 6, 'publishes the depths this map draws by hand']]),
+    rival('ledgerline/pour', 'Streams rows between databases', 12400, [['kiln', 'threat', 4, 'streams an export instead of writing a file first']]), rival('batchworks/hopper', 'Batches writes', 3300, [['kiln', 'socket', 4, 'the batching this project is writing now']]), rival('oldmill/grist', 'A nightly importer', 90, [['kiln', 'ignore', 30, 'has not moved in two years']]),
+    rival('quietpager/hush', 'Groups alerts by cause', 5700, [['beacon', 'threat', 2, 'groups repeats by cause out of the box'], ['gull', 'ignore', 2, 'alerts only']]), rival('letterfall/kern', 'Kerning tables', 410, [['quill', 'socket', 12, 'a maintained table for every pair']]),
+  ],
+  impacts: [
+    impact('hold-a-slot', 'orchard', 'high', 'Hold a slot while a group decides', 'Two groups can choose one slot today. A rival shows the slot as held.', ['northquay/slotkeeper'], ['checkout-redesign']),
+    impact('ask-once', 'tidewater', 'high', 'Ask each skipper once: feet or metres', 'A rival already remembers it, and your own ruling on units still waits.', ['Tidewatch'], [], { operator: true, category: 'feature' }),
+    impact('bind-batching', 'kiln', 'high', 'Bind hopper before writing another batcher', 'It does this step already and is kept up to date.', ['batchworks/hopper', 'ledgerline/pour'], [], { category: 'replace' }),
+    impact('one-tap-shelf', 'lantern', 'medium', 'Download a shelf in one tap', 'Yours is planned and theirs ships.', ['fernwood/leaf'], ['offline-packs'], { category: 'feature' }), impact('bind-names', 'lantern', 'medium', 'Try spine for proper names', 'It may end the round you are on.', ['fernwood/spine'], ['typo-search'], { category: 'replace' }),
+    impact('say-why-grouped', 'beacon', 'medium', 'Say why alerts were grouped', 'Hush groups them and gives no reason.', ['quietpager/hush'], [], { category: 'feature' }), impact('spreadsheet-import', 'orchard', 'low', 'Import a studio’s spreadsheet', 'One company leads with it.', ['Mooring Co'], [], { category: 'feature' }),
+  ],
+  scans: [['orchard', 0], ['lantern', 1], ['tidewater', 1], ['kiln', 1], ['beacon', 1, false], ['gull', 1], ['quill', 9]].map(([project, days, complete = true]) => ({ project, at: ago(days * D + 60).slice(0, 10), complete })),
+};
 const snapshot = {
-  schemaVersion: 'chief.portfolio/v1', generatedAt: ago(0), workspace: { name: 'Harbour', root }, trackers, loopRuns: [run], runs, nativeSessions,
+  schemaVersion: 'chief.portfolio/v1', generatedAt: ago(0), workspace: { name: 'Harbour', root, system: { name: 'Harbour platform', projects: ['beacon', 'gull'] } }, market, trackers, loopRuns: [run], runs, nativeSessions,
   projects: [project('orchard', 'Bookings for small studios', 'Show the price beside the chosen slot', 40, 3, 2), project('lantern', 'A reading app that remembers where you were', 'Rank names above common words', 25, 0, 3), project('tidewater', 'A living map of the harbour', 'Space out boat names in a cluster', 14, 6, 3), project('quill', 'Letters, typeset properly', 'Kern the ampersand', 2 * D, 0, 1),
     project('kiln', 'Moves data between tools that never agreed on a format', 'Write rows in batches of 500', 50, 1, 1, { source: join(root, 'kiln/ROADMAP.md'), total: 5, complete: 2, active: 1, planned: 2 }), project('beacon', 'On-call without the noise', 'Group repeats by cause', 3 * D, 0, 1), project('gull', 'Messages between guests and hosts', 'Pin the queue client', 6 * D, 0, 1)],
   roadmap: goals.map(([title, status], i) => ({ id: `kiln-${i}`, project: 'kiln', status, title, source: join(root, `kiln/ROADMAP.md:${i + 4}`), evidence: '' })),

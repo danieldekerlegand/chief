@@ -88,6 +88,28 @@ def active_tasklists(repo: Path) -> list[Path]:
     return sorted(p for p in root.glob("*.json") if p.is_file()) if root.is_dir() else []
 
 
+def about(repo: Path) -> str:
+    """What a repository says it is: the first sentence of its README's own prose, past badges, banners and a rendered roadmap."""
+    try:
+        text = (repo / "README.md").read_text(encoding="utf-8", errors="replace")[:60_000]
+    except OSError:
+        return ""
+    text = re.sub(r"<!-- *([\w-]+):start.*?(?:<!-- *\1:end[^>]*-->|\Z)|<!--.*?-->|^```.*?^```", "", text, flags=re.S | re.M)
+    for block in re.split(r"\n\s*\n", text):
+        lines = [line.strip().lstrip("> ") for line in block.strip().splitlines()]
+        while lines and (not lines[0] or lines[0].startswith("#")):
+            lines.pop(0)
+        said = " ".join(lines)
+        said = re.sub(r"!?\[!\[[^\]]*\]\([^)]*\)\]\([^)]*\)|!\[[^\]]*\]\([^)]*\)|<[^>]+>", "", said)
+        said = re.sub(r"\[([^\]]*)\]\([^)]*\)", r"\1", said).replace("*", "").replace("`", "").strip()
+        if re.match(r"Status:|[|\-=+]|\d+\. ", said) or re.match(r"\d+ of \d+ ", said) or len(said) < 12:
+            continue
+        sentence = re.match(r".*?[.!?](?=\s+[A-Z“\"]|$)", said)
+        said = (sentence[0] if sentence else said).rstrip(".")
+        return said if len(said) <= 200 else said[:199].rsplit(" ", 1)[0] + "…"
+    return ""
+
+
 def scan_projects(root: Path, exclude: set[str], roadmap_names: list[str]) -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:
     projects, roadmap, stores = [], [], set()
     # A link comes after what it points at, so a repository keeps its own name.
@@ -127,9 +149,9 @@ def scan_projects(root: Path, exclude: set[str], roadmap_names: list[str]) -> tu
             except ValueError:
                 pass
         projects.append({
-            "id": name, "name": name, "path": str(repo), "description": last[2] if len(last) == 3 else "",
+            "id": name, "name": name, "path": str(repo), "description": about(repo),
             "tags": [],
-            "activity": {"branch": run_git(repo, "branch", "--show-current"), "lastCommitAt": latest_when, "lastCommit": last[1] if len(last) == 3 else "", "dirtyFiles": len(dirty_lines), "activeTasklists": len(tasks), "worktrees": worktrees, "checkouts": checkouts, "iterating": bool(tasks or worktrees > 1 or recent)},
+            "activity": {"branch": run_git(repo, "branch", "--show-current"), "lastCommitAt": latest_when, "lastCommit": last[2] if len(last) == 3 else "", "dirtyFiles": len(dirty_lines), "activeTasklists": len(tasks), "worktrees": worktrees, "checkouts": checkouts, "iterating": bool(tasks or worktrees > 1 or recent)},
             "roadmap": {"source": roadmap_path or "", "total": len(items), "complete": sum(x["status"] == "complete" for x in items), "active": sum(x["status"] == "active" for x in items), "planned": sum(x["status"] in {"planned", "unknown", "blocked"} for x in items)},
         })
     return projects, roadmap
@@ -156,36 +178,41 @@ def parse_competitors(path: Path) -> list[dict[str, Any]]:
     return findings
 
 
-def read_market(path: Path, trackers: list[dict[str, Any]]) -> tuple[dict[str, Any] | None, list[str]]:
-    """The workspace's market record, and what is wrong with it. One that breaks its contract is not shown in part."""
+def read_market(path: Path, trackers: list[dict[str, Any]], projects: list[dict[str, Any]], private_root: Path) -> tuple[dict[str, Any] | None, list[str], str]:
+    """The workspace's market record, what is wrong with it, and what could not be checked. One that breaks its contract is not shown in part."""
     schema = CONTRACT_DIR / "market.schema.json"
     try:
         record = load_json(path)
-    except (ValueError, OSError) as exc:
-        return None, [f"unreadable: {exc}"]
+    except (ValueError, OSError, RecursionError) as exc:
+        return None, [f"unreadable: {exc or type(exc).__name__}"], ""
     version = record.get("schemaVersion") if isinstance(record, dict) else None
     if version != "chief.market/v1" and str(version).startswith("chief.market/"):
-        return None, [f"its schemaVersion is {version}, which this chief does not read"]
+        return None, [f"its schemaVersion is {version}, which this chief does not read"], ""
     errors = validate_schema(record, _load_schema(schema), schema_path=schema)
     if errors:
-        return None, [f"invalid: {errors[0]}" + (f" (and {len(errors) - 1} more)" if len(errors) > 1 else "")]
-    known = {entry["id"] for entry in record["competitors"]}
-    boards = {tracker["project"]: {item["id"] for item in tracker["state"]["items"]} for tracker in trackers if tracker["state"]}
-    issues = []
+        return None, [f"invalid: {errors[0]}" + (f" (and {len(errors) - 1} more)" if len(errors) > 1 else "")], ""
+    known = Counter(entry["id"] for entry in record["competitors"])
+    places = {project["id"]: Path(project["path"]) for project in projects}
+    boards = {tracker["project"]: tracker["state"] and {item["id"] for item in tracker["state"]["items"]} for tracker in trackers}
+    issues = [f"{name} is listed {times} times" for name, times in known.items() if times > 1]
+    for entry in record["competitors"]:
+        issues += [f"{entry['id']} is judged {times} times for {name}" for name, times in Counter(judged["project"] for judged in entry["projects"]).items() if times > 1]
+    unsure = 0
     for impact in record["impacts"]:
         lost = [name for name in impact["competitors"] if name not in known]
-        # A project that is not checked out here has no board to look on, which is not a fault.
-        lost += [item for item in impact["items"] if item not in boards.get(impact["project"], {item})]
+        here, board = places.get(impact["project"]), boards.get(impact["project"], set())
+        # Without the project's checkout, or a board that reads, a link may well be right: that is not a fault.
+        if here and board is not None:
+            lost += [item for item in impact["items"] if item not in board]
+        plan = (impact["plan"] or "").split("#")[0]
+        # The plan is a file below one of the two, and nowhere else.
+        found = not plan or any((root / plan).resolve().is_relative_to(root.resolve()) and os.path.exists(root / plan) for root in (here, private_root) if root)
+        if not found and here:
+            lost.append(plan)
+        unsure += bool(impact["items"]) and (not here or board is None) or (not found and not here)
         if lost:
             issues.append(f"{impact['id']} names {', '.join(lost)}, which cannot be found")
-    return record, issues
-
-
-def market_findings(record: dict[str, Any], path: Path) -> list[dict[str, Any]]:
-    """One finding for each project a competitor was judged for, in the shape the hand-written register gives."""
-    return [{"id": stable_id(judged["project"], entry["id"]), "project": judged["project"], "title": entry["name"], "status": judged["verdict"].upper(),
-             "summary": (judged["why"] or entry.get("about", ""))[:800], "source": str(path), "url": entry["url"], "features": []}
-            for entry in record["competitors"] for judged in entry["projects"]]
+    return record, issues, f"{unsure} of its links could not be checked here" if unsure else ""
 
 
 def parse_ideas(path: Path) -> list[dict[str, Any]]:
@@ -442,14 +469,21 @@ def collect(config_path: Path) -> dict[str, Any]:
         private = {}
     competitor_path = private_root / private.get("competitors", "")
     ideas_path = private_root / private.get("ideas", "")
-    market_path = private_root / private.get("market", "portfolio/market.json")
+    market_path = private_root / (private.get("market") or "portfolio/market.json")
     market = None
-    if private and ("market" in private or os.path.lexists(market_path)):
-        market, market_issues = read_market(market_path, trackers)
+    if private and (private.get("market") or os.path.lexists(market_path)):
+        market, market_issues, unsure = read_market(market_path, trackers, projects, private_root)
         said = [f"{len(market['competitors'])} competitors, {len(market['impacts'])} {'piece' if len(market['impacts']) == 1 else 'pieces'} of work"] if market else []
+        said += [f"{len(market['leftOut'])} left out by its writer"] if market and market.get("leftOut") else []
+        said += [unsure] if unsure else []
         sources.append({"id": "market", "kind": "market-record", "location": str(market_path), "status": "degraded" if market_issues else "ok", "message": "; ".join([*said, *market_issues])})
     # The register's own tables are only guessed at, so they are read only when there is no record.
-    competitors = market_findings(market, market_path) if market else parse_competitors(competitor_path)
+    if market:
+        competitors = [{"id": stable_id(judged["project"], entry["id"]), "project": judged["project"], "title": entry["name"], "status": judged["verdict"].upper(),
+                        "summary": (judged["why"] or entry.get("about", ""))[:800], "source": str(market_path), "url": entry["url"], "features": []}
+                       for entry in market["competitors"] for judged in entry["projects"]]
+    else:
+        competitors = parse_competitors(competitor_path)
     try:
         ideas = parse_ideas(ideas_path)
     except (OSError, ValueError) as exc:  # one half-written file must not cost every other source
@@ -492,7 +526,7 @@ def collect(config_path: Path) -> dict[str, Any]:
     correlate(observed["nativeSessions"], projects, loop_runs)
     for batch in observed["adapters"]:
         sources.append({"id": f"observer-{batch['adapter']}", "kind": "native-observer", "location": batch["adapter"], "status": batch["status"], "message": "; ".join(batch.get("issues", []))})
-    return {"schemaVersion": "chief.portfolio/v1", "generatedAt": datetime.now(timezone.utc).isoformat(), "workspace": {"name": workspace.get("name", root.name), "root": str(root), "config": str(config_path)}, "projects": projects, "roadmap": roadmap, "trackers": trackers, "competitors": competitors, "market": market, "ideas": ideas, "runs": runs, "loopRuns": loop_runs, "nativeSessions": observed["nativeSessions"], "observations": observed["observations"], "events": observed["events"], "research": research, "gauntlets": gauntlets, "sources": sources}
+    return {"schemaVersion": "chief.portfolio/v1", "generatedAt": datetime.now(timezone.utc).isoformat(), "workspace": {"name": workspace.get("name", root.name), "root": str(root), "config": str(config_path), **({"system": workspace["system"]} if workspace.get("system") else {})}, "projects": projects, "roadmap": roadmap, "trackers": trackers, "competitors": competitors, "market": market, "ideas": ideas, "runs": runs, "loopRuns": loop_runs, "nativeSessions": observed["nativeSessions"], "observations": observed["observations"], "events": observed["events"], "research": research, "gauntlets": gauntlets, "sources": sources}
 
 
 def main() -> None:

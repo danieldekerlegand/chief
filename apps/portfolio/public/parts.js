@@ -20,11 +20,14 @@ const ICONS = {
   waiting: html`<path d="M8 2.2 14.2 13H1.8zM8 6.6v2.6M8 11.1v.1"/>`, quiet: html`<circle cx="8" cy="8" r="6"/><path d="M8 4.8V8l2 1.6"/>`,
   blocked: html`<circle cx="8" cy="8" r="6"/><path d="m3.9 3.9 8.2 8.2"/>`, failed: html`<circle cx="8" cy="8" r="6"/><path d="m6 6 4 4m0-4-4 4"/>`,
   paused: html`<path d="M5.7 4v8M10.3 4v8"/>`, idle: html`<circle cx="8" cy="8" r="6"/>`, todo: html`<circle cx="8" cy="8" r="6"/>`, unknown: html`<path d="M5.8 6a2.3 2.3 0 1 1 3.4 2c-.8.5-1.2.9-1.2 1.7M8 12v.1"/>`,
+  threat: html`<path d="M8 1.9 13.4 4v3.8c0 3-2.2 5.2-5.4 6.4-3.2-1.2-5.4-3.4-5.4-6.4V4zM8 5.4v3M8 10.6v.1"/>`, socket: html`<path d="M6 2v3M10 2v3M4.2 5.2h7.6v2.3a3.8 3.8 0 0 1-7.6 0zM8 11.3V14"/>`, ignore: html`<path d="M4 8h8"/>`,
   skipped: html`<path d="M4 8h8"/>`, stopped: html`<rect x="4" y="4" width="8" height="8" rx="1.5"/>`,
 };
 Object.assign(ICONS, { needs: ICONS.waiting, done: ICONS.passed, ended: ICONS.passed, queued: ICONS.todo });
 export const WORDS = { needs: 'Waiting on you', running: 'Running', quiet: 'Gone quiet', blocked: 'Blocked', paused: 'Paused', idle: 'Idle', queued: 'Queued', unknown: 'Unknown', ended: 'Finished', done: 'Complete', stopped: 'Stopped', failed: 'Failed',
-  passed: 'Passed', capped: 'Round limit reached', waiting: 'Waiting on you', todo: 'Not started', skipped: 'Skipped' };
+  passed: 'Passed', capped: 'Round limit reached', waiting: 'Waiting on you', todo: 'Not started', skipped: 'Skipped', threat: 'Threat', socket: 'Socket', ignore: 'Ignore', unjudged: 'Not judged' };
+// What each verdict asks of whoever reads it.
+export const MEANS = { threat: 'does a job this project claims as its own', socket: 'does a neighbouring job, so plug into it and do not build it', ignore: 'neither, and the reason is written down', unjudged: 'nobody has said yet' };
 export const icon = (state) => html`<svg class="icon" viewBox="0 0 16 16" aria-hidden="true">${ICONS[state] || ICONS.unknown}</svg>`;
 export const badge = (state, words = WORDS[state] || state) => html`<span class="state is-${state}">${icon(state)}${words}</span>`;
 export const empty = (title, text) => html`<div class="panel empty"><strong>${title}</strong>${text}</div>`;
