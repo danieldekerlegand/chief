@@ -514,6 +514,13 @@ conflict drops fills; refused_merge "a wave that is gone" 'items · new names it
 at merge --take theirs >/dev/null && [ "$(state '[.waves[].id, .items[-1].id] | map(tostring) | join(" ")')" != "1 new" ] && [ "$(state '[.items[] | select(.id == "new")] | length')" = 1 ] || fail "PART K · the wave did not come back with its item"; over
 conflict drops fills; at merge --take ours >/dev/null && [ "$(state '[(.waves | length), ([.items[] | select(.id == "new")] | length)] | join(" ")')" = '1 0' ] || fail "PART K · an item stayed in a wave that is gone: $(cat "$STATE")"
 [ ! -e "$M/.github/roadmap/wave-2.svg" ] && [ -z "$(git -C "$M" ls-files -u)" ] || fail "PART K · the bar of a wave that is gone stayed"; over
+# One that both sides have never goes with a wave: it is where the side that was taken has it.
+folds() { at round a --score 9; edit '(.items[] | select(.wave == 2)).wave = 1 | .waves |= map(select(.id != 2))'; rm "$M/.github/roadmap/wave-2.svg"; }
+moves() { at round a --score 8; edit '(.items[] | select(.id == "a")).wave = 2'; }
+for way in 'folds moves ours' 'moves folds theirs'; do
+  set -- $way; conflict "$1" "$2"; refused_merge "an item moved into a wave that is gone" 'items · a names it'; at merge --take "$3" >/dev/null || fail "PART K · $way"
+  [ "$(state '(.items[] | select(.id == "a") | [.wave, (.rounds | length)] | map(tostring) | join(" ")) + " " + (.waves | length | tostring)')" = '1 5 1' ] || fail "PART K · $way: $(cat "$STATE")"; over
+done
 # One side has no tracker: that is not the command's to decide, and nothing else writes meanwhile.
 none() { rm "$STATE" "$M/.github/roadmap/"*.svg; }
 conflict none fills; refused_merge "a tracker that only theirs has" 'ours has no tracker'; at set a review > "$WORK/out" 2>&1 && fail "PART K · a command wrote into a conflict without marks"; over
@@ -554,6 +561,13 @@ conflict older more; at merge >/dev/null || fail "PART K · v0 against v1"; [ "$
 broken() { more; jq '.items += [.items[0]]' "$STATE" > "$WORK/j"; cp "$WORK/j" "$STATE"; }
 conflict most broken; refused_merge "a side that cannot be drawn" 'duplicate item id'; over
 conflict more most; git -C "$M" show :2:.github/roadmap/roadmap.json | jq '.items[0].wave = 99' > "$STATE"; refused_merge "a hand settlement that cannot be drawn" 'Settle that by hand'; over
+# Settled by hand, and all of it added: the section still has marks in it, and is drawn anew.
+conflict more most; git -C "$M" show :2:.github/roadmap/roadmap.json > "$STATE"; g add -A; grep -q '^<<<<<<<' "$M/README.md" || fail "PART K · the README has no marks in it"
+at merge >/dev/null && at --check || fail "PART K · a section added with its marks stayed"; [ -z "$(git -C "$M" diff --name-only)" ] || fail "PART K · the section was not staged"; over
+# Marks that somebody committed are not this command's to settle, and it does not send anybody in a circle.
+torn() { more; printf '<<<<<<< HEAD\n' >> "$STATE"; }
+conflict most torn; refused_merge "marks that were committed" 'That is in theirs'; at merge 2>&1 | has -q 'track merge' && fail "PART K · sent in a circle"
+at init > "$WORK/out" 2>&1 && fail "PART K · init in a conflict"; [ ! -e "$M/.github/roadmap/LOOP.md" ] || fail "PART K · init wrote into a conflict"; over
 # Each had merged the other: two common ancestors, which git joins as text.
 g checkout -q -B x main; at add only-x --wave 1 --title X >/dev/null; save x; g checkout -q -B y main; at add only-y --wave 1 --title Y >/dev/null; save y
 for f in x:y y:x; do g checkout -q -B "m${f%:*}" "${f%:*}"; g merge "${f#*:}" || true; at merge >/dev/null || fail "PART K · $f"; g commit -q --no-edit; at round "only-${f%:*}" --score 7 >/dev/null; save again; done

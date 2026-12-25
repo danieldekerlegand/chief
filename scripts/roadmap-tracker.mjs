@@ -877,8 +877,10 @@ const COMMANDS = {
     // Where git joins a file as text it leaves marks. Where it does not, it leaves one side whole.
     const joins = (path) => /: (unspecified|set|text)$/.test(git('check-attr', 'merge', '--', path).trim());
     if (!of[2] && !of[3]) {
-      if (marked()) die(`${state} was added with its conflict in it. Bring that back with git checkout -m -- ${state}, and run this again`);
-      if (!held.length) return console.log('no merge conflict in the tracker');
+      if (marked()) die(`${state} was added with its conflict in it. Bring that back with git checkout -m -- ${state}, or, where that changes nothing, settle it by hand; then run this again`);
+      // Or the README was added with marks where the section is, which is drawn anew.
+      const torn = existsSync(README) && new RegExp(`${START}(?:(?!${END})[^])*?^<{7,} `, 'm').test(readFileSync(README, 'utf8'));
+      if (!held.length && !torn) return console.log('no merge conflict in the tracker');
       if (!existsSync(STATE)) die(`the tracker is removed here. Remove the rest of it too: git rm -r ${relative(ROOT, OUT)}, and its section in README.md`);
     } else if (!of[2] || !of[3]) die(`${of[2] ? 'theirs' : 'ours'} has no tracker, and ${of[2] ? 'ours' : 'theirs'} reported to it. Keep it with git add ${state}, or remove it with git rm ${state}; then run this again`);
     const by = (path) => relative(ROOT, path);
@@ -886,9 +888,9 @@ const COMMANDS = {
     const retry = '\nSettle that by hand, and run this again.';
     // What git left has marks in it, or is one side's where git does not join. Anything else somebody settled by hand.
     const settled = !of[2] || !(marked() || (!joins(state) && [of[2], of[3]].includes(git('hash-object', '--', state))));
-    if (settled && take) die(`${state} is settled already, so there is nothing for --take to decide. Run this without it, or bring the conflict back with git checkout -m -- ${state}`);
+    if (of[2] && settled && take) die(`${state} is settled already, so there is nothing for --take to decide. Run this without it, or bring the conflict back with git checkout -m -- ${state}`);
     if (!settled) {
-      const read = (from, name) => { const x = load(git('show', `${from}:./${state}`), `the tracker of ${name}`); sound(x); delete x.updated; x.schemaVersion = VERSIONS.at(-1); return x; };
+      const read = (from, name) => { wayOut = `\nThat is in ${name}, as it was committed. Settle ${state} here by hand, git add it and run this again.`; const text = git('show', `${from}:./${state}`); if (/^<{7,} /m.test(text)) die('a merge conflict was committed with the tracker'); const x = load(text, `the tracker of ${name}`); sound(x); wayOut = ''; delete x.updated; x.schemaVersion = VERSIONS.at(-1); return x; };
       const merging = spawnSync('git', ['-C', ROOT, 'rev-parse', '-q', '--verify', 'MERGE_HEAD'], { encoding: 'utf8' }).stdout.trim();
       const older = merging ? spawnSync('git', ['-C', ROOT, 'merge-base', '--all', 'HEAD', merging], { encoding: 'utf8' }).stdout.split('\n').filter(Boolean) : [];
       // Of several common ancestors git makes one by joining them as text, which may be no tracker at all.
@@ -906,7 +908,11 @@ const COMMANDS = {
           if (!take) open.push(`  ${kind} · ${x[key]}: ${holder} has it, and the other side removed it; ${from} · ${x.id} names it`);
           else if (take === holder) s[kind].push(sides[holder][kind].find(is));
           else if (key === 'item') delete x.item;
-          else s.items = s.items.filter((y) => y !== x);
+          else {
+            // Without its wave, an item is where the side that was taken has it. One which that side never had goes.
+            const there = sides[take].items.find((y) => y.id === x.id);
+            if (there) x.wave = there.wave; else { s.items = s.items.filter((y) => y !== x); console.log(`${x.id} is not taken over: it was added in wave ${x.wave}, which ${take} removed`); }
+          }
         }
       }
       if (open.length) die(`both sides changed the same, and differently:\n${[...new Set(open)].join('\n')}\nNothing was changed. Settle ${state} by hand, git add it and run this again; or --take ours or --take theirs decides all of these; ours is what HEAD has, which in a rebase is the branch you rebase onto`);

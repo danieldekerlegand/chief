@@ -211,7 +211,8 @@ Then it draws the section and the bars anew and stages them, and you go on with 
 Where both sides say something different of the same thing, such as two statuses for one item, or an item in a wave that
 the other side removed, it names every such
 place, changes nothing and exits 2. Then either settle `roadmap.json` by hand, `git add` it and run it again, or let `--take ours` or
-`--take theirs` decide all of them. *Ours* is what `HEAD` has: in a rebase, that is the branch you rebase onto. A
+`--take theirs` decide all of them. An item whose wave is gone then goes back to the wave the chosen side has it in;
+one the chosen side never had goes with the wave, and the command says so. *Ours* is what `HEAD` has: in a rebase, that is the branch you rebase onto. A
 conflict anywhere else, in the README too, is left to you, and so is a README that one side removed or that git was told not to join
 (`README.md -merge`). So is whether to have a tracker at all, where only one side
 does.
