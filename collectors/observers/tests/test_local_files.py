@@ -169,8 +169,8 @@ class LocalFilesTest(unittest.TestCase):
         self.transcript("once", 5, *self.timer("CronCreate", {"cron": "* * * * *", "recurring": False}, {"id": "a1671"}, 60), *self.timer("CronCreate", {"cron": "nonsense", "recurring": False}, {"id": "b1672"}, 59))
         made = lambda key, **more: {"trigger": {"id": key, "enabled": True, **more}}
         create = "mcp__remote__create_trigger"
-        self.transcript("routines", 5, *self.timer(create, {"name": "Gone", "cron_expression": "0 1 * * *"}, made("x"), 50), *self.timer(create, {"name": "Kept", "cron_expression": "0 2 * * *"}, made("y", next_run_at=ago(-600)), 49),
-                        *self.timer(create, {"name": "Paused", "cron_expression": "0 3 * * *"}, made("z"), 48), *self.timer("mcp__remote__delete_trigger", {"trigger_id": "x"}, {}, 47),
+        self.transcript("routines", 5, *self.timer(create, {"name": "Gone", "cron_expression": "0 1 * * *"}, made("w"), 50), *self.timer(create, {"name": "Kept", "cron_expression": "0 2 * * *"}, made("y", next_run_at=ago(-600)), 49),
+                        *self.timer(create, {"name": "Paused", "cron_expression": "0 3 * * *"}, made("z"), 48), *self.timer("mcp__remote__delete_trigger", {"trigger_id": "w"}, {}, 47),
                         *self.timer("mcp__remote__update_trigger", {"trigger_id": "z", "enabled": False}, made("z"), 46))
         self.transcript("left", 3 * 1440, *self.timer("CronCreate", {"cron": "*/5 * * * *"}, {"id": "a1731"}, 3 * 1440 + 10))
         hourly = {"name": "Hourly", "cron_expression": "7 * * * *", "create_new_session_on_fire": True}
@@ -265,6 +265,66 @@ class LocalFilesTest(unittest.TestCase):
         self.transcript("cleared", 3, carry(10, tasks=[job]), carry(9, tasks=[job], ended=["4d73836c"]))
         self.assertEqual(loops()["cleared"], (0, None))
 
+    def test_a_fork_leaves_the_timers_behind_and_a_branch_takes_them(self):
+        made = [*self.timer("CronCreate", {"cron": "17 * * * *"}, {"id": "4d73836c"}, 20), *self.timer("ScheduleWakeup", {"reason": "ci"}, {"scheduledFor": ms(-30)}, 19)]
+        carried = {"type": "attachment", "timestamp": ago(18), "attachment": {"type": "session_cron_carry", "tasks": [{"id": "4d73836c", "cron": "17 * * * *", "createdAt": ms(20), "recurring": True}], "wakeup": {"scheduledFor": ms(-30), "reason": "ci"}}}
+        fired = {"type": "system", "subtype": "scheduled_task_fire", "timestamp": ago(18)}
+        copied = [{**row, "requestSessionId": "origin"} if row["type"] == "assistant" else row for row in made]
+        held = lambda: {name: item.attributes.get("loop") and (len(item.attributes["loop"]["schedules"]), item.attributes["loop"]["nextWakeupAt"]) for name, item in self.read(ClaudeFilesAdapter(self.root))[1].items()}
+        self.transcript("origin", 15, *made, carried, fired)
+        self.transcript("forked", 3, *copied, carried, fired)
+        self.assertEqual(held(), {"origin": (1, ago(-17)), "forked": None})
+        # Cut before it answered, it has none either; one it sets itself is its own.
+        lines(self.root / "projects/-w-pier/forked.jsonl", [*copied, carried], 3)
+        self.assertEqual(held(), {"origin": (1, ago(-17)), "forked": None})
+        self.transcript("forked", 3, *copied, carried, *self.timer("ScheduleWakeup", {"reason": "mine"}, {"scheduledFor": ms(-9)}, 8))
+        self.assertEqual(held(), {"origin": (1, ago(-17)), "forked": (0, ago(-9))})
+        self.transcript("forked", 3, *({**row, "forkedFrom": {"sessionId": "origin"}} for row in [*copied, carried]))
+        self.assertEqual(held(), {"origin": (0, None), "forked": (1, ago(-17))})
+
+    def test_what_another_session_did_to_a_timer_counts(self):
+        cloud = lambda what, given, result, at: self.timer(f"mcp__remote__{what}_trigger", given, result, at)
+        nightly = lambda **more: {"trigger": {"id": "n", "name": "Nightly", **more}}
+        made = [*self.timer("CronCreate", {"cron": "0 0 * * *", "durable": True}, {"id": "d1"}, 50), *cloud("create", {"name": "Nightly", "cron_expression": "0 2 * * *"}, nightly(cron_expression="0 2 * * *"), 49)]
+        plans = lambda: {name: [(x["cron"], x.get("name")) for x in item.attributes["loop"]["schedules"]] for name, item in self.read(ClaudeFilesAdapter(self.root))[1].items() if "loop" in item.attributes}
+        both, night = [("0 0 * * *", None), ("0 2 * * *", "Nightly")], lambda cron: {"first": [("0 0 * * *", None), (cron, "Nightly")]}
+        self.transcript("first", 40, *made)
+        self.assertEqual(plans(), {"first": both})
+        self.transcript("later", 5, *cloud("update", {"trigger_id": "n", "cron_expression": "0 3 * * *"}, nightly(cron_expression="0 3 * * *", enabled=True), 10))
+        self.assertEqual(plans(), night("0 3 * * *"))
+        # Switched off, a new time does not switch it on again.
+        off = cloud("update", {"trigger_id": "n", "enabled": False}, nightly(cron_expression="0 2 * * *", enabled=False), 12)
+        self.transcript("later", 5, *off, *cloud("update", {"trigger_id": "n", "cron_expression": "0 4 * * *"}, nightly(cron_expression="0 4 * * *", enabled=False), 10))
+        self.assertEqual(plans(), {"first": both[:1]})
+        self.transcript("later", 5, *off, *cloud("update", {"trigger_id": "n", "enabled": True}, nightly(cron_expression="0 2 * * *", enabled=True), 10))
+        self.assertEqual(plans(), {"first": both})
+        self.transcript("later", 5, *cloud("delete", {"trigger_id": "n"}, {}, 10), *self.timer("CronDelete", {"id": "d1"}, {}, 9))
+        self.assertEqual(plans(), {"first": [], "later": []})
+
+    def test_a_schedule_keeps_its_hour_when_the_clocks_change(self):
+        with mock.patch.dict(os.environ, TZ="America/New_York"):
+            time.tzset()
+            eve = datetime(2026, 3, 7, 20, 0, tzinfo=timezone.utc)
+            self.assertEqual([next_match(cron, eve).astimezone(timezone.utc).hour for cron in ("0 9 * * *", "0 9 9 3 *", "0 17 7 3 *")], [13, 13, 22])
+            # And a cloud schedule is in UTC wherever this machine is.
+            self.transcript("night", 5, *self.timer("mcp__remote__create_trigger", {"name": "Night", "cron_expression": "0 2 * * *"}, {"trigger": {"id": "n"}}, 9))
+            self.assertEqual(self.read(ClaudeFilesAdapter(self.root))[1]["night"].attributes["loop"]["nextWakeupAt"], "2026-01-11T02:00:00Z")
+
+    @unittest.skipUnless(Path("/proc/self/stat").exists(), "needs /proc")
+    def test_a_process_nobody_has_collected_yet_is_over(self):
+        child = subprocess.Popen(["true"]); self.addCleanup(child.wait)
+        fields = lambda: Path(f"/proc/{child.pid}/stat").read_text().rpartition(")")[2].split()
+        while fields()[0] != "Z": time.sleep(0.01)
+        self.transcript("zombie", 1, stop="tool_use")
+        entry = {"pid": child.pid, "procStart": fields()[19], "sessionId": "zombie", "status": "busy"}
+        (self.root / "sessions").mkdir(); (self.root / "sessions/1.json").write_text(json.dumps(entry))
+        self.assertEqual(self.read(ClaudeFilesAdapter(self.root))[1]["zombie"].status, "gone")
+        # A machine without an id is still this machine.
+        exists = Path.exists
+        with mock.patch.object(Path, "exists", lambda path, **more: str(path) != "/etc/machine-id" and exists(path, **more)):
+            (self.root / "sessions/1.json").write_text(json.dumps({**entry, "pidDomain": f"linux::{os.readlink('/proc/self/ns/pid')}"}))
+            self.assertEqual(self.read(ClaudeFilesAdapter(self.root))[1]["zombie"].status, "gone")
+
     def test_the_model_is_the_last_one_that_answered(self):
         self.transcript("a", 5, stop="end_turn")
         with (self.root / "projects/-w-pier/a.jsonl").open("a") as handle:
@@ -287,6 +347,10 @@ class LocalFilesTest(unittest.TestCase):
         self.assertEqual(collect([cli, ClaudeFilesAdapter(self.root, days=10**5)])["nativeSessions"][0]["status"], "stopped")  # one knows what the other does not
         busy = ClaudeAdapter(lambda argv: CommandResult(0, rows.replace("novel", "working")))
         self.assertEqual(collect([busy, ClaudeFilesAdapter(self.root, days=10**5)])["nativeSessions"][0]["status"], "stopped")  # its process is gone, whatever the listing says
+        asks = ClaudeAdapter(lambda argv: CommandResult(0, json.dumps([{"sessionId": "a", "status": "waiting", "pid": 7}])))
+        self.assertEqual(collect([asks])["nativeSessions"][0]["status"], "waiting")
+        both = collect([asks, ClaudeFilesAdapter(self.root, days=10**5)])["nativeSessions"][0]
+        self.assertEqual((both["status"], both["extensions"]["native"]["pid"], both["extensions"]["native"]["livenessReason"]), ("stopped", None, "its process has ended"))
         self.assertIsNone(alone["extensions"]["updatedAt"])  # a listing does not say when a session last did anything
         self.assertEqual((merged["status"], merged["extensions"]["projectPath"], merged["attribution"], merged["extensions"]["title"]), ("complete", "/w/pier", "provider-cli", "Pier"))
         self.assertEqual((merged["extensions"]["updatedAt"], merged["extensions"]["freshness"]["state"]), (ago(3 * 1440), "stale"))

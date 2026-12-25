@@ -34,8 +34,10 @@ def collect(adapters: Sequence[ObserverAdapter]) -> dict:
         if known is record:
             continue
         # A process that has ended settles it: a listing can go on calling its session busy for a while.
-        if known["status"] == "unknown" or (known["status"], record["status"]) == ("active", "stopped"):
+        if known["status"] == "unknown" or (known["status"] in ("active", "waiting") and record["status"] == "stopped"):
             known["status"] = record["status"]
+            if record["status"] == "stopped":
+                known["extensions"]["native"].update({"pid": None, "livenessReason": record["extensions"]["native"].get("livenessReason")})
         if not known["extensions"]["updatedAt"]:  # how old the evidence is goes with the time it is of
             known["extensions"]["freshness"] = record["extensions"]["freshness"]
         for have, more in ((known, record), (known["extensions"], record["extensions"]), (known["extensions"]["native"], record["extensions"]["native"])):

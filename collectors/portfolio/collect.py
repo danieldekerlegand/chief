@@ -98,8 +98,8 @@ def scan_projects(root: Path, exclude: set[str], roadmap_names: list[str]) -> tu
         last = run_git(repo, "log", "-1", "--format=%cI%x00%h%x00%s").split("\0")
         dirty_lines = run_git(repo, "status", "--short").splitlines()
         tasks = active_tasklists(repo)
-        checkouts = [{"path": block.split("\n", 1)[0].removeprefix("worktree "), "branch": next((line.removeprefix("branch refs/heads/") for line in block.splitlines() if line.startswith("branch ")), None)}
-                     for block in run_git(repo, "worktree", "list", "--porcelain").split("\n\n") if block.startswith("worktree ") and "\nbare" not in block]
+        checkouts = [{"path": block.split("\n", 1)[0].removeprefix("worktree "), "branch": next((line.removeprefix("branch refs/heads/") for line in block.splitlines() if line.startswith("branch ")), None), "main": index == 0}
+                     for index, block in enumerate(run_git(repo, "worktree", "list", "--porcelain").split("\n\n")) if block.startswith("worktree ") and "\nbare" not in block]
         # A repository whose Git directory lies elsewhere is listed by that directory, not by its files.
         if checkouts and not (Path(checkouts[0]["path"]) / ".git").exists() and (repo / ".git").exists() and not any(Path(item["path"]).resolve() == repo.resolve() for item in checkouts):
             checkouts[0]["path"] = str(repo)

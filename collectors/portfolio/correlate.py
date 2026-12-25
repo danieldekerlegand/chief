@@ -21,8 +21,8 @@ def _real(path: str | None) -> str | None:
 
 def correlate(sessions: list[dict[str, Any]], projects: list[dict[str, Any]], loop_runs: list[dict[str, Any]]) -> None:
     """Add `extensions.correlation` to every session, and `links` where they are proven."""
-    checkouts = [(_real(checkout["path"]).rstrip(os.sep) + os.sep, project["id"], checkout["branch"] or None, index == 0)
-                 for project in projects for index, checkout in enumerate(project["activity"].get("checkouts", []))]
+    checkouts = [(_real(checkout["path"]).rstrip(os.sep) + os.sep, project["id"], checkout["branch"] or None, checkout["main"])
+                 for project in projects for checkout in project["activity"].get("checkouts", [])]
     # When each lane was open. A record is true of the moment it was made: one that still says active
     # proves nothing about a session that began afterwards. One that is over, with no finished round to say when, has no known end
     # and so claims nothing: when it was last looked at is not when it stopped.
@@ -45,7 +45,8 @@ def correlate(sessions: list[dict[str, Any]], projects: list[dict[str, Any]], lo
             if (inner / ".git").exists() or (os.path.exists(top) and not inner.exists()):
                 branch = None
             inner = inner.parent
-        branch = session.get("branch") or branch
+        # Nor does a session that ran on no branch take the one its checkout has now.
+        branch = session.get("branch") or (None if extensions.get("native", {}).get("detached") else branch)
         began, last = (parse_time(extensions.get(key) or extensions.get("updatedAt")) for key in ("startedAt", "endedAt"))
         if not last and session["status"] in ("active", "waiting") and extensions.get("native", {}).get("pid"):
             last = parse_time(session["observedAt"])  # seen running, by a source that says no more than that

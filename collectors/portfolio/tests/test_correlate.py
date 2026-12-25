@@ -24,8 +24,8 @@ def session(name, **fields):
 class CorrelateTests(unittest.TestCase):
     def setUp(self):
         self.projects = [
-            {"id": "orchard", "activity": {"checkouts": [{"path": "/w/orchard", "branch": "main"}, {"path": "/elsewhere/pear", "branch": "pear"}]}},
-            {"id": "or", "activity": {"checkouts": [{"path": "/w/or", "branch": "main"}, {"path": "/w/orchard/vendor/or", "branch": "main"}]}},
+            {"id": "orchard", "activity": {"checkouts": [{"path": "/w/orchard", "branch": "main", "main": True}, {"path": "/elsewhere/pear", "branch": "pear", "main": False}]}},
+            {"id": "or", "activity": {"checkouts": [{"path": "/w/or", "branch": "main", "main": True}, {"path": "/w/orchard/vendor/or", "branch": "main", "main": False}]}},
         ]
         run = json.loads((CONTRACTS / "fixtures/insimul-current-lanes.json").read_text())
         self.assets, self.ui = run["nativeSessions"]
@@ -90,6 +90,17 @@ class CorrelateTests(unittest.TestCase):
         found = self.result(self.used("a", "/w/orchard"))
         self.assertEqual((found["branch"], found["loopRunId"], found["basis"]), ("main", None, "directory"))
 
+    def test_a_session_that_ran_on_no_branch_is_on_none(self):
+        item = session("a", cwd="/w/orchard"); item["extensions"]["native"] = {"detached": True}
+        self.assertIsNone(self.result(item)["branch"])
+
+    def test_two_runs_that_record_one_session_leave_it_unlinked(self):
+        item = self.used("a", "/w/orchard"); self.assets["id"] = item["id"]
+        self.assertIsNotNone(self.result(self.used("a", "/w/orchard"))["loopRunId"])
+        self.runs.append({**copy.deepcopy(self.runs[0]), "id": "another-run"})
+        found = self.result(item)
+        self.assertEqual((item["links"], found["loopRunId"], found["candidates"]), ([], None, 2))
+
     def test_two_lanes_that_fit_leave_it_unlinked(self):
         self.assets["worktree"] = self.ui["worktree"] = "/elsewhere/pear"
         item = self.used("a", "/elsewhere/pear")
@@ -120,6 +131,9 @@ class CorrelateTests(unittest.TestCase):
             projects = scan_projects(root, set(), ["ROADMAP.md"])[0]
             self.assertEqual([project["name"] for project in projects], ["apart", "away-a", "bare-a", "folder"])
             self.assertEqual(projects[-1]["path"], str(folder / "tree"))
+            # A bare repository has no main checkout, so each of its worktrees may be a lane's own.
+            self.assertEqual({Path(x["path"]).name: x["main"] for project in projects for x in project["activity"]["checkouts"]},
+                             {"apart": True, "seed": True, "away-a": False, "away-b": False, "bare-a": False, "bare-b": False, "tree": False})
             (root / "apart/src").mkdir()
             for cwd, project, branch in ((root / "apart/src", "apart", "main"), (root / "apart/engine/src", "apart", None), (root / "apart/.claude/worktrees/gone", "apart", None), (root / "bare-b", "bare-a", "bare-b")):
                 item = session("a", cwd=str(cwd)); correlate([item], projects, [])

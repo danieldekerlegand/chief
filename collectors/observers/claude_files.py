@@ -19,12 +19,14 @@ from .base import CommandRunner, Observation, ObservationBatch, file_time, fresh
 from .claude import STATUS
 
 TIMERS = re.compile(rb'"name":"(ScheduleWakeup|CronCreate|CronDelete|mcp__[\w-]*__(?:send_later|create_trigger|update_trigger|delete_trigger))"')
+CLOUD = {"send_later", "create_trigger", "update_trigger", "delete_trigger"}
 
 
 def next_match(cron: str, after: datetime, zone: tzinfo | None = None) -> datetime | None:
     """When a five-field cron expression next comes round within a year.
 
-    It is read in the time zone it names, else in ``zone``, else in this machine's.
+    It is read in the time zone it names, else in ``zone``, else in this machine's, whose clock may
+    change before that time comes.
     """
     fields = cron.split()
     try:
@@ -43,6 +45,8 @@ def next_match(cron: str, after: datetime, zone: tzinfo | None = None) -> dateti
         return None
     minutes, hours, days, months, weekdays = allowed
     moment = after.astimezone(zone).replace(second=0, microsecond=0)
+    if zone is None:  # the clock on the wall, until the day is known
+        moment = moment.replace(tzinfo=None)
     end = moment + timedelta(days=366)
     moment += timedelta(minutes=1)
     while moment < end:
@@ -55,8 +59,15 @@ def next_match(cron: str, after: datetime, zone: tzinfo | None = None) -> dateti
         elif moment.minute not in minutes:
             moment += timedelta(minutes=1)
         else:
-            return moment
+            return moment if moment.tzinfo else moment.astimezone()
     return None
+
+
+def _asked_by_another(line: bytes, session_id: str) -> bool:
+    try:
+        return json.loads(line).get("requestSessionId") not in (None, session_id)
+    except (ValueError, AttributeError):
+        return False
 
 
 def timer_keys(name: str, given: dict[str, Any], result: dict[str, Any], folder: Path) -> list[tuple]:
@@ -89,7 +100,8 @@ class ClaudeFilesAdapter:
         live: dict[str, dict[str, Any]] = {}
         ended: dict[str, dict[str, Any]] = {}
         try:
-            here = f"linux:{Path('/etc/machine-id').read_text().strip()}:{os.readlink('/proc/self/ns/pid')}"
+            machine = Path("/etc/machine-id")  # one without it, as in a container, is written with none
+            here = f"linux:{machine.read_text().strip() if machine.exists() else ''}:{os.readlink('/proc/self/ns/pid')}"
         except OSError:
             here = None
         for path in sorted((self.home / "sessions").glob("*.json")):
@@ -134,7 +146,24 @@ class ClaudeFilesAdapter:
                 for key in timer_keys(name, given, result, path.parent) if at else ():
                     if key not in owner or at >= owner[key][0]:
                         owner[key] = (at, path)
+        # What a later session says of a cloud timer goes to the one that set it, and a job that any
+        # session deleted is gone from all of them.
+        said, setter, deleted = {}, {}, set()
+        for path, facts in sorted(read, key=lambda item: item[1]["last"].timestamp() if item[1].get("last") else 0):
+            for call in [call for call in facts["calls"] if call[0] in CLOUD and call[3]]:
+                name, given, result, at = call
+                key = str(result.get("trigger_id") or result.get("id") or given.get("trigger_id"))
+                facts["calls"].remove(call)
+                if call not in said.setdefault(key, []):
+                    said[key].append(call)
+                rank = (name not in ("send_later", "create_trigger"), at)
+                if key not in setter or rank <= setter[key][0]:
+                    setter[key] = (rank, facts["calls"])
+            deleted |= {str(given.get("id")) for name, given, _, _ in facts["calls"] if name == "CronDelete"}
+        for key, calls in said.items():
+            setter[key][1].extend(sorted(calls, key=lambda call: call[3]))
         for path, facts in read:
+            facts["deleted"] = deleted
             facts["jobs"], facts["moved"] = jobs, {key for key, (_, holder) in owner.items() if holder != path}
             facts["folder"] = path.parent
             batch.observations.append(self._session(path.stem, live.get(path.stem), path.stem in ended, facts, str(path), observed_at))
@@ -164,7 +193,7 @@ class ClaudeFilesAdapter:
         entry = entry or {}
         native = {
             "liveness": "process" if entry else "inferred" if status == "active" else "unknown", "livenessReason": reason, "nativeStatus": entry.get("status"),
-            "pid": entry.get("pid"), "sessionKind": entry.get("kind"), "model": facts.get("model"), "branch": facts.get("branch"),
+            "pid": entry.get("pid"), "sessionKind": entry.get("kind"), "model": facts.get("model"), "branch": facts.get("branch"), "detached": facts.get("detached"),
             "subagents": facts.get("subagents"), "loop": self._loop(facts, bool(entry), ended, now, parse_time(entry.get("startedAt"))),
         }
         return Observation(
@@ -201,19 +230,20 @@ class ClaudeFilesAdapter:
                 wakeups += 1
             elif name == "CronCreate":
                 crons[key] = {"cron": given.get("cron"), "recurring": given.get("recurring", True) is not False, "set": at, "durable": bool(given.get("durable")), "first": parse_time(result.get("nextFireAt"))}
-            elif name == "CronDelete":
-                crons.pop(key, None)
-            elif name == "delete_trigger" or (name == "update_trigger" and given.get("enabled") is False):
+            elif name == "delete_trigger":
                 cloud.pop(key, None)
             elif name in ("send_later", "create_trigger", "update_trigger"):
                 known = {} if given.get("run_once_at") else cloud.get(key, {})
                 cloud[key] = {
                     "at": next(filter(None, (parse_time(value) for value in (result.get("fire_at"), result.get("next_run_at"), result.get("run_once_at"), given.get("run_once_at")))), known.get("at")),
-                    "cron": result.get("cron_expression") or given.get("cron_expression") or known.get("cron"), "name": given.get("name") or known.get("name"),
+                    "cron": result.get("cron_expression") or given.get("cron_expression") or known.get("cron"), "name": given.get("name") or known.get("name") or result.get("name"),
                 }
+                # One that is switched off keeps its schedule, and stays off until something says otherwise.
+                enabled = next((value for value in (given.get("enabled"), result.get("enabled")) if value is not None), None)
+                cloud[key]["off"] = not enabled if enabled is not None else bool(known.get("off"))
                 # Where another session does the work, this one's silence says nothing about it.
                 cloud[key]["elsewhere"] = bool(given.get("create_new_session_on_fire") or given.get("persistent_session_id") or known.get("elsewhere"))
-        crons = {key: item for key, item in crons.items() if ("job", key) not in facts["moved"]}
+        crons = {key: item for key, item in crons.items() if ("job", key) not in facts["moved"] and key not in facts["deleted"]}
         if wakeup and ("wakeup", facts["folder"], wakeup["at"], wakeup["name"]) in facts["moved"]:
             wakeup = None
         # A process that takes a session up arms its jobs again, but not its wakeup.
@@ -236,6 +266,7 @@ class ClaudeFilesAdapter:
         crons = {key: item for key, item in crons.items() if (
             # Claude Code drops a recurring job after thirty days.
             not item["set"] or now - item["set"] < timedelta(days=30) if item["recurring"] else not item["at"] or item["at"] > (now if live else last or now))}
+        cloud = {key: item for key, item in cloud.items() if not item["off"]}
         for item in cloud.values():
             # The cloud goes on firing whether or not this session writes anything.
             if item["cron"] and not (item["at"] and item["at"] > now):
@@ -255,7 +286,7 @@ class ClaudeFilesAdapter:
         facts: dict[str, Any] = {"subagents": len(list((path.parent / path.stem / "subagents").glob("agent-*.jsonl"))) or None}
         calls: dict[str, tuple[str, dict[str, Any]]] = {}
         done = facts["calls"] = []
-        final = whole = spoke = None
+        final = whole = spoke = copied = None
         with path.open("rb") as handle:
             for line in handle:
                 # A transcript runs to many megabytes, so a line is parsed only when it can matter.
@@ -267,6 +298,13 @@ class ClaudeFilesAdapter:
                     spoke = line if b'"type":"assistant"' in line and b'"model":"<synthetic>"' not in line and line.endswith(b"\n") else spoke
                     final = line
                     whole = line if line.endswith(b"\n") else whole  # the last one may still be being written
+                if b'"type":"assistant"' in line and (copied or b'"requestSessionId":"' in line):
+                    # --fork-session copies what another session said, and arms none of its timers. /branch
+                    # copies too, says so in every line, and takes them along.
+                    was, copied = copied, b'"forkedFrom":{' not in line and _asked_by_another(line, path.stem)
+                    if was or copied:
+                        done.clear()
+                        calls.clear()
                 if not timer and "first" in facts and b'-title"' not in line:
                     continue
                 try:
@@ -294,10 +332,12 @@ class ClaudeFilesAdapter:
                                 done.append((name, given, result["trigger"] if isinstance(result.get("trigger"), dict) else result, parse_time(row.get("timestamp"))))
                 except (ValueError, KeyError, TypeError, AttributeError):
                     continue  # a line still being written, or a shape this reader does not know
+        if copied:  # and has not answered since
+            done.clear()
         try:
             row = json.loads(whole or final or b"{}")
             message = row.get("message") or {}
-            facts.update(cwd=row.get("cwd"), branch=row.get("gitBranch") if row.get("gitBranch") != "HEAD" else None, last=parse_time(row.get("timestamp")), model=(json.loads(spoke).get("message") or {}).get("model") if spoke else None)
+            facts.update(cwd=row.get("cwd"), detached=row.get("gitBranch") == "HEAD" or None, branch=row.get("gitBranch") if row.get("gitBranch") != "HEAD" else None, last=parse_time(row.get("timestamp")), model=(json.loads(spoke).get("message") or {}).get("model") if spoke else None)
             content = message.get("content")
             text = content if isinstance(content, str) else "".join(str(part.get("text", "")) for part in (content if isinstance(content, list) else []) if isinstance(part, dict))
             # Esc and a command Claude Code answers itself, /clear or /exit say, are written as the user's
