@@ -16,6 +16,18 @@ class HistoryStore:
         self.path = path.resolve()
         self.path.parent.mkdir(parents=True, exist_ok=True)
         self._lock = threading.Lock()
+        try:
+            self._prepare()
+        except sqlite3.DatabaseError as exc:  # it can be collected again, so a damaged one is set aside
+            if isinstance(exc, sqlite3.OperationalError):
+                raise
+            for end in ("", "-wal", "-shm"):
+                old = Path(f"{self.path}{end}")
+                if old.exists():
+                    old.replace(f"{self.path}.damaged{end}")
+            self._prepare()
+
+    def _prepare(self) -> None:
         with self._connect() as db:
             db.executescript(
                 """
@@ -50,7 +62,7 @@ class HistoryStore:
             if isinstance(value, list):
                 return [stable(item) for item in value]
             return value
-        encoded = json.dumps(stable(document), separators=(",", ":"), ensure_ascii=False)
+        encoded = json.dumps(stable(document), separators=(",", ":"))
         return hashlib.sha256(encoded.encode()).hexdigest()
 
     def _connect(self) -> sqlite3.Connection:
@@ -59,8 +71,8 @@ class HistoryStore:
         return db
 
     def record(self, etag: str, observed_at: str, document: dict[str, Any], event: dict[str, Any]) -> bool:
-        encoded = json.dumps(document, separators=(",", ":"), ensure_ascii=False)
-        event_encoded = json.dumps(event, separators=(",", ":"), ensure_ascii=False)
+        encoded = json.dumps(document, separators=(",", ":"))
+        event_encoded = json.dumps(event, separators=(",", ":"))
         fingerprint = self._fingerprint(document)
         with self._lock, self._connect() as db:
             cursor = db.execute(
@@ -78,7 +90,7 @@ class HistoryStore:
                     "INSERT OR IGNORE INTO events(etag, observed_at, kind, payload) VALUES(?,?,?,?)",
                     (f"native:{event_id}", native.get("observedAt") or observed_at,
                      native.get("eventType", "native.observed"),
-                     json.dumps(native, separators=(",", ":"), ensure_ascii=False)),
+                     json.dumps(native, separators=(",", ":"))),
                 )
             db.execute(
                 "DELETE FROM snapshots WHERE etag NOT IN (SELECT etag FROM snapshots ORDER BY rowid DESC LIMIT 100)"

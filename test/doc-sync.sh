@@ -17,7 +17,7 @@
 # that would EACH independently have caught this drift are now assertions:
 # the roadmap's version claim, and its coverage of tasks/chief/completed/.
 #
-# Four assertions, all derived from the source of truth rather than a list:
+# Five assertions, all derived from the source of truth rather than a list:
 #   1. every version README.md CLAIMS (a bold **vX.Y.Z**) equals VERSION;
 #   2. every subcommand in bin/chief's dispatch `case "$cmd"` appears in the
 #      README command-reference table (an alias arm like `monitor|watch` counts
@@ -25,7 +25,10 @@
 #   3. every version ROADMAP.md claims equals VERSION, by the same rule;
 #   4. every merged tasklist stem in tasks/chief/completed/ is named somewhere
 #      in ROADMAP.md — a band that shipped and the roadmap never recorded is
-#      exactly the invisibility 114 was opened to end.
+#      exactly the invisibility 114 was opened to end;
+#   5. every bold **N tasklists merged** in ROADMAP.md equals the records in
+#      completed/. On 2026-12-24 the file stated three such counts, 48/48 twice and
+#      51/51 once, beside 55 records.
 #
 # Hermetic by construction: grep/sed/awk/basename over tracked files in this
 # checkout. No network, no agent, no model, no ~/.chief access, no writes
@@ -115,7 +118,16 @@ for f in "$COMPLETED"/*.json; do
   fail "$(basename "$ROADMAP") never names merged tasklist '$stem' — it shipped and the roadmap does not record it"
 done
 
-# ── 4) Negative self-checks ──────────────────────────────────────────────────
+# ── 4) The program count ─────────────────────────────────────────────────────
+# The older **M/N authored tasklists merged** spelling is read too, by its M: a count that
+# comes back in the form that drifted last time is still a count.
+counts="$(grep -oE '\*\*[0-9]+(/[0-9]+)?( [a-z]+)? tasklists merged\*\*' "$ROADMAP" | sed -E 's/^\*\*([0-9]+).*/\1/' | sort -u)"
+[ -n "$counts" ] || fail "ROADMAP states no program count — expected a bold **$merged tasklists merged**"
+for c in $counts; do
+  [ "$c" = "$merged" ] || fail "ROADMAP claims $c tasklists merged but tasks/chief/completed/ holds $merged"
+done
+
+# ── 5) Negative self-checks ──────────────────────────────────────────────────
 # Prove the assertions above can actually fail: re-run this script against
 # doctored COPIES of the docs and require a non-zero exit naming the drift.
 # A gate nobody has watched fail is indistinguishable from one that always
@@ -156,6 +168,13 @@ if [ "$fails" -eq 0 ] && [ -z "${DOC_SYNC_NEGATIVE:-}" ]; then
     fi
   else
     fail "negative self-check: no records in $COMPLETED — the roadmap-coverage assertion was never exercised"
+  fi
+
+  # (e) a ROADMAP whose count stopped at an earlier day's program
+  sed -E 's/\*\*[0-9]+ tasklists merged/**48\/48 authored tasklists merged/' "$ROADMAP" > "$tmp/roadmap-count.md"
+  out="$(DOC_SYNC_NEGATIVE=1 DOC_SYNC_ROADMAP="$tmp/roadmap-count.md" bash "$ROOT/test/doc-sync.sh" 2>&1)"
+  if [ $? -eq 0 ] || ! grep -q 'ROADMAP claims 48 tasklists merged' <<<"$out"; then
+    fail "negative self-check: a ROADMAP claiming 48 merged did not trip the count assertion"
   fi
 fi
 

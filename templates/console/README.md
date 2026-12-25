@@ -1,6 +1,6 @@
 # Gauntlet runner prompt templates
 
-> **Status:** Draft · **Updated:** 2026-10-23 · **Owner:** chief
+> **Status:** Current · **Updated:** 2026-12-24 · **Owner:** chief
 
 The prompts the **gauntlet runner** sends through the Claude Agent SDK, one per phase (design:
 `docs/explanation/console-runs.md`). The gauntlet runner is an opt-in package (`apps/console-run`) that

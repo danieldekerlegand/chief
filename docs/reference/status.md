@@ -21,7 +21,8 @@ chief status --enforce-order  exit non-zero if the project's OWN declared catego
 ```
 
 It **always exits 0** — unless `--enforce-order` was asked for and the project's own
-declared ordering is violated. This reports state; it does not grade it.
+declared ordering is violated. This reports state; it does not grade it. (`--json` exits 2
+if the document itself could not be built, rather than leaving an empty stdout to be read as a report.)
 
 ## Runnable means what it means to the scheduler
 

@@ -1,6 +1,6 @@
 # Observer-first migration ledger
 
-> **Status:** Implemented · **Updated:** 2026-10-21 · **Owner:** chief
+> **Status:** Current · **Updated:** 2026-10-21 · **Owner:** chief
 
 This ledger maps the seven migration phases to reviewable repository evidence. The governing
 boundary is the [observer-first decision](../decisions/native-harness-observer-first.md).

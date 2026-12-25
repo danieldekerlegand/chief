@@ -1,11 +1,17 @@
 import json
+import os
 import tempfile
 import unittest
 from pathlib import Path
+from unittest.mock import patch
 import sys
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from collect import external_runs, gauntlet_compendium, link_gauntlet_runs, loop_run_manifests, roadmap_items, research_sources, tracker_runs
-from collectors.gauntlet.validate_observation import validate
+from collect import REPO_ROOT, collect, external_runs, gauntlet_compendium, link_gauntlet_runs, loop_run_manifests, roadmap_items, research_sources, readme_trackers
+from collectors.gauntlet.validate_observation import validate, validate_schema
+
+TRACKER=Path(__file__).resolve().parents[3]/'packages/contracts/fixtures/readme-tracker.json'
+PORTFOLIO=TRACKER.parents[1]/'portfolio.schema.json'
+FIXTURE=Path(__file__).resolve().parents[3]/'packages/contracts/fixtures/insimul-current-lanes.json'
 
 class CollectorTests(unittest.TestCase):
     def test_roadmap_statuses(self):
@@ -15,20 +21,12 @@ class CollectorTests(unittest.TestCase):
             items, _ = roadmap_items(root, "demo", ["ROADMAP.md"])
             self.assertEqual([x["status"] for x in items], ["complete", "active", "planned"])
 
-    def test_tracker_is_optional_and_computes_milestones(self):
-        with tempfile.TemporaryDirectory() as d:
-            root = Path(d); loop = root / "loop"; loop.mkdir()
-            (loop / "state.json").write_text(json.dumps({"title":"Loop","status":"running","milestones":[{"status":"done"},{"status":"queued"}]}))
-            runs = tracker_runs(root)
-            self.assertEqual(runs[0]["progress"], 50)
-            self.assertEqual(runs[0]["status"], "active")
-
     def test_private_run_and_research_manifests(self):
         with tempfile.TemporaryDirectory() as d:
             root = Path(d); (root / "runs").mkdir(); (root / "sources").mkdir()
             (root / "runs" / "one.json").write_text(json.dumps({"updated":"now","runs":[{"id":"r","title":"Run","status":"paused","source":"x"}]}))
             (root / "sources" / "one.json").write_text(json.dumps({"id":"s","coverage":{"discovered":3,"analyzed":1},"items":[{"id":"v","title":"Video","analysis":{"status":"reviewed","lessons":["L"],"actions":["A"]}}]}))
-            self.assertIsNone(external_runs(root, "runs/*.json")[0]["progress"])
+            self.assertIsNone(external_runs(root, "runs/*.json")[0][0]["progress"])
             sources, research = research_sources(root, "sources/*.json")
             self.assertIn("discovered=3", sources[0]["message"])
             self.assertEqual(research[0]["actions"], ["A"])
@@ -60,13 +58,126 @@ class CollectorTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as d:
             source=Path(__file__).resolve().parents[3]/'packages/contracts/fixtures/insimul-current-lanes.json'
             root=Path(d); (root/'runs').mkdir(); (root/'runs'/'x.json').write_text(source.read_text())
-            imported=loop_run_manifests(root,'runs/*.json')[0]
+            runs, issues=loop_run_manifests(root,'runs/*.json')
+            self.assertEqual(issues, []); imported=runs[0]
             self.assertEqual(imported['id'],'insimul:dual-native-lanes-2026-10-17')
             self.assertEqual(validate(imported), [])
 
-    def test_invalid_canonical_loop_run_is_rejected(self):
+    def test_a_file_that_is_not_a_valid_loop_run_is_named(self):
         with tempfile.TemporaryDirectory() as d:
-            root=Path(d); (root/'runs').mkdir(); (root/'runs'/'x.json').write_text(json.dumps({"schemaVersion":"chief.loop-run/v1","id":"x","lanes":[]}))
-            self.assertEqual(loop_run_manifests(root,'runs/*.json'),[])
+            root=Path(d); (root/'runs').mkdir()
+            (root/'runs'/'invalid.json').write_text(json.dumps({"schemaVersion":"chief.loop-run/v1","id":"x","lanes":["not a lane"]}))
+            (root/'runs'/'other.json').write_text(json.dumps({"schemaVersion":"chief.loop-run/v2"}))
+            (root/'runs'/'torn.json').write_text('{"schemaVersion":')
+            runs, issues=loop_run_manifests(root,'runs/*.json')
+            self.assertEqual(runs,[])
+            self.assertEqual([Path(issue.split(": ")[0]).name for issue in issues],['invalid.json','other.json','torn.json'])
+
+    def test_loop_run_patterns_may_be_absolute_home_relative_or_a_list(self):
+        with tempfile.TemporaryDirectory() as d:
+            root=Path(d); private=root/'private'; elsewhere=root/'home'/'run'; private.mkdir(); elsewhere.mkdir(parents=True)
+            (elsewhere/'run.json').write_text(FIXTURE.read_text())
+            with patch.dict('os.environ',{'HOME':str(root/'home')}):
+                for patterns, said in ((str(elsewhere/'*.json'),[]), ('~/run/*.json',[]), (['none/*.json','~/run/*.json',str(elsewhere/'*.json')],['none/*.json: no such file or folder'])):
+                    runs, issues=loop_run_manifests(private,patterns)
+                    self.assertEqual((len(runs),issues),(1,said),patterns)
+
+    def test_a_lost_loop_run_degrades_its_source(self):
+        with tempfile.TemporaryDirectory() as d:
+            root=Path(d); (root/'runs').mkdir(); (root/'runs'/'torn.json').write_text('{')
+            config=root/'config.json'
+            config.write_text(json.dumps({"workspace":{"root":d},"private":{"root":d,"loopRuns":"runs/*.json"}}))
+            source=next(x for x in collect(config)["sources"] if x["id"]=="loop-runs")
+            self.assertEqual(source["status"],"degraded")
+            self.assertIn("torn.json",source["message"])
+
+    def test_readme_trackers_are_read_and_unreadable_ones_are_named(self):
+        with tempfile.TemporaryDirectory() as d:
+            root = Path(d)
+            def repo(name, text, renderer=None):
+                (root / name / ".github/roadmap").mkdir(parents=True); (root / name / "scripts").mkdir()
+                (root / name / ".git").mkdir()
+                if text is not None: (root / name / ".github/roadmap/roadmap.json").write_text(text)
+                if renderer is not None: (root / name / "scripts/roadmap-tracker.mjs").write_bytes(renderer)
+            ours = (REPO_ROOT / "scripts/roadmap-tracker.mjs").read_bytes()
+            good = json.loads(TRACKER.read_text())
+            repo("good", json.dumps(good), ours)
+            repo("drifted", json.dumps({**good, "schemaVersion": "chief.readme-tracker/v0"}), ours + b" ")
+            repo("invalid", json.dumps({**good, "items": [{**good["items"][0], "status": "finished"}]}))
+            repo("broken", "{")
+            repo("none", None)
+            repo("chief", json.dumps(good), ours + b" "); (root / "chief/engine").mkdir(); (root / "chief/engine/driver.sh").touch()
+            config = root / "portfolio.json"
+            config.write_text(json.dumps({"workspace": {"root": d}}))
+            snapshot = collect(config)
+            found = {entry["project"]: entry for entry in snapshot["trackers"]}
+            self.assertEqual(sorted(found), ["broken", "chief", "drifted", "good", "invalid"])
+            self.assertEqual(found["good"]["state"], good)
+            self.assertEqual(found["good"]["counts"], {"done": 1, "decision": 1, "in-progress": 1})
+            self.assertEqual({name: entry["renderer"] for name, entry in found.items()}, {"good": "identical", "chief": "original", "drifted": "drifted", "invalid": "absent", "broken": "absent"})
+            self.assertIsNone(found["good"]["issue"])
+            scored = [item["id"] for item in good["items"] if item.get("rounds")]
+            self.assertTrue(scored); self.assertEqual(list(found["good"]["rounds"]), scored)
+            for name in ("invalid", "broken"):
+                self.assertIsNone(found[name]["state"]); self.assertIsNone(found[name]["counts"])
+                self.assertTrue(found[name]["issue"])
+            self.assertEqual(validate_schema(snapshot, json.loads(PORTFOLIO.read_text()), schema_path=PORTFOLIO), [])
+            source = next(x for x in snapshot["sources"] if x["id"] == "readme-trackers")
+            self.assertEqual(source["status"], "degraded")
+            self.assertIn("3 read", source["message"])
+            self.assertIn("finished", source["message"])
+            self.assertIn("drifted: renderer", source["message"])
+
+    def test_a_folder_that_moved_or_is_shut_is_named(self):
+        with tempfile.TemporaryDirectory(suffix="[1]") as d:
+            root=Path(d).resolve(); config=root/'config.json'; shut=set()
+            for name in ('dev/open/.git','dev/shut/.git','dev/.hidden','private/runs','empty'): (root/name).mkdir(parents=True)
+            (root/'private/runs/a.json').write_text('{"runs":[{"id":"r"}]}'); (root/'file').write_text('')
+            access=lambda path, mode: str(path) not in shut
+            def sources(private, **more):
+                config.write_text(json.dumps({"workspace":{"root":str(root/'dev')},"private":private,**more}))
+                with patch('os.access', access): got=collect(config)
+                return got, {x["id"]: (x["status"], x.get("message","")) for x in got["sources"]}
+            private={"root":str(root/'private'),"runs":"runs/*.json"}
+            got, said=sources(private)
+            self.assertEqual((len(got["runs"]), "runs" in said, said["workspace"][0], said["loop-runs"]), (1, False, "ok", ("ok","no file matches")))
+            _, said=sources({**private,"runs":"moved/*.json","loopRuns":"moved/*/run.json"})
+            self.assertIn("moved/*.json: no such file or folder", said["runs"][1]); self.assertEqual(said["loop-runs"][0], "degraded")
+            shut |= {str(root/'private/runs'), str(root/'dev/shut'), str(root/'dev/.hidden')}
+            _, said=sources(private)
+            self.assertIn("runs: cannot be listed", said["runs"][1]); self.assertEqual(said["workspace"], ("degraded","cannot be read: shut"))
+            _, said=sources(private, scan={"exclude":["shut"]})
+            self.assertEqual(said["workspace"][0], "ok")
+            _, said=sources(private, trackers=[{"root":str(root/name)} for name in ("empty","file","gone")])
+            self.assertEqual([said[f"tracker-{n}"][0] for n in range(3)], ["degraded","degraded","missing"])
+            _, said=sources({**private,"runs":["runs/*.json","gone/*.json"]}, trackers=[{}])
+            self.assertIn("gone/*.json: no such", said["runs"][1]); self.assertIn("names no root", said["tracker-0"][1])
+            shut.add(str(root/'observed')); (root/'observed').mkdir()
+            _, said=sources(private, observers={"chiefRuns":str(root/'observed')})
+            self.assertIn("cannot be listed", said["observer-chief-legacy"][1])
+            shut |= {str(root/'private'), str(root/'dev')}
+            got, said=sources(private)
+            self.assertEqual((said["workspace"], said["private"], got["runs"]), (("missing","it cannot be listed"), ("missing","it cannot be listed"), []))
+
+    @unittest.skipIf(os.geteuid() == 0, "root may read everything")
+    def test_a_shut_folder_costs_nothing_else(self):
+        with tempfile.TemporaryDirectory() as d:
+            root=Path(d); config=root/'config.json'
+            for name in ('dev/strategy','site','seen/in'): (root/name).mkdir(parents=True)
+            config.write_text(json.dumps({"workspace":{"root":str(root/'dev')},"private":{"root":str(root/'dev'),"competitors":"strategy/C.md","ideas":"strategy/i.json"},
+                                          "trackers":[{"root":str(root/'site')}],"observers":{"trackerRoots":[str(root/'seen')]}}))
+            shut=[root/'dev/strategy',root/'site',root/'seen/in']
+            for path in shut: path.chmod(0)
+            try: said={x["id"]: x["status"] for x in collect(config)["sources"]}
+            finally:
+                for path in shut: path.chmod(0o755)
+            self.assertEqual((said["workspace"],said["tracker-0"],said["observer-tracker-files"]),("degraded","degraded","degraded"))
+
+    def test_a_tracker_that_cannot_be_looked_for_is_not_absent(self):
+        with tempfile.TemporaryDirectory() as d:
+            with patch('os.lstat', side_effect=PermissionError(13,'Permission denied')): tracker=readme_trackers([{"id":"p","path":d}])[0]
+            self.assertIn("unreadable", tracker["issue"])
+            path=Path(d)/'.github/roadmap/roadmap.json'; path.parent.mkdir(parents=True); path.write_text('{"schemaVersion":"chief.readme-tracker/v9"}')
+            self.assertIn("newer than this chief reads", readme_trackers([{"id":"p","path":d}])[0]["issue"])
 
 if __name__ == "__main__": unittest.main()

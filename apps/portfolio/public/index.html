@@ -1,17 +1,29 @@
 <!doctype html>
 <html lang="en">
-<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Chief Observatory</title><link rel="stylesheet" href="style.css"><link rel="stylesheet" href="research.css"><link rel="stylesheet" href="observatory.css"></head>
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light dark">
+  <title>Chief Observatory</title>
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'><circle cx='12' cy='12' r='9' fill='none' stroke='%23257de0' stroke-width='3'/><circle cx='12' cy='12' r='3.5' fill='%23257de0'/></svg>">
+  <link rel="preload" href="inter.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="observatory.css">
+</head>
 <body>
+  <a class="skip" href="#content">Skip to content</a>
   <aside class="rail">
-    <div class="brand"><span class="mark">C</span><div><strong>Chief</strong><small>Agentic work observatory</small></div></div>
+    <a class="brand" href="#/loops"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="3.5"/></svg><span>Chief</span></a>
     <nav id="nav" aria-label="Views"></nav>
-    <div class="rail-foot"><span class="pulse"></span><span id="freshness">Collecting workspace</span></div>
+    <div class="rail-foot">
+      <p id="link" role="status"></p>
+      <button id="theme" type="button"></button>
+    </div>
   </aside>
   <main>
-    <header><div><p class="eyebrow" id="workspace">WORKSPACE</p><h1 id="title">Observatory</h1><p id="lede">Native agent sessions, gauntlet lanes, decisions, evidence, and project plans.</p></div><label class="search"><span>⌕</span><input id="search" type="search" placeholder="Search loops, stages, projects…"></label></header>
-    <section id="summary" class="summary"></section>
-    <section id="content" aria-live="polite"></section>
+    <label class="search"><svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="7" cy="7" r="4.5"/><path d="m10.5 10.5 3 3"/></svg><input id="search" type="search" placeholder="Find a loop or project" aria-label="Find a loop, project or stage" autocomplete="off"><kbd>/</kbd></label>
+    <div id="content" tabindex="-1"></div>
   </main>
-  <template id="empty"><div class="empty"><strong>No records in this view</strong><span>Run the collector or connect another source.</span></div></template>
+  <div id="tip" role="tooltip" hidden></div>
   <script type="module" src="observatory.js"></script>
-</body></html>
+</body>
+</html>

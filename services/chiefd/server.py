@@ -14,6 +14,7 @@ import mimetypes
 import os
 import platform
 import signal
+import sqlite3
 import sys
 import threading
 import time
@@ -23,7 +24,7 @@ from http import HTTPStatus
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from typing import Any
-from urllib.parse import unquote, urlsplit
+from urllib.parse import parse_qs, unquote, urlsplit
 
 from .store import HistoryStore
 from .collector import PortfolioRefresher
@@ -40,7 +41,7 @@ def user_snapshot_path() -> Path:
     if platform.system() == "Darwin":
         data_home = Path.home() / "Library" / "Application Support" / "Chief Observatory"
     else:
-        data_home = Path(os.environ.get("XDG_DATA_HOME", Path.home() / ".local" / "share")) / "chief-observatory"
+        data_home = Path(os.environ.get("XDG_DATA_HOME") or Path.home() / ".local" / "share") / "chief-observatory"
     return data_home / "snapshot.json"
 
 
@@ -73,6 +74,9 @@ ALLOWED_ORIGINS = {
 
 def utc_now() -> str:
     return datetime.now(timezone.utc).isoformat()
+
+
+IMAGE_BYTES = 10_000_000
 
 
 @dataclass(frozen=True)
@@ -128,6 +132,14 @@ class SnapshotStore:
         }
 
 
+def keep(history: HistoryStore, snapshot: Snapshot, event: dict[str, Any]) -> None:
+    """A gap in the history must neither end the readings nor keep one from being answered."""
+    try:
+        history.record(snapshot.etag, event["observedAt"], snapshot.document, event)
+    except Exception as exc:  # noqa: BLE001
+        print(f"chiefd: this reading was not kept: {exc}", file=sys.stderr, flush=True)
+
+
 class ChiefdHTTPServer(ThreadingHTTPServer):
     daemon_threads = True
     allow_reuse_address = True
@@ -180,7 +192,7 @@ class ChiefdHandler(BaseHTTPRequestHandler):
             self.send_header("Content-Length", str(length))
 
     def _json(self, status: HTTPStatus, document: Any, etag: str | None = None) -> None:
-        body = json.dumps(document, separators=(",", ":"), ensure_ascii=False).encode()
+        body = json.dumps(document, separators=(",", ":")).encode()
         self.send_response(status)
         self._headers("application/json; charset=utf-8", len(body))
         if etag:
@@ -213,12 +225,14 @@ class ChiefdHandler(BaseHTTPRequestHandler):
             self._events()
         elif path == "/api/v1/history":
             self._history()
+        elif path == "/api/v1/image":
+            self._image()
         elif path == "/api/v1":
             self._json(
                 HTTPStatus.OK,
                 {
                     "schemaVersion": SERVICE_SCHEMA,
-                    "endpoints": ["/health", "/api/v1/snapshot", "/api/v1/events", "/api/v1/history", "/api/v1/refresh"],
+                    "endpoints": ["/health", "/api/v1/snapshot", "/api/v1/events", "/api/v1/history", "/api/v1/image", "/api/v1/refresh"],
                 },
             )
         else:
@@ -269,7 +283,7 @@ class ChiefdHandler(BaseHTTPRequestHandler):
     def _record_snapshot(self, snapshot: Snapshot, event: dict[str, Any] | None = None) -> None:
         if self.server.history:
             record = event or self._snapshot_event(snapshot)
-            self.server.history.record(snapshot.etag, record["observedAt"], snapshot.document, record)
+            keep(self.server.history, snapshot, record)
 
     def _snapshot(self) -> None:
         snapshot = self.server.store.load()
@@ -316,7 +330,7 @@ class ChiefdHandler(BaseHTTPRequestHandler):
                 snapshot = self.server.store.load()
                 if snapshot and snapshot.etag != last_etag:
                     event = self._snapshot_event(snapshot)
-                    payload = json.dumps(event, separators=(",", ":"), ensure_ascii=False)
+                    payload = json.dumps(event, separators=(",", ":"))
                     self._record_snapshot(snapshot, event)
                     self.wfile.write(
                         f"id: {snapshot.etag}\nevent: snapshot.updated\ndata: {payload}\n\n".encode()
@@ -340,6 +354,38 @@ class ChiefdHandler(BaseHTTPRequestHandler):
             HTTPStatus.OK,
             {"schemaVersion": SERVICE_SCHEMA, "events": self.server.history.events()},
         )
+
+    def _image(self) -> None:
+        snapshot = self.server.store.load()
+        name = (parse_qs(urlsplit(self.path).query).get("path") or [""])[0]
+        data = snapshot.document if snapshot else {}
+        # Only a picture the snapshot names is served, and only from inside what named it: a tracker's
+        # repository, a loop page's site, or the directory of a run's manifest.
+        named = [(str(Path(tracker["path"]) / shot[side]), Path(tracker["path"])) for tracker in data.get("trackers") or []
+                 for item in (tracker.get("state") or {}).get("items") or [] for shot in item.get("shots") or [] for side in ("before", "after") if shot.get(side)]
+        named += [(str(media["uri"]), Path(run["source"]).parent.parent) for run in data.get("runs") or [] if run.get("source")
+                  for media in run.get("media") or [] if media.get("uri")]
+        manifests = [(run, ((run.get("extensions") or {}).get("chief.portfolio") or {}).get("source")) for run in data.get("loopRuns") or []]
+        named += [(str(evidence["uri"]), Path(source).parent) for run, source in manifests if source
+                  for evidence in run.get("evidence") or [] if evidence.get("kind") == "image"]
+        try:
+            root = dict(named)[name]
+            file = (Path(name) if os.path.isabs(name) else root / name).resolve(strict=True)
+            file.relative_to(root.resolve())
+            with file.open("rb") as handle:
+                body = handle.read(IMAGE_BYTES + 1)
+        except (KeyError, OSError, ValueError):
+            body = b""
+        # What it is, not what it is called: a tracker could name any file.
+        kind = "image/png" if body.startswith(b"\x89PNG\r\n\x1a\n") else "image/jpeg" if body.startswith(b"\xff\xd8\xff") else None
+        if kind is None or len(body) > IMAGE_BYTES:
+            self._json(HTTPStatus.NOT_FOUND, {"error": "not_found"})
+            return
+        self.send_response(HTTPStatus.OK)
+        self._headers(kind, len(body))
+        self.end_headers()
+        if self.command != "HEAD":
+            self.wfile.write(body)
 
     def _static(self, request_path: str) -> None:
         root = self.server.static_root
@@ -383,9 +429,14 @@ class ChiefdServer:
         bootstrap_config: bool = False,
         collect_interval: float = 30.0,
     ):
+        history = None
+        try:
+            history = HistoryStore(database) if database else None
+        except (sqlite3.Error, OSError) as exc:
+            print(f"chiefd: no history is kept: {exc}", file=sys.stderr, flush=True)
         self.httpd = ChiefdHTTPServer(
             (host, port), SnapshotStore(snapshot), static_root, poll_interval, quiet,
-            HistoryStore(database) if database else None,
+            history,
             PortfolioRefresher(collector_config, snapshot, bootstrap_config) if collector_config else None,
         )
         if self.httpd.refresher:
@@ -421,7 +472,7 @@ class ChiefdServer:
                 "source": {"kind": "portfolio-snapshot", "location": str(self.httpd.store.path)},
                 "snapshot": {"etag": snapshot.etag, "generatedAt": snapshot.document.get("generatedAt")},
             }
-            self.httpd.history.record(snapshot.etag, observed_at, snapshot.document, event)
+            keep(self.httpd.history, snapshot, event)
 
     def shutdown(self) -> None:
         self._collector_stop.set()
@@ -432,6 +483,7 @@ class ChiefdServer:
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(description="Serve Chief's local observation API")
     parser.add_argument("--host", default=os.environ.get("CHIEFD_HOST", DEFAULT_HOST))
+    parser.add_argument("--attached", action="store_true", help="stop when standard input closes, as the desktop app's sidecar does")
     parser.add_argument("--port", type=int, default=int(os.environ.get("CHIEFD_PORT", DEFAULT_PORT)))
     parser.add_argument(
         "--snapshot", type=Path, default=Path(os.environ.get("CHIEFD_SNAPSHOT", DEFAULT_SNAPSHOT))
@@ -444,6 +496,7 @@ def build_parser() -> argparse.ArgumentParser:
     )
     parser.add_argument("--poll-interval", type=float, default=1.0)
     parser.add_argument("--collect-interval", type=float, default=30.0)
+    parser.add_argument("--no-collect", action="store_true", help="serve the snapshot as it is and read no source")
     parser.add_argument("--quiet", action="store_true")
     parser.add_argument(
         "--database", type=Path, default=Path(os.environ.get("CHIEFD_DATABASE", user_database_path())),
@@ -460,6 +513,19 @@ def build_parser() -> argparse.ArgumentParser:
 def main(argv: list[str] | None = None) -> None:
     args = build_parser().parse_args(argv)
     static_root = args.static_root if str(args.static_root) else None
+    running: list[ChiefdServer] = []
+    if args.attached:
+        # However the desktop app ends, its end of this pipe closes. A signal would reach only the
+        # launcher that a packaged chiefd runs under, and a crash would send none.
+        # os.read holds no lock on sys.stdin, which Python would want back when a signal ends it.
+        def owner() -> None:
+            while os.read(0, 4096):
+                pass
+            if not running:
+                os._exit(0)  # still at its first reading, which nobody waits for any more
+            running[0].shutdown()
+
+        threading.Thread(target=owner, daemon=True).start()
     service = ChiefdServer(
         snapshot=args.snapshot,
         static_root=static_root,
@@ -468,18 +534,19 @@ def main(argv: list[str] | None = None) -> None:
         poll_interval=args.poll_interval,
         quiet=args.quiet,
         database=args.database if str(args.database) else None,
-        collector_config=args.collector_config,
+        collector_config=None if args.no_collect else args.collector_config,
         bootstrap_config=getattr(sys, "frozen", False),
         collect_interval=args.collect_interval,
     )
-    host, port = service.address
-    print(f"chiefd {SERVICE_VERSION}: http://{host}:{port}", flush=True)
-
+    running.append(service)
     def stop(_signum: int, _frame: object) -> None:
         threading.Thread(target=service.shutdown, daemon=True).start()
 
     signal.signal(signal.SIGINT, stop)
     signal.signal(signal.SIGTERM, stop)
+    # Said last: whoever waits for this line may stop the service at once.
+    host, port = service.address
+    print(f"chiefd {SERVICE_VERSION}: http://{host}:{port}", flush=True)
     try:
         service.serve_forever()
     finally:

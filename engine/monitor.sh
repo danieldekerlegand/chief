@@ -218,6 +218,8 @@ else
   chief_run_file_ns() { printf ''; }
   chief_ns_foreign()  { return 1; }
 fi
+# A killed driver nobody has waited on is a zombie, and a zombie answers `kill -0`.
+command -v chief_pid_alive >/dev/null 2>&1 || chief_pid_alive() { kill -0 "$1" 2>/dev/null; }
 
 # Shared machine-activity reader. It uses the same registry and liveness
 # predicate as the reaper; this is the operator-visible answer to "why is my
@@ -368,7 +370,7 @@ worker_gone() { # $1 name $2 stateroot -> 0 when its worker died without a verdi
   local pid
   pid="$(cat "$2/parallel/$1.pid" 2>/dev/null || echo)"
   case "$pid" in ''|*[!0-9]*) return 1 ;; esac
-  kill -0 "$pid" 2>/dev/null && return 1
+  chief_pid_alive "$pid" && return 1
   [ -s "$2/parallel/$1.status" ] && return 1
   return 0
 }
@@ -573,7 +575,7 @@ tasklist_running() {
   for rf in "$RUNS"/*.run; do
     [ -f "$rf" ] || continue
     rrepo="$(field repo "$rf")"; pid="$(field pid "$rf")"
-    [ "$rrepo" = "$repo" ] && [ -n "$pid" ] && kill -0 "$pid" 2>/dev/null || continue
+    [ "$rrepo" = "$repo" ] && chief_pid_alive "$pid" || continue
     names="$(field names "$rf")"
     case " $names " in *" $wanted "*) return 0 ;; esac
   done
@@ -983,7 +985,7 @@ render() {
     n_files=$(( n_files + 1 ))
     if chief_ns_foreign "$(chief_run_file_ns "$f")"; then n_foreign=$(( n_foreign + 1 )); continue; fi
     pid="$(field pid "$f")"
-    if [ -n "$pid" ] && kill -0 "$pid" 2>/dev/null; then n_active=$(( n_active + 1 )); else rm -f "$f" 2>/dev/null; fi
+    if chief_pid_alive "$pid"; then n_active=$(( n_active + 1 )); else rm -f "$f" 2>/dev/null; fi
   done
   # Scanned BEFORE the header prints: a driver nobody registered is still a run, and
   # a headline that omits it is the exact lie this fixes.
@@ -1020,7 +1022,7 @@ render() {
     [ -e "$f" ] || continue
     chief_ns_foreign "$(chief_run_file_ns "$f")" && continue
     pid="$(field pid "$f")"
-    [ -n "$pid" ] && kill -0 "$pid" 2>/dev/null || continue
+    chief_pid_alive "$pid" || continue
 
     local repo base par tool model state staterel tasks wt names label started limitmax retrymax pm \
           acct acctfile

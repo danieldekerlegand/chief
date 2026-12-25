@@ -11,6 +11,36 @@ on:
   workflow_dispatch:
 
 jobs:
+  # Its own job so a red shell step cannot hide it, and the other way round.
+  python:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Collectors, chiefd, contracts and the web apps (suites discovered; an empty one fails)
+        run: bash test/python-suites.sh
+
+  # Both systems, because the menu bar and the links have macOS-only code that Linux never compiles.
+  desktop:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install the webview libraries
+        if: runner.os == 'Linux'
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq libwebkit2gtk-4.1-dev libayatana-appindicator3-dev librsvg2-dev libxdo-dev
+
+      - name: Compile and test the desktop app
+        run: python3 apps/desktop/scripts/check.py
+
   test:
     strategy:
       fail-fast: false
@@ -268,6 +298,15 @@ jobs:
 
       - name: Document claims (the 49-minute case reported; holding claims silent; no registry costs nothing)
         run: bash test/doc-claims.sh
+
+      - name: README tracker (chief track in any repo; refusals write nothing; a drifted renderer fails)
+        run: bash test/track.sh && bash test/track-sync.sh && node scripts/roadmap-tracker.mjs --check
+
+      - name: Gauntlet runner (rehearsal calls nothing; the key is never written down; the collector finds the run)
+        run: bash test/console-dry-run.sh && bash test/console-credential.sh && bash test/console-observed.sh
+
+      - name: Portfolio board (three repositories to one page; unknowns stay unknown; markup is data)
+        run: bash test/portfolio-board.sh
 
       - name: Roadmap -> tasklists generator (contract enforced, conventions correct)
         run: bash test/gen.sh

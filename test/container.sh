@@ -343,7 +343,39 @@ ct_env CHIEF_GIT_SAFE_DIRECTORY='*' "$CHIEF" run >"$LOG" 2>&1 \
   || fail "a stale LOCAL driver lock is no longer auto-cleared"
 grep -q "clearing a stale driver lock" "$LOG" || fail "the stale local lock was not reported as cleared"
 LOG=""
-note "driver.lock: foreign is refused, stale-local is still cleared: OK"
+# …and so is one whose owner is dead but UNREAPED. A container's PID 1 is often not an
+# init, so a killed driver stays a zombie, and a zombie answers `kill -0`.
+# The child outlives the exec: had it exited before, bash itself would have reaped it.
+bash -c 'sleep 2 & echo $! > "$1"; exec sleep 300' _ "$WORK/zombie" & PIDS="$PIDS $!"
+disown $! 2>/dev/null || true
+z=""; st=""
+for _ in $(seq 1 100); do
+  z="$(cat "$WORK/zombie" 2>/dev/null || true)"
+  st="$([ -z "$z" ] || ps -o stat= -p "$z" 2>/dev/null || true)"
+  case "$st" in Z*) break ;; esac
+  sleep 0.1
+done
+case "$st" in Z*) ;; *) fail "the fixture did not produce a zombie (pid ${z:-none}, state '${st:-gone}')" ;; esac
+kill -0 "$z" 2>/dev/null || fail "this host's zombies do not answer kill -0 — the case below would prove nothing"
+mkdir -p "$LOCK"; echo "$z" > "$LOCK/pid"; chief_ns_token > "$LOCK/ns"
+LOG="$WORK/lock3.log"
+ct_env CHIEF_GIT_SAFE_DIRECTORY='*' "$CHIEF" run >"$LOG" 2>&1 \
+  || fail "a driver.lock held by a ZOMBIE refuses every later run"
+LOG=""
+# …but no `ps` means no answer, and no answer must not read as dead: a slim image has none.
+mkdir -p "$WORK/nops"
+for d in $(printf '%s' "$PATH" | tr ':' ' '); do
+  for f in "$d"/*; do [ "${f##*/}" = ps ] || [ -e "$WORK/nops/${f##*/}" ] || ln -s "$f" "$WORK/nops/" 2>/dev/null || true; done
+done
+cat > "$WORK/probe.sh" <<PROBE
+command -v ps && exit 3
+. "$ROOT/engine/reap.sh"; chief_pid_alive "\$1"
+PROBE
+rc=0; env PATH="$WORK/nops" bash "$WORK/probe.sh" $$ || rc=$?
+[ "$rc" != 3 ] || fail "the fixture still finds a ps"
+[ "$rc" = 0 ] || fail "without ps a LIVE pid reads as dead — its driver.lock would be handed to a second driver"
+env PATH="$WORK/nops" bash "$WORK/probe.sh" 999003 && fail "without ps a dead pid reads as alive"
+note "driver.lock: foreign is refused, stale-local and zombie-held are cleared: OK"
 
 # ── 3c. the run-id liveness key declines to interpret a foreign pid ──────────
 # A LIVE local process, claimed by a run file written in another namespace: the pid

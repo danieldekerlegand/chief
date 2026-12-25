@@ -1,6 +1,9 @@
 # Decision: chief stays CLI-only — the desktop GUI is chief-cloud's
 
-> **Status:** Current · **Updated:** 2026-08-14 · **Owner:** chief
+> **Status:** Superseded · **Updated:** 2026-12-24 · **Owner:** chief · **Superseded by:** [Chief observes native coding harnesses first](native-harness-observer-first.md)
+
+> **What still holds:** the runner is a CLI. **What does not:** the product boundary. Chief now has its own
+> read-only observatory and desktop shell; they are no longer chief-cloud's. The body below is unchanged.
 
 > **Corrected 2026-09-04** (tasklist `901-docs-tell-the-truth`). The decision's own
 > work state was written as a second `**Status:**` line directly under the document

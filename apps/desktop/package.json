@@ -5,10 +5,11 @@
   "scripts": {
     "sidecar": "python3 scripts/build_sidecar.py",
     "check": "python3 scripts/check.py",
-    "predev": "python3 scripts/build_sidecar.py",
+    "predev": "python3 scripts/build_web.py && python3 scripts/build_sidecar.py",
     "dev": "tauri dev",
-    "prebuild": "python3 scripts/build_sidecar.py",
-    "build": "tauri build"
+    "prebuild": "python3 scripts/build_web.py && python3 scripts/build_sidecar.py",
+    "build": "tauri build",
+    "web": "python3 scripts/build_web.py"
   },
   "devDependencies": {
     "@tauri-apps/cli": "^2.12.4"

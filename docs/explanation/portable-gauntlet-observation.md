@@ -72,8 +72,8 @@ finding, session, and evidence contracts.
 The portfolio collector separately reads configured loop-run manifests and validates them before
 including them in a snapshot. The portfolio app is a read-only view of that projection. The
 collector does not rewrite the portfolio workspace or the observed source. Existing
-`ROADMAP.md` “Observatory follow-ups” describe known collector and validator gaps; this proposal
-does not close those rows or change their code.
+`ROADMAP.md` “Observatory follow-ups” described collector and validator gaps known when this was
+proposed. They have since been fixed, outside this proposal.
 
 ## Adoption and transport
 
@@ -112,9 +112,11 @@ Questions for the operator:
 
 1. Is one `chief.loop-run/v1` sidecar per actual workflow invocation, with linked
    `chief.round/v1` records, the intended shared format for all providers?
+   **Approved on 2026-12-25**, with the adoption and transport above: opt-in, carried by Git, read-only for Chief.
 2. How should the required `runtime.activeSeconds` be handled for sources that do not measure
    active time: retain those as generic tracker observations, or separately approve a contract
    change/approximation rule?
+   **Decided on 2026-12-25**: the contract will allow `null`, shown as unknown. That change comes with the writer.
 
 This is a Phase 1 design only. It adds no adapter, UI, runtime behavior, contract change, session
 provider, or synchronization service. It does not change existing loop files or execute a

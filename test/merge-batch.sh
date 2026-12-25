@@ -34,7 +34,7 @@
 #   PART F — THE RATCHET, NOT ATTRIBUTABLE. Two branches that are each individually
 #            within tolerance and jointly regress the metric produce the NAMED
 #            outcome: nobody is blamed, the batch is dissolved, and its members go
-#            through the serialized floor — where the second of the pair is blocked
+#            through the serialized floor — where the second of the pair to arrive is blocked
 #            by the ratchet against the first, so the regressing tree never lands.
 #
 # Every part counts the SAME thing the same way: the project's verify hook increments
@@ -547,11 +547,21 @@ grep -q 'merge queue: 3 per-branch quality-ratchet re-measurement(s) — 0 branc
 # ratchet's whole-tree axis blocks it there — attributably. So the regression is
 # caught, by the mechanism that CAN name a culprit, and main carries one copy of the
 # block: no duplication, nothing regressed.
-case "$(status "$REPO_F" alpha)" in MERGED*) ;; *) fail "PART F: alpha is $(status "$REPO_F" alpha), expected MERGED (it is first and green against the base)" ;; esac
-case "$(status "$REPO_F" bravo)" in
-  VERIFY-FAILED*) ;;
-  *) fail "PART F: bravo is $(status "$REPO_F" bravo), expected VERIFY-FAILED — the floor did not block the second branch of the joint pair" ;;
-esac
+#
+# EXACTLY ONE of the pair, and not "alpha": `stagger` orders the finishes and so the
+# batch, but the dissolved members re-contend for the merge lock, which promises no
+# order. macOS CI drew bravo first (2026-10-24) and this part called a correct run
+# broken. Which of the two landed is the lock's business; that one did and the other
+# was blocked is the queue's.
+landed=0; blocked=0
+for n in alpha bravo; do
+  case "$(status "$REPO_F" "$n")" in
+    MERGED*)        landed=$(( landed + 1 )) ;;
+    VERIFY-FAILED*) blocked=$(( blocked + 1 )) ;;
+  esac
+done
+[ "$landed/$blocked" = 1/1 ] \
+  || fail "PART F: alpha is $(status "$REPO_F" alpha) and bravo is $(status "$REPO_F" bravo), expected one MERGED and one VERIFY-FAILED — the floor lets the first of the joint pair in and blocks the second"
 [ "$(dup_on_main "$REPO_F")" = 1 ] \
   || fail "PART F: THE INVARIANT BROKE — main carries $(dup_on_main "$REPO_F") cop(ies) of the block; the joint regression landed"
 # 4 gate runs: the red tip, then one per member on the floor. The three ratchet

@@ -1,7 +1,9 @@
 #!/usr/bin/env node
 // roadmap-tracker.mjs — renders a repo's roadmap state into its README as a progress tracker.
 //
-// Source of truth: .github/roadmap/roadmap.json (schemaVersion "chief.readme-tracker/v0").
+// Source of truth: .github/roadmap/roadmap.json (schemaVersion "chief.readme-tracker/v1"; the contract
+// is chief's packages/contracts/readme-tracker.schema.json). A "/v0" file has the same shape and becomes
+// "/v1" the next time a command writes it.
 // Output: .github/roadmap/*.svg (one segmented bar per wave + an overall bar) and the section of
 // README.md between <!-- roadmap:start --> and <!-- roadmap:end -->. Never edit that section by hand:
 // change the state with the commands below and re-render.
@@ -12,16 +14,25 @@
 //   node scripts/roadmap-tracker.mjs round <id> --score 7 [--blockers 0] [--majors 2] [--note "..."]
 //   node scripts/roadmap-tracker.mjs loop <laneId> --status active [--item <id>] [--stage "..."]
 //                                         [--round N] [--harness claude-code] [--machine "..."] [--summary "..."]
-//   node scripts/roadmap-tracker.mjs shot <id> --before .github/roadmap/shots/<id>/a.jpg --after …/b.jpg [--caption "..."]
+//   node scripts/roadmap-tracker.mjs shot <id> --before /anywhere/a.png --after /anywhere/b.png [--caption "..."]
 //   node scripts/roadmap-tracker.mjs add <id> --wave N --title "..." [--status todo] [--source "..."] [--category feature]
+//   node scripts/roadmap-tracker.mjs checks [--sha <commit>] [--dry-run]     show a pushed commit's loops on GitHub
+//   node scripts/roadmap-tracker.mjs comment [--pr <number>] [--dry-run]     say on a pull request what it changes here
+//   node scripts/roadmap-tracker.mjs link <id> [--issue <number|none>] [--dry-run] tie an item to a GitHub issue
+//   node scripts/roadmap-tracker.mjs sync [--dry-run]                             linked issues and the board, both ways
+//   node scripts/roadmap-tracker.mjs merge [--take ours|theirs]             settle a git merge conflict in the tracker
 //
 // Item status: todo | in-progress | review | decision | blocked | parked | done
 // Loop status (chief.lane/v1 words): queued | active | paused | blocked | complete | incomplete | cancelled
-// Zero dependencies; Node 18+. A copy of this file lives in each tracked repo; chief owns the original.
+// Zero dependencies; Node 18+. chief owns this file and other repos vendor it byte for byte: never edit a
+// copy. `chief track <command>` runs chief's own, `chief track vendor` refreshes a repo's copy, and
+// `chief track --check` fails when the copy has drifted.
 
-import { readFileSync, writeFileSync, mkdirSync, existsSync } from 'node:fs';
-import { dirname, join, resolve } from 'node:path';
+import { spawnSync } from 'node:child_process';
+import { copyFileSync, readdirSync, readFileSync, writeFileSync, mkdirSync, existsSync, linkSync, realpathSync, renameSync, rmSync, statSync } from 'node:fs';
+import { basename, dirname, join, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { isDeepStrictEqual as same } from 'node:util';
 
 const ROOT = resolve(process.env.ROADMAP_ROOT || join(dirname(fileURLToPath(import.meta.url)), '..'));
 const STATE = join(ROOT, '.github/roadmap/roadmap.json');
@@ -30,6 +41,7 @@ const README = join(ROOT, 'README.md');
 const START = '<!-- roadmap:start -->';
 const END = '<!-- roadmap:end -->';
 
+const VERSIONS = ['chief.readme-tracker/v0', 'chief.readme-tracker/v1'];
 const ITEM_STATUSES = ['todo', 'in-progress', 'review', 'decision', 'blocked', 'parked', 'done'];
 const LOOP_STATUSES = ['queued', 'active', 'paused', 'blocked', 'complete', 'incomplete', 'cancelled'];
 const COLOR = {
@@ -38,26 +50,132 @@ const COLOR = {
 };
 const LOOP_ICON = { queued: '⏳', active: '▶', paused: '⏸', blocked: '⛔', complete: '✅', incomplete: '◐', cancelled: '✖' };
 
-function die(msg) { console.error(`roadmap-tracker: ${msg}`); process.exit(2); }
-function load() {
-  if (!existsSync(STATE)) die(`no state file at ${STATE}`);
-  const s = JSON.parse(readFileSync(STATE, 'utf8'));
-  s.waves ??= []; s.items ??= []; s.loops ??= [];
+let wayOut = '';   // what a command that is halfway through something says to do about any refusal
+function die(msg) { console.error(`roadmap-tracker: ${msg}${wayOut}`); process.exit(2); }
+function load(text, name = STATE) {
+  if (text === undefined && !existsSync(STATE)) die(`no state file at ${STATE}; 'chief track init' starts one`);
+  let s;
+  text ??= readFileSync(STATE, 'utf8');
+  if (/^<{7,} /m.test(text)) die(`${name} has a merge conflict in it; 'chief track merge', or this file's own merge command, settles it`);
+  try { s = JSON.parse(text); } catch (e) { die(`${name} is not valid JSON: ${e.message}`); }
+  if (!VERSIONS.includes(s?.schemaVersion)) die(`schemaVersion is ${JSON.stringify(s?.schemaVersion)}; this renderer reads ${VERSIONS.join(' and ')}`);
+  for (const k of ['waves', 'items', 'loops']) if (!Array.isArray(s[k] ??= []) || s[k].some((x) => x === null || typeof x !== 'object')) die(`"${k}" must be a list of objects`);
   return s;
 }
-function save(s) { writeFileSync(STATE, JSON.stringify(s, null, 2) + '\n'); }
+// What would make the state unrenderable or contradict itself. Asked before every write as well as
+// every render, so a refused command leaves the file as it was.
+function commit(s, at = nowIso()) {
+  s.schemaVersion = VERSIONS.at(-1);
+  s.updated = at;
+  const page = { [STATE]: JSON.stringify(s, null, 2) + '\n', ...compose(s) };
+  publish(s, page);
+  return Object.keys(page);
+}
+// One writer per repository at a time. Several lanes report to one file, and a command that read it
+// before another wrote it would put the old state back.
+function lock() {
+  // In the git directory: every writer of this checkout finds the same one, and it is never committed.
+  const git = spawnSync('git', ['-C', ROOT, 'rev-parse', '--absolute-git-dir'], { encoding: 'utf8' });
+  const file = join(git.status === 0 ? git.stdout.trim() : OUT, 'roadmap-tracker.lock');
+  const mine = `${file}.${process.pid}`, breaking = `${file}.breaking`;
+  const take = (path) => { try { linkSync(mine, path); return true; } catch (e) { if (e.code === 'EEXIST') return false; die(`cannot lock: ${e.message}`); } };
+  // Whether the process holding the lock is gone. A lock is linked whole, so it always names one. The
+  // holder may finish, and another take the lock, while this looks; so the lock has to name the same
+  // process afterwards. A dead one cannot let go of it any more.
+  const holder = () => { try { return Number(readFileSync(file, 'utf8')); } catch { return 0; } };
+  const dead = () => {
+    const pid = holder();
+    let gone = false;
+    if (!pid) return false;                      // released meanwhile
+    try { process.kill(pid, 0); } catch (e) { gone = e.code === 'ESRCH'; }
+    // A killed writer nobody has waited for still answers a signal.
+    gone ||= /^\s*Z/.test(spawnSync('ps', ['-o', 'stat=', '-p', String(pid)], { encoding: 'utf8' }).stdout ?? '');
+    return gone && holder() === pid;
+  };
+  process.on('exit', () => rmSync(mine, { force: true }));
+  try { writeFileSync(mine, String(process.pid)); } catch (e) { die(`cannot lock: ${e.message}`); }
+  for (let tries = 0; !take(file); tries++) {
+    // Only one waiter clears a dead writer's lock, and it looks again first: another may already hold a new one.
+    if (tries % 20 === 1 && dead()) {
+      if (take(breaking)) { if (dead()) rmSync(file, { force: true }); rmSync(breaking, { force: true }); continue; }
+      try { if (Date.now() - statSync(breaking).mtimeMs > 10000) rmSync(breaking, { force: true }); } catch { /* cleared */ }
+    }
+    if (tries > 1200) die(`${file} has been held for 30 seconds. If no tracker command is running, delete it`);
+    Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 25);
+  }
+  process.on('exit', () => rmSync(file, { force: true }));
+}
 function nowIso() {
   const d = new Date(); const off = -d.getTimezoneOffset();
   const pad = (n) => String(Math.trunc(Math.abs(n))).padStart(2, '0');
   const local = new Date(d.getTime() + off * 60000).toISOString().slice(0, 19);
   return `${local}${off >= 0 ? '+' : '-'}${pad(off / 60)}:${pad(off % 60)}`;
 }
-function flag(args, name, fallback) {
-  const i = args.indexOf(`--${name}`);
-  return i >= 0 ? args[i + 1] : fallback;
+// parse(args, 'id', ['status', 'note']) → [id, {status, note}]. An option the command does not take, or
+// one with no value, is refused: a silently dropped --blocker reads as a round with none.
+function parse(args, positionals, options) {
+  const found = [], flags = {};
+  for (let i = 0; i < args.length; i++) {
+    if (!args[i].startsWith('--')) { found.push(args[i]); continue; }
+    const name = args[i].slice(2);
+    if (!options.includes(name)) die(`unknown option --${name}${options.length ? ` (takes ${options.map((o) => `--${o}`).join(' ')})` : ''}`);
+    if (i + 1 >= args.length || options.includes(args[i + 1].replace(/^--/, '')) && args[i + 1].startsWith('--')) die(`--${name} needs a value`);
+    flags[name] = args[++i];
+  }
+  const names = positionals.split(' ').filter(Boolean);
+  if (found.length !== names.length) die(`expected ${names.map((n) => `<${n}>`).join(' ') || 'only options'}, got ${found.length ? found.join(' ') : 'nothing'}`);
+  return [...found, flags];
 }
-function esc(t) { return String(t ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;'); }
-function cell(t) { return String(t ?? '').replace(/\|/g, '\\|').replace(/\n/g, '<br>'); }
+function number(name, value, min, max = Infinity, whole = true) {
+  const n = Number(value);
+  if (value.trim() === '' || Number.isNaN(n) || n < min || n > max || (whole && !Number.isInteger(n))) {
+    die(`--${name} must be a ${whole ? 'whole ' : ''}number ${max === Infinity ? `of ${min} or more` : `from ${min} to ${max}`}, not "${value}"`);
+  }
+  return n;
+}
+function item(s, id) { return s.items.find((i) => i.id === id) || die(`no item ${id}`); }
+
+// ---------- shots ----------
+const MAX_WIDTH = 1400, MAX_BYTES = 2_000_000;
+// [type, width] of a PNG or JPEG, read from its own header; null for anything else.
+function imageSize(b) {
+  // A PNG says where it ends; one that does not was cut off.
+  if (b.length > 24 && b.readUInt32BE(0) === 0x89504e47) return b.includes('IEND') ? ['png', b.readUInt32BE(16)] : null;
+  if (b.length < 4 || b.readUInt16BE(0) !== 0xffd8) return null;
+  for (let at = 2; at + 9 < b.length && b[at] === 0xff; at += 2 + b.readUInt16BE(at + 2)) {
+    const marker = b[at + 1];   // SOF0…SOF15, minus the three that are not frame headers
+    if (marker >= 0xc0 && marker <= 0xcf && ![0xc4, 0xc8, 0xcc].includes(marker)) return ['jpg', b.readUInt16BE(at + 7)];
+  }
+  return null;
+}
+// The first resizer here that can: one may refuse a picture that another takes. Each writes a JPEG no wider than MAX_WIDTH, or this fails.
+function shrink(from, to, width) {
+  const tools = [
+    ['sips', ['--resampleWidth', String(Math.min(width, MAX_WIDTH)), '-s', 'format', 'jpeg', '-s', 'formatOptions', '85', from, '--out', to]],
+    ['magick', [from, '-resize', `${MAX_WIDTH}x>`, '-background', 'white', '-flatten', '-quality', '85', to]],
+    ['convert', [from, '-resize', `${MAX_WIDTH}x>`, '-background', 'white', '-flatten', '-quality', '85', to]],
+    ['ffmpeg', ['-y', '-loglevel', 'error', '-i', from, '-vf', `scale=${Math.min(width, MAX_WIDTH)}:-2`, '-q:v', '3', to]],
+  ];
+  const failed = [];
+  for (const [tool, args] of tools) {
+    const run = spawnSync(tool, args, { stdio: 'ignore' });
+    if (run.error?.code === 'ENOENT') continue;
+    const size = run.status === 0 && existsSync(to) && imageSize(readFileSync(to));
+    if (size && size[1] <= MAX_WIDTH) return;
+    failed.push(tool);
+  }
+  if (failed.length) die(`${failed.join(' and ')} could not shrink ${from}`);
+  die(`${from} is wider than ${MAX_WIDTH}px or larger than 2 MB, and there is nothing here to shrink it with; install ImageMagick, or resize it first`);
+}
+function esc(t) { return String(t ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'); }
+// Text from the state is Markdown, never HTML: a `<` that would open a tag or a comment is shown as typed.
+// One around a web address makes it a link, and stays.
+// A code span already shows everything as typed, an entity included, so what is in one stays as it is.
+export const CODE = '(?<![`\\\\])(`+)(?!`)[^\\n]*?[^`\\n]\\1(?!`)';
+function prose(t) { return String(t ?? '').replace(new RegExp(`${CODE}|<https?://[^\\s<>\`]+>|<(?=[a-z/!?])`, 'gi'), (m) => (m === '<' ? '&lt;' : m)); }
+// A backtick that opens no span is escaped, or it would pair with one in the value beside it.
+function line(t) { return prose(t).replace(new RegExp(`${CODE}|(?<!\\\\)\`+`, 'g'), (m, span) => (span ? m : m.replace(/`/g, '\\`'))).replace(/\r\n?|\n/g, '<br>'); }
+function cell(t) { return line(t).replace(/\\(?=\|)/g, '\\\\').replace(/\|/g, '\\|'); }
 
 // ---------- SVG ----------
 function bar(items, width) {
@@ -101,11 +219,11 @@ function render(s) {
   const L = [];
   L.push(START);
   L.push('<!-- Rendered from .github/roadmap/roadmap.json by scripts/roadmap-tracker.mjs; do not edit by hand. -->');
-  L.push(`## ${s.title || 'Roadmap'}`);
+  L.push(`## ${cell(s.title || 'Roadmap')}`);
   L.push('');
-  if (s.lede) { L.push(s.lede); L.push(''); }
+  if (s.lede) { L.push(prose(s.lede)); L.push(''); }
   const parts = ITEM_STATUSES.filter((k) => c[k]).map((k) => `${c[k]} ${k === 'decision' ? 'decision owed' : k}`);
-  L.push(`**${c.done} of ${total} items done** — ${parts.join(' · ')}.${s.updated ? ` *Updated ${fmtDate(s.updated)}.*` : ''}`);
+  L.push(`**${c.done} of ${total} items done** — ${parts.join(' · ') || 'nothing on it yet'}.${s.updated ? ` *Updated ${fmtDate(s.updated)}.*` : ''}`);
   L.push('');
   L.push(`<img src="${rel}/overall.svg" width="640" alt="${c.done} of ${total} items done">`);
   L.push('');
@@ -123,12 +241,12 @@ function render(s) {
       L.push(`| ${cell(l.title || l.id)} | ${LOOP_ICON[l.status] || ''} ${l.status} | ${cell([l.item && '`' + l.item + '`', l.stage].filter(Boolean).join(' · '))} | ${l.round ?? ''} | ${cell([l.harness, l.machine].filter(Boolean).join(' · '))} | ${fmtDate(l.updatedAt)} | ${cell(l.summary)} |`);
     }
   } else {
-    L.push(`*No loop is running on this repo.* ${s.nextUp ? `Next up: ${s.nextUp}` : ''}`.trim());
+    L.push(`*No loop is running on this repo.* ${s.nextUp ? `Next up: ${prose(s.nextUp)}` : ''}`.trim());
   }
   L.push('');
   const owed = items.filter((i) => i.status === 'decision');
   if (owed.length) {
-    L.push('**Waiting on the operator:** ' + owed.map((i) => `\`${i.id}\` ${i.title}`).join(' · '));
+    L.push('**Waiting on the operator:** ' + owed.map((i) => `\`${i.id}\` ${cell(i.title)}`).join(' · '));
     L.push('');
   }
   const recent = items.filter((i) => i.status === 'done' && i.doneAt).sort((a, b) => String(b.doneAt).localeCompare(String(a.doneAt))).slice(0, 5);
@@ -149,6 +267,7 @@ function render(s) {
 
   // Shots
   const shots = items.flatMap((i) => (i.shots || []).map((sh) => ({ ...sh, id: i.id, title: i.title })));
+  shots.sort((a, b) => (Date.parse(a.at) || 0) - (Date.parse(b.at) || 0));   // the newest three, whichever items they are of
   if (shots.length) {
     L.push('### Before / after');
     L.push('');
@@ -157,7 +276,7 @@ function render(s) {
       L.push('');
       L.push('| Before | After |');
       L.push('|---|---|');
-      L.push(`| ${sh.before ? `<img src="${sh.before}" width="400" alt="before">` : '—'} | ${sh.after ? `<img src="${sh.after}" width="400" alt="after">` : '—'} |`);
+      L.push(`| ${sh.before ? `<img src="${esc(sh.before)}" width="400" alt="before">` : '—'} | ${sh.after ? `<img src="${esc(sh.after)}" width="400" alt="after">` : '—'} |`);
       L.push('');
     }
   }
@@ -168,8 +287,8 @@ function render(s) {
   L.push('|---|---|---|---|---|---|');
   for (const w of s.waves) {
     for (const i of items.filter((x) => String(x.wave) === String(w.id))) {
-      const what = i.title + (i.note ? `<br>*${i.note}*` : '') + scoreTrail(i);
-      L.push(`| ${w.id} | \`${i.id}\` | ${cell(what)} | ${i.status} | ${i.category || ''} | ${cell(i.source)} |`);
+      const what = cell(i.title) + (i.note ? `<br>*${cell(i.note)}*` : '') + scoreTrail(i);
+      L.push(`| ${w.id} | \`${i.id}\` | ${what} | ${i.status} | ${cell(i.category)} | ${cell(i.source)} |`);
     }
   }
   L.push('');
@@ -181,80 +300,772 @@ function render(s) {
 }
 
 function spliceReadme(text, section) {
-  const a = text.indexOf(START), b = text.indexOf(END);
-  if (a >= 0 && b > a) return text.slice(0, a) + section + text.slice(b + END.length);
+  const all = text.split('\n');
+  let fence = '';
+  const fenced = all.map((l) => {
+    const mark = l.match(/^ {0,3}(`{3,}|~{3,})(.*)$/), was = fence;
+    if (mark && !fence) fence = mark[1];
+    else if (mark && mark[1].startsWith(fence) && !mark[2].trim()) fence = '';
+    return Boolean(was || fence);
+  });
+  // A marker is a line of its own outside any code block: one quoted in a sentence or an example is
+  // prose about this tool. A value in the section may leave a fence open, which hides the end marker.
+  const linesOf = (mark) => all.flatMap((l, n) => (l.trim() === mark ? [n] : [])), open = (n) => !fenced[n];
+  const starts = linesOf(START).filter(open), after = linesOf(END);
+  const ends = after.some(open) || !starts.length ? after.filter(open) : after.filter((n) => n > starts[0]).slice(0, 1);
+  if (starts.length === 1 && ends.length === 1 && starts[0] < ends[0]) return [...all.slice(0, starts[0]), section, ...all.slice(ends[0] + 1)].join('\n');
+  if (starts.length || ends.length) die(`README.md needs exactly one ${START} line above one ${END} line; it has ${starts.length} and ${ends.length}. Nothing was changed.`);
   // First render: insert after the first H1 and the block that follows it (a status banner, a
-  // tagline or the one-paragraph intro), so the title still opens the page.
-  const lines = text.split('\n');
-  let at = lines.findIndex((l) => /^# /.test(l));
+  // tagline or the one-paragraph intro), so the title still opens the page. HTML may stay open past
+  // a blank line, so nothing is inserted after it.
+  let at = all.findIndex((l, n) => !fenced[n] && /^# /.test(l));
   if (at < 0) return section + '\n\n' + text;
   let j = at + 1;
-  while (j < lines.length && lines[j].trim() === '') j++;
-  if (j < lines.length && !/^#/.test(lines[j])) { while (j < lines.length && lines[j].trim() !== '') j++; at = j - 1; }
-  return [...lines.slice(0, at + 1), '', section, '', ...lines.slice(at + 1)].join('\n');
+  while (j < all.length && all[j].trim() === '') j++;
+  if (j < all.length && !fenced[j] && !/^(#|\s*<)/.test(all[j])) { while (j < all.length && !fenced[j] && all[j].trim() !== '') j++; at = j - 1; }
+  return [...all.slice(0, at + 1), '', section, '', ...all.slice(at + 1)].join('\n');
 }
 
-function doRender(check) {
-  const s = load();
+// Refuses a state that contradicts itself.
+function sound(s) {
+  const unique = (kind, ids) => ids.forEach((id, n) => { if (ids.indexOf(id) !== n) die(`duplicate ${kind} id ${id}`); });
+  unique('wave', s.waves.map((w) => String(w.id)));
+  unique('item', s.items.map((i) => i.id));
+  unique('loop', s.loops.map((l) => l.id));
   for (const i of s.items) {
-    if (!ITEM_STATUSES.includes(i.status)) die(`item ${i.id}: bad status "${i.status}"`);
+    if (!/^[A-Za-z0-9][A-Za-z0-9._-]*$/.test(i.id)) die(`item id ${JSON.stringify(i.id)} must be letters, digits, dots, dashes and underscores`);
+    if (!i.title) die(`item ${i.id}: needs a title`);
+    if (i.rounds != null && !(Array.isArray(i.rounds) && i.rounds.every((r) => r && typeof r === 'object'))) die(`item ${i.id}: "rounds" must be a list of objects`);
+  }
+  if (s.loops.some((l) => !l.id)) die('a loop needs an id');
+  for (const i of s.items) {
+    if (!ITEM_STATUSES.includes(i.status)) die(`item ${i.id}: status must be one of ${ITEM_STATUSES.join(', ')}, not "${i.status}"`);
     if (!s.waves.some((w) => String(w.id) === String(i.wave))) die(`item ${i.id}: unknown wave ${i.wave}`);
   }
-  const ids = new Set();
-  for (const i of s.items) { if (ids.has(i.id)) die(`duplicate item id ${i.id}`); ids.add(i.id); }
-  const { files, section } = render(s);
-  const readme = existsSync(README) ? readFileSync(README, 'utf8') : '';
-  const next = spliceReadme(readme, section);
-  let stale = next !== readme;
-  for (const [f, body] of Object.entries(files)) {
-    const p = join(OUT, f);
-    if (!existsSync(p) || readFileSync(p, 'utf8') !== body) stale = true;
-    if (!check) { mkdirSync(dirname(p), { recursive: true }); writeFileSync(p, body); }
+  for (const l of s.loops) {
+    if (!LOOP_STATUSES.includes(l.status)) die(`loop ${l.id}: --status must be one of ${LOOP_STATUSES.join(', ')}, not "${l.status}"`);
+    if (l.item && !s.items.some((i) => i.id === l.item)) die(`loop ${l.id}: no item ${l.item}`);
   }
-  if (check) { if (stale) { console.error('roadmap-tracker: README tracker is stale — run node scripts/roadmap-tracker.mjs'); process.exit(1); } return; }
-  writeFileSync(README, next);
-  const c = counts(s.items);
-  console.log(`roadmap-tracker: ${c.done}/${s.items.length} done; README and ${Object.keys(files).length} SVGs written`);
+}
+// Every file a state renders to, path → text. Everything that can fail fails here, before a write.
+function compose(s) {
+  sound(s);
+  const { files, section } = render(s);
+  const page = Object.fromEntries(Object.entries(files).map(([f, body]) => [join(OUT, f), body]));
+  const own = existsSync(README) ? readFileSync(README) : Buffer.alloc(0), text = own.toString('utf8');
+  if (!Buffer.from(text).equals(own)) die('README.md is not UTF-8, and rendering would damage it. Nothing was changed.');
+  page[README] = spliceReadme(text, section);
+  return page;
+}
+// Whole or not at all: every new file is written beside its target first, and only then are they all
+// moved into place, so a reader never sees half a file and a failed write changes none of them.
+const leftovers = new Set();
+process.on('exit', () => { for (const path of leftovers) rmSync(path, { force: true }); });
+function publish(s, page) {
+  const moves = [];
+  try {
+    for (const [path, body] of Object.entries(page)) {
+      const to = existsSync(path) ? realpathSync(path) : path, part = `${to}.${process.pid}.part`;
+      if (existsSync(to) && !statSync(to).isFile()) throw new Error(`${to} is not a file`);
+      mkdirSync(dirname(to), { recursive: true });
+      // What a killed writer left behind: only the lock's holder writes here, so no other is in use.
+      for (const name of readdirSync(dirname(to))) if (name.startsWith(`${basename(to)}.`) && /\.\d+\.part$/.test(name)) rmSync(join(dirname(to), name), { force: true });
+      leftovers.add(part);
+      writeFileSync(part, body, { mode: existsSync(to) ? statSync(to).mode : 0o666 });
+      moves.push([part, to]);
+    }
+    for (const [part, to] of moves) renameSync(part, to);
+  } catch (e) { die(`cannot write: ${e.message}`); }
+  leftovers.clear();
+  console.log(`roadmap-tracker: ${counts(s.items).done}/${s.items.length} done; README and ${Object.keys(page).filter((path) => path.endsWith('.svg')).length} SVGs written`);
 }
 
-const [cmd, ...args] = process.argv.slice(2);
-if (!cmd || cmd === '--check' || cmd === 'render') doRender(cmd === '--check' || args.includes('--check'));
-else if (cmd === 'set') {
-  const [id, status] = args; const s = load();
-  const it = s.items.find((i) => i.id === id) || die(`no item ${id}`);
-  if (!ITEM_STATUSES.includes(status)) die(`status must be one of ${ITEM_STATUSES.join(', ')}`);
-  it.status = status; if (status === 'done') it.doneAt ??= nowIso();
-  const note = flag(args, 'note'); if (note) it.note = note;
-  s.updated = nowIso(); save(s); doRender(false);
-} else if (cmd === 'round') {
-  const [id] = args; const s = load();
-  const it = s.items.find((i) => i.id === id) || die(`no item ${id}`);
-  const r = { at: nowIso() };
-  for (const k of ['score', 'blockers', 'majors']) { const v = flag(args, k); if (v !== undefined) r[k] = Number(v); }
-  const note = flag(args, 'note'); if (note) r.note = note;
-  (it.rounds ??= []).push(r);
-  if (it.status === 'todo') it.status = 'in-progress';
-  s.updated = nowIso(); save(s); doRender(false);
-} else if (cmd === 'loop') {
-  const [id] = args; const s = load();
-  let l = s.loops.find((x) => x.id === id);
-  if (!l) { l = { id }; s.loops.push(l); }
-  for (const k of ['status', 'item', 'stage', 'harness', 'machine', 'summary', 'title']) { const v = flag(args, k); if (v !== undefined) l[k] = v; }
-  const rd = flag(args, 'round'); if (rd !== undefined) l.round = Number(rd);
-  if (l.status && !LOOP_STATUSES.includes(l.status)) die(`loop status must be one of ${LOOP_STATUSES.join(', ')}`);
-  l.updatedAt = nowIso(); s.updated = l.updatedAt; save(s); doRender(false);
-} else if (cmd === 'shot') {
-  // Paths are repo-relative (commit the JPEG/PNG under .github/roadmap/shots/<id>/, ≤1400 px wide).
-  const [id] = args; const s = load();
-  const it = s.items.find((i) => i.id === id) || die(`no item ${id}`);
-  const sh = { before: flag(args, 'before'), after: flag(args, 'after'), caption: flag(args, 'caption', ''), at: nowIso() };
-  if (!sh.before && !sh.after) die('--before and/or --after required');
-  (it.shots ??= []).push(sh); s.updated = sh.at; save(s); doRender(false);
-} else if (cmd === 'add') {
-  const [id] = args; const s = load();
-  if (s.items.some((i) => i.id === id)) die(`item ${id} exists`);
-  const it = { wave: flag(args, 'wave') ?? die('--wave required'), id, title: flag(args, 'title') ?? die('--title required'),
-    status: flag(args, 'status', 'todo'), category: flag(args, 'category', 'feature'), source: flag(args, 'source', '') };
-  if (!isNaN(Number(it.wave))) it.wave = Number(it.wave);
-  s.items.push(it); s.updated = nowIso(); save(s); doRender(false);
-} else die(`unknown command ${cmd}`);
+// ---------- GitHub ----------
+function git(...args) {
+  const run = spawnSync('git', ['-C', ROOT, ...args], { encoding: 'utf8', maxBuffer: 1 << 28 });
+  if (run.status !== 0) die(`git ${args[0]}: ${(run.stderr || run.error?.message || '').trim()}`);
+  return run.stdout.trim();
+}
+// Where the commit is: Actions' own repository, the one GH_REPO names, or that of a remote that holds the
+// commit, origin before others. gh by itself would take a fork's parent. A shallow clone does not know what it
+// pushed; with one remote there is nothing to choose, and GitHub says whether it has the commit.
+function home(sha) {
+  const { GITHUB_ACTIONS, GITHUB_REPOSITORY, GITHUB_SERVER_URL, GH_REPO, GH_HOST } = process.env;
+  let url = GITHUB_ACTIONS && GITHUB_REPOSITORY ? `${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}` : GH_REPO;
+  if (!url) {
+    const refs = git('for-each-ref', '--contains', sha, '--format=%(refname)', 'refs/remotes').split('\n');
+    const remotes = git('remote').split('\n').filter(Boolean);
+    const holds = remotes.length === 1 ? remotes : remotes.filter((name) => refs.some((ref) => ref.startsWith(`refs/remotes/${name}/`)));
+    if (!holds.length) die(remotes.length ? `cannot tell which of ${remotes.join(', ')} has ${sha.slice(0, 7)}. Push it, or name the repository as GH_REPO=owner/repo` : 'no remote to publish to; name the repository as GH_REPO=owner/repo');
+    url = git('remote', 'get-url', holds.includes('origin') ? 'origin' : holds[0]);
+  }
+  const [, scheme, named, repo] = url.match(/^(?:([\w+]+):\/\/)?(?:[^@/]+@)?(?:([^/:]+)(?::\d+)?[/:]\/?)??([\w-]+\/[\w.-]+?)(?:\.git)?\/?$/) ?? die(`cannot tell the GitHub repository from ${url.replace(/\/\/[^@/]*@/, '//')}; name it as GH_REPO=owner/repo`);
+  if (!named && url !== GH_REPO) die(`${url} is a folder; name the repository as GH_REPO=owner/repo`);
+  let host = named?.replace(/^www\./, '') ?? (GH_HOST || 'github.com');
+  // Over SSH the name may be an alias, as someone with two accounts or a key per repository has.
+  if (named && !GH_REPO && !/^http/.test(scheme)) host = spawnSync('ssh', ['-G', '--', named], { encoding: 'utf8' }).stdout?.match(/^hostname (\S+)$/m)?.[1] ?? named;
+  return { host: host === 'ssh.github.com' ? 'github.com' : host, repo };
+}
+// What gh answered, or what went wrong. gh holds the credential; this file never sees one.
+function gh({ host, repo }, path, body, method = body ? 'POST' : 'GET', more = []) {
+  const run = spawnSync('gh', ['api', '--hostname', host, path.startsWith('/') ? path.slice(1) : `repos/${repo}/${path}`, '--method', method, ...(body ? ['--input', '-'] : ['-H', `Accept: application/vnd.github.${path.startsWith('contents/') ? 'raw+' : ''}json`]), ...more],
+    { cwd: ROOT, input: body && JSON.stringify(body), encoding: 'utf8', maxBuffer: 1 << 28, env: { ...process.env, CLICOLOR_FORCE: '' } });
+  if (run.error) die(`needs the gh CLI, signed in: ${run.error.message}`);
+  return run.status === 0 ? { out: run.stdout } : { wrong: (run.stderr || run.stdout).trim() || `gh ended with ${run.status ?? run.signal}` };
+}
+function ask(at, path, body, method) {
+  const { out, wrong } = gh(at, path, body, method);
+  return wrong ? die(`${at.host}/${at.repo} did not take ${path}: ${wrong}`) : JSON.parse(out);
+}
+// The tracker's directory in its repository, as part of a web address.
+const encoded = (path) => path.split('/').map(encodeURIComponent).join('/');
+const prefix = () => git('rev-parse', '--show-prefix');
+const command = (args) => [args.includes('--dry-run'), args.filter((a) => a !== '--dry-run')];
+const DAY = 86400000;
+// GitHub takes 65535 in a summary, and does not say of what: whole characters, so many bytes at most.
+const cut = (text) => Buffer.from(text).subarray(0, 60000).toString().replace(/\uFFFD+$/, '');
+// A commit status refuses characters of four bytes, which most emoji are.
+const plain = (text) => text.replace(/[\u{10000}-\u{10FFFF}]/gu, '□');
+const clip = (t, most = 1500) => { const all = [...String(t ?? '')]; return all.length > most ? `${all.slice(0, most).join('')}…` : all.join(''); };
+// The state holds local times, and whoever reads this may be elsewhere.
+function utc(iso) {
+  const at = Date.parse(iso);
+  return at ? `${fmtDate(new Date(at).toISOString())} UTC` : 'at an unknown time';
+}
+// The newest rounds, newest first.
+function roundTable(rounds, most) {
+  const rows = rounds.map((r, n) => `| ${n + 1} | ${r.score ?? '–'} | ${r.blockers ?? '–'} | ${r.majors ?? '–'} | ${cell(clip(r.note))} |`);
+  return rows.length ? ['| Round | Score | Blockers | Majors | Note |', '|---|---|---|---|---|', ...rows.slice(-most).reverse()].join('\n') : '';
+}
+// What each loop said in one commit. A loop that ended stays for a day after its last report.
+function reports(s, committed) {
+  return s.loops.filter((l) => !['complete', 'cancelled'].includes(l.status) || !(committed - Date.parse(l.updatedAt) > DAY)).map((l) => {
+    const it = s.items.find((i) => i.id === l.item), rounds = it?.rounds ?? [];
+    const scored = rounds.filter((r) => r.score != null).at(-1)?.score;
+    return {
+      name: `loop/${l.id}`,
+      done: l.status === 'complete',
+      title: [`${LOOP_ICON[l.status]} ${l.status}`, l.item, l.round != null && `round ${l.round}`, scored != null && `last score ${scored}`, l.stage].filter(Boolean).join(' · '),
+      when: utc(l.updatedAt),
+      summary: [
+        `**${line(l.title || l.id)}**${l.summary ? `: ${prose(l.summary)}` : ''}`,
+        it && `Working on \`${it.id}\`: ${line(it.title)}`,
+        `Last reported ${utc(l.updatedAt)}${l.harness || l.machine ? ` by ${line([l.harness, l.machine].filter(Boolean).join(' · '))}` : ''}. This is what the loop said then; it does not show that it still runs.`,
+        roundTable(rounds, 10),
+      ].filter(Boolean).join('\n\n'),
+    };
+  });
+}
+
+// Text on a pull request notifies people and shows up on the issues it names. A tracker's notes do neither,
+// written plainly or as an entity. What is in a code span or an address does nothing, and is left alone.
+const quiet = (text) => text.replace(new RegExp(`${CODE}|(?:https?://|www\\.)(?=[a-z0-9])[^\\s<>")\\]\`]+|&(?=#|commat;|num;)|(?:(?<![a-z0-9])@(?=\\w)|#(?=\\d)|(?<![a-z0-9])GH-(?=\\d))`, 'gi'),
+  (m, span) => (span || /^(http|www)/i.test(m) ? m : m === '&' ? '&amp;' : `${m}\u200b`));
+// The comment: what the tracker says after a pull request and did not say before it.
+function digest(was, now, at, sha, home) {
+  // Which issue an item has, and where its card was seen, is no news.
+  const news = ({ extensions, ...x } = {}) => JSON.stringify({ ...x, extensions: { ...extensions, github: undefined } });
+  const same = (a, b) => news(a) === news(b), before = (it) => was.items.find((i) => i.id === it.id);
+  const changed = now.items.filter((it) => !same(it, before(it)));
+  const fresh = changed.filter((it) => !before(it) && it.status === 'todo' && !it.rounds?.length);
+  const gone = was.items.filter((it) => !now.items.some((i) => i.id === it.id));
+  const loops = now.loops.filter((l) => !same(l, was.loops.find((x) => x.id === l.id)));
+  const web = `https://${at.host}/${at.repo}`, list = (all) => all.slice(0, 200).map((it) => `\`${it.id}\``).join(', ') + (all.length > 200 ? ` and ${all.length - 200} more` : '');
+  const image = (path) => (path ? `<img src="${esc(/^https?:/.test(path) ? path : `${web}/raw/${sha}/${encoded(home + path)}`)}" width="400">` : '—');
+  // A note stands in the middle of a line, where it cannot open a code block and swallow the rest.
+  const told = changed.filter((it) => !fresh.includes(it)).sort((a, b) => Boolean(b.rounds?.length) - Boolean(a.rounds?.length));
+  const parts = told.map((it) => {
+    const old = before(it), shot = it.shots?.filter((sh) => !old?.shots?.some((x) => same(x, sh))).at(-1);
+    return [
+      `#### \`${it.id}\` ${line(clip(it.title, 200))}`,
+      `**${it.status}**${old && old.status !== it.status ? ` (was ${old.status})` : ''}${scoreTrail({ ...it, rounds: it.rounds?.slice(-10) })}${it.note ? `<br>${line(clip(it.note))}` : ''}`,
+      roundTable(it.rounds ?? [], 5),
+      shot && `Before and after${shot.caption ? `: ${line(clip(shot.caption, 200))}` : ''}\n\n| Before | After |\n|---|---|\n| ${image(shot.before)} | ${image(shot.after)} |`,
+    ].filter(Boolean).join('\n\n');
+  });
+  const c = counts(now.items), d = c.done - counts(was.items).done;
+  const head = [
+    `### ${line(clip(now.title || 'Roadmap', 200))}`,
+    `**${c.done} of ${now.items.length} items done**${d ? ` (${d > 0 ? '+' : '−'}${Math.abs(d)} here)` : ''}.${changed.length || gone.length ? '' : ' This pull request changes no item.'}${was.broken ? ' The tracker it started from cannot be read, so every item counts as new.' : ''}`,
+    loops.length && reports({ ...now, loops: loops.slice(0, 10) }, 0).map((l) => `- \`${l.name}\` ${line(clip(l.title, 300))} · reported ${l.when}`).join('\n') + (loops.length > 10 ? `\n- and ${loops.length - 10} more` : ''),
+  ];
+  const tail = [
+    fresh.length && `**Added to the board, to do:**\n\n${fresh.slice(0, 20).map((it) => `- \`${it.id}\` ${line(clip(it.title, 200))}`).join('\n')}${fresh.length > 20 ? `\n- and ${list(fresh.slice(20))}` : ''}`,
+    gone.length && `**Taken off the board:** ${list(gone)}`,
+    `<sub>From [the tracker](${web}/blob/${sha}/${encoded(home)}README.md) at ${sha.slice(0, 7)}. Edited in place by \`chief track comment\`.</sub>`,
+  ];
+  // A comment holds 65536 characters. Whole items only: half a table would take what follows with it.
+  // What does not fit is still named.
+  let shown = parts.length, body;
+  do body = quiet([...head, ...parts.slice(0, shown), shown < parts.length && `**Also changed, too long for here:** ${list(told.slice(shown))}`, ...tail].filter(Boolean).join('\n\n'));
+  while (Buffer.byteLength(body) > 60000 && shown-- > 0);
+  return { body, empty: !changed.length && !gone.length && !loops.length };
+}
+
+// Who is signed in: an app has no user, and is a bot itself. And who may write to the repository.
+const me = (at) => { const { out } = process.env.GITHUB_ACTIONS ? {} : gh(at, '/user'); return out && JSON.parse(out).login; };
+function may(at, user) {
+  if (user?.type === 'Bot' || !user?.login) return user?.type === 'Bot';
+  const { out, wrong } = gh(at, `collaborators/${user.login}/permission`);
+  // Who may not write may not ask either. Any other refusal is no answer.
+  if (wrong && (!/HTTP 40[34]/.test(wrong) || /rate limit/i.test(wrong))) die(`cannot tell whether ${user.login} may write to ${at.repo}: ${wrong}`);
+  return Boolean(out) && ['admin', 'write'].includes(JSON.parse(out).permission);
+}
+// Writes or edits the comment on one pull request.
+function remark(at, where, pr, dry) {
+  // An open one is compared with its base as it is now: the commit GitHub noted may be from before a merge.
+  const { head, base, state: is } = ask(at, `pulls/${pr}`), fork = ask(at, `compare/${is === 'open' ? encoded(base.ref) : base.sha}...${head.sha}?per_page=1`).merge_base_commit.sha;
+  const none = { items: [], loops: [] };
+  const read = (sha) => {
+    const { out, wrong } = gh(at, `contents/${encoded(where + relative(ROOT, STATE))}?ref=${sha}`);
+    return !wrong ? out : /HTTP 404/.test(wrong) ? '' : die(`${at.host}/${at.repo} did not give the tracker in ${sha.slice(0, 7)}: ${wrong}`);
+  };
+  // What was there before may be broken, and this the pull request that repairs it.
+  const old = read(fork), text = read(head.sha);
+  let was = old ? { ...none, broken: true } : none, now = none;
+  try { const s = JSON.parse(old); if ([s.items, s.loops].every((all) => Array.isArray(all) && all.every((x) => x && typeof x === 'object'))) was = s; } catch { /* none, or broken */ }
+  if (text) sound(now = load(text, `the tracker in ${head.sha.slice(0, 7)}`));
+  const mark = `<!-- chief track comment ${encoded(where)}-->`, { body, empty } = digest(was, now, at, head.sha, where);
+  if (dry) return console.log(body);
+  const login = me(at);
+  // Anyone may write that line. A comment is taken at it when it is one's own; or, by those who may edit what others
+  // wrote, when a bot or another of them wrote it.
+  const trusted = (by) => (login && by.login === login) || ((!login || may(at, { login })) && may(at, by));
+  let mine;
+  for (let page = 1, some; !mine && (!some || some.length === 100); page++) {
+    some = ask(at, `issues/${pr}/comments?per_page=100&page=${page}`);
+    mine = some.find((c) => c.body?.startsWith(mark) && c.user && trusted(c.user));
+  }
+  if (!mine && empty) return console.log(`${at.repo}#${pr} changes no item or loop in the tracker`);
+  const { html_url: url } = mine ? ask(at, `issues/comments/${mine.id}`, { body: `${mark}\n${body}` }, 'PATCH') : ask(at, `issues/${pr}/comments`, { body: `${mark}\n${body}` });
+  console.log(`${mine ? 'edited' : 'wrote'} ${url}`);
+}
+
+// ---------- Issues and a board ----------
+// What is linked is in the state's own room for extras: "extensions": {"github": …}, on the tracker (label, wave,
+// board, branch) and on an item: the address of its issue, whether that was closed for it, and the status, board and column
+// that both sides agreed on last.
+function settings(s) {
+  const { label = 'roadmap', wave = s.waves.at(-1)?.id, board, branch } = s.extensions?.github ?? {};
+  if (!s.waves.length) die('the tracker has no wave yet; add one to "waves" first');
+  if (typeof label !== 'string' || !label.trim() || label.includes(',')) die('extensions.github.label must name one label');
+  if (!s.waves.some((w) => String(w.id) === String(wave))) die(`extensions.github.wave: unknown wave ${wave}`);
+  if (board !== undefined && !/^[\w-]+\/[1-9]\d*$/.test(board)) die(`extensions.github.board must be <owner>/<number>, as in github.com/users/<owner>/projects/<number>, not ${JSON.stringify(board)}`);
+  return { label, wave, board, branch };
+}
+// The repository by the name it has now: a remote may still hold an older one, and GitHub answers to both.
+function present() {
+  if (spawnSync('git', ['-C', ROOT, 'rev-parse', '--verify', '-q', 'HEAD']).status !== 0) die('nothing is committed here yet; commit and push first');
+  const at = home(git('rev-parse', '--verify', 'HEAD')), { full_name: repo, default_branch: main } = ask(at, `/repos/${at.repo}`);
+  return { ...at, repo, main };
+}
+// Two branches hold two states of one item, and would undo each other on GitHub, as would a clone that is behind.
+function current(at, on = at.main) {
+  const here = process.env.GITHUB_ACTIONS ? process.env.GITHUB_REF_NAME : git('branch', '--show-current');
+  if (here !== on) die(`sync runs on ${on}, and this is ${here || 'no branch'}: two branches would undo each other. To use another, name it as extensions.github.branch in ${relative(ROOT, STATE)}`);
+  const { sha } = ask(at, `commits/${encoded(on)}`);
+  if (spawnSync('git', ['-C', ROOT, 'merge-base', '--is-ancestor', sha, 'HEAD']).status !== 0) die(`${on} is at ${sha.slice(0, 7)} on ${at.repo}, which is not here yet; pull first`);
+}
+const web = (at, n) => `https://${at.host}/${at.repo}/issues/${n}`;
+// GitHub answers for an issue that was transferred with the one it became, elsewhere and under another number.
+function fetched(at, n) {
+  const { out, wrong } = gh(at, `issues/${n}`), i = out && JSON.parse(out);
+  if (wrong) return { wrong, gone: /HTTP 4(04|10)/.test(wrong) };
+  if (i.pull_request) return { wrong: 'it is a pull request' };
+  return i.number === n && i.html_url.toLowerCase() === web(at, n).toLowerCase() ? { i } : { wrong: `it is ${i.html_url} now`, gone: true };
+}
+const issueOf = (it) => it.extensions?.github?.issue;
+// The number of an issue by its address, if it is one of this repository's, whatever that was called at the time. A
+// fork or a copy brings its items along, and the same number is another issue there.
+function locate(at) {
+  const same = new Map([[at.repo.toLowerCase(), true]]);
+  return (url) => {
+    const [, host, repo, n] = String(url).match(/^https:\/\/([^/]+)\/([^/]+\/[^/]+)\/issues\/(\d+)$/) ?? [], key = repo?.toLowerCase();
+    if (host !== at.host) return undefined;
+    if (!same.has(key)) {
+      const { out, wrong } = gh(at, `/repos/${repo}`);
+      if (wrong && !/HTTP 404/.test(wrong)) die(`cannot tell whether ${repo} is ${at.repo}: ${wrong}`);
+      same.set(key, Boolean(out) && JSON.parse(out).full_name === at.repo);
+    }
+    return same.get(key) ? Number(n) : undefined;
+  };
+}
+const remember = (it, what) => { it.extensions = { ...it.extensions, github: { ...it.extensions?.github, ...what } }; };
+// An issue made for an item says so in its text, so it is found again when the state was never saved.
+const TAG = '<!-- chief track item ', CLOSE = '<!-- /chief track item -->';
+const tag = (where, id) => `${TAG}${encoded(where)}${id} -->`;
+const about = (it, at, where) => [
+  tag(where, it.id), `**${it.status}**${scoreTrail({ ...it, rounds: it.rounds?.slice(-10) })}${it.note ? `<br>${quiet(line(clip(it.note)).split(CLOSE).join(''))}` : ''}`,
+  `<sub>\`${it.id}\` in [the tracker](https://${at.host}/${at.repo}/blob/HEAD/${encoded(where)}README.md). \`chief track sync\` rewrites this part; what is below it stays.</sub>`, CLOSE,
+].join('\n\n');
+const made = (at, where, id, i) => i.body?.includes(tag(where, id)) && may(at, i.user);   // anyone can write a tag
+// Every issue that carries the label, by number. A pull request is an issue too, and is not meant.
+function labelled(at, label) {
+  const found = new Map();
+  for (let page = 1, some; !some || some.length === 100; page++) {
+    some = ask(at, `issues?state=all&labels=${encodeURIComponent(label)}&per_page=100&page=${page}`);
+    for (const i of some) if (!i.pull_request) found.set(i.number, i);
+  }
+  return found;
+}
+// A board's columns are the options of its Status field, whatever they are called there. A status goes to the first
+// of these that the board has, and a column stands for the first status that goes to it.
+const word = (name) => String(name ?? '').toLowerCase().replace(/[^\p{L}\p{N}]/gu, '');
+const COLUMNS = {
+  todo: ['todo', 'backlog', 'ready'], 'in-progress': ['inprogress', 'doing'], review: ['review', 'inreview', 'inprogress', 'doing'], decision: ['decision', 'inprogress', 'doing'],
+  blocked: ['blocked', 'inprogress', 'doing'], parked: ['parked', 'todo', 'backlog', 'ready'], done: ['done', 'completed'],
+};
+const column = (b, status) => COLUMNS[status].map((w) => b.columns.find((c) => word(c.name) === w)).find(Boolean);
+function board(at, name) {
+  const [owner, n] = name.split('/'), wrongs = [];
+  for (const kind of ['users', 'orgs']) {
+    const path = `/${kind}/${owner}/projectsV2/${n}`, fields = gh(at, `${path}/fields?per_page=100`);
+    if (fields.wrong) { wrongs.push(fields.wrong); continue; }
+    const status = JSON.parse(fields.out).find((f) => f.name === 'Status' && f.options);
+    if (!status) return { wrong: 'it has no Status field' };
+    const columns = status.options.map((o) => ({ id: o.id, name: o.name.raw ?? o.name })), cards = new Map();
+    const items = gh(at, `${path}/items?per_page=100&fields=${status.id}`, undefined, 'GET', ['--paginate', '--jq', '.[] | tojson']);
+    if (items.wrong) return items;
+    for (const c of items.out.split('\n').filter(Boolean).map((l) => JSON.parse(l))) {
+      const value = c.fields?.find((f) => f.id === status.id)?.value;
+      if (c.content_type === 'Issue' && c.content?.html_url) cards.set(c.content.html_url.toLowerCase(), { id: c.id, archived: Boolean(c.archived_at), column: columns.find((o) => o.id === (value?.id ?? value))?.name });
+    }
+    return { name, path, field: status.id, columns, cards };
+  }
+  return { wrong: wrongs.join('; ') };
+}
+
+// One sync: what it says, what it sends, and what the state is to take over afterwards.
+function syncing(at, where, s, dry) {
+  const later = [], failed = (what, wrong) => { console.error(`roadmap-tracker: ${what}: ${wrong}`); process.exitCode = 2; run.tired ||= /rate limit|HTTP 429/i.test(wrong); };
+  const run = {
+    at, where, s, later, failed, number: locate(at),
+    // To the state read here now, and to the one that is there when all is sent.
+    take(change) { change(s); later.push(change); },
+    say: (text) => console.log(text),
+    took: (text) => console.log(`${dry ? 'would: ' : ''}${text}`),
+    send(what, path, body, method) {
+      if (dry) { console.log(`would: ${what}`); return {}; }
+      const { out, wrong } = gh(at, path, body, method);
+      if (wrong) failed(`${what} failed`, wrong); else console.log(what);
+      return wrong ? undefined : out ? JSON.parse(out) : {};
+    },
+  };
+  return run;
+}
+// Labelled issues nobody has linked yet: one made for an item is linked to it, any other becomes an item.
+function bring(run, issues, wave) {
+  const { s, at, where } = run;
+  for (const i of [...issues.values()].sort((a, b) => a.number - b.number)) {
+    if (s.items.some((it) => run.number(issueOf(it)) === i.number)) continue;
+    const id = `issue-${i.number}`, own = s.items.find((it) => it.id === id || made(at, where, it.id, i));
+    if (own && !issueOf(own)) {
+      run.take((to) => { const it = to.items.find((x) => x.id === own.id); if (it && !issueOf(it)) remember(it, { issue: web(at, i.number) }); });
+      run.took(`${own.id} is #${i.number}`);
+    } else if (!own && i.state === 'open' && !(i.body?.includes(TAG) && may(at, i.user))) {
+      const title = clip(i.title.replace(/\s+/g, ' ').replace(/\]\(/g, '] (').trim(), 200) || id, category = i.labels?.some((l) => word(l.name ?? l) === 'bug') ? 'fix' : 'feature';
+      run.take((to) => { if (!to.items.some((x) => x.id === id)) to.items.push({ id, status: 'todo', category, source: web(at, i.number), wave, title, extensions: { github: { issue: web(at, i.number) } } }); });
+      run.took(`#${i.number} is new here: ${id}, ${title}`);
+    } else if (i.state === 'open') run.say(`#${i.number} is left out: ${own ? `${own.id} has another issue` : 'its text says that it was made for an item that is not here'}`);
+  }
+}
+// The card of one item. Each side is held against what both last agreed on: a card that moved counts, unless the
+// item changed as well, and where neither did there is nothing to do. The first time there is nothing to hold them
+// against, and an item that is still to do gives way. Done is the operator's, both ways: a board moves a card there,
+// and back, by itself when an issue is closed or opened again.
+function card(run, b, it, n) {
+  const { at } = run, was = it.status, want = column(b, was), last = it.extensions.github;
+  const { column: seen, status: agreed, added } = last.board === b.name ? last : {}, changed = was !== (agreed ?? 'todo');
+  if (!want) return run.failed(`the card of ${it.id}`, `the board has no column for ${was}, such as ${COLUMNS[was][0]}`);
+  const settle = (status, name, made) => (status === agreed && name === seen && !added && !made) || run.take((to) => {
+    const x = to.items.find((i) => i.id === it.id);
+    if (!x || x.status !== was) return;   // it changed meanwhile, and the next sync sees to that
+    x.status = status;
+    remember(x, { status, column: name, board: b.name, added: made });
+  });
+  let c = b.cards.get(web(at, n).toLowerCase());
+  if (!c && seen && !changed) return;   // somebody took it off the board
+  if (c?.archived) {
+    if (changed) run.say(`${it.id}: its card is archived, and stays so; it is ${was} here`);
+    return settle(was, c.column);
+  }
+  if (c?.column === want.name) return settle(was, want.name);
+  if (c?.column && word(c.column) === word(seen) && !changed) return settle(was, c.column);
+  if (c?.column && word(c.column) !== word(seen)) {
+    const to = ITEM_STATUSES.find((x) => column(b, x)?.name === c.column);
+    // Many boards put a card that was just added into their first column, a moment after it was placed here.
+    if (added && to === 'todo') run.say(`${it.id}: the board put its new card in ${c.column}, and it is ${was} here`);
+    else if (changed) run.say(`${it.id}: its card is in ${c.column}, and it is ${was} here${agreed ? ' since' : ''}; the tracker decides`);
+    else {
+      const taken = to && ![to, was].includes('done') && !(seen && word(seen) === word(column(b, 'done')?.name));
+      if (taken) run.took(`${it.id}: its card is in ${c.column}, so it is ${to} (was ${was})`);
+      else run.say(`${it.id}: its card is in ${c.column}, and it stays ${was} here${to ? `; to change that, run: chief track set ${it.id} ${to}` : ''}`);
+      return settle(taken ? to : was, c.column);
+    }
+  }
+  const [owner, repo] = at.repo.split('/');
+  const made = !c || undefined;
+  c ??= run.send(`#${n} goes on the board`, `${b.path}/items`, { type: 'Issue', owner, repo, number: n });
+  if (c && run.send(`#${n} goes to ${want.name}`, `${b.path}/items/${c.id}`, { fields: [{ id: b.field, value: want.id }] }, 'PATCH')) settle(was, want.name, made);
+}
+// The issue of one item. Only the part it was made with is rewritten, and only a done item closes one, once: who
+// opens it again has something to say.
+function issue(run, it, i) {
+  const { at, where } = run, { closed } = it.extensions.github, done = it.status === 'done', change = {};
+  const shut = (yes) => Boolean(closed) === yes || run.take((to) => { const x = to.items.find((y) => y.id === it.id); if (x?.status === it.status) remember(x, { closed: yes || undefined }); });
+  const parts = ({ body: text }) => { const body = (text ?? '').replace(/\r\n/g, '\n'), start = body.indexOf(tag(where, it.id)); return { body, start, end: body.indexOf(CLOSE, start) }; };
+  const next = ({ body, start, end }) => (start >= 0 && end > 0 ? body.slice(0, start) + about(it, at, where) + body.slice(end + CLOSE.length) : body);
+  let now = parts(i);
+  if (now.start >= 0 && now.end < 0) run.say(`${it.id}: #${i.number} is not brought up to date, for the line ${CLOSE} is gone from its text`);
+  if (now.start < 0 && now.body.includes(TAG)) run.say(`${it.id}: #${i.number} is not brought up to date, for its text names another item. Put ${tag(where, it.id)} there instead`);
+  if (next(now) !== now.body) {
+    // The text goes back whole, so it is read again: somebody may have written in it since this sync began.
+    const { i: fresh, wrong } = fetched(at, i.number);
+    if (wrong) return run.failed(`${it.id}: #${i.number} could not be read again`, wrong);
+    now = parts(fresh);
+    if (next(now) !== now.body) change.body = next(now);
+  }
+  if (done && i.state === 'open' && !closed) Object.assign(change, { state: 'closed', state_reason: 'completed' });
+  else if (done && i.state === 'open') run.say(`${it.id}: #${i.number} was opened again, and it is done here; close it, or take the item up again: chief track set ${it.id} todo`);
+  else if (!done && i.state === 'closed') run.say(`${it.id}: #${i.number} is closed, and it is ${it.status} here; one of the two has to follow`);
+  const sent = !Object.keys(change).length || run.send(`#${i.number} ${change.state ? 'is closed' : 'is brought up to date'}: ${it.id} is ${it.status}`, `issues/${i.number}`, change, 'PATCH');
+  if (sent) shut(done);
+}
+// To the state as it is now: what was reported while GitHub was asked stays.
+function keep(changes) {
+  const s = load();
+  for (const change of changes) change(s);
+  commit(s);
+}
+
+// ---------- merging ----------
+// What two sides made of their bases: of one, or of several where each branch had merged the other before. What only one
+// side changed is taken from it, and lists are matched by id, rounds and shots by their time. clash(at, ours, theirs)
+// decides where both say something different of the same thing.
+function meet(bases, o, t, at, clash) {
+  const kept = (x) => bases.some((b) => same(b, x)), [list, , field] = at, all = (test) => [o, t].every(test);
+  if (same(o, t)) return o;
+  // What one of several bases had may have been put back since, which only the fields can tell.
+  const crossed = bases.length > 1 && at.length < 3 && all((x) => x && typeof x === 'object');
+  if (!crossed && kept(o) !== kept(t)) return kept(t) ? o : t;
+  const each = (of) => bases.map((b) => of(b ?? undefined)), find = (l, key, x) => l?.find((y) => String(y[key]) === x);
+  if (list === 'loops' && at.length === 2 && o && t) {   // a report without a time is older than any with one
+    const [mine, other] = [o, t].map((l) => Date.parse(l.updatedAt) || 0);
+    if (mine !== other) return other > mine ? t : o;
+  }
+  if (at.length === 3 && field === 'doneAt' && o && t) return Date.parse(t) < Date.parse(o) ? t : o;
+  if (at.length === 3 && ['rounds', 'shots'].includes(field) && all(Array.isArray)) {
+    const lists = [o, t, ...bases.map((b) => b ?? [])];
+    // Two that share a second are told apart only by what they say, and two that say the same by their number.
+    const timed = lists.every((l) => l.every((x) => x.at) && new Set(l.map((x) => x.at)).size === l.length);
+    const [mine, other, ...known] = lists.map((l) => {
+      const by = new Map();
+      for (const x of l) { const k = timed ? x.at : JSON.stringify(x); let n = 1; while (by.has(`${k} ${n}`)) n++; by.set(`${k} ${n}`, x); }
+      return by;
+    });
+    const old = new Set(known.flatMap((l) => [...l.keys()])), fresh = (l) => [...l].filter(([k]) => !old.has(k));
+    const was = [...old].map((k) => meet(known.map((l) => l.get(k)), mine.get(k), other.get(k), [...at, k.replace(/ \d+$/, '')], clash));
+    const added = [...fresh(mine), ...fresh(other).filter(([k, x]) => !same(x, mine.get(k)))].map(([, x]) => x);
+    let last = 0;   // one without a time stays behind the one it followed
+    return [...was.filter((x) => x !== undefined), ...added].map((x) => [last = Date.parse(x.at) || last, x]).sort(([x], [y]) => x - y).map(([, x]) => x);
+  }
+  if (at.length === 1 && ['waves', 'items', 'loops'].includes(list) && all(Array.isArray)) {
+    const ids = (l) => (l ?? []).map((x) => String(x.id)), [first, mine, other] = [ids(bases[0]), ids(o), ids(t)];
+    // The order of the side that changed it, and what only the other has goes behind what it follows there.
+    const moved = !same(mine.filter((id) => first.includes(id)), first.filter((id) => mine.includes(id)));
+    const order = moved ? mine : other, rest = moved ? other : mine;
+    rest.forEach((id, n) => { if (!order.includes(id)) order.splice(n && order.indexOf(rest[n - 1]) + 1, 0, id); });
+    return order.map((id) => meet(each((b) => find(b, 'id', id)), find(o, 'id', id), find(t, 'id', id), [...at, id], clash)).filter((x) => x !== undefined);
+  }
+  if (all((x) => x && typeof x === 'object' && !Array.isArray(x))) {
+    // What is remembered of an issue goes with that issue.
+    if (list === 'items' && at[3] === 'github' && at.length === 4 && o.issue !== t.issue) {
+      const was = (x) => bases.some((b) => b?.issue === x.issue);
+      return was(o) === was(t) ? clash(at, o, t) : was(t) ? o : t;
+    }
+    const made = {};
+    for (const k of new Set([...Object.keys(o), ...Object.keys(t)])) {
+      if (list === 'items' && at.length === 2 && ['status', 'doneAt'].includes(k) && o.status !== t.status) continue;
+      const v = meet(each((b) => b?.[k]), o[k], t[k], [...at, k], clash);
+      if (v !== undefined) made[k] = v;
+    }
+    // A status and the day it was reached are one answer: reopened here and finished again there are two.
+    if (list === 'items' && at.length === 2 && o.status !== t.status) {
+      const reached = (x) => [x?.status, x?.doneAt], was = (x) => bases.some((b) => same(reached(b), reached(x)));
+      made.status = was(o) === was(t) ? clash([...at, 'status'], o.status, t.status) : was(t) ? o.status : t.status;
+      const { doneAt } = made.status === o.status ? o : t;
+      if (doneAt) made.doneAt = doneAt; else delete made.doneAt;
+    }
+    return made;
+  }
+  return clash(at, o, t);
+}
+// The versions of the state that git could not join, stage → blob; none outside a conflict.
+function stages() {
+  const run = spawnSync('git', ['-C', ROOT, 'ls-files', '-u', '-z', '--', relative(ROOT, STATE)], { encoding: 'utf8' });
+  return Object.fromEntries((run.stdout ?? '').split('\0').filter(Boolean).map((line) => { const [, blob, stage] = line.match(/^\d+ (\w+) (\d)/); return [stage, blob]; }));
+}
+
+const COMMANDS = {
+  render(args) {
+    if (args.some((a) => a !== '--check')) die(`render takes only --check, not ${args.join(' ')}`);
+    const s = load(), page = compose(s);
+    if (!args.includes('--check')) return publish(s, page);
+    if (Object.entries(page).some(([path, body]) => !existsSync(path) || readFileSync(path, 'utf8') !== body)) {
+      console.error('roadmap-tracker: README tracker is stale — run node scripts/roadmap-tracker.mjs');
+      process.exit(1);
+    }
+  },
+  set(args) {
+    const [id, status, o] = parse(args, 'id status', ['note']);
+    const s = load(), it = item(s, id);
+    it.status = status;
+    if (status === 'done') it.doneAt ??= nowIso(); else delete it.doneAt;
+    if (o.note) it.note = o.note; else if (o.note === '') delete it.note;
+    commit(s);
+  },
+  round(args) {
+    const [id, o] = parse(args, 'id', ['score', 'blockers', 'majors', 'note']);
+    const s = load(), it = item(s, id), r = { at: nowIso() };
+    if (o.score !== undefined) r.score = number('score', o.score, 1, 10, false);
+    for (const k of ['blockers', 'majors']) if (o[k] !== undefined) r[k] = number(k, o[k], 0);
+    if (o.note) r.note = o.note;
+    (it.rounds ??= []).push(r);
+    if (it.status === 'todo') it.status = 'in-progress';
+    commit(s, r.at);
+  },
+  loop(args) {
+    const [id, o] = parse(args, 'lane', ['status', 'item', 'stage', 'round', 'harness', 'machine', 'summary', 'title']);
+    const s = load();
+    let l = s.loops.find((x) => x.id === id);
+    if (!l) { l = { id }; s.loops.push(l); }
+    if (o.round !== undefined) o.round = number('round', o.round, 0);
+    Object.assign(l, o, { updatedAt: nowIso() });
+    commit(s, l.updatedAt);
+  },
+  shot(args) {
+    const [id, o] = parse(args, 'id', ['before', 'after', 'caption']);
+    const s = load(), it = item(s, id);
+    if (!o.before && !o.after) die('--before and/or --after required');
+    const at = nowIso(), stamp = at.slice(0, 19).replace(/[-:]/g, '');
+    if (!/^[A-Za-z0-9._-]+$/.test(id) || id.startsWith('.')) die(`${id} cannot name a directory for its shots`);
+    // Both paths are looked at before either is copied, so a refused command leaves no file behind.
+    // Each is tried from where the command was typed, then from the repo root.
+    const dir = join(OUT, 'shots', id), shots = [];
+    for (const which of ['before', 'after'].filter((k) => o[k])) {
+      const from = [resolve(o[which]), join(ROOT, o[which])].find((p) => existsSync(p) && statSync(p).isFile());
+      if (!from) die(`--${which}: no file at ${o[which]}`);
+      const size = imageSize(readFileSync(from));
+      if (!size) die(`--${which}: ${o[which]} is not a whole PNG or JPEG`);
+      shots.push({ which, from, type: size[0], width: size[1], small: size[1] <= MAX_WIDTH && statSync(from).size <= MAX_BYTES });
+    }
+    mkdirSync(dir, { recursive: true });
+    for (const { which, from, type, width, small } of shots) {
+      // Always a new name, wherever the image lay: the next capture may be saved over this one, and
+      // several shots of one item can land in the same second.
+      let to, n = 1;
+      do to = join(dir, `${stamp}${n > 1 ? `-${n}` : ''}-${which}.${small ? type : 'jpg'}`); while (n++ && existsSync(to));
+      leftovers.add(to);   // until the state names it
+      if (small) copyFileSync(from, to); else shrink(from, to, width);
+      o[which] = relative(ROOT, to);
+    }
+    const sh = { ...o, at };
+    (it.shots ??= []).push(sh);
+    commit(s, sh.at);
+    const ignored = spawnSync('git', ['-C', ROOT, 'check-ignore', '--', ...['before', 'after'].filter((k) => o[k]).map((k) => o[k])], { encoding: 'utf8' }).stdout?.trim();
+    if (ignored) console.error(`roadmap-tracker: Git ignores ${ignored.replace(/\n/g, ' and ')}; add it with git add -f, or GitHub shows a broken picture`);
+  },
+  add(args) {
+    const [id, o] = parse(args, 'id', ['wave', 'title', 'status', 'source', 'category', 'note', 'target']);
+    const s = load();
+    if (!o.wave || !o.title) die('--wave and --title required');
+    if (o.target !== undefined) o.target = number('target', o.target, 1, 10, false);
+    const wave = s.waves.find((w) => String(w.id) === o.wave) || die(`no wave ${o.wave}; add it to "waves" in ${relative(ROOT, STATE)}`);
+    s.items.push({ id, status: 'todo', category: 'feature', source: '', ...o, wave: wave.id });
+    commit(s);
+  },
+  // From git's own three versions, not from the text it left behind, in which an item may be cut in half.
+  merge(args) {
+    const [{ take }] = parse(args, '', ['take']);
+    if (take !== undefined && !['ours', 'theirs'].includes(take)) die(`--take must be ours or theirs, not "${take}"`);
+    const state = relative(ROOT, STATE), of = stages(), marked = () => /^<{7,} /m.test(existsSync(STATE) ? readFileSync(STATE, 'utf8') : '');
+    const held = git('ls-files', '-u', '-z', '--', relative(ROOT, OUT), 'README.md').split('\0').filter(Boolean).map((line) => line.slice(line.indexOf('\t') + 1));
+    // Where git joins a file as text it leaves marks. Where it does not, it leaves one side whole.
+    const joins = (path) => /: (unspecified|set|text)$/.test(git('check-attr', 'merge', '--', path).trim());
+    if (!of[2] && !of[3]) {
+      if (marked()) die(`${state} was added with its conflict in it. Bring that back with git checkout -m -- ${state}, or, where that changes nothing, settle it by hand; then run this again`);
+      // Or the README was added with marks where the section is, which is drawn anew.
+      const torn = existsSync(README) && new RegExp(`${START}(?:(?!${END})[^])*?^<{7,} `, 'm').test(readFileSync(README, 'utf8'));
+      if (!held.length && !torn) return console.log('no merge conflict in the tracker');
+      if (!existsSync(STATE)) die(`the tracker is removed here. Remove the rest of it too: git rm -r ${relative(ROOT, OUT)}, and its section in README.md`);
+    } else if (!of[2] || !of[3]) die(`${of[2] ? 'theirs' : 'ours'} has no tracker, and ${of[2] ? 'ours' : 'theirs'} reported to it. Keep it with git add ${state}, or remove it with git rm ${state}; then run this again`);
+    const by = (path) => relative(ROOT, path);
+    let written;
+    const retry = '\nSettle that by hand, and run this again.';
+    // What git left has marks in it, or is one side's where git does not join. Anything else somebody settled by hand.
+    const settled = !of[2] || !(marked() || (!joins(state) && [of[2], of[3]].includes(git('hash-object', '--', state))));
+    if (of[2] && settled && take) die(`${state} is settled already, so there is nothing for --take to decide. Run this without it, or bring the conflict back with git checkout -m -- ${state}`);
+    if (!settled) {
+      const read = (from, name) => { wayOut = `\nThat is in ${name}, as it was committed. Settle ${state} here by hand, git add it and run this again.`; const text = git('show', `${from}:./${state}`); if (/^<{7,} /m.test(text)) die('a merge conflict was committed with the tracker'); const x = load(text, `the tracker of ${name}`); sound(x); wayOut = ''; delete x.updated; x.schemaVersion = VERSIONS.at(-1); return x; };
+      const merging = spawnSync('git', ['-C', ROOT, 'rev-parse', '-q', '--verify', 'MERGE_HEAD'], { encoding: 'utf8' }).stdout.trim();
+      const older = merging ? spawnSync('git', ['-C', ROOT, 'merge-base', '--all', 'HEAD', merging], { encoding: 'utf8' }).stdout.split('\n').filter(Boolean) : [];
+      // Of several common ancestors git makes one by joining them as text, which may be no tracker at all.
+      const bases = older.length > 1 ? older.filter((sha) => git('ls-tree', '--name-only', sha, '--', `./${state}`)).map((sha) => read(sha, `the common ancestor ${sha.slice(0, 7)}`)) : of[1] ? [read(':1', 'the common ancestor')] : [];
+      const ours = read(':2', 'ours'), theirs = read(':3', 'theirs'), sides = { ours, theirs }, open = [];
+      const s = meet(bases.length ? bases : [undefined], ours, theirs, [], (at, o, t) => {
+        if (!take) open.push(`  ${at.join(' · ')}: ours ${o === undefined ? 'has none' : clip(JSON.stringify(o), 160)}, theirs ${t === undefined ? 'has none' : clip(JSON.stringify(t), 160)}`);
+        return take === 'theirs' ? t : o;
+      });
+      // Where one side removed what the other goes on naming: a wave with a new item in it, an item a loop is on.
+      for (const [kind, from, key] of [['waves', 'items', 'wave'], ['items', 'loops', 'item'], ['waves', 'items', 'wave']]) {
+        for (const x of [...s[from]]) {
+          const is = (y) => String(y.id) === String(x[key]), holder = ['ours', 'theirs'].find((name) => sides[name][kind].some(is));
+          if (x[key] === undefined || s[kind].some(is) || !holder) continue;
+          if (!take) open.push(`  ${kind} · ${x[key]}: ${holder} has it, and the other side removed it; ${from} · ${x.id} names it`);
+          else if (take === holder) {   // back to its place, behind what it follows there
+            const there = sides[holder][kind], n = there.findIndex(is), before = there.slice(0, n).map((y) => String(y.id));
+            s[kind].splice(s[kind].findLastIndex((y) => before.includes(String(y.id))) + 1, 0, there[n]);
+          }
+          else if (key === 'item') delete x.item;
+          else {
+            // Without its wave, an item is where the side that was taken has it. One which that side never had goes.
+            const there = sides[take].items.find((y) => y.id === x.id);
+            if (there) x.wave = there.wave; else { s.items = s.items.filter((y) => y !== x); console.log(`${x.id} is not taken over: it was added in wave ${x.wave}, which ${take} removed`); }
+          }
+        }
+      }
+      if (open.length) die(`both sides changed the same, and differently:\n${[...new Set(open)].join('\n')}\nNothing was changed. Settle ${state} by hand, git add it and run this again; or --take ours or --take theirs decides all of these; ours is what HEAD has, which in a rebase is the branch you rebase onto`);
+      for (const it of s.items) if (it.status !== 'done') delete it.doneAt;
+      wayOut = retry;
+      written = commit(s).map(by);
+    } else {
+      wayOut = retry;
+      const s = load(), page = compose(s);
+      publish(s, page);
+      written = [state, ...Object.keys(page).map(by)];
+    }
+    wayOut = '';
+    // The README is the person's wherever it conflicts outside the section, or git did not join it: one side removed it, say.
+    const sides = held.filter((path) => path === 'README.md').length;
+    const mine = sides && (/^(<{7,}|>{7,}) /m.test(readFileSync(README, 'utf8')) || !joins('README.md') || !['2', '3'].every((n) => git('ls-files', '-u', '--', 'README.md').includes(` ${n}\t`)));
+    git('add', '--', ...written.filter((path) => path !== 'README.md' || !mine));
+    const gone = held.filter((path) => /\/wave-[^/]*\.svg$/.test(path) && !written.includes(path));
+    if (gone.length) git('rm', '-q', '-f', '--', ...gone);   // the bar of a wave that is no more
+    const left = git('diff', '--name-only', '--diff-filter=U');
+    console.log(`the tracker is settled and staged${left ? `. Still open:\n${left.replace(/^/gm, '  ')}` : '; go on with the merge or the rebase'}`);
+  },
+  // Writes nothing here, and on GitHub only what the commit already says. Only a GitHub App may make a check
+  // run, and in Actions gh is one; a person's own gh makes commit statuses.
+  checks(args) {
+    const [dry, rest] = command(args), [o] = parse(rest, '', ['sha']);
+    const sha = git('rev-parse', '--verify', '--end-of-options', `${o.sha ?? 'HEAD'}^{commit}`);
+    const short = sha.slice(0, 7), path = `./${relative(ROOT, STATE)}`;
+    if (!git('ls-tree', '--name-only', sha, '--', path)) return console.log(`no tracker in ${short}`);
+    const s = load(git('show', `${sha}:${path}`), `the tracker in ${short}`);
+    sound(s);
+    const found = reports(s, Number(git('show', '-s', '--no-show-signature', '--format=%ct', sha)) * 1000);
+    if (!found.length) return console.log(`no loop to publish at ${short}`);
+    const runs = Boolean(process.env.GITHUB_ACTIONS), kind = runs ? 'check run' : 'commit status', at = home(sha);
+    const page = `https://${at.host}/${at.repo}/blob/${sha}/${encoded(prefix())}README.md`;
+    for (const { name, done, title, when, summary } of found) {
+      const age = ` · reported ${when}`, line = [...title].slice(0, 140 - age.length).join('') + age;   // 140 is what a status takes
+      let wrong = '';
+      // Never a failure: red means that the build is broken, and a loop that waits has not broken it.
+      if (!dry && runs) ({ wrong } = gh(at, 'check-runs', { name, head_sha: sha, status: 'completed', conclusion: done ? 'success' : 'neutral', output: { title: line, summary: `${cut(summary)}\n\n[The tracker in this commit](${page})` } }));
+      else if (!dry) ({ wrong } = gh(at, `statuses/${sha}`, { context: plain(name), state: done ? 'success' : 'pending', target_url: page, description: plain(line) }));
+      if (wrong) { console.error(`roadmap-tracker: ${name} was not published on ${at.host}/${at.repo}@${short}: ${wrong}`); process.exitCode = 2; }
+      else console.log(`${dry ? 'would publish' : 'published'} ${kind} ${name} on ${at.host}/${at.repo}@${short}: ${line}`);
+    }
+  },
+  // One comment per pull request and tracker, found again by its first line. It describes the pull request's own
+  // head on GitHub, so nothing here has to be committed, or fetched.
+  comment(args) {
+    const [dry, rest] = command(args), [o] = parse(rest, '', ['pr']);
+    const at = home(git('rev-parse', '--verify', 'HEAD')), where = prefix();
+    const event = process.env.GITHUB_ACTIONS && JSON.parse(readFileSync(process.env.GITHUB_EVENT_PATH, 'utf8')).pull_request?.number;
+    const named = o.pr === undefined ? event : number('pr', o.pr, 1);
+    let all = [[at, named]];
+    if (!named) {
+      const sha = git('rev-parse', 'HEAD'), none = `no open pull request has ${sha.slice(0, 7)} on ${at.repo}`;
+      all = ask(at, `commits/${sha}/pulls`).filter((p) => p.state === 'open').map((p) => [{ ...at, repo: p.base.repo.full_name }, p.number]);
+      // For a commit on the default branch GitHub names only what it merged. One from there is found by its branch.
+      const branch = process.env.GITHUB_ACTIONS ? process.env.GITHUB_REF_NAME : git('branch', '--show-current');
+      if (!all.length && branch) {
+        all = ask(at, `pulls?state=open&head=${encodeURIComponent(`${at.repo.split('/')[0]}:${branch}`)}`).filter((p) => p.head.sha === sha).map((p) => [at, p.number]);
+      }
+      // Asked about a fork's commit, GitHub may name the parent's pull request, where the fork's own workflow may not write.
+      if (process.env.GITHUB_ACTIONS) all = all.filter(([to]) => to.repo === at.repo);
+      // A push to a branch that has none is nothing wrong.
+      if (!all.length) return process.env.GITHUB_ACTIONS ? console.log(none) : die(`${none}. Push it, or name one with --pr; from a fork, name the repository too, as GH_REPO=owner/repo`);
+    }
+    for (const [to, pr] of all) remark(to, where, pr, dry);
+  },
+  // Ties an item to an issue: a new one, or the one named; or lets go of it.
+  link(args) {
+    const [dry, rest] = command(args), [id, o] = parse(rest, 'id', ['issue']);
+    if (!dry) lock();   // two at once would open two issues
+    const s = load(), it = item(s, id), has = issueOf(it), { label } = settings(s);
+    sound(s);
+    const tie = (issue) => keep([(to) => {
+      const x = item(to, id), { github, ...others } = x.extensions ?? {};
+      if (issue || Object.keys(others).length) x.extensions = { ...others, ...(issue && { github: { issue } }) }; else delete x.extensions;
+    }]);
+    if (o.issue === 'none') {
+      if (!dry) tie();
+      return console.log(`${dry ? 'would untie ' : ''}${id}${dry ? '' : ' is tied to no issue'}${has ? `. Take the label ${label} off ${has}, or the next sync takes it in again` : ''}`);
+    }
+    const at = present(), where = prefix(), local = locate(at);
+    let n = o.issue === undefined ? undefined : number('issue', o.issue, 1);
+    if (has && (n === undefined || local(has) === n)) return console.log(`${id} is ${has} already`);
+    n ??= [...labelled(at, label).values()].find((i) => made(at, where, id, i))?.number;
+    const other = n && s.items.find((x) => x !== it && local(issueOf(x)) === n);
+    if (other) die(`#${n} is ${other.id} already`);
+    const wrong = o.issue !== undefined && fetched(at, n).wrong;
+    if (wrong) die(`cannot use #${n}: ${wrong}`);
+    if (dry) return console.log(n ? `would tie ${id} to #${n}` : `would open an issue on ${at.host}/${at.repo}, labelled ${label}: ${it.title}`);
+    if (!n) {
+      const i = ask(at, 'issues', { title: clip(it.title, 250), body: about(it, at, where), labels: [label] });
+      n = i.number;
+      if (!i.labels?.some((l) => (l.name ?? l).toLowerCase() === label.toLowerCase())) console.error(`roadmap-tracker: ${at.repo} did not let you label #${n}. Commit this link: nothing else finds an issue again when who opened it may not write here`);
+    }
+    tie(web(at, n));
+    console.log(`${id} is ${web(at, n)}`);
+  },
+  // Both ways, for linked items and for labelled issues that are not items yet. Nothing else is touched.
+  sync(args) {
+    const [dry, rest] = command(args); parse(rest, '', []);
+    const s = load(), { label, wave, board: name, branch } = settings(s);
+    sound(s);
+    const at = present();
+    current(at, branch);
+    const run = syncing(at, prefix(), s, dry), issues = labelled(at, label);
+    bring(run, issues, wave);
+    const linked = s.items.filter(issueOf), holders = (n) => linked.filter((x) => run.number(issueOf(x)) === n), b = name && linked.length ? board(at, name) : undefined;
+    if (b?.wrong) run.failed(`the board ${name} was left out`, b.wrong);
+    for (const it of linked) {
+      if (run.tired) { run.failed('stopped', 'GitHub takes no more for now; run it again later, and it goes on from here'); break; }
+      const url = issueOf(it), n = run.number(url), { i, wrong, gone } = n === undefined ? { wrong: `sync works on ${at.host}/${at.repo}`, gone: true } : issues.has(n) ? { i: issues.get(n) } : fetched(at, n);
+      if (gone) run.failed(`${it.id} is left as it is, for ${url} is not its issue here`, `${wrong}. To tie it to another, or to none: chief track link ${it.id} --issue <number|none>`);
+      else if (wrong) run.failed(`${it.id}: ${url} could not be read`, wrong);
+      if (wrong) continue;
+      if (holders(n).length > 1) { run.failed(`${it.id} is left as it is`, `#${n} is the issue of ${holders(n).map((x) => x.id).join(' and ')}. Let go of one: chief track link <id> --issue none`); continue; }
+      if (b && !b.wrong) card(run, b, it, n);
+      if (!run.tired) issue(run, it, i);
+    }
+    if (run.later.length && !dry) { lock(); keep(run.later); }   // not before: nobody waits for GitHub
+    if (!linked.length) console.log(`no item is linked to an issue, and none is labelled ${label} on ${at.host}/${at.repo}`);
+  },
+};
+
+// Imported (chief's portfolio board reuses the bars), this file defines and does nothing.
+if (process.argv[1] && realpathSync(process.argv[1]) === fileURLToPath(import.meta.url)) {
+  let [cmd = 'render', ...args] = process.argv.slice(2);
+  if (cmd === '--check') { cmd = 'render'; args = ['--check', ...args]; }
+  if (!Object.hasOwn(COMMANDS, cmd)) die(`unknown command ${cmd}; one of ${Object.keys(COMMANDS).join(', ')}`);
+  if (cmd !== 'merge' && !args.includes('--check') && !['checks', 'comment'].includes(cmd) && Object.keys(stages()).length) die(`${relative(ROOT, STATE)} is in a merge conflict; 'chief track merge', or this file's own merge command, settles it`);
+  if (!args.includes('--check') && !['checks', 'comment', 'link', 'sync'].includes(cmd)) lock();
+  // A file or folder that the system refuses is said in one line, like every other refusal.
+  try { COMMANDS[cmd](args); } catch (e) { if (!e.syscall) throw e; die(e.message); }
+}
+
+export { COLOR, ITEM_STATUSES, LOOP_ICON, bar, cell, counts, fmtDate };

@@ -9,5 +9,5 @@ Return the content of `{{RUN_DIR}}/plan.md`:
 - milestones in dependency order, each with acceptance criteria a critic can check against code or a run;
 - risks (technical, licensing/data provenance, cross-repo ownership), each with how the plan contains it;
 - what you checked in the code and what you assumed.
-Also return `{{RUN_DIR}}/roadmap.json` in `chief gen`'s input contract (`docs/reference/` in chief): one item
+Also return `{{RUN_DIR}}/roadmap.json` in the contract below: one item
 per milestone. The runner writes both files; return nothing else. Never print a secret.

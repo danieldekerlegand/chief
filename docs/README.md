@@ -37,6 +37,7 @@ a sibling repository and no relative link to it resolves from a chief worktree �
 - [Provider unavailability — an iteration that never reached the model](reference/provider-unavailability.md)
 - [Roadmap input contract (`chief gen`)](reference/roadmap-input.md)
 - [`chief status` — what is left, and what can start now](reference/status.md)
+- [The README tracker (`chief track`)](reference/readme-tracker.md)
 - [Tasklist schema](reference/tasklist-schema.md)
 - [The verify hook (`.chief/verify.sh`)](reference/verify-hook.md)
 - [`chief usage` — cost and rate-limit reporting from the event logs](reference/usage.md)
@@ -54,13 +55,13 @@ a sibling repository and no relative link to it resolves from a chief worktree �
 - [Portable gauntlet observations across native harnesses](explanation/portable-gauntlet-observation.md)
 - [The research phase — buying the map once](research-phase.md)
 - [Plan review — the checkpoint between criteria and code](plan-review.md)
-- [The gauntlet runner — an opt-in Agent SDK package that Chief observes](explanation/console-runs.md) *(draft; built by `129-chief-console`; not the portfolio console)*
+- [The gauntlet runner — an opt-in Agent SDK package that Chief observes](explanation/console-runs.md) *(the package: [`apps/console-run`](../apps/console-run/README.md); not the portfolio console)*
 
 ## Decisions
 
 *immutable; superseded by a successor, never edited in place*
 
-- [Decision: chief stays CLI-only — the desktop GUI is chief-cloud's](decisions/desktop-gui-decision.md)
+- [Decision: chief stays CLI-only — the desktop GUI is chief-cloud's](decisions/desktop-gui-decision.md) *(superseded in part by the observer-first decision below)*
 - [Decision: Chief is the development-operations monorepo](decisions/portfolio-monorepo.md)
 - [Decision: Chief observes native coding harnesses first](decisions/native-harness-observer-first.md)
 - [Decision: chief builds the overlap-zone registry; it does not bind a conflict predictor](decisions/conflict-predictor-adoption-decision.md)
@@ -157,7 +158,7 @@ next sweep does not re-open them:
 | Left alone | Why |
 |---|---|
 | [`explanation/dead-code-audit.md`](explanation/dead-code-audit.md) | Its §§2–5 inventory was **acted on** by `900-dead-code-paydown`, so the candidate lists read as past tense — but the document is both the record of an approved measurement (§7 verification, §8 disposition) and *live* guidance: §3 Class B is "deliberately unexercised, do not remove", §5 is what the search proved absent "so the next sweep skips them", §§9–10 are what the method cannot decide. Rewriting the findings to today's tree would destroy the only reason to keep it. |
-| [`decisions/`](decisions/desktop-gui-decision.md) (both ADRs) | Immutable by construction. The conflict-predictor ADR records a **decline "for now"**, which is exactly the reasoning the next proposal needs to read. Only the work-state **field label** was changed (`Status:` → `Phase:`), for the collision the standard names; both bodies are untouched, and each says so in place. |
+| [`decisions/`](decisions/desktop-gui-decision.md) | Immutable by construction. Notes from the August audit, when there were two: The conflict-predictor ADR records a **decline "for now"**, which is exactly the reasoning the next proposal needs to read. Only the work-state **field label** was changed (`Status:` → `Phase:`), for the collision the standard names; both bodies are untouched, and each says so in place. |
 | `tasks/chief/completed/*.json` | The work record. Its references were valid when it ran; `scripts/check-doc-links.mjs` skips it as a citer for that reason, and rewriting it would falsify history. |
 | `ROADMAP.md` and the roadmap plans | Out of scope by this tasklist's brief — reconciled portfolio-wide on 2026-09-02/03 against their own evidence standard. Its one dead cross-repo reference (`../AGENTIC-ENGINEERING-ADVISORY.md`) was left for the same reason, and is invisible to the link gate anyway (paths normalizing outside the repo are skipped). |
 | The four `engine/`/`bin/` copies of the three-component cache key | Recorded above: correct about behaviour, understating the key, and correcting a comment there obliges an engine `VERSION` bump no consumer can act on. |

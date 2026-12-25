@@ -1,35 +1,355 @@
-const state={data:null,view:'overview',query:''};
-const views=[['overview','Overview'],['sessions','Native sessions'],['loops','Active loops'],['decisions','Decisions'],['backlog','Loop backlog'],['projects','Projects'],['roadmap','Roadmaps'],['runs','Run history'],['research','Research'],['sources','Sources']];
-const $=s=>document.querySelector(s);const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-const includes=o=>!state.query||JSON.stringify(o).toLowerCase().includes(state.query);const activeStatus=new Set(['active','running','in-progress']);const pct=(d,t)=>t?Math.round(100*d/t):0;
-const fmtDuration=s=>{if(!Number.isFinite(s))return'';const h=Math.floor(s/3600),d=Math.floor(h/24);return d?`${d}d ${h%24}h`:h?`${h}h`:`${Math.floor(s/60)}m`};
-const safeUrl=value=>{try{const u=new URL(value,location.href);return ['http:','https:'].includes(u.protocol)?u.href:null}catch{return null}};
-function runDecisions(r){return r.operatorDecisions||r.decisions||[]}
-function sets(){const d=state.data,loopRuns=(d.loopRuns||[]).filter(includes),gauntlets=(d.gauntlets||[]).filter(includes),decisions=loopRuns.flatMap(r=>runDecisions(r).map(x=>({...x,loopTitle:r.title,project:r.project}))).filter(includes);return{loopRuns,gauntlets,decisions}}
-function nav(){const d=state.data,{loopRuns,gauntlets,decisions}=sets(),counts={overview:'',sessions:d.nativeSessions?.length||0,loops:loopRuns.filter(x=>activeStatus.has(x.status)).length,decisions:decisions.filter(x=>!['resolved','closed'].includes(x.status)).length,backlog:gauntlets.filter(x=>x.kind==='proposed').length,projects:d.projects.length,roadmap:d.roadmap.length,runs:d.runs.length,research:d.research?.length||0,sources:d.sources.length};$('#nav').innerHTML=views.map(([id,label])=>`<button class="navbtn ${id===state.view?'active':''}" data-view="${id}"><b>${label}</b><span>${counts[id]}</span></button>`).join('');document.querySelectorAll('[data-view]').forEach(b=>b.onclick=()=>{state.view=b.dataset.view;render()})}
-function metrics(){const{loopRuns,gauntlets,decisions}=sets();const values=[[loopRuns.filter(x=>activeStatus.has(x.status)).length,'Loops running'],[decisions.filter(x=>!['resolved','closed'].includes(x.status)).length,'Decisions needed'],[loopRuns.filter(x=>x.status==='paused').length,'Loops paused'],[gauntlets.filter(x=>x.kind==='proposed').length,'Proposed loops']];$('#summary').innerHTML=values.map(x=>`<div class="metric"><strong>${x[0]}</strong><span>${x[1]}</span></div>`).join('')}
-const head=(t,n)=>`<div class="sectionhead"><h2>${t}</h2><p>${n}</p></div>`;
-function stageRow(s){const rounds=s.roundSummary||s.round||{},result=typeof s.result==='object'?s.result.summary:s.result;return `<div class="stage"><span class="stage-id">${esc(s.id)}</span><div><strong>${esc(s.title)}</strong><small>${esc(result||s.note||'')}</small></div><span class="round">${rounds.current?`round ${esc(rounds.current)}/${esc(rounds.cap||rounds.max||'?')}`:''}</span><span class="badge ${esc(s.status)}">${esc(s.status)}</span></div>`}
-function laneCard(l){const stages=l.stages||[],closed=stages.filter(s=>['passed','complete','closed','capped'].includes(s.status)).length;return `<section class="lane"><div class="lane-head"><div><h4>${esc(l.title)}</h4><span>${closed} of ${stages.length} stages closed · ${pct(closed,stages.length)}%</span></div><span class="badge ${esc(l.status)}">${esc(l.status)}</span></div><div class="progress"><i style="width:${pct(closed,stages.length)}%"></i></div><div class="stages">${stages.map(stageRow).join('')}</div></section>`}
-function loopCard(r){const decisions=runDecisions(r).filter(x=>!['resolved','closed'].includes(x.status)),runtime=r.runtime||{},active=r.activeRuntimeSeconds??runtime.activeSeconds,elapsed=r.elapsedSeconds,updated=r.updated||r.observedAt,sessions=r.sessionIds||r.nativeSessions||[];return `<article class="loop"><div class="loop-head"><div><p class="eyebrow">${esc(r.project)} · ${esc(r.harness||'native harness')}</p><h3>${esc(r.title)}</h3><p>${esc(r.summary||r.goal||runtime.summary||'')}</p></div><span class="badge ${esc(r.status)}">${esc(r.status)}</span></div><div class="runtime"><span>Active ${esc(fmtDuration(active))}</span>${Number.isFinite(elapsed)?`<span>Elapsed ${esc(fmtDuration(elapsed))}</span>`:''}${updated?`<span>Updated ${esc(updated)}</span>`:''}${sessions.length?`<span>${sessions.length} native sessions</span>`:''}</div>${decisions.length?`<div class="decision-strip"><strong>Decision needed</strong>${decisions.map(x=>`<span>${esc(x.title||x.question)}</span>`).join('')}</div>`:''}<div class="lanes">${(r.lanes||[]).map(laneCard).join('')}</div></article>`}
-function decisionCard(x){return `<article class="card decision"><div class="cardtop"><div><h3>${esc(x.title||x.question)}</h3><span class="source">${esc(x.project)} · ${esc(x.loopTitle)}</span></div><span class="badge">${esc(x.status||'open')}</span></div><p>${esc(x.context||x.description||'')}</p><div class="options">${(x.options||[]).map(o=>`<div><strong>${esc(o.label||o.id)}</strong><span>${esc(o.description||'')}</span></div>`).join('')}</div></article>`}
-function gauntletCard(x){return `<article class="card"><div class="cardtop"><div><h3>${esc(x.title)}</h3><span class="source">${esc(x.project)} · ${esc(x.kind)}</span></div><span class="badge ${esc(x.status)}">${esc(x.status)}</span></div><p>${esc(x.summary)}</p><div class="meta">${x.priority?`<span>priority ${esc(x.priority)}</span>`:''}${x.proposalOutcome?`<span>${esc(x.proposalOutcome)}</span>`:''}${x.approvalRequired?'<span>approval required</span>':''}<span>facts checked ${esc(x.factsCheckedAt||'historical')}</span></div></article>`}
-function projectCard(p){return `<article class="card"><div class="cardtop"><div><h3>${esc(p.name)}</h3><span class="source">${esc(p.path)}</span></div><span class="badge">${p.activity.iterating?'iterating':'quiet'}</span></div><p>${esc(p.description)}</p><div class="progress"><i style="width:${pct(p.roadmap.complete,p.roadmap.total)}%"></i></div><div class="meta"><span>${p.roadmap.complete}/${p.roadmap.total} goals</span><span>${p.activity.worktrees} worktrees</span><span>${p.activity.dirtyFiles} dirty</span></div></article>`}
-function link(value,label){const url=safeUrl(value);return url?`<a href="${esc(url)}">${esc(label)} ↗</a>`:''}
-function runCard(x){return `<article class="card"><div class="cardtop"><div><h3>${esc(x.title)}</h3><span class="source">${esc(x.source)}</span></div><span class="badge ${esc(x.status)}">${esc(x.status)}</span></div><p>${esc(x.summary)}</p><div class="meta">${x.progress!=null?`<span>${esc(x.progress)}%</span>`:''}<span>${esc(x.updated)}</span>${link(x.url,'Open artifact')}</div></article>`}
-function sessionCard(x){const details=x.extensions||{};return `<article class="card"><div class="cardtop"><div><h3>${esc(details.title||x.externalId||x.id)}</h3><span class="source">${esc(x.provider)} · ${esc(x.attribution)}</span></div><span class="badge ${esc(x.status)}">${esc(x.status)}</span></div><p>${esc(x.worktree||details.projectPath||'No project path reported')}</p><div class="meta"><span>${esc(details.freshness?.state||'freshness unknown')}</span><span>Observed ${esc(x.observedAt)}</span>${x.links?.length?`<span>${x.links.length} loop link(s)</span>`:'<span>uncorrelated</span>'}</div></article>`}
-function render(){nav();const d=state.data,{loopRuns,gauntlets,decisions}=sets(),projects=d.projects.filter(includes),roadmap=d.roadmap.filter(includes),runs=d.runs.filter(includes),research=(d.research||[]).filter(includes);let h='';
-if(state.view==='overview'){const active=loopRuns.filter(x=>activeStatus.has(x.status));h=head('Work needing attention','Native sessions and trackers remain authoritative')+decisions.filter(x=>!['resolved','closed'].includes(x.status)).map(decisionCard).join('')+head('Active gauntlets','Concurrent lanes, stages, critic rounds and dependencies')+`<div class="loop-list">${active.map(loopCard).join('')}</div>`+head('Recently active projects','Git and worktree signals across the workspace')+`<div class="grid">${projects.filter(p=>p.activity.iterating).slice(0,8).map(projectCard).join('')}</div>`}
-if(state.view==='sessions')h=head('Native sessions','Provider-owned work with explicit provenance, freshness, and correlation')+`<div class="grid">${(d.nativeSessions||[]).filter(includes).map(sessionCard).join('')}</div>`;
-if(state.view==='loops')h=head('Active loops','Observed across native harnesses, tracker files and legacy Chief')+`<div class="loop-list">${loopRuns.filter(x=>activeStatus.has(x.status)||x.status==='paused').map(loopCard).join('')}</div>`;
-if(state.view==='decisions')h=head('Operator inbox','Native loops report decisions here; Chief never answers them')+`<div class="grid">${decisions.map(decisionCard).join('')}</div>`;
-if(state.view==='backlog')h=head('Gauntlet backlog','Reference only; proposed loops require explicit approval')+`<div class="grid">${gauntlets.filter(x=>x.kind==='proposed').map(gauntletCard).join('')}</div>`;
-if(state.view==='projects')h=head('Project catalog','Every Git repository in the configured workspace')+`<div class="grid">${projects.map(projectCard).join('')}</div>`;
-if(state.view==='roadmap')h=head('Roadmap ledger','Repository-owned goals, separate from execution')+`<div class="table">${roadmap.map(x=>`<div class="row"><span>${esc(x.project)}</span><strong>${esc(x.title)}</strong><small>${esc(x.status)}</small></div>`).join('')}</div>`;
-if(state.view==='runs')h=head('Run history','Tracker records and published artifacts')+`<div class="grid">${runs.map(runCard).join('')}</div>`;
-if(state.view==='research')h=head('Research library','Reviewed sources and candidate actions')+`<div class="grid">${research.map(x=>`<article class="card"><h3>${esc(x.title)}</h3><p>${esc(x.summary)}</p><div class="meta"><span>${esc(x.status)}</span>${link(x.url,'Open')}</div></article>`).join('')}</div>`;
-if(state.view==='sources')h=head('Data sources','Freshness and provenance')+`<div class="table">${d.sources.filter(includes).map(s=>`<div class="row"><strong>${esc(s.kind)}</strong><span class="source">${esc(s.location)}</span><small>${esc(s.status)} ${esc(s.message||'')}</small></div>`).join('')}</div>`;
-$('#content').innerHTML=h.includes('class="card"')||h.includes('class="loop"')||h.includes('class="row"')?h:h+$('#empty').innerHTML;$('#title').textContent=views.find(x=>x[0]===state.view)?.[1]||'Observatory'}
-async function load(){for(const url of ['/api/v1/snapshot','/api/snapshot','snapshot.json'])try{const r=await fetch(url,{cache:'no-store'});if(r.ok)return r.json()}catch{}throw Error('unavailable')}
-async function refresh(){state.data=await load();$('#workspace').textContent=state.data.workspace.name.toUpperCase();$('#freshness').textContent='Observed '+new Date(state.data.generatedAt).toLocaleString();metrics();render()}
-async function boot(){try{await refresh();if(location.protocol.startsWith('http')){const events=new EventSource('/api/v1/events');events.addEventListener('snapshot.updated',()=>refresh().catch(()=>{}))}}catch{$('#content').innerHTML='<div class="empty"><strong>Observatory unavailable</strong><span>Start chiefd or generate a snapshot.</span></div>'}}$('#search').addEventListener('input',e=>{state.query=e.target.value.trim().toLowerCase();render()});boot();
+import { example } from './example.js';
+import { build, GROUPS, PROVIDERS } from './model.js';
+import { ago, axis, badge, chart, climb, DAY, empty, hit, html, icon, judged, link, marks, meter, plural, sentence, short, shot, span, tally, ticks, timeline, when, WORDS } from './parts.js';
+
+// The desktop app serves this page itself, and listens for `chief:model` to keep its menu.
+const API = window.CHIEF_API || '';
+const $ = (selector) => document.querySelector(selector);
+const page = { notice: '', snapshot: null, model: null, error: '', live: true, query: '', at: '', range: 1, pick: {} };
+const to = (...parts) => `#/${parts.map(encodeURIComponent).join('/')}`;
+const route = () => location.hash.replace(/^#\/?/, '').split('/').map((part) => { try { return decodeURIComponent(part); } catch { return part; } });
+const stale = (m, now) => m.collected !== null && now - m.collected > 10 * 60e3;
+const stagesOf = (loop) => loop.lanes.flatMap((lane) => lane.stages);
+const judgedKey = html`<span><i class="pt hit"></i>Met its bar</span><span><i class="pt"></i>Fell short</span><span><i class="pt bad"></i>Had a blocker</span><span><i class="need"></i>Score it needs</span>`;
+const key = html`<div class="legend"><b>Rounds</b>${judgedKey}<span><i class="span"></i>Session open</span><span><i class="heard"></i>Last heard</span><span><i class="wake"></i>Next wakeup</span></div>`;
+const colours = (stages, name) => html`<div class="legend">${name ? html`<b>${name}</b>` : ''}${tally(stages).map(([status]) => html`<span class="is-${status}"><i class="swatch"></i>${WORDS[status]}</span>`)}</div>`;
+const head = (title, text, crumb, after) => html`<header class="head">${crumb ? html`<span class="crumb">${crumb}</span>` : ''}<h1>${title}</h1>${text || after ? html`<p>${text}${after}</p>` : ''}</header>${page.notice}`;
+const title = (text, note, end) => html`<div class="title"><h2>${text}</h2>${note?.markup ? note : note ? html`<span class="num">${note}</span>` : ''}${end ? html`<div class="end">${end}</div>` : ''}</div>`;
+const PHASES = { critic: 'Being judged', judging: 'Being judged', build: 'Being built', building: 'Being built', fix: 'Being fixed' };
+const doing = (phase) => PHASES[phase] || sentence(phase);
+const tool = (name) => PROVIDERS[name] || sentence(name);
+// Text for a shell that somebody else wrote is quoted, and a line break in it would end the command.
+const quote = (text) => `'${String(text).replace(/[\x00-\x1f]/g, ' ').replace(/'/g, "'\\''")}'`;
+const RESUME = { claude: 'claude --resume', codex: 'codex resume', opencode: 'opencode --session' };
+const plain = (message) => html`It has a value the roadmap format does not allow.<small>${message.replace(/^invalid: */, '').replace(/items\[(\d+)\]\.(\w+)/, (_, n, field) => `Item ${Number(n) + 1} in the file, ${field}`)}</small>`;
+const list = (kind, heads, rows) => html`<div class="panel list ${kind}"><header>${heads.map((h) => html`<span>${h}</span>`)}</header>${rows}</div>`;
+
+/* Every screen, by the first word of its address */
+const show = {};
+
+/* Loops */
+function table(loops, now) {
+  const scale = axis(now, page.range * DAY), groups = GROUPS.map(([id, name]) => [id, name, loops.filter((l) => l.group === id)]).filter(([, , all]) => all.length);
+  const rows = (all) => all.map((loop) => {
+    const stage = stagesOf(loop).find((s) => s.id === loop.stage), step = loop.step || loop.phase;
+    const turn = loop.round ? `Round ${loop.round}${loop.cap ? ` of ${loop.cap}` : ''}` : '', scored = (loop.at || stage)?.rounds.filter((r) => r.score !== null) || [], over = loop.group === 'ended';
+    const live = loop.status === 'running' && loop.round > (scored.at(-1)?.number ?? Infinity) ? `Round ${loop.round}: ${(doing(loop.phase) || 'under way').toLowerCase()}` : '';
+    return html`<a class="loop" href="${to('loop', loop.id)}" data-row>
+      <div class="clip"><h3 class="clip" title="${loop.title}">${loop.title}</h3><small class="clip">${loop.decisions.length ? html`<span class="also is-waiting">${plural(loop.decisions.length, 'question')} for you</span> · ` : ''}${[loop.project || 'No project', ...(loop.decisions.length ? [] : [tool(loop.harness), loop.machine])].filter(Boolean).join(' · ')}</small></div>
+      ${loop.part ? meter(loop.progress, loop.part.stages, `in ${loop.part.title}`, `\n${loop.part.title}, one phase of the ${loop.project} roadmap`) : meter(loop.progress, stagesOf(loop), loop.unit, loop.scope === 'roadmap' ? `\nThe whole ${loop.project} roadmap` : '')}
+      <div><span class="two" title="${step}">${step && !over ? sentence(step) : over && loop.summary ? loop.summary : html`<span class="faint">No stage given</span>`}</span><small class="${loop.status === 'paused' ? 'two' : 'clip'}">${over ? '' : scored.length ? marks(scored, scored.at(-1).bar, live) : [loop.step && stage && loop.phase ? doing(loop.phase) : '', turn].filter(Boolean).join(' · ') || (loop.status === 'paused' ? loop.summary : '')}</small></div>
+      ${timeline(loop, scale)}
+      <span class="num muted" data-tip="Last heard from ${when(loop.updated)}">${short(loop.updated, now)}</span></a>`;
+  });
+  return html`<div class="panel loops"><header><span>Loop</span><span>Progress</span><span>Working on</span>${ticks(scale)}<span>Heard</span></header>
+    ${groups.map(([id, name, all]) => (id === 'ended' && loops.length > all.length
+      ? html`<details class="more group-ended" id="ended"><summary>${plural(all.length, 'finished loop')}</summary>${rows(all.slice(0, 12))}${all.length > 12 ? html`<a class="group" href="${to('history')}">All ${all.length} in history</a>` : ''}</details>`
+      : html`<div class="group">${badge(id, name)}<b class="num">${all.length}</b></div>${rows(all)}`))}</div>
+    `;
+}
+const ask = (d, now) => html`<a class="panel ask" href="${to('decision', d.id)}">
+  <h3>${d.title}</h3>${d.question ? html`<p>${d.question}</p>` : ''}<footer><span class="clip">${d.project} · ${d.options.length ? plural(d.options.length, 'option') : d.kind === 'review' ? 'Review' : 'Open question'}</span><span class="num">${d.at === null ? '' : ago(d.at, now)}</span></footer></a>`;
+/* What happened, by day */
+const LOOKS = { true: ['passed', 'Met its bar'], false: ['idle', 'Fell short'], null: ['unknown', 'Not scored'] };
+function feed(all, now, whole) {
+  const day = (at) => { const start = (t) => new Date(t).setHours(0, 0, 0, 0), back = Math.round((start(now) - start(at)) / DAY); return back === 0 ? 'Today' : back === 1 ? 'Yesterday' : new Date(at).toLocaleDateString(undefined, { weekday: 'long', day: 'numeric', month: 'long' }); };
+  const row = (e) => {
+    const r = e.round, [state, words] = !r ? [e.kind, WORDS[e.kind]] : r.blockers ? ['blocked', plural(r.blockers, 'blocker')] : LOOKS[hit(r)];
+    return html`<a class="row" href="${e.loop ? to('loop', e.loop.id, e.stage) : to('project', e.project, e.stage)}" data-row><time class="num" title="${when(e.at)}">${new Date(e.at).toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' })}</time>${badge(state, words)}
+      <div class="clip"><h3 class="two" style="white-space:normal">${e.title}</h3><small class="clip">${[e.project, r ? '' : e.loop?.title !== e.title && e.kind === 'done' ? 'Closed without a round' : 'Loop ended', e.loop && e.loop.title !== e.title ? e.loop.title : ''].filter(Boolean).join(' · ')}</small></div>
+      <div>${r ? html`<span class="num">Round ${r.number}${r.score !== null ? html` scored <b>${r.score}</b>${r.bar ? html`<span class="faint">, needed ${r.bar}</span>` : ''}` : ''}</span><small class="two">${r.summary}</small>` : html`<small class="two">${e.loop?.group === 'ended' ? e.loop.summary : ''}</small>`}</div></a>`;
+  };
+  const shown = all.map((e) => ({ e, name: day(e.at) }));
+  return html`<div class="panel list feed">${shown.map(({ e, name }, i) => html`${name !== shown[i - 1]?.name ? html`<div class="group"><strong>${name}</strong>${whole ? html`<b class="num">${plural(shown.filter((one) => one.name === name).length, 'event')}</b>` : ''}</div>` : ''}${row(e)}`)}</div>`;
+}
+const tilde = (path) => String(path).replace(/(^|\s)\/(?:Users|home)\/[^/\s]+/g, '$1~');
+/* Nothing has ever run here: the way to a first loop, with what is done ticked off as Chief sees it */
+function start(m, now) {
+  const ready = m.projects.find((p) => p.id === m.read[0]), repo = ready || m.projects[0], place = repo ? tilde(repo.path) : '', root = m.root ? tilde(m.root) : 'your workspace';
+  const run = (id, words, copy = words) => html`<div class="run"><code>${words}</code><button type="button" id="${id}" data-copy="${copy}">Copy</button></div>`;
+  const at = ready ? 2 : repo ? 1 : 0, just = (i) => at > i && page.first <= i;
+  page.first ??= at;
+  const steps = [
+    ['A repository', repo ? html`<b>${repo.name}</b>${m.projects.length > 1 ? `, the latest of ${m.projects.length}` : ''} in ${root}${just(0) ? ', found just now' : ''}` : html`Clone one into ${root}, or create one there.${run('run-0', `git init ${root}/my-project`)}${/[/](chief-observatory|Chief Observatory)[/]portfolio[.]json$/.test(m.config) ? html`<p>Already have some in another folder? This has Chief follow it.</p>${run('run-3', 'chief track follow ~/your-folder')}` : ''}`, 'Chief finds it by itself'],
+    ['A roadmap', ready ? (just(1) ? 'Added just now' : 'Added') : html`What to build, in order, and how each piece is judged. One command adds it.${run('run-1', repo && /^[\w~./-]+$/.test(place) ? `cd ${place} && chief track init` : 'chief track init', repo ? `cd ${quote(repo.path)} && chief track init` : 'chief track init')}`, 'What to build, in order. One command adds it.'],
+    ['Your first loop', html`Claude Code fills the roadmap with you, then works through it by itself. Open it in ${repo ? html`<b>${place}</b>` : 'the repository'} and type this.${run('run-2', ready?.items.length ? '/loop Follow .github/roadmap/LOOP.md' : '/loop Plan the roadmap with me, then follow .github/roadmap/LOOP.md')}`, 'Claude Code works through the roadmap by itself.']];
+  return html`${head('Start your first loop', 'This page only reads, and follows along as you go.', '', m.gaps.length ? html` <a class="unread" href="${to('sources')}">${icon('waiting')}${m.gaps.length === 1 ? m.gaps[0].title : plural(m.gaps.length, 'tool')} could not be read. See why →</a>` : '')}
+    <section class="panel path"><ol>${steps.map(([name, what, later], i) => html`<li class="${i < at ? 'did' : i === at ? 'now' : 'later'}"><i>${i < at ? icon('passed') : i + 1}</i><div><h3>${name}</h3><div class="what">${i > at ? later : what}</div></div></li>`)}</ol>
+      <footer><span class="listen"><i></i>${at === 2 ? 'Listening for your first loop' : at ? html`Watching ${repo.name} for a roadmap` : `Watching ${root} for a repository`}</span>${at === 2 ? html`<span>Only want a check that repeats? Type <code>/loop 30m check the build</code> in Claude Code.</span>` : ''}</footer></section>
+    <section>${title('What it will look like', '', html`<span class="tag">Example</span>`)}<div class="example" inert aria-hidden="true">${table(build(example(now, repo?.name), now).loops, now)}</div>
+      <p class="caption">Each item is worked on in rounds, and a fresh judge scores every round. The checkout got a 7, then an 8. It is done when it reaches 9.</p>
+      <div class="legend"><span><i class="pt hit"></i>Reached its score</span><span><i class="pt"></i>Fell short</span><span><i class="need"></i>The score to reach</span><span><i class="heard"></i>Last heard from</span><span><i class="wake"></i>When it wakes next</span></div></section>
+    <section>${title('Where Chief looks', '', html`<a href="${to('sources')}">All ${m.sources.length} sources →</a>`)}<div class="panel watched">${m.sources.map((s) => html`<div>${badge(bare(s, m) ? 'todo' : s.ok ? 'passed' : s.status === 'unavailable' ? 'todo' : 'failed', s.name)}<small>${bare(s, m) ? 'No repositories yet' : s.id === 'workspace' || s.id === 'observer-git' ? plural(m.projects.length, 'repository', 'repositories') : s.ok ? 'Read' : s.status === 'unavailable' ? 'Nothing yet' : 'Could not be read'}</small></div>`)}</div></section>`;
+}
+show.loops = (m, now) => {
+  // One tool that cannot be read hides only its own sessions. A workspace or a roadmap may hide everything.
+  if (!m.loops.length && m.gaps.every((g) => g.kind === 'native-observer') && !m.decisions.length && !m.happened.length) { page.began = true; return start(m, now); }
+  const running = m.loops.filter((l) => l.status === 'running' && l.group !== 'quiet').length, quiet = m.loops.filter((l) => l.group === 'quiet').length, waits = m.decisions.length, unread = m.gaps.length;
+  const today = m.happened.filter((e) => e.round && now - e.at < DAY);
+  const says = !m.loops.length && m.gaps.length ? 'No loops could be read' : `${running ? `${plural(running, 'loop')} ${stale(m, now) ? 'were running' : 'running'}` : stale(m, now) ? 'Nothing was running' : 'Nothing is running'}${waits ? `, ${plural(waits, 'decision')} waiting on you` : running ? ', nothing waiting on you' : ''}`;
+  const soon = !stale(m, now) && m.loops.filter((l) => l.next !== null && !l.overdue).sort((a, b) => a.next - b.next)[0];
+  return html`${head(says, [quiet ? `${plural(quiet, 'loop')} went quiet more than a day ago.` : '', soon ? `Next to wake: ${soon.title}, in ${span(Math.max(0, soon.next - now))}.` : '', today.length ? `In the last 24 hours ${plural(today.length, 'round')} ran${today.some((e) => hit(e.round)) ? `, and ${today.filter((e) => hit(e.round)).length} met the bar` : ''}.` : ''].filter(Boolean).join(' '), '', unread && !m.failed ? html` <a class="unread" href="${to('sources')}">${icon('waiting')}${unread === 1 ? m.gaps[0].title : plural(unread, 'source')} not fully read</a>` : '')}
+    ${waits ? html`<section>${title('Waiting on you', '', waits > 3 ? html`<a href="${to('decisions')}">All ${waits} decisions</a>` : '')}<div class="asks">${m.decisions.slice(0, 3).map((d) => ask(d, now))}</div></section>` : ''}
+    <section>${title('Loops', '', html`<details class="key" id="key"><summary>Key</summary><div class="panel keys">${colours(m.loops.flatMap(stagesOf), 'Progress')}${key}</div></details><div class="toggle" role="group" aria-label="Time shown">${[[1, '24 hours'], [7, '7 days']].map(([days, name]) => html`<button type="button" id="range-${days}" data-range="${days}" aria-pressed="${String(page.range === days)}">${name}</button>`)}</div>`)}
+      ${m.loops.length ? table(m.loops, now) : m.gaps.length ? empty('No loops to show', 'Some may be missing. Sources says what could not be read, and why.') : empty('No loops yet', 'A loop appears here once a repository has a roadmap tracker, or a session sets itself a timer.')}</section>
+    ${m.happened.length ? html`<section>${title('Lately', '', html`<a href="${to('history')}">All activity</a>`)}${feed(m.happened.slice(0, 6), now)}</section>` : ''}`;
+};
+
+/* One loop */
+function laneBlock(lane, chosen, items, wide) {
+  const live = lane.stages.some((s) => !['passed', 'capped', 'skipped', 'todo', 'paused'].includes(s.status)) || lane.stages.includes(chosen);
+  const top = html`<header><h3>${lane.title}</h3>${lane.status ? badge(lane.status) : ''}<span class="end num">${lane.progress.done} of ${lane.progress.total}</span></header>`;
+  if (!items && lane.stages.length <= 12) return html`<div class="lane">${top}<div class="track" style="--n:${Math.max(wide, 5)}">${lane.stages.map((stage) => html`<button type="button" class="cell is-${stage.status}" id="s-${stage.key}" data-stage="${stage.key}" aria-pressed="${String(chosen === stage)}" data-tip="${stage.title}\n${WORDS[stage.status]}">
+    <b>${icon(stage.status)}<span class="clip">${stage.id}</span></b><span class="name">${stage.title}</span><small class="clip">${stage.status === 'running' && stage.current ? `Round ${stage.current}${stage.cap ? `/${stage.cap}` : ''}` : stage.rounds.length || stage.seen ? plural(stage.rounds.length || stage.seen, 'round') : WORDS[stage.status]}</small></button>`)}</div></div>`;
+  return html`<div class="lane">${top}<div class="steps">${lane.stages.map((s) => html`<i class="is-${s.status}"></i>`)}</div>
+    <details class="more items" id="lane-${lane.id}" ${live ? html`open` : ''}><summary>${plural(lane.stages.length, 'item')}</summary>${lane.stages.map((stage) => html`<button type="button" class="item" id="s-${stage.key}" data-stage="${stage.key}" aria-pressed="${String(chosen === stage)}">${badge(stage.status)}<span class="title-text">${stage.title}</span>${stage.rounds.length ? marks(stage.rounds) : ''}</button>`)}</details></div>`;
+}
+function stagePanel(stage, now, unit, asked = false) {
+  if (!stage) return '';
+  return html`<aside class="panel side ${asked ? 'flush' : ''}" aria-label="Chosen ${unit === 'items' ? 'item' : 'stage'}">${asked ? html`<h2>How it scored</h2>` : html`<h2>${unit === 'items' ? '' : html`<span class="faint">${stage.id}</span> `}${stage.title}</h2><div>${badge(stage.status)}</div>`}
+    ${stage.result && !asked ? html`<p>${stage.result}</p>` : ''}${chart(stage)}
+    ${stage.rounds.length ? html`<ol class="rounds">${[...stage.rounds].reverse().map((r) => html`<li><b class="num">${r.number}</b><span>${judged(r)}</span><time title="${when(r.at)}">${r.at === null ? '' : ago(r.at, now)}</time>${r.summary ? html`<p>${r.summary}</p>` : ''}</li>`)}</ol>`
+      : html`<p class="faint">${stage.seen ? `${plural(stage.seen, 'round')} counted, but not written up one by one.` : ['todo', 'queued'].includes(stage.status) ? 'No rounds yet.' : 'No rounds were recorded.'}</p>`}</aside>`;
+}
+function gantt(loop, now) {
+  const rows = stagesOf(loop).map((s) => ({ ...s, rounds: s.rounds.filter((r) => r.at !== null) })).filter((s) => s.rounds.length);
+  if (rows.length < 2) return '';
+  const from = Math.min(...rows.flatMap((s) => s.rounds.map((r) => r.from ?? r.at))), scale = axis(now, Math.max(now - from, 3600e3) * 1.04);
+  return html`<section class="late">${title('Timeline', html`<div class="legend">${judgedKey}</div>`)}<div class="panel gantt"><div class="row axisrow"><span></span>${ticks(scale, 8)}</div>
+    ${rows.slice(-14).map((s) => html`<div class="row is-${s.status}"><span class="two" title="${s.title}">${s.title}</span><div class="time"><i class="now" style="left:${scale.at(now)}%"></i><i class="span" style="left:${scale.at(s.rounds[0].from ?? s.rounds[0].at)}%;right:${100 - scale.at(s.status === 'running' ? now : s.rounds.at(-1).at)}%"></i>
+      ${climb(s.rounds, scale)}</div></div>`)}</div></section>`;
+}
+const call = (d) => html`<div class="panel call"><h3><span class="is-waiting also">${icon('waiting')}</span>${d.title}</h3>${d.question ? html`<p>${d.question}</p>` : ''}<p><a class="link" href="${to('decision', d.id)}">${d.options.length ? `See the ${d.options.length} options, and where to answer` : 'See where to answer'}</a></p></div>`;
+show.loop = (m, now, [, id, wanted]) => {
+  const loop = m.loops.find((l) => l.id === id), back = html`<a href="${to('loops')}">Loops</a>`;
+  if (!loop) return html`${head('This loop is no longer reported', 'It may have been renamed, or its source removed.', back)}`;
+  const stages = stagesOf(loop); for (const lane of loop.lanes) for (const s of lane.stages) s.key = `${lane.id}.${s.id}`;
+  const chosen = stages.find((s) => s.key === page.pick[id]) || stages.find((s) => s.id === wanted) || stages.find((s) => s.id === loop.stage) || stages.findLast((s) => s.rounds.length) || stages[0];
+  const last = loop.rounds.filter((r) => r.score !== null).at(-1), lanesOf = loop.lanes.length, wide = Math.max(...loop.lanes.map((lane) => lane.stages.length)), sessions = [...loop.sessions, ...m.sessions.filter((one) => one.likely === loop.id)], url = link(loop.url);
+  const facts = [[{ roadmap: 'Roadmap done', phase: 'This phase' }[loop.scope] || 'Progress', loop.progress ? `${loop.progress.percent}%` : 'Not reported', loop.progress?.total ? `${loop.progress.done} of ${loop.progress.total} ${loop.scope === 'roadmap' ? 'items in the repository' : loop.part ? `in ${loop.part.title}` : loop.unit}` : loop.progress?.label],
+    ['Round', loop.round ? `${loop.round}${loop.cap ? ` of ${loop.cap}` : ''}` : 'Not reported', doing(loop.phase) || (loop.step ? loop.step : '')],
+    ['Last score', last ? last.score : loop.group === 'ended' || loop.rounds.length || !lanesOf ? 'Not scored' : 'None yet', last ? [last.bar ? `Its bar is ${last.bar}` : '', last.at === null ? '' : ago(last.at, now)].filter(Boolean).join(' · ') : ''],
+    ['Last heard', loop.updated === null ? 'Unknown' : ago(loop.updated, now), loop.group === 'quiet' ? 'It still says it is running' : loop.updated === null ? '' : when(loop.updated)],
+    loop.next !== null ? [loop.overdue ? 'Was due' : 'Next wakeup', loop.overdue ? ago(loop.next, now) : `In ${span(loop.next - now)}`, when(loop.next)] : loop.active !== null ? ['Time at work', span(loop.active * 1000), 'About, without pauses'] : null].filter(Boolean);
+  const lanes = loop.lanes.map((lane) => laneBlock(lane, chosen, loop.unit === 'items', wide));
+  return html`${head(loop.title, loop.summary, html`${back} / ${loop.project ? html`<a href="${to('project', loop.project)}">${loop.project}</a>` : 'No project'}`)}
+    <p class="under">${badge(loop.group === 'ended' ? loop.status : loop.group)}${loop.decisions.length ? badge('needs') : ''}<span class="muted">${[tool(loop.harness), loop.machine].filter(Boolean).join(' on ')}</span>${url ? html`<a class="link" href="${url}" target="_blank" rel="noreferrer">Open its page</a>` : ''}</p>
+    <dl class="panel facts">${facts.map(([name, value, note]) => html`<div><dt>${name}</dt><dd class="num clip">${value}</dd><small class="clip" title="${note || ''}">${note || ' '}</small></div>`)}</dl>
+    ${loop.decisions.map(call)}
+    ${lanes.length ? html`<div class="split"><div><section>${title(loop.unit === 'items' ? 'Roadmap' : 'Stages')}<div class="panel">${colours(stages)}${lanes}</div></section></div>${stagePanel(chosen, now, loop.unit)}</div>${gantt(loop, now)}` : html`<div class="panel empty"><strong>That is all it reports</strong>${loop.kind === 'session' ? 'This is a session with a timer or a goal, not a tracked loop.' : loop.round ? 'It gives the number of its round, but no stages and no scores.' : 'It names no stages and no rounds.'}${loop.group === 'ended' ? '' : html` <code>chief track init</code> in its repository starts a roadmap, which would fill this page.`}</div>`}
+    ${loop.shots.length ? html`<section>${title('Before and after', plural(loop.shots.length, 'shot'))}<div class="shots">${[...loop.shots].sort((a, b) => (b.at ?? 0) - (a.at ?? 0)).slice(0, 6).map((s) => shot(s, now, ''))}</div></section>` : ''}
+    ${sessions.length ? html`<section>${title('Sessions', '')}${sessionList(sessions, now, m.loops)}</section>` : ''}
+    ${loop.source ? html`<p class="faint" style="font-size:12.5px;overflow-wrap:anywhere;margin-top:20px">Read from ${loop.source}</p>` : ''}`;
+};
+
+/* The rest */
+show.decisions = (m, now) => {
+  const all = m.decisions;
+  return html`${head(m.decisions.length ? `${plural(m.decisions.length, 'decision')} waiting on you` : 'Nothing is waiting on you', 'Oldest first. Each one says where to answer. Chief shows a question and never answers it.')}
+    ${all.length ? html`<div class="stack">${all.map((d) => { const loop = m.loops.find((l) => l.id === d.loop); return html`<article class="panel ask"><h3 style="font-size:15px"><a class="cover" href="${to('decision', d.id)}" data-row>${d.title}</a></h3>${d.question ? html`<p style="-webkit-line-clamp:6;max-width:86ch">${d.question}</p>` : ''}
+      ${d.options.length ? html`<ul class="options">${d.options.map((o) => html`<li><b>${o.label}</b><span>${o.description}</span></li>`)}</ul>` : ''}
+      <footer><span>${d.project}${loop ? html` · <a class="link" href="${to('loop', loop.id, d.stage || '')}">${loop.title}</a>` : ''}${d.kind === 'review' && d.evidence?.rounds.length ? html` · ${marks(d.evidence.rounds, d.evidence.rounds.at(-1).bar)}` : ''}</span><span>${d.at === null ? 'No date given' : `Asked ${ago(d.at, now)}`}&nbsp;<span aria-hidden="true">›</span></span></footer></article>`; })}</div>` : empty('All clear', 'Questions from every loop collect here as they are asked.')}`;
+};
+show.decision = (m, now, [, id]) => {
+  const d = m.decisions.find((one) => one.id === id), back = html`<a href="${to('decisions')}">Decisions</a>`, loop = d && m.loops.find((l) => l.id === d.loop), stage = d?.evidence;
+  if (!d) return html`${head('This question is no longer open', 'It was answered, or its source removed.', back)}`;
+  const where = loop ? html`<a class="link" href="${to('loop', loop.id, d.stage || '')}">${loop.title}</a>` : html`<a class="link" href="${to('project', d.project, d.stage || '')}">the ${d.project} roadmap</a>`;
+  const near = loop ? [...loop.sessions, ...m.sessions.filter((one) => one.likely === loop.id)] : [], sessions = [...near.filter((one) => one.stage && one.stage === d.stage), ...near.filter((one) => !one.stage)].slice(0, 2);
+  const after = d.path ? [] : loop?.lanes.filter((lane) => lane.stages.some((one) => one.id === d.stage)).flatMap((lane) => lane.stages.slice(lane.stages.findIndex((one) => one.id === d.stage) + 1)).filter((one) => one.status === 'todo') || [];
+  const track = (words) => `cd ${quote(d.path)} && chief track set ${quote(d.stage)} ${words}`;
+  const ways = [...sessions.map((one) => ({ name: one.title, note: [tool(one.provider), one.likely ? 'probably this loop’s session' : WORDS[one.status].toLowerCase()].join(', '), copy: RESUME[one.provider] && /^[\w-]+$/.test(one.external) ? `${one.path ? `cd ${quote(one.path)} && ` : ''}${RESUME[one.provider]} ${one.external}` : '' })),
+    ...(d.path ? d.kind === 'review' ? [{ name: 'Accept it', note: 'in its roadmap', copy: track('done') }, { name: 'Ask for another round', note: 'in its roadmap', copy: track('in-progress') }] : [{ name: 'Answer in its roadmap', note: 'put your answer in the note', copy: track('todo --note "…"') }] : [])];
+  return html`${head(d.title, '', html`${back} / <a href="${to('project', d.project)}">${d.project}</a>`)}<p class="under">${badge('needs')}<span class="muted">From ${where}${d.at === null ? '' : `, asked ${ago(d.at, now)}`}</span></p>
+    <div class="split"><div><section class="panel call"><h3 class="ask-text">${d.question || d.title}</h3>${d.options.length ? html`<ul class="options">${d.options.map((o) => html`<li><b>${o.label}</b><span>${o.description}</span></li>`)}</ul>` : ''}
+      ${after.length ? html`<p class="muted">Until you answer, ${after.map((one) => `“${one.title}”`).join(', ')} cannot start.</p>` : ''}</section>
+      <section>${title('Where to answer')}<div class="panel ways">${ways.map((way, i) => html`<div><b>${way.name}</b><small>${sentence(way.note)}</small>${way.copy ? html`<code title="${way.copy}">${way.copy.split(' && ').at(-1)}</code><button type="button" id="copy-${i}" data-copy="${way.copy}">Copy</button>` : ''}</div>`)}${ways.length ? '' : html`<div><b>In the loop’s own session</b><small>Its source does not name one</small></div>`}<p>Nothing here runs by itself. What you copy also goes to the right folder first.</p></div></section>
+      ${stage?.shots.length ? html`<section>${title('Before and after')}<div class="shots">${stage.shots.map((s) => shot(s, now, ''))}</div></section>` : ''}
+      ${loop?.summary ? html`<section>${title('What the loop says')}<p class="prose">${loop.summary}</p></section>` : ''}</div>
+      <div>${stage ? stagePanel(stage, now, loop?.unit || 'items', true) : ''}${m.decisions.length > 1 ? html`<section>${title('Also waiting on you')}<div class="panel list also">${m.decisions.filter((one) => one !== d).slice(0, 4).map((one) => html`<a class="row" href="${to('decision', one.id)}" data-row><h3 class="two">${one.title}</h3><small>${one.project}${one.at === null ? '' : ` · ${ago(one.at, now)}`}</small></a>`)}</div></section>` : ''}</div></div>`;
+};
+
+const sessionList = (all, now, loops) => list('sessions', ['Session', 'State', 'Project', 'Loop', 'Active'], all.map((s) => html`<div class="row"><div class="clip"><h3 class="clip" title="${s.title}">${s.title}</h3><small class="clip">${[tool(s.provider), s.model].filter(Boolean).join(' · ')}</small></div>
+  <div data-tip="${sentence(s.why)}">${badge(s.status, s.status === 'idle' ? 'Idle' : undefined)}${s.error ? html`<small class="clip" title="${s.error}">${sentence(s.error.replace(/_/g, ' '))}</small>` : ''}</div>
+  <div class="clip"><span class="clip" style="display:block" title="${s.path}">${s.project || s.path.split('/').pop() || html`<span class="faint">Unknown</span>`}</span><small class="clip">${s.branch || (s.project ? 'Branch unknown' : 'Outside your projects')}</small></div>
+  <div class="clip">${s.loop || s.likely ? html`<a class="link clip" style="display:block" href="${to('loop', s.loop || s.likely, s.stage || '')}">${s.loop === `session/${s.id}` ? 'Its own loop' : loops.find((l) => l.id === (s.loop || s.likely))?.title || 'Open loop'}</a>` : html`<span class="faint">No open loop here</span>`}<small class="clip" ${s.likely ? html`data-tip="Guessed from its project and its branch"` : ''}>${[s.likely ? 'Likely match' : s.stage, s.next !== null ? `${s.overdue ? 'Was due' : 'Wakes'} ${ago(s.next, now)}` : ''].filter(Boolean).join(' · ')}</small></div>
+  <span class="num muted" data-tip="Last wrote ${when(s.updated)}">${short(s.updated, now)}</span></div>`));
+show.sessions = (m, now) => {
+  const rank = ['failed', 'blocked', 'running', 'idle', 'unknown', 'paused', 'stopped', 'done'], all = [...m.sessions].sort((a, b) => rank.indexOf(a.status) - rank.indexOf(b.status) || (b.updated ?? 0) - (a.updated ?? 0));
+  const n = m.sessions.filter((s) => s.status === 'running').length, lost = m.sessions.filter((s) => s.status === 'failed').length;
+  return html`${head(n ? `${plural(n, 'session')} working now${lost ? `, ${lost} failed` : ''}` : 'No session is working right now', `${plural(m.sessions.length, 'session')} found on this machine. A session joins a loop by the worktree it runs in.`)}${all.length ? sessionList(all, now, m.loops) : empty('No sessions found', 'Claude Code, Codex and OpenCode sessions appear here when their folders are named in the configuration.')}`;
+};
+show.projects = (m, now) => {
+  const all = m.projects, lead = (p) => p.loops.find((l) => l.progress?.total && l.group !== 'ended');
+  return html`${head(plural(m.projects.length, 'project'), 'Every Git repository in the workspace, latest commit first.')}${colours(m.projects.flatMap((p) => (p.items.length || !lead(p) ? p.items : stagesOf(lead(p)))))}${all.length ? list('projects', ['Project', 'Roadmap', 'Loops', 'Last commit', 'When'], all.map((p) => html`<a class="row" href="${to('project', p.id)}" data-row><div><h3 class="clip">${p.name}</h3><small>${p.description || 'No description'}</small></div>
+    ${p.issue ? html`<div class="meter" data-tip="${p.issue}"><small style="color:var(--waiting)">Tracker could not be read</small></div>` : p.progress ? meter(p.progress, p.items, 'items') : lead(p) ? meter(lead(p).progress, stagesOf(lead(p)), lead(p).unit || '') : html`<small>No roadmap</small>`}
+    <div>${p.open ? html`<span class="num">${p.open} open</span>` : html`<span class="faint">None open</span>`}${p.decisions.length ? html`<small class="num" style="color:var(--waiting)">${p.decisions.length} waiting on you</small>` : ''}</div>
+    <div><span class="two" title="${p.commit}">${p.commit || 'No commits'}</span><small class="clip">${[p.branch, p.dirty ? plural(p.dirty, 'uncommitted file') : '', p.worktrees > 1 ? plural(p.worktrees, 'worktree') : ''].filter(Boolean).join(' · ')}</small></div>
+    <span class="num muted">${short(p.committed, now)}</span></a>`)) : empty('No projects found', 'Point the workspace root at the folder that holds your repositories.')}`;
+};
+show.project = (m, now, [, id, wanted]) => {
+  const p = m.projects.find((one) => one.id === id || one.name === id), back = html`<a href="${to('projects')}">Projects</a>`;
+  const loops = p ? p.loops : m.loops.filter((l) => l.project === id);
+  if (!p && !loops.length) return head('This project is not in the workspace', 'It may have moved.', back);
+  for (const lane of p?.lanes || []) for (const s of lane.stages) s.key = `${lane.id}.${s.id}`;
+  const stages = (p?.lanes || []).flatMap((l) => l.stages), chosen = stages.find((s) => s.key === page.pick[id]) || stages.find((s) => s.id === wanted) || stages.find((s) => s.status === 'running') || stages.find((s) => s.rounds.length) || stages[0];
+  const goals = p && !p.lanes.length ? p.roadmap : [];
+  return html`${head(p?.name || id, p ? p.description : 'Reported by a loop, but not a repository in this workspace.', back)}
+    ${p ? html`<p class="under muted">${p.commit ? `Last commit ${ago(p.committed, now).toLowerCase()} on ${p.branch}: ${p.commit}` : 'No commits yet'}${p.dirty ? ` · ${plural(p.dirty, 'uncommitted file')}` : ''}</p>` : ''}
+    ${p?.issue ? html`<p class="notice">${badge('waiting', 'Tracker not read')}<span>${plain(p.issue)}</span></p>` : ''}
+    ${p ? p.decisions.map(call) : ''}
+    ${p?.progress && !loops.length ? html`<section style="max-width:640px">${meter(p.progress, p.items, 'items done')}</section>` : ''}
+    ${loops.length ? html`<section>${title('Loops')}${table(loops, now)}</section>` : ''}
+    ${stages.length ? html`<div class="split"><section>${title('Roadmap')}<div class="panel">${colours(stages)}${p.lanes.map((lane) => laneBlock(lane, chosen, true))}</div></section>${stagePanel(chosen, now, 'items')}</div>` : ''}
+    ${goals.length ? html`<section>${title('Roadmap', `${goals.length} goals`)}${list('plain', ['Goal', '', 'State', ''], goals.slice(0, 200).map((r) => html`<div class="row"><span>${r.title}</span><span></span>${badge(r.status === 'complete' ? 'passed' : r.status === 'active' ? 'running' : 'todo', r.status === 'complete' ? 'Done' : undefined)}<span></span></div>`))}</section>` : ''}`;
+};
+show.shots = (m, now) => {
+  const all = m.shots;
+  return html`${head('Before and after', 'What the loops changed on screen, newest first. Drag the divider, or use the arrow keys.')}${all.length ? html`<div class="shots">${all.slice(0, 40).map((s) => shot(s, now, html`${s.loop ? html`<a class="link" href="${to('loop', s.loop, s.stage || '')}">${s.title}</a>` : s.title} · ${s.project}`))}</div>` : empty('No shots yet', html`A loop adds one with <code>chief track shot</code>.`)}`;
+};
+show.history = (m, now) => {
+  const all = m.loops.filter((l) => l.group === 'ended'), past = m.past, scored = all.some((l) => l.rounds.some((r) => r.score !== null));
+  const recent = m.happened.slice(0, 80), week = m.happened.filter((e) => now - e.at < 7 * DAY && e.round);
+  return html`${head('What happened', week.length ? `${plural(week.length, 'round')} in the last 7 days. ${week.filter((e) => hit(e.round)).length} met the bar and ${week.filter((e) => e.round.blockers).length} found a blocker.` : 'Rounds and finished loops, latest first.')}${recent.length ? html`<section>${feed(recent, now, true)}${m.happened.length > 80 ? html`<p class="faint" style="margin-top:8px">The latest 80 of ${m.happened.length}.</p>` : ''}</section>` : ''}${all.length ? html`<section>${title('Finished loops', String(all.length))}${list(scored ? 'past scored' : 'past', ['Loop', 'Project', 'Rounds', ...(scored ? ['Last score'] : []), 'Result', 'Ended'], all.map((l) => html`<a class="row" href="${to('loop', l.id)}" data-row><div class="clip"><h3 class="clip">${l.title}</h3><small class="clip">${l.summary}</small></div><span class="clip muted">${l.project}</span><span class="num muted">${l.rounds.length || l.round ? plural(l.rounds.length || l.round, 'round') : 'Not given'}</span>${scored ? html`<span class="num muted">${l.rounds.findLast((r) => r.score !== null)?.score ?? 'Not scored'}</span>` : ''}${badge(l.status)}<span class="num muted">${short(l.updated, now)}</span></a>`))}</section>` : empty('Nothing has finished yet', 'A loop moves here when it completes or is stopped.')}
+    ${past.length ? html`<section style="margin-top:28px">${title('Earlier campaigns', String(past.length))}${list('plain', ['Campaign', 'Project', 'Result', ''], past.map((g) => html`<div class="row"><div class="clip"><h3 class="clip">${g.title}</h3><small class="clip">${g.summary}</small></div><span class="clip muted">${g.project}</span><span class="muted">${sentence(g.status)}</span><span></span></div>`))}</section>` : ''}`;
+};
+show.library = (m) => {
+  const block = (name, note, rows) => (rows.length ? html`<section>${title(name, note)}<div class="panel list library">${rows.map((r) => { const url = link(r.url); return html`<div class="row"><div><h3>${url ? html`<a class="link" href="${url}" target="_blank" rel="noreferrer">${r.title || r.name}</a>` : r.title || r.name}</h3><small>${r.summary || r.description || ''}</small></div><small>${[r.project, r.status === 'proposed' ? '' : sentence(String(r.proposalOutcome || r.status || '').replace(/-/g, ' '))].filter(Boolean).join(' · ')}</small></div>`; })}</div></section>` : '');
+  const parts = [block('Proposed loops', 'None starts without your approval. To start one, name it in any session', m.proposed), block('Research', '', m.research), block('Ideas', '', m.ideas), block('Alternatives', '', m.competitors)].filter(Boolean);
+  return html`${head('Library', 'Loops you could start next, and what was read along the way.')}${parts.length ? parts : empty('The library is empty', 'Proposed loops and research come from the private workspace named in the configuration.')}`;
+};
+const bare = (s, m) => s.ok && !m.projects.length && (s.kind === 'git-workspace' || s.id === 'observer-git');
+const said = (s, m) => {
+  if (bare(s, m)) return html`No repositories yet. <a class="link" href="${to('loops')}">Add one</a>`;
+  const message = tilde(s.message || '').replace(/^the adapter failed: /, ''), place = message.match(/[~/]\S*[^\s:;,.']/)?.[0];
+  // Only a path the message puts in quotes is whole for certain, and only a whole one goes into a command.
+  const denied = /permission denied/i.test(message) && String(s.message).match(/'(\/[^']+)'/)?.[1];
+  if (denied) return html`Permission denied on ${tilde(denied)}, so ${s.name} are missing here. If the folder is yours, this opens it to you again:<span class="fix"><code>chmod -R u+rX ${/^[\w./-]+$/.test(denied) ? tilde(denied) : quote(denied)}</code><button type="button" id="fix-${s.id}" data-copy="chmod -R u+rX ${quote(denied)}">Copy</button></span>`;
+  if (s.status === 'unavailable' && place && /not found|^no /i.test(message)) return `Looked in ${place}`;
+  return sentence(message) || (s.kind === 'git-workspace' || s.id === 'observer-git' ? plural(m.projects.length, 'repository', 'repositories') : s.ok ? 'Read in full' : 'No reason given');
+};
+show.sources = (m, now) => {
+  // A tool that left nothing on this machine is not a source that failed.
+  const none = m.sources.filter((s) => s.status === 'unavailable' || bare(s, m)), bad = m.sources.filter((s) => !s.ok && !none.includes(s)), good = m.sources.filter((s) => s.ok && !none.includes(s));
+  const rows = (all) => all.map((s) => html`<div class="row"><div>${none.includes(s) ? badge('todo', 'Nothing yet') : s.ok ? badge('passed', 'Read') : badge(s.status === 'degraded' ? 'waiting' : 'failed', { degraded: 'Partly read', missing: 'Not found', failed: 'Could not be read' }[s.status] || sentence(s.status))}</div><div><h3>${s.name}</h3>${s.location.includes('/') ? html`<small class="clip" title="${s.location}">${tilde(s.location).split('/').length > 5 ? `…/${s.location.split('/').slice(-4).join('/')}` : tilde(s.location)}</small>` : ''}</div><div>${String(s.message).startsWith('invalid:') ? plain(s.message) : html`<small>${said(s, m)}</small>`}</div></div>`);
+  const group = (name, all, note) => (all.length ? html`<div class="group"><strong>${name}</strong><b class="num">${all.length}</b>${note ? html`<small>${note}</small>` : ''}</div>${rows(all)}` : '');
+  const says = bad.length === 1 && bad[0].status !== 'degraded' ? `${bad[0].name} could not be read` : bad.length ? `${bad.length} of ${plural(m.sources.length, 'source')} not fully read` : !good.length ? 'Nothing to read yet' : none.length ? `${plural(good.length, 'source')} read, ${none.length} not used yet` : 'Every source was read';
+  return html`${head(says, `Chief reads these and writes to none of them. Last read ${ago(m.collected, now).toLowerCase()}.`, '', m.loops.length ? '' : html` <a class="link" href="${to('loops')}">Set up a loop →</a>`)}${bad.length ? html`<section>${title('Needs a look', 'Chief keeps trying by itself.')}<div class="faults">${list('sources', ['State', 'Source', 'What Chief found'], rows(bad))}</div></section>` : ''}${good.length || none.length ? html`<section>${list('sources', ['State', 'Source', 'What Chief found'], html`${group('Read in full', good)}${group('Nothing there yet', none, 'A tool you do not use needs nothing. Each is picked up once you do.')}`)}</section>` : ''}`;
+};
+
+/* Everything a word matches, whatever screen it was typed on */
+show.find = (m) => {
+  const has = (...values) => values.join(' ').toLowerCase().includes(page.query), hits = (name, all) => (all.length ? html`<section>${title(name, String(all.length))}<div class="panel list found">${all.slice(0, 12).map(([href, text, note, state]) => html`<a class="row" href="${href}" data-row><h3 class="clip">${text}</h3><small class="clip">${note}</small>${state || html`<span></span>`}</a>`)}</div></section>` : '');
+  const parts = [
+    hits('Loops', m.loops.filter((l) => has(l.title, l.project, l.step, l.harness)).map((l) => [to('loop', l.id), l.title, [l.project, l.step].filter(Boolean).join(' · '), badge(l.group === 'ended' ? l.status : l.group)])),
+    hits('Decisions', m.decisions.filter((d) => has(d.title, d.question, d.project)).map((d) => [to('decision', d.id), d.title, d.project, badge('needs')])),
+    hits('Stages and roadmap items', [...m.loops.filter((l) => l.kind === 'run').flatMap((l) => stagesOf(l).map((s) => [to('loop', l.id, s.id), s, l.title])), ...m.projects.flatMap((p) => p.items.map((s) => [to('project', p.id, s.id), s, p.name]))].filter(([, s]) => has(s.id, s.title)).map(([href, s, from]) => [href, s.title, from, badge(s.status)])),
+    hits('Projects', m.projects.filter((p) => has(p.name, p.description)).map((p) => [to('project', p.id), p.name, p.description])),
+    hits('Sessions', m.sessions.filter((s) => has(s.title, s.project, s.branch, s.provider)).map((s) => [s.loop || s.likely ? to('loop', s.loop || s.likely) : to('sessions'), s.title, [tool(s.provider), s.project].filter(Boolean).join(' · '), badge(s.status)])),
+    hits('Library and sources', [...[...m.proposed, ...m.research, ...m.ideas, ...m.competitors].filter((r) => has(r.title, r.name, r.project, r.summary)).map((r) => [to('library'), r.title || r.name, r.project || '']), ...m.sources.filter((s) => has(s.name, s.location)).map((s) => [to('sources'), s.name, s.location])]),
+  ].filter(Boolean);
+  return html`${head(`Results for “${page.query}”`, parts.length ? 'Enter opens the first one. Esc goes back.' : '')}${parts.length ? parts : empty('Nothing matches', 'Try part of a loop, a project, a stage or a branch.')}`;
+};
+
+const VIEWS = [['loops', 'Loops', (m) => m.loops.filter((l) => l.group !== 'ended').length], ['decisions', 'Decisions', (m) => m.decisions.length], ['sessions', 'Sessions', (m) => m.sessions.length], ['projects', 'Projects', (m) => m.projects.length], ['shots', 'Before and after', (m) => m.shots.length], null,
+  ['history', 'Activity', () => 0], ['library', 'Library', (m) => m.proposed.length + m.research.length + m.ideas.length + m.competitors.length], ['sources', 'Sources', (m) => m.gaps.length]];
+const INSIDE = { loop: 'loops', project: 'projects', decision: 'decisions' };
+
+/* Drawing. Focus, open lists and dividers outlive a refresh, which can come at any moment. */
+function draw(moved) {
+  const parts = route(), now = Date.now(), m = page.model, at = INSIDE[parts[0]] || parts[0], chosen = VIEWS.find((v) => v?.[0] === at) || VIEWS[0], view = page.query ? 'find' : INSIDE[parts[0]] ? parts[0] : chosen[0], content = $('#content');
+  $('#nav').innerHTML = VIEWS.map((v) => (v ? html`<a href="${to(v[0])}" ${v === chosen ? html`aria-current="page"` : ''}>${v[1]}${m && v[2](m) ? html`<b class="${v[0] === 'decisions' || (v[0] === 'sources' && m.gaps.length) ? 'hot' : ''}">${v[2](m)}</b>` : ''}</a>` : html`<hr>`).markup).join('');
+  const nav = $('#nav'), here = $('#nav a[aria-current]');
+  const edges = () => { nav.dataset.edge = `${nav.scrollLeft > 4 ? 'l' : ''}${nav.scrollLeft < nav.scrollWidth - nav.clientWidth - 4 ? 'r' : ''}`; };
+  nav.onscroll = edges;
+  if (here && page.shown !== here.hash) nav.scrollLeft = here.offsetLeft - nav.offsetLeft - (nav.clientWidth - here.offsetWidth) / 2;
+  page.shown = m && here?.hash;
+  edges();
+  $('#link').innerHTML = html`<i class="link-dot ${page.live && m && !stale(m, now) ? '' : !m && !page.error ? 'idle' : 'off'}"></i>${!m ? (page.error ? 'Not connected' : 'Connecting') : page.live ? `Read ${ago(m.collected, now).toLowerCase()}` : 'Reconnecting'}`.markup;
+  if (!m) {
+    content.innerHTML = (page.error ? page.error !== 'unavailable' ? html`${head('Chief answered with an error', '')}${empty(page.error, 'The observer is running and could not give its snapshot. This page tries again by itself.')}` : html`${head('Chief is not answering', '')}${empty('The observer is not running', API ? 'Chief starts it again by itself, which can take half a minute.' : html`Start it from the chief folder with <code>npm run chiefd</code>. This page connects by itself.`)}` : html`<div aria-label="Loading" role="status">${head('Reading your workspace', '')}${Array(6).fill(html`<div class="ghost"></div>`)}</div>`).markup;
+    return;
+  }
+  const old = stale(m, now);
+  page.notice = at === 'sources' ? '' : page.began && m.loops.length ? html`<p class="notice is-good">${badge('passed', 'It is running')}<span>${m.loops[0].title} is your first loop. Open it to follow every round.</span></p>` : m.failed ? html`<p class="notice">${badge('failed', 'Not read')}<span>The last reading failed, so this may be out of date. ${m.failed}</span></p>` : old ? html`<p class="notice">${badge('quiet', 'Out of date')}<span>Everything here was read ${ago(m.collected, now)}, on ${when(m.collected)}.</span></p>` : page.live ? '' : html`<p class="notice">${badge('quiet', 'Connection lost')}<span>Chief stopped answering. This is what it said ${ago(m.collected, now).toLowerCase()}. The page connects again by itself.</span></p>`;
+  const next = show[view](m, now, parts).markup;
+  document.title = `${m.decisions.length ? `(${m.decisions.length}) ` : ''}${chosen[1]} · Chief`;
+  if (next === page.drawn && !moved) return;
+  page.drawn = next;
+  const focus = document.activeElement?.id, open = moved ? null : new Map([...content.querySelectorAll('details[id]')].map((d) => [d.id, d.open])), slid = moved ? [] : [...content.querySelectorAll('.frame input')].map((i) => i.value), side = content.querySelector('.side')?.scrollTop;
+  content.innerHTML = next;
+  content.querySelectorAll('details[id]').forEach((d) => { if (open?.has(d.id)) d.open = open.get(d.id); });
+  content.querySelectorAll('.frame input').forEach((input, i) => { if (slid[i]) { input.value = slid[i]; input.parentElement.style.setProperty('--at', `${slid[i]}%`); } });
+  if (!moved && side) content.querySelector('.side').scrollTop = side;
+  if (focus && focus !== 'search') document.getElementById(focus)?.focus({ preventScroll: true });
+}
+
+const refresh = () => { page.model = build(page.snapshot); dispatchEvent(new CustomEvent('chief:model', { detail: page.model })); draw(); };
+async function load() {
+  let said = 'unavailable';
+  for (const url of [`${API}api/v1/snapshot`, 'snapshot.json']) {
+    try {
+      const answer = await fetch(url, { cache: 'no-store', signal: AbortSignal.timeout?.(10e3) });
+      if (!answer.ok && answer.status >= 500) said = `Error ${answer.status}`;
+      if (answer.ok) { page.snapshot = await answer.json(); page.error = ''; page.live = true; return refresh(); }
+    } catch { /* the next address, then the message */ }
+  }
+  // The app starts chiefd beside this page, so silence at first is a start and not a fault.
+  if (API && !page.model && said === 'unavailable' && performance.now() < 40e3) { setTimeout(load, 600); return; }
+  page.error = said; dispatchEvent(new CustomEvent('chief:offline', { detail: said })); draw();
+}
+// A stream the browser gave up on stays closed, so it is opened anew. The page also asks by itself, because an open one can hang.
+let events = null;
+const listen = () => {
+  events = new EventSource(`${API}api/v1/events`);
+  events.addEventListener('snapshot.updated', load);
+  events.onopen = () => { page.live = true; draw(); };
+  events.onerror = () => { page.live = false; if (events.readyState === EventSource.CLOSED) setTimeout(listen, 5e3); draw(); };
+};
+if (window.EventSource && (API || location.protocol.startsWith('http'))) listen();
+const theme = (name) => { document.documentElement.dataset.theme = name; $('#theme').textContent = name === 'dark' ? 'Use light theme' : 'Use dark theme'; };
+const dark = matchMedia('(prefers-color-scheme: dark)'), kept = () => { try { return localStorage.getItem('theme'); } catch { return null; } };
+theme(kept() || (dark.matches ? 'dark' : 'light'));
+dark.addEventListener('change', () => { if (!kept()) theme(dark.matches ? 'dark' : 'light'); });
+$('#theme').addEventListener('click', () => { const next = document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark'; theme(next); try { localStorage.setItem('theme', next); } catch { /* only this visit then */ } });
+
+$('#search').addEventListener('input', (event) => { page.query = event.target.value.trim().toLowerCase(); draw(true); });
+$('#search').addEventListener('keydown', (event) => { if (event.key === 'Enter') $('.found a')?.click(); });
+addEventListener('hashchange', () => { page.query = ''; page.began = false; $('#search').value = ''; draw(true); scrollTo(0, 0); $('#content').focus({ preventScroll: true }); });
+$('#content').addEventListener('click', (event) => {
+  const range = event.target.closest('[data-range]'), stage = event.target.closest('[data-stage]'), copy = event.target.closest('[data-copy]');
+  if (copy) navigator.clipboard.writeText(copy.dataset.copy).then(() => { copy.textContent = 'Copied'; }, () => { copy.textContent = 'Select it to copy'; });
+  if (range) page.range = Number(range.dataset.range);
+  if (stage) page.pick[route()[1]] = stage.dataset.stage;
+  if (range || stage) draw();
+  if (event.target.closest('.found a')) { page.query = ''; $('#search').value = ''; draw(true); }
+});
+addEventListener('click', (event) => { if ($('#key[open]') && !event.target.closest('#key')) $('#key').open = false; });
+$('#content').addEventListener('input', (event) => { if (event.target.type === 'range') event.target.parentElement.style.setProperty('--at', `${event.target.value}%`); });
+$('#content').addEventListener('error', (event) => { if (event.target.tagName === 'IMG') event.target.closest('.frame').classList.add('missing'); }, true);
+addEventListener('keydown', (event) => {
+  if (event.metaKey || event.ctrlKey || event.altKey) return;
+  const typing = event.target.matches('input[type="search"]');
+  if (event.key === 'Escape' && $('#key[open]')) { $('#key').open = false; $('#key summary').focus(); return; }
+  if (event.key === 'Escape') { if (typing) { const empty = !event.target.value; event.target.value = ''; page.query = ''; draw(true); if (empty) $('#content').focus(); } else if (INSIDE[route()[0]]) location.hash = to(INSIDE[route()[0]]); }
+  if (typing) return;
+  if (event.key === '/') { event.preventDefault(); $('#search').focus(); }
+  if (event.key === 'j' || event.key === 'k') {
+    const rows = [...document.querySelectorAll('[data-row]')].filter((r) => r.offsetParent), i = rows.indexOf(document.activeElement);
+    rows[event.key === 'j' ? Math.min(i + 1, rows.length - 1) : Math.max(i - 1, 0)]?.focus();
+  }
+});
+
+/* One tooltip for the page: on a hover, and on focus for whoever has no pointer. */
+const tip = $('#tip');
+const point = (event) => {
+  const on = event.target.closest?.('[data-tip]') || (event.type === 'focusin' ? event.target.querySelector?.('[data-tip]') : null);
+  tip.hidden = !on?.dataset.tip;
+  if (tip.hidden) return;
+  tip.textContent = on.dataset.tip;
+  const box = on.getBoundingClientRect(), size = tip.getBoundingClientRect(), above = box.top - size.height - 8;
+  tip.style.left = `${Math.max(8, Math.min(innerWidth - size.width - 8, box.left + box.width / 2 - size.width / 2))}px`;
+  tip.style.top = `${above < 8 ? box.bottom + 8 : above}px`;
+};
+addEventListener('pointerover', point); addEventListener('focusin', (event) => { if (event.target.id !== 'content' && event.target.matches(':focus-visible')) point(event); }); addEventListener('scroll', () => { tip.hidden = true; }, true);
+
+draw(); load(); setInterval(load, 30e3);

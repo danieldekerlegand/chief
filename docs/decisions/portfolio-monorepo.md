@@ -1,6 +1,11 @@
 # Decision: Chief is the development-operations monorepo
 
-**Status:** Accepted · **Date:** 2026-10-21
+> **Status:** Current · **Updated:** 2026-12-24 · **Owner:** chief
+
+> **Amended by** [Chief observes native coding harnesses first](native-harness-observer-first.md), which
+> replaces the execution-first path this record describes. The monorepo decision itself stands.
+
+**Phase:** decided
 
 Chief's runner, the former Chief Cloud control plane, and Rosetta's reusable portfolio
 observability solve one operational problem at different timescales. They share a project catalog,

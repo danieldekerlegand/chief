@@ -1,6 +1,6 @@
 # Roadmap input contract (`chief gen`)
 
-> **Status:** Current · **Updated:** 2026-08-17 · **Owner:** chief
+> **Status:** Current · **Updated:** 2026-12-24 · **Owner:** chief
 
 `chief gen <roadmap.json>` turns a **roadmap document** into one schema-valid tasklist
 per roadmap item — `tasks/chief/NN-slug.json`, numbered in the next free band, with
@@ -91,9 +91,32 @@ in another repo as `<repo>:<stem>`; the repo half may be a path
 A host writing a roadmap cannot know which band its items will land in, so **a dep that
 matches a sibling item's slug is rewritten to that sibling's generated stem**:
 `"deps": ["widget-store-schema"]` becomes `"dependsOn": ["42-widget-store-schema"]`. If two
-titles slug identically, the first item wins. A `<repo>:`-qualified dep is never
-rewritten — it names work in another repo. A dep that matches no sibling is passed through
-verbatim (that is how you point at an existing tasklist like `41-old-thing`).
+titles slug identically, the first item wins. A slug is cut back to a whole word at 48
+characters; `--dry-run` shows the names. A `<repo>:`-qualified dep is never
+rewritten — it names work in another repo, and one that names this repo must give the full
+name. A dep that matches no sibling is passed through verbatim (that is how you point at an
+existing tasklist like `41-old-thing`).
+
+**A dep that can never be met is refused**, with exit 2 and before anything is written, for
+the items that have it would never start (whether a pending tasklist is itself held up by
+others is for `chief status` to say):
+
+```
+chief gen: these dependencies can never be met, so the items that have them would never start:
+  - phases[0].items[0].deps[0]: "widget-read-api" — waits for this item in turn: 42-widget-store-schema → 43-widget-read-api → 42-widget-store-schema; leave out one of the deps between them
+  - phases[0].items[1].deps[0]: "widget-store-schema" — waits for this item in turn: 43-widget-read-api → 42-widget-store-schema → 43-widget-read-api; leave out one of the deps between them
+  - phases[0].items[2].deps[0]: "Widget store schema" — names no item of this roadmap and no tasklist of this repository; did you mean "widget-store-schema"?
+```
+
+| The dep | What happens |
+|---|---|
+| Is the item itself, or waits for it in turn, over any number of items and pending tasklists | Refused, and the circle is shown (a long one by its two ends) |
+| Has no `<repo>:`, and is no item of the roadmap and no tasklist of this repo, pending, merged, or staged in `--out` | Refused |
+| Names a tasklist that was retired without being merged, here or in another repo | Refused: such a record never satisfies a dependency |
+| Has a space in `<repo>:<stem>` | Refused: the scheduler takes the space for the end of the dep |
+| Names a tasklist whose record is not valid JSON | Refused, and the record is named |
+| Names another repo that is found from here and has no such tasklist | Refused |
+| Names another repo that is not found from here, or by a name that two registered repos have | Kept, with a note on stderr that it was not checked |
 
 ### The seeded user story
 
@@ -136,7 +159,7 @@ instead of one error per round-trip.
 | `--project NAME` | the emitted `project` field; defaults to the repo directory name, resolved through the git common dir so a run inside a worktree still reports the repo |
 
 Exit codes: `0` generated (or dry-run emitted), `2` the roadmap does not match the
-contract (or the flags were wrong), `1` a refusal or failure (an existing file without
+contract, or has a dep that can never be met (or the flags were wrong), `1` a refusal or failure (an existing file without
 `--force`, a missing roadmap file, an unwritable output dir).
 
 Before it writes anything, the generator **audits its own output** against the tasklist
@@ -180,6 +203,8 @@ $ chief gen roadmap.json --project acme
   gen  tasks/chief/43-widget-read-api.json
 ✓ 2 tasklists generated, band 42..43. Review the seeded stories, then: chief run -n
 ```
+
+(Where no `koine` is found, a note says that `koine:12-widget-contract` was not checked.)
 
 `tasks/chief/42-widget-store-schema.json` — everything optional defaulted:
 

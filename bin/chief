@@ -162,11 +162,24 @@ Usage:
                               recorded — commit first, then verify. Exits with the hook's own
                               status. --no-record runs the gate and writes nothing.
                               See docs/reference/verify-hook.md
+  chief track [subcommand]    this repo's README TRACKER, from .github/roadmap/roadmap.json: with no
+       [--check]              subcommand it renders the README section and its bars; set · round · add ·
+                              loop · shot change the state and render. \`track init\` starts one: the
+                              state, the loop brief and the renderer. \`track vendor\` copies chief's
+                              renderer into the repo so its CI needs no chief, and \`track --check\`
+                              fails when the README or that copy has drifted. Needs node.
+                              \`track checks\` shows a pushed commit's loops beside its GitHub checks, and
+                              \`track comment\` says on a pull request what it changes in the tracker;
+                              \`track link\` and \`track sync\` tie items to issues and a Projects board.
+                              \`track merge\` settles a git merge conflict in the tracker.
+                              \`track follow <folder>\` has Chief Observatory read the repositories
+                              in that folder.
+                              See docs/reference/readme-tracker.md
   chief cigate [-a] [-v]      DID THE DECLARED CI GATE ACTUALLY RUN? A report, never a block.
        [--head|--sha SHA]     \`--records\` reads it BACKWARDS off completed/: which gates
        [--records] [paths…]   executed for the merges that already happened, offline.
                               Per repo, the state of the most recent run of every workflow it
-                              DECLARES: RAN AND PASSED · RAN AND FAILED · DID NOT RUN (no run
+                              DECLARES (with --head or --sha, that commit's own run): RAN AND PASSED · RAN AND FAILED · DID NOT RUN (no run
                               ever, a run that completed without executing a single step, or a
                               green run that never covered the commit asked about). A repo with
                               no workflows is not flagged. Also the TRIGGER MISMATCH: a workflow
@@ -839,7 +852,7 @@ cmd_logs() {
     for rf in "$CHIEF_RUNS"/*.run; do
       [ -e "$rf" ] || continue
       p="$(run_field pid "$rf")"
-      [ -n "$p" ] && kill -0 "$p" 2>/dev/null && live+=("$rf")
+      [ -n "$p" ] && run_pid_live "$p" && live+=("$rf")
     done
     case "${#live[@]}" in
       1) state="$(run_field state "${live[0]}")" ;;
@@ -900,7 +913,7 @@ events_live_ids() {
   for rf in "$CHIEF_RUNS"/*.run; do
     [ -e "$rf" ] || continue
     p="$(run_field pid "$rf")"; id="$(run_field runid "$rf")"
-    [ -n "$p" ] && [ -n "$id" ] && kill -0 "$p" 2>/dev/null && printf '%s\n' "$id"
+    [ -n "$p" ] && [ -n "$id" ] && run_pid_live "$p" && printf '%s\n' "$id"
   done
 }
 
@@ -1215,6 +1228,94 @@ cmd_verify() {
   fi
   rm -f "$vlog"
   return $rc
+}
+
+# ── the README tracker (scripts/roadmap-tracker.mjs) ────────────────────────
+# Not gated on load_project: a repo can track its roadmap without running tasklists.
+# Every repo runs THIS copy of the renderer; the one vendored into a repo exists so its
+# CI can check the section without chief, and two copies that differ render the same
+# state differently — so `--check` compares them and a write beside a drifted one says so.
+# Chief's own checkout is the exception: there the file is the original, not a copy, and
+# an older installed chief must neither call it drift nor overwrite it.
+cmd_track() {
+  local repo ours="$SELF/scripts/roadmap-tracker.mjs" copy rc=0 check=0
+  case " $* " in " --check "|" render --check ") check=1 ;; esac
+  # The observatory's folder, not this repo's tracker: the file is the one services/chiefd keeps.
+  if [ "${1:-}" = follow ]; then
+    [ "$#" = 2 ] && [ -d "$2" ] || { echo "chief track: follow takes the folder that holds your repositories" >&2; return 2; }
+    command -v jq >/dev/null 2>&1 || { echo "chief track: follow needs jq on PATH" >&2; return 2; }
+    repo="$(cd "$2" && pwd)"; copy="${XDG_DATA_HOME:-$HOME/.local/share}/chief-observatory/portfolio.json"
+    [ "$(uname -s)" != Darwin ] || copy="$HOME/Library/Application Support/Chief Observatory/portfolio.json"
+    [ -f "$copy" ] || { echo "chief track: no $copy — open Chief Observatory once, and it is made" >&2; return 2; }
+    jq --arg root "$repo" --arg name "$(basename "$repo")" --arg home "$HOME" '
+      def whole: if startswith("~/") then $home + .[1:] else . end;
+      (if (.observers.gitRoots // [] | map(whole)) == [.workspace.root | whole]
+       then .observers |= (del(.gitRoots) + {git: true}) else . end)
+      | .workspace.root = $root | .workspace.name = $name' "$copy" > "$copy.new" && mv "$copy.new" "$copy" \
+      || { rm -f "$copy.new"; echo "chief track: $copy could not be changed" >&2; return 2; }
+    echo "Chief Observatory follows $repo now. It reads it within a minute."
+    return 0
+  fi
+  repo="$(git rev-parse --show-toplevel 2>/dev/null)" \
+    || { echo "chief track: not inside a git repository" >&2; return 2; }
+  command -v node >/dev/null 2>&1 || { echo "chief track: needs node (18 or later) on PATH" >&2; return 2; }
+  copy="$repo/scripts/roadmap-tracker.mjs"
+  if [ -f "$repo/engine/driver.sh" ] && [ -f "$copy" ]; then ours="$copy"; fi
+  if [ "${1:-}" = vendor ]; then
+    [ "$ours" != "$copy" ] || { echo "chief track: this is chief's own checkout — its renderer is the original" >&2; return 2; }
+    mkdir -p "$repo/scripts" && cp "$ours" "$copy" || return 1
+    echo "vendored scripts/roadmap-tracker.mjs — commit it, and run it with --check in CI"
+    return 0
+  fi
+  if [ "${1:-}" = init ]; then
+    [ "$#" = 1 ] || { echo "chief track: init takes no arguments" >&2; return 2; }
+    [ "$ours" != "$copy" ] || { echo "chief track: this is chief's own checkout — its tracker is already here" >&2; return 2; }
+    [ -z "$(git -C "$repo" ls-files -u -- .github/roadmap README.md)" ] || { echo "chief track: the tracker is in a merge conflict — 'chief track merge' settles it" >&2; return 2; }
+    local dir="$repo/.github/roadmap" name readme
+    # A linked worktree is named after its branch; the repository is the one that holds the .git.
+    name="$(cd "$repo" && cd "$(git rev-parse --git-common-dir)" && pwd)"
+    case "$name" in */.git|*/.bare) name="$(basename "${name%/*}")" ;; *.git) name="$(basename "$name" .git)" ;; *) name="$(basename "$repo")" ;; esac
+    command -v jq >/dev/null 2>&1 || { echo "chief track: init needs jq on PATH" >&2; return 2; }
+    if [ ! -e "$repo/README.md" ]; then
+      for readme in "$repo"/[Rr][Ee][Aa][Dd][Mm][Ee]*; do
+        [ ! -e "$readme" ] || { echo "chief track: the tracker is written into README.md, and this repo's is $(basename "$readme") — rename it first" >&2; return 2; }
+      done
+    fi
+    mkdir -p "$dir" "$repo/scripts" || return 1
+    if [ -e "$dir/roadmap.json" ]; then echo "  keep  .github/roadmap/roadmap.json (exists)"
+    else
+      jq -n --arg name "$name" '{schemaVersion: "chief.readme-tracker/v1", project: $name, title: "Roadmap", waves: [{id: 1, theme: "First"}], items: [], loops: []}' \
+        > "$dir/roadmap.json.new" && mv "$dir/roadmap.json.new" "$dir/roadmap.json" || return 1
+      echo "  init  .github/roadmap/roadmap.json"
+    fi
+    # The brief is chief's own, minus its last section, which is the part a repository writes itself.
+    if [ -e "$dir/LOOP.md" ]; then echo "  keep  .github/roadmap/LOOP.md (exists)"
+    else
+      { awk -v name="$name" -v today="$(date +%Y-%m-%d)" '
+          NR == 1 { print "# Gauntlet loop — " name; next }
+          /^> \*\*Status:\*\*/ { print "> **Status:** Current · **Updated:** " today " · **Owner:** " name; next }
+          /^## This repo$/ { exit }
+          { print }' "$SELF/.github/roadmap/LOOP.md" &&
+        cat "$TEMPLATES/loop-this-repo.md"; } > "$dir/LOOP.md" || return 1
+      echo "  init  .github/roadmap/LOOP.md — fill in its last section"
+    fi
+    mkdir -p "$dir/rubrics" || return 1
+    for name in "$SELF"/.github/roadmap/rubrics/*.md; do
+      if [ -e "$dir/rubrics/${name##*/}" ]; then echo "  keep  .github/roadmap/rubrics/${name##*/} (exists)"
+      else cp "$name" "$dir/rubrics/" || return 1; echo "  init  .github/roadmap/rubrics/${name##*/}"; fi
+    done
+    if [ -e "$copy" ]; then echo "  keep  scripts/roadmap-tracker.mjs (exists)"
+    else cp "$ours" "$copy" || return 1; echo "  init  scripts/roadmap-tracker.mjs"; fi
+    set --
+  fi
+  ROADMAP_ROOT="$repo" node "$ours" "$@" || rc=$?
+  if [ ! -f "$copy" ]; then
+    [ "$check" = 0 ] || echo "note: no vendored renderer in this repo ('chief track vendor' adds one)" >&2
+  elif ! cmp -s "$ours" "$copy"; then
+    echo "chief track: scripts/roadmap-tracker.mjs has drifted from chief $VERSION's — run 'chief track vendor'" >&2
+    [ "$check" = 0 ] || return 1
+  fi
+  return "$rc"
 }
 
 # ── the DECLARED CI gate: did it actually run? (engine/cigate.sh) ────────────
@@ -1561,6 +1662,8 @@ cmd_decide() {
 pause_dir_of()  { printf '%s/parallel' "$1"; }              # $1 = a repo's state root
 pause_file_of() { printf '%s/parallel/.paused' "$1"; }
 run_field()     { sed -n "s/^$1=//p" "$2" 2>/dev/null | head -1; }   # monitor.sh's field()
+# reap.sh owns the rule: a killed driver nobody has waited on still answers `kill -0`.
+run_pid_live()  { ( . "$ENGINE/reap.sh"; chief_pid_alive "$1" ); }
 stamp_at()      { date -r "$1" '+%H:%M' 2>/dev/null || date -d "@$1" '+%H:%M' 2>/dev/null || echo "$1"; }
 
 # Tasklists under state root $1 whose coarse scheduler state is exactly $2.
@@ -1668,7 +1771,7 @@ cmd_pause_resume() {
       seen="$seen $st"
       # A dead pid's record is a run that already exited; arming its repo is still
       # the right move (it pre-arms the next run), so say which it is rather than skip.
-      if [ -n "$pid" ] && kill -0 "$pid" 2>/dev/null; then live=" (live run pid $pid)"; else live=" (no live run)"; fi
+      if [ -n "$pid" ] && run_pid_live "$pid"; then live=" (live run pid $pid)"; else live=" (no live run)"; fi
       apply_one "$verb" "$st" "$(basename "${repo:-$st}")$live" || rc=1
       n=$(( n + 1 ))
     done
@@ -1729,6 +1832,7 @@ case "$cmd" in
   quality)              cmd_quality "$@" ;;
   verify)               cmd_verify "$@" ;;
   cigate)               cmd_cigate "$@" ;;
+  track)                cmd_track "$@" ;;
   retire)               cmd_retire "$@" ;;
   offer)                cmd_offer "$@" ;;
   approve)              cmd_approve "$@" ;;
