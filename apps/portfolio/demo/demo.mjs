@@ -113,7 +113,7 @@ const market = {
   scans: [['orchard', 0], ['lantern', 1], ['tidewater', 1], ['kiln', 1], ['beacon', 1, false], ['gull', 1], ['quill', 9]].map(([project, days, complete = true]) => ({ project, at: ago(days * D + 60).slice(0, 10), complete })),
 };
 const snapshot = {
-  schemaVersion: 'chief.portfolio/v1', generatedAt: ago(0), workspace: { name: 'Harbour', root, system: { name: 'Harbour platform', projects: ['beacon', 'gull'] } }, market, trackers, loopRuns: [run], runs, nativeSessions,
+  schemaVersion: 'chief.portfolio/v1', generatedAt: ago(0), workspace: { name: 'Harbour', root, system: { name: 'Harbour platform', projects: ['beacon', 'gull'] }, links: [{ name: 'Harbour traces', url: 'https://traces.example.org/' }] }, market, trackers, loopRuns: [run], runs, nativeSessions,
   projects: [project('orchard', 'Bookings for small studios', 'Show the price beside the chosen slot', 40, 3, 2), project('lantern', 'A reading app that remembers where you were', 'Rank names above common words', 25, 0, 3), project('tidewater', 'A living map of the harbour', 'Space out boat names in a cluster', 14, 6, 3), project('quill', 'Letters, typeset properly', 'Kern the ampersand', 2 * D, 0, 1),
     project('kiln', 'Moves data between tools that never agreed on a format', 'Write rows in batches of 500', 50, 1, 1, { source: join(root, 'kiln/ROADMAP.md'), total: 5, complete: 2, active: 1, planned: 2 }), project('beacon', 'On-call without the noise', 'Group repeats by cause', 3 * D, 0, 1), project('gull', 'Messages between guests and hosts', 'Pin the queue client', 6 * D, 0, 1)],
   roadmap: goals.map(([title, status], i) => ({ id: `kiln-${i}`, project: 'kiln', status, title, source: join(root, `kiln/ROADMAP.md:${i + 4}`), evidence: '' })),

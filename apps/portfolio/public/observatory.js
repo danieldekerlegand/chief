@@ -418,7 +418,7 @@ const INSIDE = { loop: 'loops', project: 'projects', decision: 'decisions', find
 /* Drawing. Focus, open lists and dividers outlive a refresh, which can come at any moment. */
 function draw(moved) {
   const parts = route(), now = Date.now(), m = page.model, at = INSIDE[parts[0]] || parts[0], chosen = VIEWS.find((v) => v?.[0] === at) || VIEWS[0], view = page.query ? 'find' : INSIDE[parts[0]] ? parts[0] : chosen[0], content = $('#content');
-  $('#nav').innerHTML = VIEWS.map((v) => (v ? html`<a href="${to(v[0])}" ${v === chosen ? html`aria-current="page"` : ''}>${v[1]}${m && v[2](m) ? html`<b class="${v[0] === 'decisions' || (v[0] === 'sources' && m.gaps.length) ? 'hot' : ''}">${v[2](m)}</b>` : ''}</a>` : html`<hr>`).markup).join('');
+  $('#nav').innerHTML = VIEWS.map((v) => (v ? html`<a href="${to(v[0])}" ${v === chosen ? html`aria-current="page"` : ''}>${v[1]}${m && v[2](m) ? html`<b class="${v[0] === 'decisions' || (v[0] === 'sources' && m.gaps.length) ? 'hot' : ''}">${v[2](m)}</b>` : ''}</a>` : html`<hr>`).markup).join('') + (m?.links.some((l) => link(l.url)) ? html`<hr>${m.links.filter((l) => link(l.url)).map((l) => html`<a href="${link(l.url)}" target="_blank" rel="noreferrer">${l.name}<b aria-hidden="true">↗</b></a>`)}`.markup : '');
   const nav = $('#nav'), here = $('#nav a[aria-current]');
   const edges = () => { nav.dataset.edge = `${nav.scrollLeft > 4 ? 'l' : ''}${nav.scrollLeft < nav.scrollWidth - nav.clientWidth - 4 ? 'r' : ''}`; };
   nav.onscroll = edges;

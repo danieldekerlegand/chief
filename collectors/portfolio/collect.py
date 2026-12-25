@@ -489,6 +489,10 @@ def collect(config_path: Path) -> dict[str, Any]:
     if system is not None and not (isinstance(system, dict) and isinstance(system.get("name"), str) and isinstance(system.get("projects"), list) and all(isinstance(name, str) for name in system["projects"])):
         sources.append({"id": "system", "kind": "workspace-system", "location": str(config_path), "status": "invalid", "message": "workspace.system needs a name and a list of projects, so it is left out"})
         system = None
+    links = workspace.get("links")
+    if links is not None and not (isinstance(links, list) and all(isinstance(one, dict) and isinstance(one.get("name"), str) and one["name"].strip() and isinstance(one.get("url"), str) and re.match(r"https?://[^/\s]", one["url"]) for one in links)):
+        sources.append({"id": "links", "kind": "workspace-links", "location": str(config_path), "status": "invalid", "message": "workspace.links needs a name and a web address for each, so they are left out"})
+        links = None
     market_path = private_root / str(private.get("market") or "portfolio/market.json")
     market = None
     if private and (private.get("market") or os.path.lexists(market_path)):
@@ -543,7 +547,7 @@ def collect(config_path: Path) -> dict[str, Any]:
     correlate(observed["nativeSessions"], projects, loop_runs)
     for batch in observed["adapters"]:
         sources.append({"id": f"observer-{batch['adapter']}", "kind": "native-observer", "location": batch["adapter"], "status": batch["status"], "message": "; ".join(batch.get("issues", []))})
-    return {"schemaVersion": "chief.portfolio/v1", "generatedAt": datetime.now(timezone.utc).isoformat(), "workspace": {"name": workspace.get("name", root.name), "root": str(root), "config": str(config_path), **({"system": system} if system else {})}, "projects": projects, "roadmap": roadmap, "trackers": trackers, "competitors": competitors, "market": market, "ideas": ideas, "runs": runs, "loopRuns": loop_runs, "nativeSessions": observed["nativeSessions"], "observations": observed["observations"], "events": observed["events"], "research": research, "gauntlets": gauntlets, "sources": sources}
+    return {"schemaVersion": "chief.portfolio/v1", "generatedAt": datetime.now(timezone.utc).isoformat(), "workspace": {"name": workspace.get("name", root.name), "root": str(root), "config": str(config_path), **({"system": system} if system else {}), **({"links": [{"name": one["name"], "url": one["url"]} for one in links]} if links else {})}, "projects": projects, "roadmap": roadmap, "trackers": trackers, "competitors": competitors, "market": market, "ideas": ideas, "runs": runs, "loopRuns": loop_runs, "nativeSessions": observed["nativeSessions"], "observations": observed["observations"], "events": observed["events"], "research": research, "gauntlets": gauntlets, "sources": sources}
 
 
 def main() -> None:

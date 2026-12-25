@@ -8,8 +8,8 @@ import { fileURLToPath } from 'node:url';
 
 const at = (path) => fileURLToPath(new URL(path, import.meta.url));
 execFileSync('python3', [at('../scripts/build_web.py')]);
-const { menu, teller, plain } = await import('../dist/news.js');
-const { build } = await import('../dist/model.js');
+const { menu, teller, plain, threats } = await import('../dist/news.js');
+const { build, changes, digest } = await import('../dist/model.js');
 
 const NOW = Date.UTC(2026, 11, 24, 12), stamp = new Date(NOW).toISOString();
 const read = (runs, items = [], more = {}) => build({
@@ -66,6 +66,22 @@ test('what could not be read is said, not shown as no loops', () => {
   assert.deepEqual(some.unread, [{ label: 'Workspace folder: not found', to: '#/sources' }, { label: 'Codex sessions: the adapter failed', to: '#/sources' }, { label: 'The roadmap of pier: invalid: status', to: '#/project/pier' }]);
   const none = said([{ id: 'reading', kind: 'reading', status: 'failed', message: 'portfolio.json could not be read' }]);
   assert.deepEqual([none.status, none.unread[0].label], ['The last reading failed', 'The last reading: portfolio.json could not be read']);
+});
+
+test('a new threat is told once, and opens its finding', () => {
+  const rival = (id, verdict, project = 'pier') => ({ id, name: id.split('/')[1], kind: 'open-source', url: '', projects: [{ project, verdict, why: 'It does the same', judgedAt: null }] });
+  const around = (...competitors) => read([], [], { market: { schemaVersion: 'chief.market/v1', updated: stamp, competitors, scans: [], impacts: [{ id: 'hold', project: 'pier', title: 'Hold it', why: '', detail: '', impact: 'high', category: 'fix', operator: false, competitors: ['a/keeper'], items: [], plan: null }] } });
+  const old = around(rival('a/keeper', 'ignore'), rival('b/quiet', 'socket')), first = threats(old.market, null), now = around(rival('a/keeper', 'threat'), rival('c/new', 'threat'));
+  assert.deepEqual(first.notes, [], 'a first reading tells nothing');
+  const next = threats(now.market, JSON.parse(JSON.stringify(first.known)));
+  assert.deepEqual(next.notes, [{ title: 'New threat to pier', body: 'keeper: It does the same', to: '#/finding/hold' }, { title: 'New threat to pier', body: 'new: It does the same', to: '#/rivals/pier/c%2Fnew' }]);
+  assert.deepEqual(threats(now.market, next.known).notes, []);
+  assert.deepEqual(threats(now.market, threats(around().market, next.known).known).notes, [], 'one that was gone for a reading');
+  assert.deepEqual(threats(null, next.known), { notes: [], known: next.known }, 'no record');
+  const three = threats(around(...['a/x', 'b/y'].map((id) => rival(id, 'threat')), rival('c/z', 'threat', 'quay')).market, first.known).notes;
+  assert.deepEqual([three.length, three[0].title, three[0].body, three[0].to], [1, '3 new threats', 'pier: x, y; quay: z', '#/market/feed']);
+  assert.deepEqual(menu(now, NOW, changes(now.market, digest(old.market.record, NOW))).threats, [{ label: 'pier: keeper', to: '#/finding/hold' }, { label: 'pier: new', to: '#/rivals/pier/c%2Fnew' }]);
+  assert.deepEqual(menu(now, NOW).threats, []);
 });
 
 test('many changes at once are not many notifications', () => {

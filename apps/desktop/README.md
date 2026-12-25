@@ -3,15 +3,18 @@
 The [observatory](../portfolio/README.md) as an app for macOS and Linux (Tauri 2), with what a page
 cannot do by itself:
 
-- **A menu in the menu bar or tray.** It leads with the decisions waiting on you, then the running loops
+- **It opens on the market**, where there is a record of one: every project, how far it is and what changed around it.
+- **A menu in the menu bar or tray.** It leads with the decisions waiting on you, then new threats, then the running loops
   and how far each one is. Every line opens its own page. What could not
   be read is listed too, with the reason, so that a broken roadmap or a missing folder never looks like an idle
   one. A tool that is not installed is left out. On macOS the number waiting stands beside the mark.
 - **A notification for each change**: a new decision, or a loop that finished, paused, was blocked, failed or
   was stopped. Each change is told once. Of more than four together, three are told and the rest counted.
-  Starting the app tells nothing, and neither does a status nobody can read. Clicking a notification opens
-  nothing: open the app from its menu.
-- **Links.** `chief://loop/ID`, `chief://decision/ID` and the other pages of the observatory open the app
+  Starting the app tells nothing of these, and neither does a status nobody can read.
+- **A notification for each new threat** to a project, also one found while the app was closed. More than two at once
+  are one notification. The menu keeps them until you mark the market as read.
+- **Clicking a notification opens its page**: the finding, the decision or the loop.
+- **Links.** `chief://loop/ID`, `chief://decision/ID`, `chief://finding/ID` and the other pages of the observatory open the app
   there. Write a slash inside an ID as `%2F`, as the address of its page does. Links work once the app is
   installed: an AppImage and `npm run dev` do not register them.
 - **One copy.** Starting it again brings the running one forward. Closing the window keeps the menu.

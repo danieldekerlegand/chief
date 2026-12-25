@@ -123,7 +123,7 @@ export function group(loop, now) {
 }
 
 export const PROVIDERS = { claude: 'Claude Code', codex: 'Codex', opencode: 'OpenCode', chief: 'Chief', cursor: 'Cursor', gemini: 'Gemini' };
-const SOURCES = { reading: 'The last reading', 'git-workspace': 'Workspace folder', 'private-workspace': 'Private workspace', 'market-record': 'Market record', 'workspace-system': 'Shared system', 'readme-tracker': 'Roadmap tracker', 'loop-run': 'Loop records', 'loop-run-manifests': 'Loop records', 'external-runs': 'Other runs', 'vibe-trackers': 'Loop pages' };
+const SOURCES = { reading: 'The last reading', 'git-workspace': 'Workspace folder', 'private-workspace': 'Private workspace', 'market-record': 'Market record', 'workspace-system': 'Shared system', 'workspace-links': 'Links to other tools', 'readme-tracker': 'Roadmap tracker', 'loop-run': 'Loop records', 'loop-run-manifests': 'Loop records', 'external-runs': 'Other runs', 'vibe-trackers': 'Loop pages' };
 const sourceName = (source) => {
   const id = String(source.id || ''), who = Object.keys(PROVIDERS).find((p) => id.includes(p)), words = (id || source.kind).replace(/[-_:]/g, ' ');
   if (id === 'observer-git') return 'Git branches';
@@ -251,7 +251,7 @@ export function build(snapshot, now = Date.now()) {
     ...unread.map((t) => ({ kind: 'readme-tracker', title: `The roadmap of ${t.project}`, why: t.issue || '', project: t.project }))];
   return {
     happened, read: trackers.map((t) => t.project), failed: gaps.find((g) => g.kind === 'reading')?.why || '',
-    workspace: snapshot.workspace?.name || 'Workspace', root: snapshot.workspace?.root || '', config: snapshot.workspace?.config || '', collected: time(snapshot.generatedAt), loops, decisions, sessions, projects,
+    workspace: snapshot.workspace?.name || 'Workspace', root: snapshot.workspace?.root || '', config: snapshot.workspace?.config || '', links: snapshot.workspace?.links || [], collected: time(snapshot.generatedAt), loops, decisions, sessions, projects,
     shots: shots.filter((s) => { const key = `${s.before}|${s.after}`; return !seen.has(key) && seen.add(key); }).sort((a, b) => (b.at ?? 0) - (a.at ?? 0)),
     proposed: (snapshot.gauntlets || []).filter((g) => g.kind === 'proposed'), past: (snapshot.gauntlets || []).filter((g) => g.kind !== 'proposed'), research: snapshot.research || [], ideas: snapshot.ideas || [], competitors: snapshot.competitors || [],
     sources, gaps, market: market(snapshot.market, projects, snapshot.workspace),
