@@ -7,7 +7,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
-import { build, changes, digest, findings, loopStatus, stageStatus } from '../public/model.js';
+import { build, changes, digest, findings, stage, loopStatus, stageStatus } from '../public/model.js';
 import { axis, climb, html, link, meter, shot } from '../public/parts.js';
 
 const NOW = Date.UTC(2026, 11, 24, 12), ago = (hours) => new Date(NOW - hours * 3600e3).toISOString();
@@ -104,6 +104,8 @@ test('a market record says what surrounds each project, and never guesses', () =
   assert.equal(findings(m, null).length, m.rivals.length, 'a first look lists every verdict once');
   assert.ok(findings(m, digest(before, NOW)).some((one) => one.turn === 'New threat' && one.id === 'a' && one.project === 'p'), 'a verdict that moved says how');
   assert.ok(findings(m, digest(before, NOW)).filter((one) => !one.verdict).every((one) => !findings(m, digest(before, NOW)).some((r) => r.turn === 'New threat' && r.work.some((w) => w.id === one.id))), 'new work on a new threat is told once, with it');
+  const answer = (over, status) => stage({ work: over && [{ operator: false, items: status ? [{ item: { status } }] : [], ...over }] || [] });
+  assert.deepEqual([answer(null), answer({ operator: true }, 'passed'), answer({}), answer({}, 'todo'), answer({}, 'running')], ['none', 'asks', 'idea', 'planned', 'begun'], 'an idea on no roadmap is not called begun');
   for (const junk of [null, {}, 5, 'x', [], { at: NOW, verdicts: {}, work: 5 }]) assert.deepEqual(changes(m, junk), [], 'a first visit, or junk, compares with nothing');
   const after = { ...m.record, competitors: [], impacts: [{ ...m.record.impacts[0], operator: true }] };
   assert.deepEqual(changes(build({ projects: [{ id: 'p', name: 'p' }], market: after }, NOW).market, digest(m.record, NOW)).map((c) => [c.id, c.gone, c.pressed.length, c.done]), [['p', 2, 1, 1], ['q', 0, 0, 0]], 'what left the record is a change too');
