@@ -3,7 +3,7 @@
   "project": "chief",
   "title": "chief — roadmap and loop tracker",
   "lede": "chief started as a Ralph-loop tasklist runner and is now an observer-first observatory: contracts, collectors, chiefd and a portfolio app. The direction from here: make chief the easy way to follow many long-running gauntlet loops across repos, machines, harnesses (Claude Code, Codex, Antigravity, Devin, OpenCode) and companies — by owning the README tracker this page is drawn with, reading each harness's own state read-only, and using Git and GitHub as the transport and the second display.",
-  "updated": "2026-12-25T01:13:20+00:00",
+  "updated": "2026-12-25T01:16:09+00:00",
   "nextUp": "the three operator decisions in wave 1, then green CI with the Python suites in the gate.",
   "waves": [
     {
@@ -468,10 +468,10 @@
       "wave": 3,
       "id": "chief-track-cli",
       "title": "chief track set|round|loop|shot: one CLI for every repo's tracker",
-      "status": "review",
+      "status": "done",
       "category": "feature",
       "source": "backlog scan 2026-12-23",
-      "note": "Done when: every subcommand works from any repo and a refused one changes nothing.",
+      "note": "Accepted by the operator (5, 8, 7, 8, 9). Every subcommand works from any repo and a refused one changes nothing.",
       "rounds": [
         {
           "at": "2026-12-24T09:52:17+00:00",
@@ -508,16 +508,17 @@
           "majors": 0,
           "note": "Round 5 of 5 (5, 8, 7, 8, 9). Would ship, with four small minors, all fixed since. Your call: accept it, or allow another round."
         }
-      ]
+      ],
+      "doneAt": "2026-12-25T01:16:08+00:00"
     },
     {
       "wave": 3,
       "id": "tracker-collector",
       "title": "The portfolio collector reads every repo's .github/roadmap/roadmap.json",
-      "status": "review",
+      "status": "done",
       "category": "feature",
       "source": "collectors/portfolio/collect.py",
-      "note": "Built. Done when: the snapshot carries every scanned repo's tracker, unreadable ones named, drift reported.",
+      "note": "Accepted by the operator (9, 8, 8, 9, 8, 9). The snapshot carries every scanned repo's tracker, unreadable ones named, drift reported.",
       "rounds": [
         {
           "at": "2026-12-24T10:02:03+00:00",
@@ -561,7 +562,8 @@
           "majors": 0,
           "note": "Over its five rounds (9, 8, 8, 9, 8, 9). Two rare minors. Your call: accept it, or one more round."
         }
-      ]
+      ],
+      "doneAt": "2026-12-25T01:16:09+00:00"
     },
     {
       "wave": 3,
@@ -799,10 +801,10 @@
       "wave": 4,
       "id": "codex-rollout-adapter",
       "title": "Codex: read session rollouts and goals for status, turns and liveness",
-      "status": "review",
+      "status": "done",
       "category": "feature",
       "source": "native-observation-adapters.md",
-      "note": "Built, checked against files Codex 0.180 wrote. Done when: each thread shows its branch, goal and how its last turn went, and a killed one never reads as running.",
+      "note": "Accepted by the operator (7, 9, 7, 8, 9). Checked against files Codex 0.180 wrote: each thread shows its branch, goal and how its last turn went, and a killed one never reads as running.",
       "rounds": [
         {
           "at": "2026-12-24T11:07:29+00:00",
@@ -839,7 +841,8 @@
           "majors": 0,
           "note": "critic 11, real 0.180: every case correct, reads the paginated format, home unchanged. One trivial minor: terminal sessions are labelled vscode, Codex's own word"
         }
-      ]
+      ],
+      "doneAt": "2026-12-25T01:16:09+00:00"
     },
     {
       "wave": 4,
@@ -976,10 +979,10 @@
       "wave": 5,
       "id": "loop-init",
       "title": "chief loop init: drop LOOP.md, roadmap.json and the renderer into a repo",
-      "status": "review",
+      "status": "done",
       "category": "feature",
       "source": "backlog scan 2026-12-23",
-      "note": "Built as chief track init. Done when: one command gives a repo a valid state, the loop brief and the renderer, and a second run replaces nothing.",
+      "note": "Accepted by the operator (8, 8, 9, 7, 9). Built as chief track init: one command gives a repo a valid state, the loop brief and the renderer, and a second run replaces nothing.",
       "rounds": [
         {
           "at": "2026-12-24T10:43:12+00:00",
@@ -1016,7 +1019,8 @@
           "majors": 0,
           "note": "Round 5 of 5 (8, 8, 9, 7, 9). Two minors since fixed. Your call: accept it, or one more round."
         }
-      ]
+      ],
+      "doneAt": "2026-12-25T01:16:09+00:00"
     },
     {
       "wave": 5,
@@ -1683,10 +1687,10 @@
       "item": "tracker-merge-conflicts",
       "harness": "claude-code",
       "machine": "claude.ai cloud session",
-      "summary": "chief cigate is with its fourth critic, chief track merge with its first. Eight items at their round limit wait in review for the operator; the UI wave has nothing left to build.",
+      "summary": "chief cigate is with its fourth critic, chief track merge with its first. Five items at their round limit wait in review for the operator: the portfolio board, shots, session correlation, the Claude session adapter and Claude schedules.",
       "title": "Backlog and observatory UI",
       "round": 1,
-      "updatedAt": "2026-12-25T01:13:20+00:00",
+      "updatedAt": "2026-12-25T01:16:09+00:00",
       "stage": "build"
     }
   ]
