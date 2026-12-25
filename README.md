@@ -11,9 +11,9 @@ without taking control of those native harnesses.
 
 chief started as a Ralph-loop tasklist runner and is now an observer-first observatory: contracts, collectors, chiefd and a portfolio app. The direction from here: make chief the easy way to follow many long-running gauntlet loops across repos, machines, harnesses (Claude Code, Codex, Antigravity, Devin, OpenCode) and companies — by owning the README tracker this page is drawn with, reading each harness's own state read-only, and using Git and GitHub as the transport and the second display.
 
-**28 of 60 items done** — 5 todo · 4 in-progress · 12 review · 4 decision owed · 6 blocked · 1 parked · 28 done. *Updated 2026-12-25 01:09.*
+**31 of 60 items done** — 5 todo · 4 in-progress · 9 review · 4 decision owed · 6 blocked · 1 parked · 31 done. *Updated 2026-12-25 01:13.*
 
-<img src=".github/roadmap/overall.svg" width="640" alt="28 of 60 items done">
+<img src=".github/roadmap/overall.svg" width="640" alt="31 of 60 items done">
 
 *One segment per item: green done · striped blue in progress · purple in review · amber decision owed · red blocked · light grey parked · grey not started.*
 
@@ -21,11 +21,11 @@ chief started as a Ralph-loop tasklist runner and is now an observer-first obser
 
 | Loop lane | Status | Working on | Round | Harness · machine | Updated | Latest |
 |---|---|---|---|---|---|---|
-| Backlog and observatory UI | ▶ active | `tracker-merge-conflicts` · build | 1 | claude-code · claude.ai cloud session | 2026-12-25 01:09 | chief cigate waits for its fourth critic. A command that settles merge conflicts in the tracker is built and goes to its first critic. The observatory, the desktop app and the first-start screen wait for the operator. |
+| Backlog and observatory UI | ▶ active | `tracker-merge-conflicts` · build | 1 | claude-code · claude.ai cloud session | 2026-12-25 01:13 | chief cigate is with its fourth critic, chief track merge with its first. Eight items at their round limit wait in review for the operator; the UI wave has nothing left to build. |
 
 **Waiting on the operator:** `decide-option0` Approve Option 0: per-run chief.loop-run/v1 sidecars, Git as transport, opt-in read-only collection · `decide-chief-cloud-future` chief-cloud: a read-only multi-machine sync and hosted view, or archive · `decide-option-ab-separate` Keep Option A/B (moving tracker data or loop management) a separate quiet-time decision · `decide-active-seconds` Unmeasured runtime.activeSeconds: change the contract or keep a generic observation
 
-**Recently done:** `gen-dependency-check` (2026-12-25) · `gauntlet-runner-129` (2026-12-24) · `github-checks` (2026-12-24) · `github-pr-comment` (2026-12-24) · `github-issues-projects` (2026-12-24)
+**Recently done:** `observatory-ui-wow` (2026-12-25) · `desktop-native-shell` (2026-12-25) · `observatory-first-run` (2026-12-25) · `gen-dependency-check` (2026-12-25) · `gauntlet-runner-129` (2026-12-24)
 
 | Wave | Theme | Focus | Progress |
 |---|---|---|---|
@@ -36,7 +36,7 @@ chief started as a Ralph-loop tasklist runner and is now an observer-first obser
 | 4 | Harness adapters | Each harness's own state, read-only, into chief.* records | <img src=".github/roadmap/wave-4.svg" width="220" alt="2 of 9"> 2 / 9 |
 | 5 | Loop kit | What a /loop or workflow needs to report itself | <img src=".github/roadmap/wave-5.svg" width="220" alt="2 of 4"> 2 / 4 |
 | 6 | GitHub as the second display | Checks, PR comments, issues and Projects | <img src=".github/roadmap/wave-6.svg" width="220" alt="3 of 3"> 3 / 3 |
-| 7 | UI gauntlet | The observatory and desktop app, until the judge is wowed | <img src=".github/roadmap/wave-7.svg" width="220" alt="0 of 3"> 0 / 3 |
+| 7 | UI gauntlet | The observatory and desktop app, until the judge is wowed | <img src=".github/roadmap/wave-7.svg" width="220" alt="3 of 3"> 3 / 3 |
 | 8 | Later | Imports, extraction and upkeep | <img src=".github/roadmap/wave-8.svg" width="220" alt="1 of 10"> 1 / 10 |
 
 ### Before / after
@@ -104,9 +104,9 @@ chief started as a Ralph-loop tasklist runner and is now an observer-first obser
 | 6 | `github-checks` | Publish loop status as GitHub check runs / commit statuses<br>*Accepted by the operator (6, 7, 7, 8, 8). Check runs are live on GitHub. Not checked: a real commit status, a GitHub Enterprise server.* · rounds 6 → 7 → 7 → 8 → 8 | done | feature | gap analysis |
 | 6 | `github-pr-comment` | A sticky PR comment with the item's rounds, scores and shots<br>*Accepted by the operator (6, 7, 8, 8, 9). No comment was written on real GitHub yet: this branch has no pull request.* · rounds 6 → 7 → 8 → 8 → 9 | done | feature | gap analysis |
 | 6 | `github-issues-projects` | Map tracker items to issues and a Projects board, both ways<br>*Accepted by the operator (4, 6, 7, 8, 8). The first run on real issues or a real board is the operator's: --dry-run first.* · rounds 4 → 6 → 7 → 8 → 8 | done | feature | gap analysis |
-| 7 | `observatory-ui-wow` | Observatory redesign: bars, loop drill-down, timelines, shots, until the judge is wowed<br>*Five rounds: 6, 6, 7, 6, 6 (each the lower of two blind judges; the old page scored 3 every time). Both majors of round 5 are fixed since and not judged again: the sidebar now stays, and the loop timeline fits a phone. Left, all minor: seven days of rounds still crowd, proposed loops and decision options give nothing to copy, Activity has no filter.* · rounds 6 → 6 → 7 → 6 → 6 (target 9) | review | feature | owner request 2026-12-23 |
-| 7 | `desktop-native-shell` | Desktop app: a native tray summary, deep links, per-loop notifications instead of an iframe<br>*Five rounds: 5, 7, 6, 6, 7, never a blocker. Every major found is fixed and was seen fixed in the running app on Linux, the last one after the last critic. Not checked: anything on a real Mac, an installed package opening chief:// links, a real desktop's tray and notifications.* · rounds 5 → 7 → 6 → 6 → 7 (target 9) | review | feature | apps/desktop |
-| 7 | `observatory-first-run` | A first start says what to do, not that nine sources failed<br>*Done when: a tool nobody has is told apart from a source that failed, and the empty first screen names the next step. Both hold. Five rounds: 6, 7, 7, 8, 8, no major fault left, short of the 9 it needs. The commands were made whole after the last round, and not judged again. Left: offer the repositories found in other folders, say what each source would add, and a plainer example.* · rounds 6 → 7 → 7 → 8 → 8 | review | feature | found by chief-main |
+| 7 | `observatory-ui-wow` | Observatory redesign: bars, loop drill-down, timelines, shots, until the judge is wowed<br>*Accepted by the operator (6, 6, 7, 6, 6, the lower of two blind judges each time; the old page scored 3). Both majors of the last round are fixed since and not judged again. Left, minor: seven days of rounds crowd, proposed loops and decision options give nothing to copy, Activity has no filter.* · rounds 6 → 6 → 7 → 6 → 6 (target 9) | done | feature | owner request 2026-12-23 |
+| 7 | `desktop-native-shell` | Desktop app: a native tray summary, deep links, per-loop notifications instead of an iframe<br>*Accepted by the operator (5, 7, 6, 6, 7, never a blocker). Every major found is fixed. Not checked: anything on a real Mac beyond the build, an installed package opening chief:// links, a real desktop's tray and notifications.* · rounds 5 → 7 → 6 → 6 → 7 (target 9) | done | feature | apps/desktop |
+| 7 | `observatory-first-run` | A first start says what to do, not that nine sources failed<br>*Accepted by the operator (6, 7, 7, 8, 8, no major left). Left: offer the repositories found in other folders, say what each source would add, and a plainer example.* · rounds 6 → 7 → 7 → 8 → 8 | done | feature | found by chief-main |
 | 8 | `import-chief-cloud` | Import chief-cloud behind event/account seams (migration inventory first)<br>*Waits on decide-chief-cloud-future* | blocked | replace | portfolio-monorepo ADR |
 | 8 | `rosetta-watch-extract` | Extract rosetta's competitor watch into chief; keep strategy private | todo | replace | ROADMAP monorepo row |
 | 8 | `evidence-manifests` | First-class evidence: screenshots, video, logs, hashes, object storage | todo | feature | ROADMAP monorepo row |
