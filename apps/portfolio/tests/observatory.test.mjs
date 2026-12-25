@@ -103,6 +103,7 @@ test('a market record says what surrounds each project, and never guesses', () =
   assert.deepEqual(findings(m, digest(m.record, NOW)).filter((one) => one.turn), [], 'and the feed marks nothing as new');
   assert.equal(findings(m, null).length, m.rivals.length, 'a first look lists every verdict once');
   assert.ok(findings(m, digest(before, NOW)).some((one) => one.turn === 'New threat' && one.id === 'a' && one.project === 'p'), 'a verdict that moved says how');
+  assert.ok(findings(m, digest(before, NOW)).filter((one) => !one.verdict).every((one) => !findings(m, digest(before, NOW)).some((r) => r.turn === 'New threat' && r.work.some((w) => w.id === one.id))), 'new work on a new threat is told once, with it');
   for (const junk of [null, {}, 5, 'x', [], { at: NOW, verdicts: {}, work: 5 }]) assert.deepEqual(changes(m, junk), [], 'a first visit, or junk, compares with nothing');
   const after = { ...m.record, competitors: [], impacts: [{ ...m.record.impacts[0], operator: true }] };
   assert.deepEqual(changes(build({ projects: [{ id: 'p', name: 'p' }], market: after }, NOW).market, digest(m.record, NOW)).map((c) => [c.id, c.gone, c.pressed.length, c.done]), [['p', 2, 1, 1], ['q', 0, 0, 0]], 'what left the record is a change too');
