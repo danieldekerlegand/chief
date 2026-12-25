@@ -32,6 +32,7 @@
 // `chief track --check` fails when the copy has drifted.
 
 import { spawnSync } from 'node:child_process';
+import { createHash } from 'node:crypto';
 import { copyFileSync, readdirSync, readFileSync, writeFileSync, mkdirSync, existsSync, linkSync, realpathSync, renameSync, rmSync, statSync } from 'node:fs';
 import { basename, dirname, join, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -528,7 +529,8 @@ const RUN = {
   },
   // What the operator said. It is never the loop's to choose.
   answer(args) {
-    const [lane, id, option, o] = parse(args, 'lane question-id option', ['harness', 'session']), open = goingOn(lane), { run } = open;
+    const [lane, id, option, o] = parse(args, 'lane question-id option', ['harness', 'session']), returns = Boolean(process.env.CLAUDECODE || o.session), open = goingOn(lane, returns), { run } = open;
+    o.hook = !returns;   // a person who answers is not the loop
     const d = run.operatorDecisions.find((x) => x.id === id) || die(`${lane} has not asked ${id}`);
     if (d.status !== 'pending') die(`${id} is ${d.status} already`);
     oneOf('the answer', option, d.options.map((x) => x.id));
@@ -558,10 +560,10 @@ const RUN = {
     saveRun(open, o, `${lane} is ${status}`);
   },
 };
-function goingOn(lane) {
+function goingOn(lane, returns = true) {
   const open = openRun(lane) ?? die(`${lane} has no open run; run start ${lane} --title "…" --stages "…" begins one`);
   // One that a hook put on hold is at work again when it reports.
-  if (open.run.status === 'paused' && open.run.nativeSessions.at(-1)?.attribution === 'hook') open.run.status = 'active';
+  if (returns && open.run.status === 'paused' && open.run.nativeSessions.at(-1)?.attribution === 'hook') open.run.status = 'active';
   return open;
 }
 // Time at work is what the loop says it was. Nothing here can measure it, so it is approximate, or unknown.
@@ -571,27 +573,37 @@ function told(run, o) {
 }
 
 // ---------- Claude Code's hooks ----------
-// Which session reported each loop last in this checkout, and where a subagent was sent. It
-// is the checkout's own knowledge, so it lies in the git directory and is never committed. A run's file cannot say
-// it: another checkout may hold a copy.
-const MINDED = 'roadmap-loops.json';
-function minded(all = everything()) { return { loops: {}, runs: {}, agents: {}, ...all[ROOT] }; }
-function everything() { try { return JSON.parse(readFileSync(ours(MINDED), 'utf8')); } catch { return {}; } }
+// Which session reported each loop last in this checkout, and where a subagent was sent. That is this machine's own
+// knowledge and never committed. It lies in the git directory that all worktrees share, one file per checkout, for a
+// loop goes on when the worktree it began in is merged and removed.
+function shared() { return resolve(ROOT, git('rev-parse', '--git-common-dir')); }
+function minded() {
+  const path = join(shared(), `roadmap-loops-${createHash('sha256').update(ROOT).digest('hex').slice(0, 12)}.json`), none = { root: ROOT, at: prefix(), loops: {}, runs: {}, agents: {} };
+  try { return { path, held: { ...none, ...JSON.parse(readFileSync(path, 'utf8')) } }; } catch { return { path, held: none }; }
+}
 function note(change) {
-  const path = ours(MINDED), all = everything(), before = minded(all), after = structuredClone(before);
+  const { path, held } = minded(), after = structuredClone(held);
   change(after);
-  if (path && !same(before, after)) publish(null, { [path]: JSON.stringify({ ...all, [ROOT]: after }) });
+  if (!same(held, after)) publish(null, { [path]: JSON.stringify(after) });
 }
 // With the time: another worktree may have taken the loop over since, and the last word counts, a run's end included.
-function mind(kind, lane, session) { note((m) => { m.at = prefix(); m[kind][lane] = { session: session || null, at: Date.now() }; }); }
-// Everything minded in this repository, a list of [checkout, what it minds], and for a session the loops that are its.
-function claims(id) {
-  const common = resolve(ROOT, git('rev-parse', '--git-common-dir')), trees = join(common, 'worktrees'), last = new Map();
-  const files = [common, ...(existsSync(trees) ? readdirSync(trees).map((x) => join(trees, x)) : [])].map((x) => join(x, MINDED)).filter(existsSync);
-  const all = files.flatMap((file) => Object.entries(JSON.parse(readFileSync(file, 'utf8')))).filter(([root]) => existsSync(root));
-  const each = all.flatMap(([root, m]) => ['loops', 'runs'].flatMap((kind) => Object.entries(m[kind]).map(([lane, c]) => ({ root, kind, lane, ...c, key: JSON.stringify([m.at, kind, lane]) }))));
-  for (const c of each) if (!(last.get(c.key)?.at >= c.at)) last.set(c.key, c);
-  return all.map(([root, m]) => ({ root, agents: m.agents, ...Object.fromEntries(['loops', 'runs'].map((kind) => [kind, each.filter((c) => c.root === root && c.kind === kind && c.session === id && last.get(c.key) === c).map((c) => c.lane)])) }));
+function mind(kind, lane, session) { note((m) => { m[kind][lane] = { session: session || null, at: Date.now() }; }); }
+// For a session, the checkouts with loops that it reported last, each with the time, and where the subagent was sent.
+function claims(id, agent) {
+  const common = shared(), last = new Map(), found = new Map(), [main] = git('worktree', 'list', '--porcelain').split('\n');
+  const all = readdirSync(common).filter((x) => /^roadmap-loops-\w+\.json$/.test(x)).flatMap((x) => { try { return [JSON.parse(readFileSync(join(common, x), 'utf8'))]; } catch { return []; } });
+  for (const { root, at, loops, runs } of all) {
+    for (const [kind, lanes] of Object.entries({ loops, runs })) for (const [lane, c] of Object.entries(lanes)) {
+      const key = JSON.stringify([at, kind, lane]);
+      // What was in a worktree that is gone is looked for in the main checkout.
+      if (!(last.get(key)?.at >= c.at)) last.set(key, { ...c, kind, lane, root: existsSync(root) ? root : join(main.replace(/^worktree /, ''), at) });
+    }
+  }
+  const checkout = (root) => found.get(root) ?? found.set(root, { root, loops: {}, runs: {} }).get(root);
+  for (const { kind, lane, root, session, at } of last.values()) if (session === id && existsSync(root)) checkout(root)[kind][lane] = at;
+  const from = agent ? all.find((x) => x.agents[agent]) : undefined;
+  if (from && existsSync(from.root)) checkout(from.root).sent = true;
+  return { sent: from ? from.agents[agent] : undefined, checkouts: [...found.values()] };
 }
 const FAILED = { rate_limit: 'The account reached its limit', billing_error: 'The account has a billing problem', account_on_hold: 'The account is on hold', authentication_failed: 'The account is signed out' };
 // Why a session is no longer at work, and in what state that leaves it. Undefined while it goes on, or cannot be told.
@@ -608,17 +620,20 @@ const OUTSIDE = ['CronCreate', 'RemoteTrigger', 'send_later', 'create_trigger', 
 function beckoned(path) {
   try { const all = readFileSync(path); return OUTSIDE.some((tool) => all.includes(`${tool}","input":`)); } catch { return undefined; }
 }
-// The loop's own session that reports on its item is the loop at work. Another one that does, or a person, is not.
+// The loop's own session that reports on an item is the loop at work. Another one that does, or a person, is not. A
+// session with several loops is at work on the one whose item it is.
 function working(s, id) {
-  const { loops } = minded(), session = process.env.CLAUDECODE && process.env.CLAUDE_CODE_SESSION_ID;
-  for (const l of s.loops) if (session && l.item === id && loops[l.id]?.session === session) takeUp(l);
+  const { loops } = minded().held, session = process.env.CLAUDECODE && process.env.CLAUDE_CODE_SESSION_ID;
+  const own = s.loops.filter((l) => session && loops[l.id]?.session === session), its = own.length === 1 ? own : own.filter((l) => l.item === id);
+  for (const l of its.filter(takeUp)) mind('loops', l.id, session);
 }
 // A loop that a hook put on hold is at work again when it reports.
 function takeUp(l) {
-  if (!l.extensions?.held) return;
+  if (!l.extensions?.held) return false;
   const { held, ...others } = l.extensions;
   if (l.status === 'paused') { l.status = 'active'; l.stage = held.stage; l.updatedAt = nowIso(); }
   if (Object.keys(others).length) l.extensions = others; else delete l.extensions;
+  return true;
 }
 
 // ---------- GitHub ----------
@@ -1209,20 +1224,24 @@ const COMMANDS = {
     if (!id || (!agent && !halt)) return;
     // The loop may report from any worktree of this repository, wherever the session stands. Each is done by a process of its own.
     if (!root) {
-      const all = claims(id), sent = all.find((x) => x.agents[agent])?.agents[agent];
+      const { sent, checkouts } = claims(id, agent), start = e.hook_event_name === 'SubagentStart';
+      if (start && checkouts.reduce((n, x) => n + Object.keys(x.runs).length, 0) !== 1) return;   // nobody has said for which
       // The runs and the tracker each by themselves: one that cannot be read does not keep the other from being written.
-      const jobs = all.flatMap((x) => [...(x.runs.length || x.agents[agent] ? [{ at: x.root, own: { runs: x.runs, loops: [] } }] : []), ...(x.loops.length && !agent ? [{ at: x.root, own: { runs: [], loops: x.loops } }] : [])]);
+      const jobs = checkouts.flatMap(({ root: at, runs, loops, sent: here }) => [...(Object.keys(runs).length || here ? [{ at, own: { runs, loops: {} } }] : []), ...(Object.keys(loops).length && !agent ? [{ at, own: { runs: {}, loops } }] : [])]);
       for (const { at, own } of jobs) {
         spawnSync(process.execPath, [fileURLToPath(import.meta.url), 'hook', at], { env: { ...process.env, ROADMAP_ROOT: at }, input: JSON.stringify({ ...e, halt, own, sent }), stdio: ['pipe', 'ignore', 'inherit'] });
       }
       return;
     }
     lock(200);
-    const mine = minded(), still = (kind) => e.own[kind].filter((lane) => mine[kind][lane]?.session === id), all = still('runs').map(openRun).filter(Boolean), active = all.filter((x) => x.run.status === 'active');
+    // The record has the last word: another clone may have taken the loop over, and what it wrote was pulled since.
+    const mine = minded().held, still = (kind) => Object.keys(e.own[kind]).filter((lane) => !(mine[kind][lane]?.at > e.own[kind][lane]));
+    const all = still('runs').map(openRun).filter((x) => x?.run.nativeSessions.at(-1)?.id === `claude:${id}`), active = all.filter((x) => x.run.status === 'active');
     if (e.hook_event_name === 'SubagentStart') {
-      // With one run, and one round open in it, that is what the agent is for. Otherwise nobody has said.
+      // The one round open in it is what the agent is for, or else the one stage at work. Otherwise nobody has said.
       if (all.length !== 1) return;
-      const [{ run }] = all, open = run.lanes[0].stages.flatMap((s) => s.rounds.filter((x) => ROUND_OPEN.includes(x.status)).map((x) => ({ stageId: s.id, roundId: x.id })));
+      const [{ run }] = all, { stages } = run.lanes[0], rounds = stages.flatMap((s) => s.rounds.filter((x) => ROUND_OPEN.includes(x.status)).map((x) => ({ stageId: s.id, roundId: x.id })));
+      const open = rounds.length ? rounds : stages.filter((s) => ['running', 'judging'].includes(s.status)).map((s) => ({ stageId: s.id, roundId: null }));
       return note((m) => { m.agents[agent] = { run: run.id, link: { laneId: run.lanes[0].id, ...(open.length === 1 ? open[0] : { stageId: null, roundId: null }) } }; });
     }
     if (agent) {
@@ -1240,7 +1259,7 @@ const COMMANDS = {
       saveRun(open, { hook: true, harness: 'claude', session: id, seen: halt[0] }, '');
     }
     if (!existsSync(STATE)) return;
-    const s = load(), rows = s.loops.filter((l) => l.status === 'active' && still('loops').includes(l.id));
+    const s = load(), rows = s.loops.filter((l) => l.status === 'active' && still('loops').includes(l.id) && !(Date.parse(l.updatedAt) > e.own.loops[l.id]));
     if (!rows.length) return;
     // What to go back to is in the row, for the next report may come from another clone.
     for (const l of rows) Object.assign(l, { extensions: { ...l.extensions, held: { stage: l.stage } }, status: 'paused', stage: halt[1], updatedAt: nowIso() });

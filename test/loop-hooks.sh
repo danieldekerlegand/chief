@@ -49,6 +49,9 @@ ok add imp --wave 1 --title Import; ok loop web --item imp
 for report in "round imp --score 7" "set imp review"; do hook "$(event SessionEnd s1)"; ok $report; [ "$(row)" = 'active critic' ] || fail "PART A · $report took nothing up: $(row)"; ok run report web; done
 # Somebody else's session that looks after the item is not the loop.
 hook "$(event StopFailure s1 '{"error":"rate_limit"}')"; CLAUDE_CODE_SESSION_ID=op ok set imp in-progress; CLAUDE_CODE_SESSION_ID=op ok round imp --score 8; held "PART A · another session set its item" 'The account reached its limit'; again "PART A · the loop itself"
+ok add next --wave 1 --title Next; hook "$(event SessionEnd s1)"; ok set next in-progress; [ "$(row)" = 'active critic' ] || fail "PART A · the next item took nothing up: $(row)"; ok run report web
+# An answer from a terminal is the operator's, and the loop is not back with it.
+ok run ask web q --question Q --options "a: A"; hook "$(event SessionEnd s1)"; ( unset CLAUDECODE CLAUDE_CODE_SESSION_ID; ok run answer web q a ); held "PART A · answered in a terminal" 'Its session ended'; again "PART A · after the answer"
 echo "  ok   PART A — a halted loop is on hold with the reason, and its next report takes it up again"
 
 # ── PART B ───────────────────────────────────────────────────────────────────
@@ -98,6 +101,18 @@ again "PART C · back again"; ok loop web --status active --stage critic; agent 
 git -C "$REPO" add -A; git -C "$REPO" -c user.name=t -c user.email=t@t commit -qm y; git clone -q "$REPO" "$WORK/clone"
 ( cd "$WORK/clone" && CLAUDE_CODE_SESSION_ID=s4 "$ROOT/bin/chief" track loop web --round 4 && CLAUDE_CODE_SESSION_ID=s4 "$ROOT/bin/chief" track run report web ) >/dev/null 2>&1
 [ "$(cat "$WORK"/clone/.github/loop-runs/web-*.json "$WORK/clone/.github/roadmap/roadmap.json" | jq -rc '.loops[0] // . | [.status, .stage, .extensions.held]')" = "$(printf '["active",null,null]\n["active","critic",null]')" ] || fail "PART C · taken up from a clone"
+# The clone's work comes back while the first session is still open here: the loop is no longer its.
+again "PART C · before the hand-over"; git -C "$REPO" add -A; git -C "$REPO" -c user.name=t -c user.email=t@t commit -qm z; git -C "$WORK/clone" fetch -q; git -C "$WORK/clone" checkout -q -f -B over FETCH_HEAD; sleep 1
+( cd "$WORK/clone" && CLAUDE_CODE_SESSION_ID=s4 "$ROOT/bin/chief" track loop web --round 5 && CLAUDE_CODE_SESSION_ID=s4 "$ROOT/bin/chief" track run report web && git add -A && git -c user.name=t -c user.email=t@t commit -qm over ) >/dev/null 2>&1
+git -C "$REPO" pull -q "$WORK/clone" over; before="$(sums)"; hook "$(event SessionEnd s1)"; still "a loop that another clone took over"
+# A worktree is merged and removed, and its session goes on until it hits a limit. Two runs in two worktrees are two.
+git -C "$REPO" worktree add -q -b pr1 "$WORK/pr1"; ( cd "$WORK/pr1" && "$ROOT/bin/chief" track loop web --status active --stage critic && "$ROOT/bin/chief" track run stage web docs passed && "$ROOT/bin/chief" track run stage web map running ) >/dev/null 2>&1
+git -C "$REPO" worktree add -q -b pr2 "$WORK/pr2"; ( cd "$WORK/pr2" && "$ROOT/bin/chief" track run start api --title Api --stages build ) >/dev/null 2>&1
+agent Start f1; agent Stop f1; [ -z "$(jq -r '.nativeSessions[] | select(.externalId == "f1") | .id' "$WORK/pr1"/.github/loop-runs/*.json "$WORK/pr2"/.github/loop-runs/*.json)" ] || fail "PART C · two runs in two worktrees"
+( cd "$WORK/pr2" && "$ROOT/bin/chief" track run finish api cancelled ) >/dev/null 2>&1; agent Start f2
+git -C "$WORK/pr1" add -A; git -C "$WORK/pr1" -c user.name=t -c user.email=t@t commit -qm pr1; git -C "$REPO" merge -q pr1; git -C "$REPO" worktree remove "$WORK/pr1"
+agent Stop f2; [ "$(where f2)" = 'complete hook map null critic' ] || fail "PART C · an agent whose worktree is gone: $(where f2)"
+hook "$(event StopFailure s1 '{"error":"rate_limit"}')"; held "PART C · its worktree is gone" 'The account reached its limit'; again "PART C · in the main checkout"
 echo "  ok   PART C — a subagent is recorded where it was sent, and a loop is found in the worktree it reports from"
 
 # ── PART D ───────────────────────────────────────────────────────────────────

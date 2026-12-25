@@ -46,18 +46,23 @@ to commit. Other settings stay as they are. They call the repository's own copy 
 | The session's turn fails, at a usage limit for one (`StopFailure`) | The loop is `paused`, with the reason |
 | The session ends (`SessionEnd`) | The same |
 | The turn is over, nothing runs in the background, and no wakeup or schedule will start another (`Stop`) | The same |
-| A subagent starts and is done (`SubagentStart`, `SubagentStop`) | It is recorded with the run, and with the stage and round that were open when it was sent. With several open, only with the run, and with several runs, not at all |
+| A subagent starts and is done (`SubagentStart`, `SubagentStop`) | It is recorded with the run, and with the stage and round that were open when it was sent. With several open, only with the run, and when the session has several runs, not at all |
 
 This holds for a run's file and for a loop in the [README tracker](readme-tracker.md) alike, and only for a loop that this
-session was the last to report. It finds the loop in any worktree of the repository, wherever the session stands, and not in another repository or clone.
-The loop's next report makes it `active` again; in the tracker a `round` or `set` for the loop's item is one too, from the same session. A session that takes the loop over says so with `loop` first. When a hook cannot tell whether a session
+session was the last to report, by what the record says once it is pulled. It finds the loop in any worktree of the
+repository, wherever the session stands, and in the main checkout once that worktree is merged and removed. It does not
+look in another repository or clone.
+
+The loop's next report makes it `active` again. In the tracker a `round` or `set` from the same session is one too; with
+several loops, for the loop's own item. A session that takes the loop over says so with `loop` first, and an answer you
+give in a terminal is not a report of the loop. When a hook cannot tell whether a session
 will go on, it says nothing: a session that has ever asked something outside itself to start it again, a scheduled task or
 a watched pull request for one, is not taken for halted at the end of a turn. It never stops or starts a session, and never fails one.
 
 What a hook writes is in the working copy until somebody commits it: a session that has ended does not. The next one commits it before it pulls. On the same
 machine Chief reads it all the same, where that working copy [is named](#reading-them). A session that was killed says nothing. One that you interrupted is not taken for halted: you are there, and it mostly goes on. Where another
 `Stop` hook keeps a session going, the loop reads `paused` until its next report.
-Which session reported last is kept in the checkout's Git directory (`roadmap-loops.json`), and is not committed.
+Which session reported last is kept in the repository's Git directory (`roadmap-loops-….json`), and is not committed.
 
 ## What stays unknown
 
