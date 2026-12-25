@@ -458,16 +458,13 @@ def link_gauntlet_runs(gauntlets: list[dict[str, Any]], runs: list[dict[str, Any
                              "source": active.get("source", "")} if active else None)
 
 
-def workspace_extras(workspace: dict[str, Any], config_path: Path, sources: list[dict[str, Any]]) -> dict[str, Any]:
-    """The shared system and the links to other tools. One that is written wrong is left out, and said to be."""
-    system, links = workspace.get("system"), workspace.get("links")
-    if system is not None and not (isinstance(system, dict) and isinstance(system.get("name"), str) and isinstance(system.get("projects"), list) and all(isinstance(name, str) for name in system["projects"])):
-        sources.append({"id": "system", "kind": "workspace-system", "location": str(config_path), "status": "invalid", "message": "workspace.system needs a name and a list of projects, so it is left out"})
-        system = None
-    if links is not None and not (isinstance(links, list) and all(isinstance(one, dict) and isinstance(one.get("name"), str) and one["name"].strip() and isinstance(one.get("url"), str) and re.fullmatch(r"https?://[^/\s]\S*", one["url"]) for one in links)):
-        sources.append({"id": "links", "kind": "workspace-links", "location": str(config_path), "status": "invalid", "message": "workspace.links needs a name and a web address for each, so they are left out"})
-        links = None
-    return {**({"system": system} if system else {}), **({"links": [{"name": one["name"], "url": one["url"]} for one in links]} if links else {})}
+def setting(workspace: dict[str, Any], name: str, good: Any, needs: str, source: dict[str, str], sources: list[dict[str, Any]]) -> dict[str, Any]:
+    """One optional setting of the workspace. Written wrong, it is left out and said to be."""
+    value = workspace.get(name)
+    if value is None or good(value):
+        return {name: value} if value else {}
+    sources.append(source | {"id": name, "status": "invalid", "message": f"workspace.{name} needs {needs}, so it is left out"})
+    return {}
 
 
 def collect(config_path: Path) -> dict[str, Any]:
@@ -497,7 +494,9 @@ def collect(config_path: Path) -> dict[str, Any]:
         private = {}
     competitor_path = private_root / private.get("competitors", "")
     ideas_path = private_root / private.get("ideas", "")
-    extras = workspace_extras(workspace, config_path, sources)
+    text, web = (lambda one, key: isinstance(one, dict) and isinstance(one.get(key), str) and one[key].strip()), re.compile(r"https?://[^/\s]\S*")
+    extras = setting(workspace, "system", lambda s: text(s, "name") and isinstance(s.get("projects"), list) and all(isinstance(name, str) for name in s["projects"]), "a name and a list of projects", {"kind": "workspace-system", "location": str(config_path)}, sources)
+    extras |= setting(workspace, "links", lambda all_: isinstance(all_, list) and all(text(one, "name") and text(one, "url") and web.fullmatch(one["url"]) for one in all_), "a name and a web address for each", {"kind": "workspace-links", "location": str(config_path)}, sources)
     market_path = private_root / str(private.get("market") or "portfolio/market.json")
     market = None
     if private and (private.get("market") or os.path.lexists(market_path)):
