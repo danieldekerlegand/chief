@@ -244,7 +244,7 @@ const breakage = (m) => {
   if (!source) return null;
   const said = String(source.message || source.status), [, name = '', wrong = ''] = /^invalid: (?:([^$]+): )?\$?\.?(.*)$/s.exec(said) || [], rule = /\.verdict: /.test(wrong) ? 'Use threat, socket or ignore.' : '';
   const given = /\.verdict: '(.*)' is outside/.exec(wrong)?.[1];
-  return { held: time(source.heldFrom), what: given ? `${name || 'A rival'} has the verdict “${given}”, which is not one` : wrong ? `${name || 'One entry'} does not follow the format` : 'The file does not open', code: html`<code>${(wrong || said).split(/(?<=[.\]])/).map((part) => html`${part}<wbr>`)}</code>`, rule,
+  return { held: time(source.heldFrom), what: given ? `${name || 'One rival'}: “${given}” is not a verdict` : wrong ? `${name || 'One entry'} does not follow the format` : 'The file does not open', place: source.location, code: html`<code>${(wrong || said).split(/(?<=[.\]])/).map((part) => html`${part}<wbr>`)}</code>`, rule,
     repair: html`<button type="button" class="tool" data-copy="In ${source.location}, mend this: ${name ? `${name}, ` : ''}${wrong || said}. ${rule} Then read the workspace again." data-done="Copied. Paste it into a session">Copy the repair for a session</button>` };
 };
 const noRecord = (m) => { const broken = breakage(m), had = readable(seenMarket({ key: seenKey(page.snapshot.workspace) }));
@@ -451,7 +451,7 @@ function draw(moved) {
   const views = VIEWS.map((v) => (v ? html`<a href="${to(v[0])}" ${v === chosen && (m || parts[0]) ? html`aria-current="page"` : ''}>${v[1]}${m && v[2](m) ? html`<b class="${v[0] === 'decisions' || (v[0] === 'sources' && m.gaps.length) ? 'hot' : ''}">${v[2](m)}</b>` : ''}</a>` : html`<hr>`).markup).join('') + (m?.links.some((l) => link(l.url)) ? html`<hr>${m.links.filter((l) => link(l.url)).map((l) => html`<a href="${link(l.url)}" target="_blank" rel="noreferrer" title="${l.name}"><span class="clip">${l.name}</span><b aria-hidden="true">↗</b></a>`)}`.markup : '');
   if (views !== page.views) swap($('#nav'), page.views = views)();
   const line = lost(m, now).markup || '', news = line && !$('#lost').innerHTML;
-  if (line !== page.line) $('#lost').innerHTML = page.line = line;
+  if (line !== page.line) swap($('#lost'), page.line = line)();
   if (news) setTimeout(() => { const at = document.activeElement; if (at.closest('#content') && at.id !== 'content') (at.closest('.row') || at).scrollIntoView({ block: 'nearest' }); });
   const nav = $('#nav'), here = $('#nav a[aria-current]');
   const edges = () => { nav.dataset.edge = `${nav.scrollLeft > 4 ? 'l' : ''}${nav.scrollLeft < nav.scrollWidth - nav.clientWidth - 4 ? 'r' : ''}`; };
@@ -459,15 +459,16 @@ function draw(moved) {
   if (here && page.shown !== here.hash) nav.scrollLeft = here.offsetLeft - nav.offsetLeft - (nav.clientWidth - here.offsetWidth) / 2;
   page.shown = m && here?.hash;
   edges();
-  const broken = m && at === 'market' && breakage(m), held = broken?.held;
+  const broken = m && (at === 'market' || parts[0] === 'project') && breakage(m), held = broken?.held;
   $('#link').innerHTML = html`<i class="link-dot ${page.live && m && !held && !stale(m, now) ? '' : !m && !page.error ? 'idle' : 'off'}"></i>${!m ? (page.error ? 'Not connected' : 'Connecting') : !page.live ? 'Reconnecting' : held ? `Market from ${ago(held, now).toLowerCase()}` : `Read ${ago(m.collected, now).toLowerCase()}`}`.markup;
   if (!m) {
-    content.innerHTML = (page.error ? page.error !== 'unavailable' ? html`${head('Chief answered with an error', '')}${empty(page.error, html`It is running and could not give its last reading. This page asks again every 30 seconds.<br>${retry}`)}` : html`${head('Chief is not answering', '')}${empty('It is not running', API ? 'Chief starts it again by itself, which can take half a minute.' : html`Start it from the chief folder with <code>npm run chiefd</code>, and this page connects by itself.<br><button type="button" class="tool" data-copy="npm run chiefd">Copy the command</button> ${retry}`)}` : html`<div aria-label="Loading" role="status">${head('Reading your workspace', '')}${Array(6).fill(html`<div class="ghost"></div>`)}</div>`).markup;
+    const settle = swap(content, (page.error ? page.error !== 'unavailable' ? html`${head('Chief answered with an error', '')}${empty(page.error, html`It is running and could not give its last reading. This page asks again every 30 seconds.<br>${retry}`)}` : html`${head('Chief is not answering', '')}${empty('It is not running', API ? 'Chief starts it again by itself, which can take half a minute.' : html`Start it from the chief folder with <code>npm run chiefd</code>, and this page connects by itself.<br><button type="button" class="tool" data-copy="npm run chiefd">Copy the command</button> ${retry}`)}` : html`<div aria-label="Loading" role="status">${head('Reading your workspace', '')}${Array(6).fill(html`<div class="ghost"></div>`)}</div>`).markup);
+    settle();
     return;
   }
   const old = stale(m, now);
   page.notice = at === 'sources' ? '' : page.began && m.loops.length ? html`<p class="notice is-good">${badge('passed', 'It is running')}<span>${m.loops[0].title} is your first loop. Open it to follow every round.</span></p>` : m.failed ? html`<p class="notice">${badge('failed', 'Not read')}<span>The last reading failed, so this may be out of date. ${m.failed}</span></p>` : old && page.live ? html`<p class="notice">${badge('quiet', 'Out of date')}<span>Everything here was read ${ago(m.collected, now)}, on ${when(m.collected)}.</span></p>` : '';
-  if (held) page.notice = html`${m.failed ? page.notice : ''}<div class="notice is-held">${badge('failed', 'Newest record not used')}<div><b>${broken.what}.</b> ${broken.rule} Until then you see the record from ${ago(broken.held, now).toLowerCase()}.${old && page.live && !m.failed ? ` All else was read ${ago(m.collected, now)}.` : ''}<div class="ways">${broken.repair}<details id="held-where"><summary>Where it is</summary>${broken.code}</details></div></div></div>`;
+  if (held || (broken && parts[0] === 'project')) page.notice = html`${m.failed ? page.notice : ''}<div class="notice is-held">${badge('failed', held ? 'Newest market record not used' : 'Its rivals are not shown')}<div><b>${broken.what}.</b> ${broken.rule} ${held ? `Until then you see the record from ${ago(held, now).toLowerCase()}.` : 'The market record could not be read.'}${held && old && page.live && !m.failed ? ` All else was read ${ago(m.collected, now)}.` : ''}<div class="ways">${broken.repair}<details id="held-where"><summary>Where it is</summary><code>${broken.place}</code><br>${broken.code}</details></div></div></div>`;
   const next = show[view](m, now, parts).markup;
   document.title = `${m.decisions.length ? `(${m.decisions.length}) ` : ''}${parts[0] === 'rivals' && parts[1] ? `${parts[1]} · ` : parts[0] === 'finding' && m.market ? ((w) => (w ? `${w.ask || w.title} · ` : ''))(m.market.work.find((w) => w.id === parts[1])) : ''}${chosen[1]} · Chief`;
   if (next === page.drawn && !moved) return;
@@ -486,8 +487,9 @@ const again = () => { page.live = true; if (page.lost && Date.now() - page.lost 
 // Its news leaves by itself, but not from under a hand.
 const leave = () => { if ($('#lost').matches(':hover, :focus-within')) setTimeout(leave, 5e3); else if (page.back) { page.back = null; draw(); } };
 const lost = (m, now) => {
+  const age = m ? ` What you see was read ${ago(m.collected, now).toLowerCase()}.` : '';
   if (!m) return html``;
-  if (page.lost) return now - page.lost < 4e3 ? html`` : html`<i class="link-dot off"></i><span><b>Chief stopped answering at ${new Date(page.lost).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}.</b> You see what it last said.</span>${retry}`;
+  if (page.lost) return now - page.lost < 4e3 ? html`` : html`<i class="link-dot off"></i><span><b>Chief ${page.error.startsWith('Error') ? 'answers with an error' : 'stopped answering'} ${page.error.startsWith('Error') ? 'since' : 'at'} ${new Date(page.lost).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}.</b>${age}</span>${retry}`;
   if (!page.back) return html``;
   const ids = (one) => one.decisions.map((d) => d.id), less = (a, b) => a.filter((id) => !b.includes(id)).length, old = page.back.market, moved = m.market && old ? changes(m.market, digest(old.record, 0)) : [], count = (of) => moved.reduce((n, c) => n + of(c), 0);
   const told = [[count((c) => c.threats.length + c.work.length), (n) => html`<a href="${to('market', 'feed')}">${plural(n, 'finding')} new</a>`], [less(ids(m), ids(page.back)), (n) => html`<a href="${to('decisions')}">${plural(n, 'decision')} for you</a>`], [count((c) => c.gone), (n) => `${n} no longer a threat`], [count((c) => c.done), (n) => `${plural(n, 'finding')} gone`], [less(ids(page.back), ids(m)), (n) => `${plural(n, 'decision')} settled`], [count((c) => c.pressed.length + c.others + c.waiting + c.dropped), (n) => `${plural(n, 'other change')}`]].filter(([n]) => n).map(([n, say], i) => html`${i ? ', ' : ''}${say(n)}`);
@@ -575,7 +577,7 @@ addEventListener('keydown', (event) => {
   if (event.metaKey || event.ctrlKey || event.altKey) return;
   const typing = event.target.matches('input[type="search"]');
   if (event.key === 'Escape' && $('#key[open]')) { $('#key').open = false; $('#key summary').focus(); return; }
-  if (event.key === 'Escape') { if (typing) { const empty = !event.target.value; event.target.value = ''; page.query = ''; draw(true); if (empty) $('#content').focus(); } else if (INSIDE[route()[0]] && places.size) history.back(); else if (INSIDE[route()[0]]) location.hash = to(INSIDE[route()[0]]); }
+  if (event.key === 'Escape') { if (typing) { const empty = !event.target.value; event.target.value = ''; page.query = ''; draw(true); if (empty) $('#content').focus(); } else if (event.target.closest('#content details.line[open]')) { const line = event.target.closest('details.line'); line.open = false; line.querySelector('summary').focus(); } else if (INSIDE[route()[0]] && places.size) history.back(); else if (INSIDE[route()[0]]) location.hash = to(INSIDE[route()[0]]); }
   if (typing) return;
   if (event.key === '/') { event.preventDefault(); $('#search').focus(); }
   if (event.key === 'j' || event.key === 'k') {
