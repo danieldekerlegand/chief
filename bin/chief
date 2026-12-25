@@ -175,6 +175,7 @@ Usage:
                               \`track follow <folder>\` has Chief Observatory read the repositories
                               in that folder. \`track run\` writes one status file per run of a loop,
                               with or without a tracker, and \`track skill\` teaches Claude Code to.
+                              \`track hooks\` has Claude Code say when a loop's session stops or fails.
                               See docs/reference/readme-tracker.md and docs/reference/loop-runs.md
   chief cigate [-a] [-v]      DID THE DECLARED CI GATE ACTUALLY RUN? A report, never a block.
        [--head|--sha SHA]     \`--records\` reads it BACKWARDS off completed/: which gates
@@ -1274,6 +1275,23 @@ cmd_track() {
     [ -e "$copy" ] || cp "$ours" "$copy" || return 1
     echo "wrote .claude/skills/loop-status/SKILL.md, which uses scripts/roadmap-tracker.mjs — commit both"
     cmp -s "$ours" "$copy" || { echo "chief track: scripts/roadmap-tracker.mjs is not chief $VERSION's — run 'chief track vendor'" >&2; return 1; }
+    return 0
+  fi
+  if [ "${1:-}" = hooks ]; then
+    [ "$#" = 1 ] || { echo "chief track: hooks takes no arguments" >&2; return 2; }
+    command -v jq >/dev/null 2>&1 || { echo "chief track: hooks needs jq on PATH" >&2; return 2; }
+    [ -e "$copy" ] || { echo "chief track: there is no scripts/roadmap-tracker.mjs for a hook to call — 'chief track skill' or 'chief track vendor' puts it there" >&2; return 2; }
+    grep -q '^  hook() {' "$copy" || { echo "chief track: scripts/roadmap-tracker.mjs is too old to have a hook — run 'chief track vendor'" >&2; return 2; }
+    local settings="$repo/.claude/settings.json"
+    mkdir -p "$repo/.claude" || return 1
+    # Everything else in the file stays. A second run replaces chief's own lines and adds none.
+    { if [ -s "$settings" ]; then cat "$settings"; else echo '{}'; fi; } | jq '
+      "ROADMAP_ROOT=\"$(git rev-parse --show-toplevel 2>/dev/null)\" node \"$CLAUDE_PROJECT_DIR/scripts/roadmap-tracker.mjs\" hook" as $command
+      | reduce ("Stop", "StopFailure", "SubagentStop", "SessionEnd") as $event (.;
+          .hooks[$event] = ((.hooks[$event] // [] | map(.hooks |= map(select(.command != $command))) | map(select(.hooks != [])))
+            + [{hooks: [{type: "command", command: $command, timeout: 20}]}]))' > "$settings.new" && mv "$settings.new" "$settings" \
+      || { rm -f "$settings.new"; echo "chief track: .claude/settings.json could not be changed" >&2; return 2; }
+    echo "Claude Code tells this repo's loop reports when a session stops, fails or ends — commit .claude/settings.json"
     return 0
   fi
   if [ "${1:-}" = init ]; then

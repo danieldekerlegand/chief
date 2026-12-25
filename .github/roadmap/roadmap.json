@@ -3,7 +3,7 @@
   "project": "chief",
   "title": "chief — roadmap and loop tracker",
   "lede": "chief started as a Ralph-loop tasklist runner and is now an observer-first observatory: contracts, collectors, chiefd and a portfolio app. The direction from here: make chief the easy way to follow many long-running gauntlet loops across repos, machines, harnesses (Claude Code, Codex, Antigravity, Devin, OpenCode) and companies — by owning the README tracker this page is drawn with, reading each harness's own state read-only, and using Git and GitHub as the transport and the second display.",
-  "updated": "2026-12-25T07:55:50+00:00",
+  "updated": "2026-12-25T08:00:10+00:00",
   "nextUp": "the three operator decisions in wave 1, then green CI with the Python suites in the gate.",
   "waves": [
     {
@@ -728,9 +728,10 @@
       "wave": 4,
       "id": "claude-hooks-sidecar",
       "title": "Claude Code hooks (Stop, SubagentStop) write loop-run sidecars and tracker rows",
-      "status": "todo",
+      "status": "in-progress",
       "category": "feature",
-      "source": "gap: attribution 'hook' exists, nothing uses it"
+      "source": "gap: attribution 'hook' exists, nothing uses it",
+      "note": "Done when: chief track hooks adds Claude Code hooks to a repository and keeps its other settings; a loop whose session fails, ends, or stops with nothing scheduled is paused with the reason, in its run file and its tracker row, until it reports again; a subagent is recorded where it worked; nothing is said of a session that goes on or cannot be told; and a hook never fails a session."
     },
     {
       "wave": 4,
@@ -1822,10 +1823,10 @@
       "item": "loop-sidecar-kit",
       "harness": "claude-code",
       "machine": "claude.ai cloud session",
-      "summary": "Building the writer for loop status files: chief track run, and a skill that uses it.",
+      "summary": "The writer for loop status files is with its third critic. The Claude Code hooks that say when a loop's session stopped are built and wait for theirs.",
       "title": "Backlog and observatory UI",
-      "round": 2,
-      "updatedAt": "2026-12-25T07:51:40+00:00",
+      "round": 3,
+      "updatedAt": "2026-12-25T08:00:10+00:00",
       "stage": "critic"
     }
   ]

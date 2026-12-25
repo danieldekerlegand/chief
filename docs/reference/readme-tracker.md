@@ -15,7 +15,7 @@ JSON file; the section and its bars are rendered from it and never edited by han
 ## Commands
 
 `chief track <command>` runs chief's renderer on the repository you are in. It needs Node 18 or later and
-no `.chief/config`. The vendored copy takes the same commands, except `init`, `vendor`, `skill`, `follow` and the drift half of
+no `.chief/config`. The vendored copy takes the same commands, except `init`, `vendor`, `skill`, `hooks`, `follow` and the drift half of
 `--check`, as `node scripts/roadmap-tracker.mjs <command>`.
 
 | Command | Does |
@@ -37,6 +37,7 @@ no `.chief/config`. The vendored copy takes the same commands, except `init`, `v
 | `chief track merge [--take ours\|theirs]` | Settle a git [merge conflict](#two-branches-one-tracker) in the tracker |
 | `chief track run <start\|stage\|round\|report\|ask\|answer\|finish> <lane> …` | Write [one status file per run](loop-runs.md) of a loop. It needs no tracker |
 | `chief track skill` | Give the repository a Claude Code skill that writes those files |
+| `chief track hooks` | Have Claude Code itself say when a loop's session [stops, fails or ends](loop-runs.md#when-the-session-stops) |
 
 A command that would leave the state unsound (an unknown status, a wave or item that does not exist, an
 option it does not take) exits 2 and changes nothing.

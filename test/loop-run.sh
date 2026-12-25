@@ -42,7 +42,7 @@ CLAUDE_CODE_SESSION_ID=session-two ok answer web store lite
 is web '[.lanes[0].stages[1].status, .operatorDecisions[0].selectedOptionId] | tostring' '["queued","lite"]' "PART A · an answer"
 ok report web --status paused --summary "usage limit"
 ok stage web port running --cap 2; is web '.status' active "PART A · a paused run that went on"
-is web '[.nativeSessions[] | "\(.externalId) \(.status) \(.links[0].stageId)"] | join("|")' 'session-one unknown port|session-two unknown port' "PART A · its sessions"
+is web '[.nativeSessions[] | "\(.externalId) \(.status) \(.links[0].stageId)"] | join("|")' 'session-two unknown port|session-one unknown port' "PART A · its sessions"
 ok stage web extra skipped --title "An extra"; ok stage web port capped
 ok finish web complete --summary "All done" --active-seconds 5400
 is web '[.status, .runtime.activeSeconds, .runtime.activeApproximate, .runtime.pauseReasons[0], .lanes[0].progress.percent, .lanes[0].summary] | tostring' '["complete",5400,true,"usage limit",100,"All done"]' "PART A · the end"

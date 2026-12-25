@@ -1,0 +1,79 @@
+#!/usr/bin/env bash
+# test/loop-hooks.sh — `chief track hooks`: Claude Code says when a loop's session stopped, failed or ended.
+#
+#   PART A  the command that is installed, run as Claude Code runs it, puts a halted loop on hold with the reason, and
+#           the loop's next report takes it up again. Settings that were there stay.
+#   PART B  it says nothing of a session that goes on, that is not the loop's, or that it cannot tell about.
+#   PART C  a subagent is recorded with the stage and the round it worked in.
+#   PART D  it never fails and never prints: a Stop hook that exits 2 keeps the session from stopping.
+set -euo pipefail
+
+ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"; . "$ROOT/test/lib.sh"
+WORK="$(mktemp -d)"
+trap 'rm -rf "$WORK"' EXIT
+fail() { echo "LOOP-HOOKS FAIL: $*" >&2; exit 1; }
+for tool in node python3; do command -v "$tool" >/dev/null 2>&1 || { echo "LOOP-HOOKS SKIP — $tool not installed"; exit 0; }; done
+
+REPO="$WORK/my repo"; mkdir -p "$REPO/.claude" "$REPO/src"; git -C "$REPO" init -q; printf '# r\n' > "$REPO/README.md"
+export CLAUDECODE=1 CLAUDE_CODE_SESSION_ID=s1 CLAUDE_PROJECT_DIR="$REPO"
+track() { ( cd "$REPO" && "$ROOT/bin/chief" track "$@" ) > "$WORK/said" 2>&1; }
+ok() { track "$@" || fail "refused: $* — $(cat "$WORK/said")"; }
+printf '{"permissions": {"allow": ["Bash(ls)"]}, "hooks": {"Stop": [{"hooks": [{"type": "command", "command": "mine"}]}]}}' > "$REPO/.claude/settings.json"
+track hooks && fail "PART A · hooks with nothing to call"
+ok init; ok skill; ok hooks; ok hooks
+SET="$REPO/.claude/settings.json"
+[ "$(jq -r '[.permissions.allow[0], (.hooks.Stop | length), .hooks.Stop[0].hooks[0].command, (.hooks.SessionEnd | length)] | join(" ")' "$SET")" = 'Bash(ls) 2 mine 1' ] || fail "PART A · the settings: $(cat "$SET")"
+# As Claude Code runs it: the settings' own command line, in a shell, where the session stands, with the event on stdin.
+hook() { ( cd "$REPO/src" && printf '%s' "$1" | bash -c "$(jq -r --arg e "$(jq -r .hook_event_name <<<"$1")" '.hooks[$e][-1].hooks[0].command' "$SET")" ) > "$WORK/out" 2> "$WORK/err" || fail "a hook exited $?: $1"; [ ! -s "$WORK/out" ] || fail "a hook printed: $(cat "$WORK/out")"; }
+event() { jq -nc --arg e "$1" --arg s "$2" --arg t "$WORK/transcript" --argjson more "${3:-{\}}" '{hook_event_name: $e, session_id: $s, transcript_path: $t} + $more'; }
+says() { printf '%s\n' "$@" > "$WORK/transcript"; }
+ASKED='{"type":"user","message":{"role":"user","content":"go"}}'
+WOKEN='{"type":"assistant","message":{"content":[{"type":"tool_use","name":"ScheduleWakeup","input":{"delaySeconds":60}}]}}'
+RESULT='{"type":"user","message":{"content":[{"type":"tool_result","content":"ok"}]}}'
+QUIET='{"background_tasks":[],"session_crons":[]}'
+run() { jq -r "$1" "$REPO"/.github/loop-runs/web-*.json; }
+row() { jq -r '.loops[0] | "\(.status) \(.stage)"' "$REPO/.github/roadmap/roadmap.json"; }
+held() { [ "$(run '"\(.status) \(.runtime.pauseReasons[-1])"')" = "paused $2" ] && [ "$(row)" = "paused $2" ] || fail "$1: $(run '.status, .runtime.pauseReasons[-1]') / $(row)"
+  python3 "$ROOT/collectors/gauntlet/validate_observation.py" "$REPO"/.github/loop-runs/web-*.json >/dev/null || fail "$1 · the record"; track --check || fail "$1 · the README: $(cat "$WORK/said")"; }
+going() { [ "$(run .status)" = active ] && [ "$(row)" = 'active critic' ] || fail "$1: $(run .status) / $(row)"; }
+again() { ok run stage web map running; ok loop web; going "$1 · taken up again"; }
+ok loop web --status active --stage critic --title Web; ok run start web --title Web --stages "map: Map it"
+says "$ASKED" "$RESULT"
+hook "$(event Stop s1 "$QUIET")"; held "PART A · nothing scheduled" 'Its session stopped with nothing scheduled'
+[ "$(run '.nativeSessions[-1] | "\(.status) \(.attribution)"')" = 'waiting hook' ] || fail "PART A · the session's own state"
+again "PART A"; [ "$(run '.nativeSessions[-1] | "\(.status) \(.attribution)"')" = 'unknown tracker' ] || fail "PART A · a session that went on"
+hook "$(event StopFailure s1 '{"error":"rate_limit"}')"; held "PART A · a limit" 'The account reached its limit'; [ "$(run '.nativeSessions[-1].status')" = rate-limited ] || fail "PART A · a session at its limit"; again "PART A · after a limit"
+ok run report web --status paused --summary "Out for lunch"; ok run report web --summary "Still out"; [ "$(run .status)" = paused ] || fail "PART A · a pause that the loop itself reported"; again "PART A · after a pause of its own"
+hook "$(event SessionEnd s1 '{"reason":"other"}')"; held "PART A · the end" 'Its session ended'; ok run report web --summary "Back"; [ "$(run .status)" = active ] || fail "PART A · a report took nothing up"; again "PART A · after the end"
+echo "  ok   PART A — a halted loop is on hold with the reason, and its next report takes it up again"
+
+# ── PART B ───────────────────────────────────────────────────────────────────
+sums() { cat "$REPO"/.github/loop-runs/*.json "$REPO/.github/roadmap/roadmap.json" | cksum; }
+before="$(sums)"; still() { [ "$(sums)" = "$before" ] || fail "PART B · $1"; }
+hook "$(event Stop s1 '{"background_tasks":[{"id":"x"}],"session_crons":[]}')"; still "work in the background"
+hook "$(event Stop s1 '{"background_tasks":[],"session_crons":[{"id":"x"}]}')"; still "a schedule"
+hook "$(event Stop s1)"; still "a Claude Code that does not say what is scheduled"
+says "$ASKED" "$WOKEN" "$RESULT"; hook "$(event Stop s1 "$QUIET")"; still "a wakeup"
+says "$RESULT"; hook "$(event Stop s1 "$QUIET")"; still "a turn whose beginning is not in the transcript"
+hook "$(event Stop s1 "$QUIET" | jq -c '.transcript_path = "/none"')"; still "no transcript"
+hook "$(event SessionEnd s2)"; still "another session"
+CLAUDE_CODE_SESSION_ID=s2 ok loop web; CLAUDE_CODE_SESSION_ID=s2 ok run stage web map running; before="$(sums)"
+hook "$(event SessionEnd s1)"; still "a session that handed the loop on"
+ok loop web --status blocked; ok run report web --status blocked; before="$(sums)"; hook "$(event SessionEnd s1)"; still "a loop that is blocked already"
+ok loop web --status active --stage critic; ok run round web map judging
+echo "  ok   PART B — nothing is said of a session that goes on, is another's, or cannot be told"
+
+# ── PART C ───────────────────────────────────────────────────────────────────
+hook "$(event SubagentStop s1 '{"agent_id":"a7","agent_type":"critic"}')"
+[ "$(run '.nativeSessions[] | select(.externalId == "a7") | "\(.status) \(.attribution) \(.links[0].stageId) \(.links[0].roundId) \(.extensions["claude-code"].agentType)"')" = 'complete hook map map/r1 critic' ] || fail "PART C · $(run .nativeSessions)"
+going "PART C · the loop goes on"; hook "$(event SessionEnd s1)"; held "PART C · the session is still the run's" 'Its session ended'; again "PART C"
+echo "  ok   PART C — a subagent is recorded where it worked"
+
+# ── PART D ───────────────────────────────────────────────────────────────────
+cp "$REPO/.github/roadmap/roadmap.json" "$WORK/state"; printf '<<<<<<< HEAD\n' > "$REPO/.github/roadmap/roadmap.json"
+hook "$(event SessionEnd s1)"; [ "$(run .status)" = paused ] || fail "PART D · a tracker in a conflict kept the run's file from being written"
+cp "$WORK/state" "$REPO/.github/roadmap/roadmap.json"
+printf 'not json' | ( cd "$REPO" && node scripts/roadmap-tracker.mjs hook ) > "$WORK/out" 2>/dev/null || fail "PART D · no event"
+printf '{' > "$SET"; track hooks && fail "PART D · settings that cannot be read"; [ "$(cat "$SET")" = '{' ] || fail "PART D · the settings were changed"
+echo "  ok   PART D — a hook never fails, and settings that cannot be read are left alone"
+echo "LOOP-HOOKS PASS — a loop whose session is gone does not go on saying that it is active"

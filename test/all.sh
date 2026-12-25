@@ -45,7 +45,7 @@ BASH_SUITE=(
   smoke usage usage-report concurrency machine-budget gate-budget load-admission concurrency-monitor host-isolation signal-cleanup mid-run-admission admission-refusals provider provider-conformance ratelimit provider-unavailable provider-backoff provider-credit worktree-pending limitstate limitresume limitmonitor activity-line turn-activity-row pause plan-review research liveliness monitor monitor-orphan ps-all teardown reapscope reapenv reap-escaped sweep bystander noworkguard evidence-gate criteria-scope measured-bars terminal-false repeat-stop retire-negative unverified-resume boundary-demotion bookkeeping-progress five-cases stall-flag suspectlimit unavailnote noworkguard-jsononly headless events container account-env
   status-deps status-scope status-categories status-json status-perf park-reasons parked-decisions decision decision-agent decision-e2e
   stale-resume conflict-forensics rebase-refusal dirty-checkout submodule-gitlink submodule-resume touches-audit
-  quality-ratchet overlap-zones zone-surface zone-friction resolution-deletions resolution-incident merge-batch merge-checkout verify-cache verify-stream stream-activity cigate track track-sync loop-run portfolio-board console-dry-run console-credential console-observed
+  quality-ratchet overlap-zones zone-surface zone-friction resolution-deletions resolution-incident merge-batch merge-checkout verify-cache verify-stream stream-activity cigate track track-sync loop-run loop-hooks portfolio-board console-dry-run console-credential console-observed
   gen doc-sync
   crossrepo doc-claims submodule nested-submodule nested-submodule-pointer retry-on-failure per-tasklist-verify retire-dirty-tasklist
   version-bump update-reroot python-suites

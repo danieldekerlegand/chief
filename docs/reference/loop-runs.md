@@ -35,6 +35,27 @@ In Claude Code each command records which session reports, by itself; `--session
 harness gives both `--session <id>`, its own id for the session, and `--harness`: `codex`, `opencode`, `chief`,
 `devin`, `amp` or `other`. A command that is refused exits 2 and changes nothing.
 
+## When the session stops
+
+A session that hits a usage limit cannot report it, and its loop goes on saying `active`. `chief track hooks` adds
+four [Claude Code hooks](https://code.claude.com/docs/en/hooks) to the repository's `.claude/settings.json`, for you
+to commit. Other settings stay as they are. They call the repository's own copy of the script:
+
+| When | Then |
+|---|---|
+| The session's turn fails, at a usage limit for one (`StopFailure`) | The loop is `paused`, with the reason |
+| The session ends (`SessionEnd`) | The same |
+| The turn is over, nothing runs in the background, and no wakeup or schedule will start another (`Stop`) | The same |
+| A subagent is done (`SubagentStop`) | It is recorded with the run, the stage and the open round it worked in |
+
+This holds for a run's file and for a loop in the [README tracker](readme-tracker.md) alike, and only for a loop that this
+session was the last to report. The loop's next report makes it `active` again. When a hook cannot tell whether a session
+will go on, it says nothing. It never stops or starts a session, and never fails one.
+
+What a hook writes is in the working copy until somebody commits it: a session that has ended does not. On the same
+machine Chief reads it all the same. A session that was killed, or that you interrupted, runs no hook that says so.
+For the tracker, which session reported last is kept in the checkout's Git directory (`roadmap-loops.json`), not in the tracker.
+
 ## What stays unknown
 
 The writer records what it is told and when. Time at work (`runtime.activeSeconds`) is `null` until the loop
@@ -42,7 +63,7 @@ says it, and approximate then. Time paused is always `null`: a session that dies
 status is `unknown`, because only its harness knows whether it still runs. A round left open when the run ends is
 `unknown` too.
 
-A run whose loop died still reads `active` in the file. The observatory shows when it last reported, and the next
+Without the hooks, a run whose loop died still reads `active` in the file. The observatory shows when it last reported, and the next
 session in that lane goes on with the run or ends it.
 
 A run has one writer. Where two branches wrote the same run all the same, and Git reports a conflict in its file,
