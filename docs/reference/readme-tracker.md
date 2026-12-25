@@ -217,6 +217,9 @@ conflict anywhere else, in the README too, is left to you, and so is a README th
 (`README.md -merge`). So is whether to have a tracker at all, where only one side
 does.
 
+Where both sides start a tracker and git is set to `merge.conflictStyle=diff3`, the README's section is written twice, and
+the command asks you to settle that by hand first.
+
 GitHub cannot do this by itself. A pull request with such a conflict says so until its branch has taken in its base.
 
 ## Keeping copies identical

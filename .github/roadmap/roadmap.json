@@ -3,7 +3,7 @@
   "project": "chief",
   "title": "chief — roadmap and loop tracker",
   "lede": "chief started as a Ralph-loop tasklist runner and is now an observer-first observatory: contracts, collectors, chiefd and a portfolio app. The direction from here: make chief the easy way to follow many long-running gauntlet loops across repos, machines, harnesses (Claude Code, Codex, Antigravity, Devin, OpenCode) and companies — by owning the README tracker this page is drawn with, reading each harness's own state read-only, and using Git and GitHub as the transport and the second display.",
-  "updated": "2026-12-25T02:11:39+00:00",
+  "updated": "2026-12-25T02:16:41+00:00",
   "nextUp": "the three operator decisions in wave 1, then green CI with the Python suites in the gate.",
   "waves": [
     {
@@ -1772,6 +1772,13 @@
           "blockers": 0,
           "majors": 1,
           "note": "180 more random histories. --take dropped an item that both sides had, with its rounds, when the wave it had moved into was gone on the side that was taken. Fixed: it goes back to the wave that side has it in."
+        },
+        {
+          "at": "2026-12-25T02:12:40+00:00",
+          "score": 7,
+          "blockers": 0,
+          "majors": 1,
+          "note": "Two fuzzers, about 950 histories, found nothing. By hand: where one side reopened a finished item and the other finished it again, --take on the finished side left it unfinished without a word."
         }
       ]
     }
@@ -1783,10 +1790,10 @@
       "item": "tracker-merge-conflicts",
       "harness": "claude-code",
       "machine": "claude.ai cloud session",
-      "summary": "The board, Claude schedules and session correlation had their extra round (6, 6, 8). What was found is fixed, and all three wait for the operator. chief track merge is with its fourth critic.",
+      "summary": "chief track merge: the fourth critic's major is fixed, and its fifth and last round is on. The board, Claude schedules and session correlation wait for the operator.",
       "title": "Backlog and observatory UI",
-      "round": 4,
-      "updatedAt": "2026-12-25T02:11:39+00:00",
+      "round": 5,
+      "updatedAt": "2026-12-25T02:16:41+00:00",
       "stage": "build"
     }
   ]

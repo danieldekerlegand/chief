@@ -510,6 +510,7 @@ conflict fixes goes_on; at merge >/dev/null || fail "PART K · fixes and goes_on
 # Removed on one side, and named by something new on the other.
 drops() { edit '.waves |= map(select(.id != 2)) | .items |= map(select(.wave != 2))'; rm "$M/.github/roadmap/wave-2.svg"; }
 fills() { at add new --wave 2 --title N; }
+drops_first() { edit '.waves |= map(select(.id != 1)) | .items |= map(select(.wave != 1)) | .loops = []'; rm "$M/.github/roadmap/wave-1.svg"; }; fills_first() { at add new --wave 1 --title N; }
 conflict drops fills; refused_merge "a wave that is gone" 'items · new names it'
 at merge --take theirs >/dev/null && [ "$(state '[.waves[].id, .items[-1].id] | map(tostring) | join(" ")')" != "1 new" ] && [ "$(state '[.items[] | select(.id == "new")] | length')" = 1 ] || fail "PART K · the wave did not come back with its item"; over
 conflict drops fills; at merge --take ours >/dev/null && [ "$(state '[(.waves | length), ([.items[] | select(.id == "new")] | length)] | join(" ")')" = '1 0' ] || fail "PART K · an item stayed in a wave that is gone: $(cat "$STATE")"
@@ -521,6 +522,21 @@ for way in 'folds moves ours' 'moves folds theirs'; do
   set -- $way; conflict "$1" "$2"; refused_merge "an item moved into a wave that is gone" 'items · a names it'; at merge --take "$3" >/dev/null || fail "PART K · $way"
   [ "$(state '(.items[] | select(.id == "a") | [.wave, (.rounds | length)] | map(tostring) | join(" ")) + " " + (.waves | length | tostring)')" = '1 5 1' ] || fail "PART K · $way: $(cat "$STATE")"; over
 done
+conflict drops_first fills_first; at merge --take theirs >/dev/null; [ "$(state '[.waves[].id] | map(tostring) | join(",")')" = 1,2 ] || fail "PART K · a wave came back in another place"; over
+# What comes back with a loop may need its own wave back.
+on_side() { at loop lane --item from-side; edit '.updated = "2026-01-09T00:00:00Z"'; }; drops_too() { drops; edit '.updated = "2026-01-08T00:00:00Z"'; }
+conflict drops_too on_side; at merge --take theirs >/dev/null || fail "PART K · an item came back without its wave"; [ "$(state '.waves | length')" = 2 ] || fail "PART K · the wave of an item that came back"; over
+conflict drops fills; at merge --take ours | has -q 'new is not taken over: it was added in wave 2, which ours removed' || fail "PART K · an item was left out without a word"; over
+# Finished, opened again on both sides, and finished again on one: the status is the question, and its day goes with it.
+g checkout -q -B was-open main; at set b review >/dev/null; save open; at set b 'done' >/dev/null; edit '(.items[] | select(.id == "b")).doneAt = "2026-01-01T00:00:00Z"' >/dev/null; save closed; g branch -q -f main-then main; g checkout -q -B main
+reopen() { at set b in-progress --note regressed; }; again() { reopen; at round b --score 9; at set b 'done' --note regressed; }
+for way in 'reopen again theirs' 'again reopen ours'; do
+  set -- $way; conflict "$1" "$2"; refused_merge "$way" 'items · b · status: '; at merge --take "$3" >/dev/null
+  [ "$(state '.items[] | select(.id == "b") | .status + " " + (.doneAt > "2026-01-02" | tostring)')" = 'done true' ] || fail "PART K · $way: $(state '.items[] | select(.id == "b")')"; over
+  conflict "$1" "$2"; at merge --take "$([ "$3" = ours ] && echo theirs || echo ours)" >/dev/null
+  [ "$(state '.items[] | select(.id == "b") | .status + " " + (has("doneAt") | tostring)')" = 'in-progress false' ] || fail "PART K · $way, the other: $(state '.items[] | select(.id == "b")')"; over
+done
+g checkout -q -B main main-then
 # One side has no tracker: that is not the command's to decide, and nothing else writes meanwhile.
 none() { rm "$STATE" "$M/.github/roadmap/"*.svg; }
 conflict none fills; refused_merge "a tracker that only theirs has" 'ours has no tracker'; at set a review > "$WORK/out" 2>&1 && fail "PART K · a command wrote into a conflict without marks"; over
@@ -543,12 +559,12 @@ echo 'README.md -merge' > "$M/.git/info/attributes"; conflict fixes_too goes_too
 unread() { rm "$M/README.md"; }
 conflict unread goes_on; at merge > "$WORK/out" || fail "PART K · a README that one side removed: $(cat "$WORK/out")"; has -q '  README.md' < "$WORK/out" || fail "PART K · that one side removed the README was settled unasked"; over
 # Rounds that say the same are as many as there were, and one that both sides have is there once.
-twice() { edit '(.items[] | select(.id == "a")).rounds |= [{at: "2026-01-01", score: 7}, {at: "2026-01-01", score: 7}] + .'; }
+twice() { edit '(.items[] | select(.id == "a")).rounds |= [{at: "2026-01-01", score: 7}, {at: "2026-01-01", score: 7}, {score: 4}] + .'; }
 g checkout -q -B main-was main; twice >/dev/null; save twice; g checkout -q -B main
 more() { at round a --score 1; }; most() { at round a --score 2; }
-conflict more most; at merge >/dev/null; [ "$(state '[.items[] | select(.id == "a").rounds[].score] | join(",")')" = 7,7,5,8,9,1,2 ] || fail "PART K · rounds of one day: $(state '[.items[] | select(.id == "a").rounds[].score] | join(",")')"; over
+conflict more most; at merge >/dev/null; [ "$(state '[.items[] | select(.id == "a").rounds[].score] | join(",")')" = 7,7,4,5,8,9,1,2 ] || fail "PART K · rounds of one day: $(state '[.items[] | select(.id == "a").rounds[].score] | join(",")')"; over
 picked() { git -C "$M" show more:.github/roadmap/roadmap.json > "$STATE"; at round a --score 3; }
-conflict more picked; at merge >/dev/null; [ "$(state '[.items[] | select(.id == "a").rounds[].score] | join(",")')" = 7,7,5,8,9,1,3 ] || fail "PART K · a round both sides have is there twice"; over
+conflict more picked; at merge >/dev/null; [ "$(state '[.items[] | select(.id == "a").rounds[].score] | join(",")')" = 7,7,4,5,8,9,1,3 ] || fail "PART K · a round both sides have is there twice"; over
 # A report with a time is newer than one without; an item that is gone is named, and leaves the loop on --take.
 untimed() { edit '.loops[0] |= (del(.updatedAt) | .title = "by hand")'; }; reports() { at loop lane --summary fresh; }
 conflict untimed reports; at merge >/dev/null; [ "$(state '.loops[0].summary')" = fresh ] || fail "PART K · a report without a time won"; over
@@ -574,6 +590,15 @@ for f in x:y y:x; do g checkout -q -B "m${f%:*}" "${f%:*}"; g merge "${f#*:}" ||
 g merge mx && fail "PART K · the crossed branches do not conflict"; [ "$(git -C "$M" merge-base --all my mx | grep -c .)" = 2 ] || fail "PART K · the branches are not crossed"
 at merge > "$WORK/out" 2>&1 || fail "PART K · crossed branches: $(cat "$WORK/out")"
 [ "$(state '[.items[] | select(.id | startswith("only-")) | "\(.id)\(.rounds | length)"] | sort | join(" ")')" = 'only-x1 only-y1' ] || fail "PART K · crossed branches lost something: $(cat "$STATE")"
+# One of two common ancestors may have had no tracker yet.
+over; g checkout -q -B bare main; none; save bare; g checkout -q -B x bare; echo x > "$M/x"; save x; g checkout -q -B y bare; g checkout main -- .github; save y
+for f in x:y y:x; do g checkout -q -B "m${f%:*}" "${f%:*}"; g merge --no-edit "${f#*:}"; at round a --score "$([ "$f" = x:y ] && echo 2 || echo 3)" >/dev/null; save again; done
+g merge mx && fail "PART K · the late tracker does not conflict"; at merge > "$WORK/out" 2>&1 || fail "PART K · an ancestor without a tracker: $(cat "$WORK/out")"; over
+# A tracker with its own copy of the script need not be at the top of its repository.
+g checkout -q -B nested main; mkdir "$M/pkg"; g mv .github README.md pkg/; mkdir "$M/pkg/scripts"; cp "$ROOT/scripts/roadmap-tracker.mjs" "$M/pkg/scripts/"; save nested
+for f in 2 3; do g checkout -q -B "n$f" nested; node "$M/pkg/scripts/roadmap-tracker.mjs" round a --score "$f" >/dev/null; save "n$f"; done
+g merge n2 && fail "PART K · the nested trackers do not conflict"; node "$M/pkg/scripts/roadmap-tracker.mjs" merge > "$WORK/out" 2>&1 || fail "PART K · in a folder: $(cat "$WORK/out")"
+[ "$(jq '[.items[] | select(.id == "a").rounds[].score] | .[-2:] | add' "$M/pkg/.github/roadmap/roadmap.json")" = 5 ] || fail "PART K · in a folder: a round was lost"
 echo "  ok   PART K — a conflict in the tracker is settled item by item, a contradiction is named, and other text is left alone"
 
 echo "TRACK PASS — one CLI drives any repo's tracker, refusals write nothing, and a drifted copy fails"

@@ -764,7 +764,8 @@ function meet(bases, o, t, at, clash) {
     const old = new Set(known.flatMap((l) => [...l.keys()])), fresh = (l) => [...l].filter(([k]) => !old.has(k));
     const was = [...old].map((k) => meet(known.map((l) => l.get(k)), mine.get(k), other.get(k), [...at, k.replace(/ \d+$/, '')], clash));
     const added = [...fresh(mine), ...fresh(other).filter(([k, x]) => !same(x, mine.get(k)))].map(([, x]) => x);
-    return [...was.filter((x) => x !== undefined), ...added].sort((x, y) => (Date.parse(x.at) || 0) - (Date.parse(y.at) || 0));
+    let last = 0;   // one without a time stays behind the one it followed
+    return [...was.filter((x) => x !== undefined), ...added].map((x) => [last = Date.parse(x.at) || last, x]).sort(([x], [y]) => x - y).map(([, x]) => x);
   }
   if (at.length === 1 && ['waves', 'items', 'loops'].includes(list) && all(Array.isArray)) {
     const ids = (l) => (l ?? []).map((x) => String(x.id)), [first, mine, other] = [ids(bases[0]), ids(o), ids(t)];
@@ -777,8 +778,16 @@ function meet(bases, o, t, at, clash) {
   if (all((x) => x && typeof x === 'object' && !Array.isArray(x))) {
     const made = {};
     for (const k of new Set([...Object.keys(o), ...Object.keys(t)])) {
+      if (list === 'items' && at.length === 2 && ['status', 'doneAt'].includes(k) && o.status !== t.status) continue;
       const v = meet(each((b) => b?.[k]), o[k], t[k], [...at, k], clash);
       if (v !== undefined) made[k] = v;
+    }
+    // A status and the day it was reached are one answer: reopened here and finished again there are two.
+    if (list === 'items' && at.length === 2 && o.status !== t.status) {
+      const reached = (x) => [x?.status, x?.doneAt], was = (x) => bases.some((b) => same(reached(b), reached(x)));
+      made.status = was(o) === was(t) ? clash([...at, 'status'], o.status, t.status) : was(t) ? o.status : t.status;
+      const { doneAt } = made.status === o.status ? o : t;
+      if (doneAt) made.doneAt = doneAt; else delete made.doneAt;
     }
     return made;
   }
@@ -906,7 +915,10 @@ const COMMANDS = {
           const is = (y) => String(y.id) === String(x[key]), holder = ['ours', 'theirs'].find((name) => sides[name][kind].some(is));
           if (x[key] === undefined || s[kind].some(is) || !holder) continue;
           if (!take) open.push(`  ${kind} · ${x[key]}: ${holder} has it, and the other side removed it; ${from} · ${x.id} names it`);
-          else if (take === holder) s[kind].push(sides[holder][kind].find(is));
+          else if (take === holder) {   // back to its place, behind what it follows there
+            const there = sides[holder][kind], n = there.findIndex(is), before = there.slice(0, n).map((y) => String(y.id));
+            s[kind].splice(s[kind].findLastIndex((y) => before.includes(String(y.id))) + 1, 0, there[n]);
+          }
           else if (key === 'item') delete x.item;
           else {
             // Without its wave, an item is where the side that was taken has it. One which that side never had goes.
