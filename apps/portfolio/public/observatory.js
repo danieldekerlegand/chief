@@ -242,14 +242,15 @@ const idle = (r) => (r.counts.threat ? 'Threats known, nothing planned' : r.coun
 const breakage = (m) => {
   const source = m.sources.find((s) => s.kind === 'market-record' && !s.ok && (s.heldFrom || !m.market));
   if (!source) return null;
-  const said = String(source.message || source.status), [, name = '', wrong = ''] = /^invalid: (?:([^$]+): )?\$?\.?(.*)$/s.exec(said) || [], rule = /\.verdict: /.test(wrong) ? 'A verdict is threat, socket or ignore.' : '';
-  return { held: time(source.heldFrom), what: wrong ? `${name || 'One entry'} does not follow the format` : 'The file does not open', code: html`<code>${(wrong || said).split(/(?<=[.\]])/).map((part) => html`${part}<wbr>`)}</code>`, rule,
+  const said = String(source.message || source.status), [, name = '', wrong = ''] = /^invalid: (?:([^$]+): )?\$?\.?(.*)$/s.exec(said) || [], rule = /\.verdict: /.test(wrong) ? 'Use threat, socket or ignore.' : '';
+  const given = /\.verdict: '(.*)' is outside/.exec(wrong)?.[1];
+  return { held: time(source.heldFrom), what: given ? `${name || 'A rival'} has the verdict “${given}”, which is not one` : wrong ? `${name || 'One entry'} does not follow the format` : 'The file does not open', code: html`<code>${(wrong || said).split(/(?<=[.\]])/).map((part) => html`${part}<wbr>`)}</code>`, rule,
     repair: html`<button type="button" class="tool" data-copy="In ${source.location}, mend this: ${name ? `${name}, ` : ''}${wrong || said}. ${rule} Then read the workspace again." data-done="Copied. Paste it into a session">Copy the repair for a session</button>` };
 };
 const noRecord = (m) => { const broken = breakage(m), had = readable(seenMarket({ key: seenKey(page.snapshot.workspace) }));
   return broken ? html`${head('The market record could not be read', 'What it says of your projects is not shown, because part of it might be wrong.')}${empty(broken.what, html`${broken.code}${broken.rule ? html`<br>${broken.rule}` : ''}<br>${broken.repair}<br><a class="link" href="${to('sources')}">See it under Sources</a>`)}`
     : had ? html`${head('The market record is missing', 'There was one when you last looked. What you read is kept for when it is back.')}${empty('It was not in the last reading', html`What was read, and from where, is under <a class="link" href="${to('sources')}">Sources</a>.`)}`
-    : html`${head('Market', 'What changes around your projects, and what to do about it.')}${empty('No market record yet', html`A private workspace writes one, named under <code>private.market</code> in the configuration.`)}`; };
+    : html`${head('Market', 'What changes around your projects, and what to do about it.')}${empty('No market record yet', html`Name one in the configuration, under <code>private</code>:<br><code>"market": "portfolio/market.json"</code><br><button type="button" class="tool" data-copy="${`In ${page.snapshot.workspace?.config || 'the configuration'}, under "private", add "market": "portfolio/market.json", and write that file in the chief.market/v1 format.`}" data-done="Copied. Paste it into a session">Copy the request</button>`)}`; };
 // A question with its choices, ready to paste into a session.
 const asking = (w, answer = '') => [`${w.project}: ${w.ask || w.title}`, w.why, ...(w.options || []).map((o) => `- ${o.choice}: ${o.means}`), w.advice ? `Suggested: ${w.advice}` : '', `My answer: ${answer}`].filter(Boolean).join('\n');
 // What was found, by day. Its filters are in the address, so going back and a kept link bring them along.
@@ -293,8 +294,8 @@ show.market = (m, now, [, view, ...by]) => {
   if (!readable(seen)) seen = seenMarket(k, now, true);
   const news = changes(k, seen), loud = news.filter((c) => c.loud), asks = k.work.filter((w) => w.operator), count = (key) => news.reduce((n, c) => n + (c[key].length ?? c[key]), 0);
   const turned = news.flatMap((c) => [...c.work, ...c.pressed]), turns = new Map(turned.map((w) => [`${w.project}|${w.id}`, w.turn])), turn = (w) => turns.get(`${w.project}|${w.id}`) || '', many = (name) => turned.filter((w) => w.turn === name).length;
-  const told = [count('threats') ? plural(count('threats'), 'new threat') : '', many('New question') ? plural(many('New question'), 'new question') : '', count('gone') ? `${count('gone')} no longer ${count('gone') === 1 ? 'a threat' : 'threats'}` : '', many('New work') ? `${many('New work')} new ${many('New work') === 1 ? 'thing' : 'things'} to do` : ''].filter(Boolean);
-  const aside = [told.slice(2).length ? `${sentence(told.slice(2).join(', '))}.` : '', count('others') ? `${plural(count('others'), 'other')} judged, no threat.` : '', count('waiting') ? `${plural(count('waiting'), 'rival')} not judged yet.` : '', many('Question answered') ? `${plural(many('Question answered'), 'question')} answered.` : '', many('New priority') ? `${plural(many('New priority'), 'priority', 'priorities')} changed.` : '', count('done') ? `${plural(count('done'), 'piece')} of work left the record.` : '', count('dropped') ? `${plural(count('dropped'), 'rival')} left ${count('done') ? 'it too' : 'the record'}.` : ''].filter(Boolean).join(' ');
+  const told = [[count('threats'), (n) => plural(n, 'new threat'), ['feed', 'all', 'threat']], [many('New question'), (n) => plural(n, 'new question'), ['questions']], [count('gone'), (n) => `${n} no longer ${n === 1 ? 'a threat' : 'threats'}`, ['feed']], [many('New work'), (n) => `${n} new ${n === 1 ? 'thing' : 'things'} to do`, ['feed']]].filter(([n]) => n).map(([n, say, way]) => ({ words: say(n), way: to('market', ...way) }));
+  const aside = [told.slice(2).length ? `${sentence(told.slice(2).map((one) => one.words).join(', '))}.` : '', count('others') ? `${plural(count('others'), 'other')} judged, no threat.` : '', count('waiting') ? `${plural(count('waiting'), 'rival')} not judged yet.` : '', many('Question answered') ? `${plural(many('Question answered'), 'question')} answered.` : '', many('New priority') ? `${plural(many('New priority'), 'priority', 'priorities')} changed.` : '', count('done') ? `${plural(count('done'), 'piece')} of work left the record.` : '', count('dropped') ? `${plural(count('dropped'), 'rival')} left ${count('done') ? 'it too' : 'the record'}.` : ''].filter(Boolean).join(' ');
   const wanted = view === 'feed' ? 'feed' : view === 'questions' ? 'questions' : '', still = (r) => !r.work.length && !r.counts.threat && !r.counts.unjudged && !r.partly && r.scanned !== null && now - r.scanned <= 7 * DAY;
   const tag = (w) => (turn(w) ? html`<span class="new">${turn(w)}</span> ` : ''), byNew = (a, b) => Boolean(turn(b)) - Boolean(turn(a));
   // One line a project, that opens in place: what it asks, with the suggested answer, and who is around it.
@@ -315,8 +316,8 @@ show.market = (m, now, [, view, ...by]) => {
   const asksNew = (r) => r.work.filter((w) => turn(w) === 'New question').length, moved = k.rows.filter((r) => loud.some((c) => c.id === r.id)).sort((a, b) => asksNew(b) - asksNew(a)), rest = k.rows.filter((r) => !moved.includes(r)), calm = rest.filter((r) => !r.shared && still(r));
   const group = (name, all) => (all.length ? html`<div class="group"><strong role="heading" aria-level="2">${name}</strong><b class="num">${all.length}</b></div>${all.map((r) => row(r, moved.indexOf(r)))}` : ''), system = k.system || 'Shared system';
   const tab = (id, words, n) => html`<a href="${id ? to('market', id) : to('market')}" ${wanted === id ? html`aria-current="true"` : ''}>${words} <b class="num">${n}</b></a>`;
-  return html`${head(told.length ? sentence(told.slice(0, 2).join(', ')) : aside ? 'No new threats' : asks.length ? `${plural(asks.length, 'question')} for you` : k.tracked ? 'Nothing new' : 'Nothing searched yet', `${told.length || aside ? `Since your ${seen.first ? 'first look' : 'last reading'}, ${ago(seen.at, now).toLowerCase()}. ${aside}` : `${!seen ? 'This browser keeps nothing, so changes cannot be marked.' : seen.first === false ? `Marked as read ${ago(seen.at, now).toLowerCase()}, and no verdict, priority or question is new since.` : ago(seen.at, now) === ago(now, now) ? 'What changes from here on will be marked.' : `Nothing has changed since your first look, ${ago(seen.at, now).toLowerCase()}.`} ${k.tracked ? `${plural(k.tracked, 'rival')} followed.` : 'No rivals are recorded.'}`}${k.updated !== null && now - k.updated > 7 * DAY ? ` The record itself is from ${ago(k.updated, now)}.` : ''}`)}
-    <div class="tabs"><nav aria-label="What to show">${tab('', 'Every project', k.rows.length)}${fed.length || wanted === 'feed' ? tab('feed', 'Feed', fresh ? `${fresh} new` : fed.length) : ''}${asks.length || wanted === 'questions' ? tab('questions', 'Questions for you', asks.length) : ''}</nav>
+  return html`${head(told.length ? html`${told.slice(0, 2).map((one, i) => html`${i ? ', ' : ''}<a href="${one.way}">${i ? one.words : sentence(one.words)}</a>`)}` : aside ? 'No new threats' : asks.length ? `${plural(asks.length, 'question')} for you` : k.tracked ? 'Nothing new' : 'Nothing searched yet', `${told.length || aside ? `Since your ${seen.first ? 'first look' : 'last reading'}, ${ago(seen.at, now).toLowerCase()}. ${aside}` : `${!seen ? 'This browser keeps nothing, so changes cannot be marked.' : seen.first === false ? `Marked as read ${ago(seen.at, now).toLowerCase()}, and no verdict, priority or question is new since.` : ago(seen.at, now) === ago(now, now) ? '' : `Nothing has changed since your first look, ${ago(seen.at, now).toLowerCase()}.`} ${k.tracked ? `${plural(k.tracked, 'rival')} followed.` : 'No rivals are recorded.'}`}${k.updated !== null && now - k.updated > 7 * DAY ? ` The record itself is from ${ago(k.updated, now)}.` : ''}`)}
+    <div class="tabs"><nav aria-label="What to show">${tab('', 'Every project', k.rows.length)}${fed.length || wanted === 'feed' ? tab('feed', 'Feed', fresh ? `${fresh} new` : fed.length) : ''}${asks.length || wanted === 'questions' ? tab('questions', html`<span>Questions<span class="wide"> for you</span></span>`, asks.length) : ''}</nav>
       ${wanted || !k.rivals.length ? '' : html`<span class="legend">${VERDICTS.slice(0, 3).map((v) => html`<span class="strip" data-tip="${sentence(MEANS[v])}"><i class="is-${v}"></i>${WORDS[v]}</span>`)}${count('threats') ? html`<span class="strip"><i class="fresh"></i>New</span>` : ''}</span>`}${news.length ? html`<button type="button" class="tool" id="market-read" data-read>Mark as read</button>` : page.before ? html`<button type="button" class="tool" id="market-undo" data-undo>Undo</button>` : ''}</div>
     ${wanted === 'questions' && !asks.length ? empty('No questions for you', 'What the market record needs you to decide is listed here.') : wanted === 'questions' ? list('asked', ['Question', 'Project', 'Suggested'], [...asks].sort(byNew).map((w) => html`<a class="row" href="${to('finding', w.id)}" data-row><div><h3 aria-level="2">${tag(w)}${w.ask || w.title}</h3><small class="two">${w.why}</small></div><span class="clip">${w.project}</span><small>${w.advice || 'Nothing yet'}</small></a>`))
       : wanted === 'feed' ? feedView(k, fed, by)
@@ -420,7 +421,7 @@ show.find = (m) => {
     hits('Sessions', m.sessions.filter((s) => has(s.title, s.project, s.branch, s.provider)).map((s) => [s.loop || s.likely ? to('loop', s.loop || s.likely) : to('sessions'), s.title, [tool(s.provider), s.project].filter(Boolean).join(' · '), badge(s.status)])),
     hits('Library and sources', [...[...m.proposed, ...m.research, ...m.ideas, ...(m.market ? [] : m.competitors)].filter((r) => has(r.title, r.name, r.project, r.summary)).map((r) => [to('library'), r.title || r.name, r.project || '']), ...m.sources.filter((s) => has(s.name, s.location)).map((s) => [to('sources'), s.name, s.location])]),
   ].filter(Boolean);
-  return html`${head(`Results for “${page.query}”`, parts.length ? 'Enter opens the first one. Esc goes back.' : '')}${parts.length ? parts : empty('Nothing matches', 'Try part of a loop, a project, a stage or a branch.')}`;
+  return html`${head(`Results for “${page.query}”`, parts.length ? 'Enter opens the first one. Esc goes back.' : '')}${parts.length ? parts : empty('Nothing matches', 'Try part of a project, a rival, a roadmap item or a loop.')}`;
 };
 
 const VIEWS = [['loops', 'Loops', (m) => m.loops.filter((l) => l.group !== 'ended').length], ['decisions', 'Decisions', (m) => m.decisions.length], ['sessions', 'Sessions', (m) => m.sessions.length], ['projects', 'Projects', (m) => m.projects.length], ['market', 'Market', (m) => m.market?.work.filter((w) => w.operator).length || 0], ['shots', 'Before and after', (m) => m.shots.length], null,
@@ -442,6 +443,8 @@ function swap(box, markup, moved) {
   };
 }
 
+const retry = html`<button type="button" class="tool" data-retry>Try now</button>`;
+
 /* Drawing. Focus, open lists and dividers outlive a refresh, which can come at any moment. */
 function draw(moved) {
   const parts = route(), now = Date.now(), m = page.model, at = INSIDE[parts[0]] || parts[0], chosen = VIEWS.find((v) => v?.[0] === at) || VIEWS[0], view = page.query ? 'find' : INSIDE[parts[0]] ? parts[0] : chosen[0], content = $('#content');
@@ -449,22 +452,22 @@ function draw(moved) {
   if (views !== page.views) swap($('#nav'), page.views = views)();
   const line = lost(m, now).markup || '', news = line && !$('#lost').innerHTML;
   if (line !== page.line) $('#lost').innerHTML = page.line = line;
-  if (news) setTimeout(() => { const at = document.activeElement; if (at.closest('#content') && at.id !== 'content') at.scrollIntoView({ block: 'nearest' }); });
+  if (news) setTimeout(() => { const at = document.activeElement; if (at.closest('#content') && at.id !== 'content') (at.closest('.row') || at).scrollIntoView({ block: 'nearest' }); });
   const nav = $('#nav'), here = $('#nav a[aria-current]');
   const edges = () => { nav.dataset.edge = `${nav.scrollLeft > 4 ? 'l' : ''}${nav.scrollLeft < nav.scrollWidth - nav.clientWidth - 4 ? 'r' : ''}`; };
   nav.onscroll = edges;
   if (here && page.shown !== here.hash) nav.scrollLeft = here.offsetLeft - nav.offsetLeft - (nav.clientWidth - here.offsetWidth) / 2;
   page.shown = m && here?.hash;
   edges();
-  $('#link').innerHTML = html`<i class="link-dot ${page.live && m && !stale(m, now) ? '' : !m && !page.error ? 'idle' : 'off'}"></i>${!m ? (page.error ? 'Not connected' : 'Connecting') : page.live ? `Read ${ago(m.collected, now).toLowerCase()}` : 'Reconnecting'}`.markup;
+  const broken = m && at === 'market' && breakage(m), held = broken?.held;
+  $('#link').innerHTML = html`<i class="link-dot ${page.live && m && !held && !stale(m, now) ? '' : !m && !page.error ? 'idle' : 'off'}"></i>${!m ? (page.error ? 'Not connected' : 'Connecting') : !page.live ? 'Reconnecting' : held ? `Market from ${ago(held, now).toLowerCase()}` : `Read ${ago(m.collected, now).toLowerCase()}`}`.markup;
   if (!m) {
-    content.innerHTML = (page.error ? page.error !== 'unavailable' ? html`${head('Chief answered with an error', '')}${empty(page.error, 'It is running and could not give its last reading. This page asks again every 30 seconds.')}` : html`${head('Chief is not answering', '')}${empty('It is not running', API ? 'Chief starts it again by itself, which can take half a minute.' : html`Start it from the chief folder with <code>npm run chiefd</code>, and this page connects by itself.<br><button type="button" class="tool" data-copy="npm run chiefd">Copy the command</button>`)}` : html`<div aria-label="Loading" role="status">${head('Reading your workspace', '')}${Array(6).fill(html`<div class="ghost"></div>`)}</div>`).markup;
+    content.innerHTML = (page.error ? page.error !== 'unavailable' ? html`${head('Chief answered with an error', '')}${empty(page.error, html`It is running and could not give its last reading. This page asks again every 30 seconds.<br>${retry}`)}` : html`${head('Chief is not answering', '')}${empty('It is not running', API ? 'Chief starts it again by itself, which can take half a minute.' : html`Start it from the chief folder with <code>npm run chiefd</code>, and this page connects by itself.<br><button type="button" class="tool" data-copy="npm run chiefd">Copy the command</button> ${retry}`)}` : html`<div aria-label="Loading" role="status">${head('Reading your workspace', '')}${Array(6).fill(html`<div class="ghost"></div>`)}</div>`).markup;
     return;
   }
   const old = stale(m, now);
   page.notice = at === 'sources' ? '' : page.began && m.loops.length ? html`<p class="notice is-good">${badge('passed', 'It is running')}<span>${m.loops[0].title} is your first loop. Open it to follow every round.</span></p>` : m.failed ? html`<p class="notice">${badge('failed', 'Not read')}<span>The last reading failed, so this may be out of date. ${m.failed}</span></p>` : old && page.live ? html`<p class="notice">${badge('quiet', 'Out of date')}<span>Everything here was read ${ago(m.collected, now)}, on ${when(m.collected)}.</span></p>` : '';
-  const broken = at === 'market' && breakage(m);
-  if (broken?.held) page.notice = html`${page.notice}<div class="notice is-held">${badge('failed', 'Newest record not used')}<div><b>${broken.what}.</b> Until it does, you see the record from ${ago(broken.held, now).toLowerCase()}.<small>${broken.code}${broken.rule ? html`<br>${broken.rule}` : ''}</small>${broken.repair}</div></div>`;
+  if (held) page.notice = html`${page.notice}<div class="notice is-held">${badge('failed', 'Newest record not used')}<div><b>${broken.what}.</b> ${broken.rule} Until then you see the record from ${ago(broken.held, now).toLowerCase()}.<div class="ways">${broken.repair}<details id="held-where"><summary>Where it is</summary>${broken.code}</details></div></div></div>`;
   const next = show[view](m, now, parts).markup;
   document.title = `${m.decisions.length ? `(${m.decisions.length}) ` : ''}${parts[0] === 'rivals' && parts[1] ? `${parts[1]} · ` : parts[0] === 'finding' && m.market ? ((w) => (w ? `${w.ask || w.title} · ` : ''))(m.market.work.find((w) => w.id === parts[1])) : ''}${chosen[1]} · Chief`;
   if (next === page.drawn && !moved) return;
@@ -479,10 +482,12 @@ function draw(moved) {
 
 /* One line at the foot of every screen while Chief does not answer, and then what is new since. A moment's silence is none. */
 const gone = () => { page.live = false; page.back = null; if (page.lost || !page.model) return; page.lost = Date.now(); page.had = page.model; setTimeout(draw, 4e3); };
-const again = () => { page.live = true; if (page.lost && Date.now() - page.lost > 4e3) page.back = page.had; page.lost = 0; };
+const again = () => { page.live = true; if (page.lost && Date.now() - page.lost > 4e3) { page.back = page.had; setTimeout(leave, 30e3); } page.lost = 0; };
+// Its news leaves by itself, but not from under a hand.
+const leave = () => { if ($('#lost').matches(':hover, :focus-within')) setTimeout(leave, 5e3); else if (page.back) { page.back = null; draw(); } };
 const lost = (m, now) => {
   if (!m) return html``;
-  if (page.lost) return now - page.lost < 4e3 ? html`` : html`<i class="link-dot off"></i><span><b>Chief stopped answering at ${new Date(page.lost).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}.</b> You see what it last said, and the page keeps trying.</span>`;
+  if (page.lost) return now - page.lost < 4e3 ? html`` : html`<i class="link-dot off"></i><span><b>Chief stopped answering at ${new Date(page.lost).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}.</b> You see what it last said.</span>${retry}`;
   if (!page.back) return html``;
   const ids = (one) => one.decisions.map((d) => d.id), less = (a, b) => a.filter((id) => !b.includes(id)).length, old = page.back.market, moved = m.market && old ? changes(m.market, digest(old.record, 0)) : [], count = (of) => moved.reduce((n, c) => n + of(c), 0);
   const told = [[count((c) => c.threats.length + c.work.length), (n) => html`<a href="${to('market', 'feed')}">${plural(n, 'finding')} new</a>`], [less(ids(m), ids(page.back)), (n) => html`<a href="${to('decisions')}">${plural(n, 'decision')} for you</a>`], [count((c) => c.gone), (n) => `${n} no longer a threat`], [count((c) => c.done), (n) => `${plural(n, 'finding')} gone`], [less(ids(page.back), ids(m)), (n) => `${plural(n, 'decision')} settled`], [count((c) => c.pressed.length + c.others + c.waiting + c.dropped), (n) => `${plural(n, 'other change')}`]].filter(([n]) => n).map(([n, say], i) => html`${i ? ', ' : ''}${say(n)}`);
@@ -533,6 +538,7 @@ const stay = () => { const list = document.querySelector('.stay'); if (list) lis
 new ResizeObserver(stay).observe($('#content')); addEventListener('resize', stay); addEventListener('toggle', (event) => { if (event.target.matches?.('.job')) { tie(); stay(); } }, true);
 addEventListener('click', (event) => { const link = event.target.closest('a[href^="#/"]'); if (link) { places.set(location.hash, { y: scrollY, open: [...document.querySelectorAll('#content details[open][id]')].map((d) => d.id), from: link.getAttribute('href'), nth: [...document.querySelectorAll('#content a')].filter((a) => a.getAttribute('href') === link.getAttribute('href')).indexOf(link) }); places.went = true; } }, true);
 $('.skip').addEventListener('click', (event) => { event.preventDefault(); $('#content').focus(); });
+addEventListener('click', (event) => { if (event.target.closest('[data-retry]')) load(); });
 $('#lost').addEventListener('click', (event) => { if (event.target.closest('a, [data-shut]')) { page.back = null; draw(); if (event.target.closest('[data-shut]')) $('#content').focus({ preventScroll: true }); } });
 addEventListener('hashchange', () => {
   const back = places.went ? null : places.get(location.hash), filter = document.activeElement?.id.startsWith('feed-') && document.activeElement.id; places.went = false;
