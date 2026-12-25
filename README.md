@@ -11,7 +11,7 @@ without taking control of those native harnesses.
 
 chief started as a Ralph-loop tasklist runner and is now an observer-first observatory: contracts, collectors, chiefd and a portfolio app. The direction from here: make chief the easy way to follow many long-running gauntlet loops across repos, machines, harnesses (Claude Code, Codex, Antigravity, Devin, OpenCode) and companies — by owning the README tracker this page is drawn with, reading each harness's own state read-only, and using Git and GitHub as the transport and the second display.
 
-**46 of 67 items done** — 6 todo · 3 in-progress · 5 review · 1 decision owed · 5 blocked · 1 parked · 46 done. *Updated 2026-12-25 10:45.*
+**46 of 67 items done** — 6 todo · 3 in-progress · 5 review · 1 decision owed · 5 blocked · 1 parked · 46 done. *Updated 2026-12-25 11:04.*
 
 <img src=".github/roadmap/overall.svg" width="640" alt="46 of 67 items done">
 
@@ -21,7 +21,7 @@ chief started as a Ralph-loop tasklist runner and is now an observer-first obser
 
 | Loop lane | Status | Working on | Round | Harness · machine | Updated | Latest |
 |---|---|---|---|---|---|---|
-| Backlog and observatory UI | ▶ active | `market-desktop` · judging | 3 | claude-code · claude.ai cloud session | 2026-12-25 10:45 | The desktop app opens on the Market screen and says when a new threat appears. |
+| Backlog and observatory UI | ▶ active | `market-desktop` · judging | 4 | claude-code · claude.ai cloud session | 2026-12-25 11:04 | The desktop app opens on the Market screen and says when a new threat appears. |
 
 **Waiting on the operator:** `import-chief-cloud` Import chief-cloud behind event/account seams (migration inventory first)
 
@@ -111,7 +111,7 @@ chief started as a Ralph-loop tasklist runner and is now an observer-first obser
 | 7 | `market-project-page` | Project page: competitors with verdicts, claims at risk, implied work, a link to progress<br>*Five rounds: 7, 6, 7, 6, 6. Clearly preferred to the old page each time, never a 9. The last two complaints are reworked and not judged again. Still open: some rival notes read like working notes.* · rounds 7 → 6 → 7 → 6 → 6 (target 9) | review | feature | owner request 2026-12-24 |
 | 7 | `market-feed` | Market feed: changes in open-source projects and private companies, filtered by project and verdict<br>*Five rounds: 6, 6, 7, 6, 6. Clearly preferred to the old list each time, never a 9. The last two complaints are mended and not judged again. Still open: the title does not follow the filters, and the summary pushes the first finding down.* · rounds 6 → 6 → 7 → 6 → 6 (target 9) | review | feature | owner request 2026-12-24 |
 | 7 | `impact-view` | Impact view: from one finding to the plans and roadmap items it affects, and back<br>*Five rounds: 7, 8, 7, 8, 7. Clearly preferred to the old page each time, never a 9. The last two complaints are reworked and not judged again. Still open: the text that says a roadmap row came from a finding does not name it until the row is chosen.* · rounds 7 → 8 → 7 → 8 → 7 (target 9) | review | feature | owner request 2026-12-24 |
-| 7 | `market-desktop` | Desktop: notify on a new threat, open straight to the finding<br>*Builds on desktop-native-shell.* · rounds 6 → 8 (target 9) | in-progress | feature | owner request 2026-12-24 |
+| 7 | `market-desktop` | Desktop: notify on a new threat, open straight to the finding<br>*Builds on desktop-native-shell.* · rounds 6 → 8 → 8 (target 9) | in-progress | feature | owner request 2026-12-24 |
 | 7 | `market-states-a11y-copy` | Market views: responsive, keyboard, contrast, stale-data states and copy<br>*Judge with invented sample data only: this repo is public.* | todo | feature | owner request 2026-12-24 |
 | 7 | `observatory-first-run` | A first start says what to do, not that nine sources failed<br>*Accepted by the operator (6, 7, 7, 8, 8, no major left). Left: offer the repositories found in other folders, say what each source would add, and a plainer example.* · rounds 6 → 7 → 7 → 8 → 8 | done | feature | found by chief-main |
 | 8 | `import-chief-cloud` | Import chief-cloud behind event/account seams (migration inventory first)<br>*Chief-cloud is kept (decide-chief-cloud-future), and the operator also said the repositories stay separate. Is this import dropped?* | decision | replace | portfolio-monorepo ADR |

@@ -13,17 +13,26 @@ const take = async () => {
   if (page) location.hash = page;
 };
 const kept = (key) => { try { return JSON.parse(localStorage.getItem(key)); } catch { return null; } };
-const whole = (told) => (told?.version === 1 && told.verdicts && typeof told.verdicts === 'object' && !Array.isArray(told.verdicts) ? told.verdicts : null);
+const whole = (told) => (told?.version === 1 && told.verdicts && typeof told.verdicts === 'object' && !Array.isArray(told.verdicts) ? told : null);
+const tell = ({ title, body, to }) => core.invoke('notify', { title, body, to }).then(() => true, () => false);
 // What was told outlives the app, so a threat found while it was closed is told when it starts again. Where nothing
 // can be kept, each is still told once while the app runs.
-const here = new Map(), tell = (note) => core.invoke('notify', note).then(() => true, () => false);
+const here = new Map();
 const market = async (model) => {
   if (!model.market) return;
-  const key = `told:${model.market.key}`, { notes, known } = threats(model.market, here.get(key) || whole(kept(key)));
-  // Nobody has seen what could not be shown, so it is tried again with the next reading.
-  for (const note of notes) if (!await tell(note)) return;
-  here.set(key, known);
-  try { localStorage.setItem(key, JSON.stringify({ version: 1, verdicts: known })); } catch { /* kept above */ }
+  const key = `told:${model.market.key}`, read = kept(model.market.key)?.at ?? null, before = here.get(key) || whole(kept(key)), { notes, known } = threats(model.market, before?.verdicts ?? null, read !== before?.read);
+  // Nobody has seen what could not be shown, so that is tried again with the next reading.
+  for (const note of notes) if (!await tell(note)) for (const one of note.about) known[one] = before.verdicts[one] ?? '';
+  const now = { version: 1, read, verdicts: known };
+  here.set(key, now);
+  try { localStorage.setItem(key, JSON.stringify(now)); } catch { /* kept above */ }
+};
+// The rest is told while the app runs, and what could not be shown waits its turn. Of many, the latest are kept.
+let owed = [];
+const rest = async (notes) => {
+  const failed = [];
+  for (const note of [...owed, ...notes]) if (!await tell(note)) failed.push(note);
+  owed = failed.slice(-5);
 };
 
 // Readings can come close together: one is told in full before the next.
@@ -39,8 +48,8 @@ addEventListener('chief:model', async ({ detail: model }) => {
   if (!last && !location.hash && model.market) history.replaceState(null, '', '#/market');
   last = model;
   await list(model);
-  for (const note of news(model)) await tell(note);
-  await (turn = turn.then(() => market(model)));
+  const notes = news(model);
+  await (turn = turn.then(() => rest(notes)).then(() => market(model)));
 });
 addEventListener('chief:seen', () => last && list(last));
 addEventListener('chief:offline', ({ detail }) => { shown = ''; core.invoke('set_menu', { menu: { ...lines, status: detail === 'unavailable' ? 'The observer is not answering' : 'The observer answered with an error' } }); });

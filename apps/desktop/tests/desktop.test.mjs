@@ -74,20 +74,20 @@ test('a new threat is told once, and opens its finding', () => {
   const old = around(rival('a/keeper', 'ignore'), rival('b/quiet', 'socket')), first = threats(old.market, null), now = around(rival('a/keeper', 'threat'), rival('c/new', 'threat'));
   assert.deepEqual(first.notes, [], 'a first reading tells nothing');
   const next = threats(now.market, JSON.parse(JSON.stringify(first.known)));
-  assert.deepEqual(next.notes, [{ title: 'New threat to pier', body: 'keeper: It does the same', to: '#/finding/hold' }, { title: 'New threat to pier', body: 'new: It does the same', to: '#/rivals/pier/c%2Fnew' }]);
+  assert.deepEqual(next.notes, [{ title: 'New threat to pier', body: 'keeper: It does the same', to: '#/finding/hold/pier/a%2Fkeeper', about: ['pier|a/keeper'] }, { title: 'New threat to pier', body: 'new: It does the same', to: '#/rivals/pier/c%2Fnew', about: ['pier|c/new'] }]);
   assert.deepEqual(threats(now.market, next.known).notes, []);
   assert.deepEqual(threats(now.market, threats(around().market, next.known).known).notes, [], 'one that was gone for a reading');
   assert.deepEqual(threats(null, next.known), { notes: [], known: next.known }, 'no record');
   const three = threats(around(...['a/x', 'b/y'].map((id) => rival(id, 'threat')), rival('c/z', 'threat', 'quay')).market, first.known).notes;
   assert.deepEqual([three.length, three[0].title, three[0].body, three[0].to], [1, '3 new threats', 'pier: x, y; quay: z', '#/market/feed']);
-  assert.deepEqual(menu(now, NOW, changes(now.market, digest(old.market.record, NOW))).threats, [{ label: 'pier: keeper', to: '#/finding/hold' }, { label: 'pier: new', to: '#/rivals/pier/c%2Fnew' }]);
+  assert.deepEqual(menu(now, NOW, changes(now.market, digest(old.market.record, NOW))).threats, [{ label: 'pier: keeper', to: '#/finding/hold/pier/a%2Fkeeper' }, { label: 'pier: new', to: '#/rivals/pier/c%2Fnew' }]);
   assert.deepEqual(menu(now, NOW).threats, []);
 });
 
 test('the finding that is about a rival comes before one that only names it, and many are counted by project', () => {
   const rival = (id, project) => ({ id, name: id, kind: 'open-source', url: '', projects: [{ project, verdict: 'threat', why: '', judgedAt: null }] }), work = (id, impact, competitors) => ({ id, project: 'pier', title: id, why: '', detail: '', impact, category: 'fix', operator: false, competitors, items: [], plan: null });
   const market = (competitors, impacts = []) => read([], [], { market: { schemaVersion: 'chief.market/v1', updated: stamp, competitors, scans: [], impacts } }).market;
-  assert.equal(threats(market([rival('own', 'pier')], [work('wide', 'high', ['other', 'own']), work('mine', 'low', ['own'])]), {}).notes[0].to, '#/finding/mine');
+  assert.equal(threats(market([rival('own', 'pier')], [work('wide', 'high', ['other', 'own']), work('mine', 'low', ['own'])]), {}).notes[0].to, '#/finding/mine/pier/own');
   const many = [...Array.from({ length: 28 }, (_, i) => rival(`r${i}`, 'gull')), rival('s', 'constructor')];
   assert.deepEqual(threats(market(many), {}).notes.map((n) => [n.title, n.body]), [['29 new threats', '28 to gull, 1 to constructor']]);
 });
@@ -96,7 +96,7 @@ test('the page opens on the market, keeps the menu true, and tells a threat once
   const market = (verdict) => ({ market: { schemaVersion: 'chief.market/v1', updated: stamp, competitors: [{ id: 'a/keeper', name: 'keeper', kind: 'open-source', url: '', projects: [{ project: 'pier', verdict, why: 'So', judgedAt: null }] }], scans: [], impacts: [] } });
   const start = async (tag, store, full = false) => {
     const calls = [], on = new Map(), place = { hash: '' };
-    Object.assign(globalThis, { window: { __TAURI__: { core: { invoke: async (name, what) => { calls.push([name, what]); if (name === 'notify' && store.mute) throw new Error('nobody shows it'); } }, event: { listen: async () => {} } } }, document: { getElementById: () => ({ value: '' }) }, location: place, history: { replaceState: (a, b, to) => { place.hash = to; } },
+    Object.assign(globalThis, { window: { __TAURI__: { core: { invoke: async (name, what) => { calls.push([name, what]); if (name === 'notify' && (typeof store.mute === 'function' ? store.mute(what) : store.mute)) throw new Error('nobody shows it'); } }, event: { listen: async () => {} } } }, document: { getElementById: () => ({ value: '' }) }, location: place, history: { replaceState: (a, b, to) => { place.hash = to; } },
       addEventListener: (name, act) => on.set(name, act), localStorage: { getItem: (key) => store.get(key) ?? null, setItem: (key, value) => { if (full) throw new Error('full'); store.set(key, value); } } });
     await import(`../dist/desktop.js?${tag}`);
     const say = async (name, detail) => { await on.get(name)({ detail }); return calls.splice(0); };
@@ -117,6 +117,20 @@ test('the page opens on the market, keeps the menu true, and tells a threat once
   await both.notes(calm);
   assert.equal((await Promise.all([both.notes(threat), both.notes(threat)])).flat().length, 1, 'two readings at once');
   assert.equal((await two.say('chief:offline', 'unavailable'))[0][1].menu.decisions.length, 0);
+  // Of two, only the one that was not shown is told again; the same goes for a loop that ended.
+  const pair = (verdict) => read([], [], { market: { schemaVersion: 'chief.market/v1', updated: stamp, competitors: ['a/x', 'a/keeper'].map((id) => ({ id, name: id, kind: 'open-source', url: '', projects: [{ project: 'pier', verdict, why: '', judgedAt: null }] })), scans: [], impacts: [] } }), half = new Map(), some = await start('half', half);
+  await some.notes(pair('ignore')); half.mute = (note) => note.to.endsWith('keeper');
+  assert.equal((await some.notes(pair('threat'))).length, 2);
+  half.mute = false;
+  assert.deepEqual(await some.notes(pair('threat')), ['#/rivals/pier/a%2Fkeeper'], 'only what was not shown');
+  assert.deepEqual([await some.notes(pair('ignore')), await some.notes(pair('threat'))], [[], []], 'gone and back before it was read');
+  await some.notes(pair('ignore'));
+  half.set(calm.market.key, JSON.stringify(digest(pair('ignore').market.record, NOW + 1)));
+  await some.notes(pair('ignore'));
+  assert.equal((await some.notes(pair('threat'))).length, 2, 'back after it was read');
+  const run = (status) => read([['a', status]]), ends = await start('ends', half);
+  await ends.notes(run('active')); half.mute = true; await ends.notes(run('done')); half.mute = false;
+  assert.equal((await ends.notes(run('done'))).length, 1, 'a loop that ended is told later too');
   const late = await start('late', new Map());
   await late.notes(read([])); await late.notes(calm);
   assert.equal(late.place.hash, '', 'a record that comes later moves nobody');
