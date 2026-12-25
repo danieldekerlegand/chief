@@ -1,5 +1,5 @@
 import { example } from './example.js';
-import { build, changes, findings, stage, reached, STAGES, digest, readable, time, GROUPS, PROVIDERS, VERDICTS } from './model.js';
+import { build, changes, findings, stage, reached, STAGES, digest, readable, seenKey, time, GROUPS, PROVIDERS, VERDICTS } from './model.js';
 import { ago, axis, badge, chart, climb, DAY, empty, hit, html, icon, judged, link, marks, MEANS, meter, plural, sentence, short, shot, span, tally, ticks, timeline, when, WORDS } from './parts.js';
 
 // The desktop app serves this page itself, and listens for `chief:model` to keep its menu.
@@ -238,8 +238,9 @@ const onBoard = (w) => (!w.items.length ? 'Not on its roadmap yet' : w.items.som
 const around = (r) => (!r.rivals.length ? 'No rivals known' : `${r.counts.threat ? plural(r.counts.threat, 'threat') : r.counts.unjudged ? 'No known threat' : 'No threats'} among ${plural(r.rivals.length, 'rival')}${r.counts.unjudged ? `, ${r.counts.unjudged} not judged` : ''}`);
 // Why a project has no work, said the same way wherever it is said.
 const idle = (r) => (r.counts.threat ? 'Threats known, nothing planned' : r.counts.unjudged ? 'Its rivals wait for a verdict' : r.scanned === null && !r.rivals.length ? 'Not searched yet' : 'Nothing to do');
-const noRecord = (m) => { const broken = m.sources.find((s) => s.kind === 'market-record' && !s.ok);
+const noRecord = (m) => { const broken = m.sources.find((s) => s.kind === 'market-record' && !s.ok), had = readable(seenMarket({ key: seenKey(page.snapshot.workspace) }));
   return broken ? html`${head('The market record could not be read', 'What it says of your projects is not shown, because part of it might be wrong.')}${empty(sentence(broken.message || broken.status), html`Its place and its state are under <a class="link" href="${to('sources')}">Sources</a>.`)}`
+    : had ? html`${head('The market record is missing', 'There was one when you last looked. What you read is kept for when it is back.')}${empty('It was not in the last reading', html`What was read, and from where, is under <a class="link" href="${to('sources')}">Sources</a>.`)}`
     : html`${head('Market', 'What changes around your projects, and what to do about it.')}${empty('No market record yet', html`A private workspace writes one, named under <code>private.market</code> in the configuration.`)}`; };
 // A question with its choices, ready to paste into a session.
 const asking = (w, answer = '') => [`${w.project}: ${w.ask || w.title}`, w.why, ...(w.options || []).map((o) => `- ${o.choice}: ${o.means}`), w.advice ? `Suggested: ${w.advice}` : '', `My answer: ${answer}`].filter(Boolean).join('\n');

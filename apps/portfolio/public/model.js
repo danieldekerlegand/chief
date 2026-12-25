@@ -153,10 +153,12 @@ function market(record, projects, workspace) {
     return { id: name, project: projects.find((p) => p.id === name || p.name === name) || null, rivals: [...nearest, ...theirs.filter((r) => r.verdict !== 'threat')], work: asks, nearest: nearest[0] || null,
       counts: Object.fromEntries(VERDICTS.map((v) => [v, theirs.filter((r) => r.verdict === v).length])), scanned: scan ? time(scan.at) : null, partly: scan ? !scan.complete : false, shared: shared.includes(name) };
   }).sort((a, b) => b.work.filter((w) => w.impact === 'high').length - a.work.filter((w) => w.impact === 'high').length || b.work.length - a.work.length || b.counts.threat - a.counts.threat || a.id.localeCompare(b.id));
-  return { key: `market-seen:${workspace?.config || workspace?.root || ''}`, record, rows, work, rivals, system: system?.name || '', updated: time(record.updated), tracked: new Set(record.competitors.map((c) => c.id)).size };
+  return { key: seenKey(workspace), record, rows, work, rivals, system: system?.name || '', updated: time(record.updated), tracked: new Set(record.competitors.map((c) => c.id)).size };
 }
 
 // What a reader has seen, small enough to keep in the browser, and what is different since. Anything else kept there is a first visit.
+/** Where a browser keeps what was read of a workspace's market. */
+export const seenKey = (workspace) => `market-seen:${workspace?.config || workspace?.root || ''}`;
 export const readable = (seen) => typeof seen?.at === 'number' && [seen.verdicts, seen.work].every((part) => part && typeof part === 'object' && !Array.isArray(part) && Object.values(part).every((said) => typeof said === 'string'));
 const pressing = (i) => `${i.impact}${i.operator ? ', asks' : ''}`;
 export const digest = (record, now) => ({ at: now, verdicts: Object.fromEntries(record.competitors.flatMap((c) => c.projects.map((j) => [`${j.project}|${c.id}`, j.verdict]))), work: Object.fromEntries(record.impacts.map((i) => [`${i.project}|${i.id}`, pressing(i)])) });

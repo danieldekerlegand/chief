@@ -1,6 +1,6 @@
 // The observatory inside the desktop app: the same page, which also keeps the menu bar and says what changed.
-import { changes } from './model.js';
-import { menu, plain, teller, threats } from './news.js';
+import { changes, readable } from './model.js';
+import { holds, menu, plain, teller, threats } from './news.js';
 
 const { core, event } = window.__TAURI__;
 const news = teller(), find = document.getElementById('search');
@@ -20,7 +20,9 @@ const tell = ({ title, body, to }) => core.invoke('notify', { title, body, to })
 const here = new Map();
 const market = async (model) => {
   if (!model.market) return;
-  const key = `told:${model.market.key}`, read = kept(model.market.key)?.at ?? null, before = here.get(key) || whole(kept(key)), { notes, known } = threats(model.market, before?.verdicts ?? null, read !== before?.read);
+  // Where what was told is lost, what was read says where to go on from.
+  const key = `told:${model.market.key}`, last = kept(model.market.key), seen = readable(last) ? last : { at: null }, read = seen.at, before = here.get(key) || whole(kept(key)) || (seen.verdicts && { read, verdicts: seen.verdicts });
+  const { notes, known } = threats(model.market, before?.verdicts ?? null, read !== before?.read, seen.verdicts);
   // Nobody has seen what could not be shown, so that is tried again with the next reading.
   for (const note of notes) if (!await tell(note)) for (const one of note.about) known[one] = before.verdicts[one] ?? '';
   const now = { version: 1, read, verdicts: known };
@@ -29,9 +31,9 @@ const market = async (model) => {
 };
 // The rest is told while the app runs, and what could not be shown waits its turn. Of many, the latest are kept.
 let owed = [];
-const rest = async (notes) => {
+const rest = async (notes, model) => {
   const failed = [];
-  for (const note of [...owed, ...notes]) if (!await tell(note)) failed.push(note);
+  for (const note of [...owed.filter((one) => holds(one, model)), ...notes]) if (!await tell(note)) failed.push(note);
   owed = failed.slice(-5);
 };
 
@@ -49,7 +51,7 @@ addEventListener('chief:model', async ({ detail: model }) => {
   last = model;
   await list(model);
   const notes = news(model);
-  await (turn = turn.then(() => rest(notes)).then(() => market(model)));
+  await (turn = turn.then(() => rest(notes, model)).then(() => market(model)));
 });
 addEventListener('chief:seen', () => last && list(last));
 addEventListener('chief:offline', ({ detail }) => { shown = ''; core.invoke('set_menu', { menu: { ...lines, status: detail === 'unavailable' ? 'The observer is not answering' : 'The observer answered with an error' } }); });
@@ -65,5 +67,5 @@ event.listen('refresh', async () => {
 // A link out of the app belongs in the browser.
 addEventListener('click', (click) => {
   const out = click.target.closest('a[target="_blank"]');
-  if (out) { click.preventDefault(); core.invoke('open_link', { url: out.href }); }
+  if (out) { click.preventDefault(); core.invoke('open_link', { url: out.href }).catch(() => tell({ title: 'The link could not be opened', body: plain(out.href, 200) })); }
 });

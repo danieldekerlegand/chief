@@ -19,10 +19,11 @@ const told = (market, r) => { const [work] = about(market, r); return work ? way
 
 /** Each rival that became a threat to a project since `known`: every verdict told or seen before, by project and
     rival. It is null at the first reading, which tells nothing. A rival that leaves the record is remembered, and
-    one that goes and comes back is not told again before the market was `read`. A note names who it is `about`. */
-export function threats(market, known, read = true) {
+    one that goes and comes back is not told again before the market was `read`. What was a threat already when the
+    market was read, in `seen`, is no news either. A note names who it is `about`. */
+export function threats(market, known, read = true, seen = {}) {
   if (!market) return { notes: [], known };
-  const now = { ...known }, by = new Map(), fresh = market.rivals.filter((r) => known && r.verdict === 'threat' && known[`${r.project}|${r.id}`] !== 'threat');
+  const now = { ...known }, by = new Map(), fresh = market.rivals.filter((r) => known && r.verdict === 'threat' && ![known, seen].some((said) => said[`${r.project}|${r.id}`] === 'threat'));
   for (const r of market.rivals) if (read || now[`${r.project}|${r.id}`] !== 'threat') now[`${r.project}|${r.id}`] = r.verdict;
   for (const r of fresh) by.set(r.project, [...(by.get(r.project) || []), r.name]);
   // A few are named; of many, each project says how many are its own.
@@ -53,6 +54,9 @@ const ENDS = { done: 'finished', blocked: 'is blocked', failed: 'failed', stoppe
 // Some notification services read markup, so a title may not carry any.
 export const plain = (words, size) => clip(words, size).replace(/</g, '‹').replace(/>/g, '›');
 
+/** Whether what a note says still holds: a question can be answered, or a loop go on, before it could be shown. */
+export const holds = (note, model) => (note.decision ? model.decisions.some((d) => d.id === note.decision) : !note.loop || model.loops.some((l) => l.id === note.loop && l.status === note.status));
+
 /** Tells each change once. It remembers the last thing every source said that could be read, because a loop
     rewrites its files while it runs: a reading that misses one neither ends a loop nor answers a question. */
 export function teller() {
@@ -63,13 +67,13 @@ export function teller() {
     for (const d of model.decisions) {
       // A source that comes into sight late brings its old questions with it. One that carries no date is new,
       // unless something could not be read just before.
-      if (begun !== null && !asked.has(d.id) && (met.has(from(d)) || (d.at === null ? !blind : d.at > begun))) told.push({ title: `${plain(d.project, 60)} is waiting on you`, body: plain(d.title, 140), to: way('decision', d.id) });
+      if (begun !== null && !asked.has(d.id) && (met.has(from(d)) || (d.at === null ? !blind : d.at > begun))) told.push({ title: `${plain(d.project, 60)} is waiting on you`, body: plain(d.title, 140), to: way('decision', d.id), decision: d.id });
       asked.set(d.id, from(d));
     }
     for (const [id, source] of asked) if (read.has(source) && !model.decisions.some((d) => d.id === id)) asked.delete(id);
     for (const loop of new Map(model.loops.filter((l) => l.status !== 'unknown').map((l) => [l.id, l])).values()) {
       const was = status.get(loop.id);
-      if (was && was !== loop.status && ENDS[loop.status]) told.push({ title: `${plain(loop.title, 60)} ${ENDS[loop.status]}`, body: plain(loop.summary || loop.project, 140), to: way('loop', loop.id) });
+      if (was && was !== loop.status && ENDS[loop.status]) told.push({ title: `${plain(loop.title, 60)} ${ENDS[loop.status]}`, body: plain(loop.summary || loop.project, 140), to: way('loop', loop.id), loop: loop.id, status: loop.status });
       status.set(loop.id, loop.status);
     }
     for (const source of read) met.add(source);

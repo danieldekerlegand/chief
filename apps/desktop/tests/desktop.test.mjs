@@ -131,6 +131,14 @@ test('the page opens on the market, keeps the menu true, and tells a threat once
   const run = (status) => read([['a', status]]), ends = await start('ends', half);
   await ends.notes(run('active')); half.mute = true; await ends.notes(run('done')); half.mute = false;
   assert.equal((await ends.notes(run('done'))).length, 1, 'a loop that ended is told later too');
+  await ends.notes(run('active')); half.mute = true; await ends.notes(run('done')); half.mute = false;
+  assert.deepEqual(await ends.notes(run('active')), [], 'what no longer holds is not told late');
+  half.mute = true; half.set(`told:${calm.market.key}`, JSON.stringify({ version: 1, read: NOW + 1, verdicts: digest(pair('ignore').market.record, NOW).verdicts }));
+  const unread = await start('unread', half); await unread.notes(pair('threat')); half.mute = false;
+  half.set(calm.market.key, JSON.stringify(digest(pair('threat').market.record, NOW + 2)));
+  assert.deepEqual(await unread.notes(pair('threat')), [], 'nor what was read meanwhile');
+  half.set(calm.market.key, JSON.stringify(digest(pair('ignore').market.record, NOW + 3))); half.set(`told:${calm.market.key}`, 'half');
+  assert.equal((await (await start('lost', half)).notes(pair('threat'))).length, 2, 'what was told is lost: it goes on from what was read');
   const late = await start('late', new Map());
   await late.notes(read([])); await late.notes(calm);
   assert.equal(late.place.hash, '', 'a record that comes later moves nobody');

@@ -12,8 +12,8 @@ cannot do by itself:
   was stopped. Each change is told once. Of more than four together, three are told and the rest counted.
   Starting the app tells nothing of these, and neither does a status nobody can read.
 - **A notification for each new threat** to a project, also one found while the app was closed. More than two at once
-  are one notification. The menu keeps them until you mark the market as read. A rival that goes and comes back
-  before then is not told again.
+  are one notification. The menu keeps them until you mark the market as read. What counts
+  is the verdict you last marked as read: a rival that was a threat then, goes and comes back is no news.
 - **What could not be shown is tried again** with the next reading. On macOS the app cannot know that: a notification
   you have not allowed is lost, and the menu still lists the threat, decision or loop.
 - **Clicking a notification opens its page**: the finding, the decision or the loop. On macOS it has an Open button too.
