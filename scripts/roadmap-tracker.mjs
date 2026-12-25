@@ -83,6 +83,7 @@ function ours(name) {
 }
 function lock(patience = 1200) {
   const file = ours('roadmap-tracker.lock') ?? join(OUT, 'roadmap-tracker.lock');
+  if (!existsSync(dirname(file))) die(`${ROOT} is not in a Git repository`);
   const mine = `${file}.${process.pid}`, breaking = `${file}.breaking`;
   const take = (path) => { try { linkSync(mine, path); return true; } catch (e) { if (e.code === 'EEXIST') return false; die(`cannot lock: ${e.message}`); } };
   // Whether the process holding the lock is gone. A lock is linked whole, so it always names one. The
@@ -441,7 +442,7 @@ function saveRun({ path, run }, o, says, on) {
     run.nativeSessions = [...run.nativeSessions.filter((x) => x !== known), { schemaVersion: 'chief.native-session/v1', id: key, provider: harness, externalId: id, status: o.seen ?? 'unknown', observedAt: at, attribution: o.seen ? 'hook' : 'tracker', links: [link] }];
   }
   publish(null, { [path]: JSON.stringify(run, null, 2) + '\n' });
-  mind('runs', lane.id, !RUN_ENDED.includes(run.status) && harness === 'claude' && id === process.env.CLAUDE_CODE_SESSION_ID ? id : undefined, o.seen);
+  if (!o.hook) mind('runs', lane.id, !RUN_ENDED.includes(run.status) && harness === 'claude' && id === process.env.CLAUDE_CODE_SESSION_ID && id);
   console.log(`${says}; written to ${relative(ROOT, path)}`);
 }
 const RUN = {
@@ -499,7 +500,9 @@ const RUN = {
     if (o.note) x.summary = o.note;
     const said = { ...(o.score !== undefined && { score: number('score', o.score, 1, 10, false) }), ...(o.bar !== undefined && { scoreBar: number('bar', o.bar, 1, 10, false) }), ...(o.blockers !== undefined && { blockers: number('blockers', o.blockers, 0) }), ...(o.majors !== undefined && { majors: number('majors', o.majors, 0) }) };
     if (Object.keys(said).length) x.measurements = { ...x.measurements, ...said };
-    for (const key of ['score', 'scoreBar']) if (said[key] !== undefined) s.result[key] = said[key];
+    // The bar stays from round to round. A score is of its round, and one that nobody scored has none.
+    if (said.scoreBar !== undefined) s.result.scoreBar = said.scoreBar;
+    if (x.measurements?.score !== undefined) s.result.score = x.measurements.score; else if (!going) delete s.result.score;
     s.status = status === 'judging' ? 'judging' : 'running';
     open.run.status = 'active';
     saveRun(open, o, `${lane}: round ${x.number} of ${id} is ${status}`, id);
@@ -568,7 +571,7 @@ function told(run, o) {
 }
 
 // ---------- Claude Code's hooks ----------
-// Which session reported each loop last in this checkout, what a hook put on hold, and where a subagent was sent. It
+// Which session reported each loop last in this checkout, and where a subagent was sent. It
 // is the checkout's own knowledge, so it lies in the git directory and is never committed. A run's file cannot say
 // it: another checkout may hold a copy.
 const MINDED = 'roadmap-loops.json';
@@ -579,8 +582,16 @@ function note(change) {
   change(after);
   if (path && !same(before, after)) publish(null, { [path]: JSON.stringify({ ...all, [ROOT]: after }) });
 }
-function mind(kind, lane, session, hook) {
-  if (!hook) note((m) => { if (session) m[kind][lane] = { session }; else delete m[kind][lane]; });
+// With the time: another worktree may have taken the loop over since, and the last word counts, a run's end included.
+function mind(kind, lane, session) { note((m) => { m.at = prefix(); m[kind][lane] = { session: session || null, at: Date.now() }; }); }
+// Everything minded in this repository, a list of [checkout, what it minds], and for a session the loops that are its.
+function claims(id) {
+  const common = resolve(ROOT, git('rev-parse', '--git-common-dir')), trees = join(common, 'worktrees'), last = new Map();
+  const files = [common, ...(existsSync(trees) ? readdirSync(trees).map((x) => join(trees, x)) : [])].map((x) => join(x, MINDED)).filter(existsSync);
+  const all = files.flatMap((file) => Object.entries(JSON.parse(readFileSync(file, 'utf8')))).filter(([root]) => existsSync(root));
+  const each = all.flatMap(([root, m]) => ['loops', 'runs'].flatMap((kind) => Object.entries(m[kind]).map(([lane, c]) => ({ root, kind, lane, ...c, key: JSON.stringify([m.at, kind, lane]) }))));
+  for (const c of each) if (!(last.get(c.key)?.at >= c.at)) last.set(c.key, c);
+  return all.map(([root, m]) => ({ root, agents: m.agents, ...Object.fromEntries(['loops', 'runs'].map((kind) => [kind, each.filter((c) => c.root === root && c.kind === kind && c.session === id && last.get(c.key) === c).map((c) => c.lane)])) }));
 }
 const FAILED = { rate_limit: 'The account reached its limit', billing_error: 'The account has a billing problem', account_on_hold: 'The account is on hold', authentication_failed: 'The account is signed out' };
 // Why a session is no longer at work, and in what state that leaves it. Undefined while it goes on, or cannot be told.
@@ -592,7 +603,7 @@ function halted(e) {
   return ['waiting', 'Its session stopped with nothing scheduled'];
 }
 // Tools that have something outside the session start it again. The event lists only what the session itself holds.
-const OUTSIDE = ['CronCreate', 'RemoteTrigger', 'send_later', 'create_trigger', 'update_trigger', 'subscribe_pr_activity', 'watch_url', 'create_session', 'send_message', 'SendMessage'];
+const OUTSIDE = ['CronCreate', 'RemoteTrigger', 'send_later', 'create_trigger', 'update_trigger', 'subscribe_pr_activity', 'watch_url', 'create_session', 'send_message'];
 // Whether the session's last turn set itself a wakeup, from its transcript. Undefined when that cannot say.
 function wakes(path) {
   let all;
@@ -1071,8 +1082,11 @@ const COMMANDS = {
     if (!l) { l = { id }; s.loops.push(l); }
     if (o.round !== undefined) o.round = number('round', o.round, 0);
     // A loop that a hook put on hold is at work again when it reports.
-    const { held } = minded().loops[id] ?? {};
-    if (held && l.status === 'paused') { l.status = 'active'; l.stage = held.stage; }
+    if (l.extensions?.held) {
+      const { held, ...others } = l.extensions;
+      if (l.status === 'paused') { l.status = 'active'; l.stage = held.stage; }
+      if (Object.keys(others).length) l.extensions = others; else delete l.extensions;
+    }
     Object.assign(l, o, { updatedAt: nowIso() });
     commit(s, l.updatedAt);
     mind('loops', id, process.env.CLAUDECODE && process.env.CLAUDE_CODE_SESSION_ID);
@@ -1198,17 +1212,13 @@ const COMMANDS = {
     if (!id || (!agent && !halt)) return;
     // The loop may report from any worktree of this repository, wherever the session stands. Each is done by a process of its own.
     if (!root) {
-      const common = resolve(ROOT, git('rev-parse', '--git-common-dir')), trees = join(common, 'worktrees');
-      for (const file of [common, ...(existsSync(trees) ? readdirSync(trees).map((x) => join(trees, x)) : [])].map((x) => join(x, MINDED))) {
-        const all = existsSync(file) ? JSON.parse(readFileSync(file, 'utf8')) : {};
-        for (const at of Object.keys(all).filter((x) => existsSync(x) && JSON.stringify(all[x]).includes(JSON.stringify(id)))) {
-          spawnSync(process.execPath, [fileURLToPath(import.meta.url), 'hook', at], { env: { ...process.env, ROADMAP_ROOT: at, CLAUDECODE: '1', CLAUDE_CODE_SESSION_ID: id }, input: JSON.stringify({ ...e, halt }), stdio: ['pipe', 'ignore', 'inherit'] });
-        }
+      for (const { root: at, agents, ...own } of claims(id).filter((x) => x.loops.length || x.runs.length || x.agents[agent])) {
+        spawnSync(process.execPath, [fileURLToPath(import.meta.url), 'hook', at], { env: { ...process.env, ROADMAP_ROOT: at }, input: JSON.stringify({ ...e, halt, own }), stdio: ['pipe', 'ignore', 'inherit'] });
       }
       return;
     }
     lock(200);
-    const mine = minded(), active = Object.keys(mine.runs).filter((lane) => mine.runs[lane].session === id).map(openRun).filter((x) => x?.run.status === 'active');
+    const mine = minded(), still = (kind) => e.own[kind].filter((lane) => mine[kind][lane]?.session === id), all = still('runs').map(openRun).filter(Boolean), active = all.filter((x) => x.run.status === 'active');
     if (e.hook_event_name === 'SubagentStart') {
       // With one run, and one round open in it, that is what the agent is for. Otherwise nobody has said.
       if (active.length !== 1) return;
@@ -1216,26 +1226,25 @@ const COMMANDS = {
       return note((m) => { m.agents[agent] = { run: run.id, link: { laneId: run.lanes[0].id, ...(open.length === 1 ? open[0] : { stageId: null, roundId: null }) } }; });
     }
     if (agent) {
-      const sent = mine.agents[agent], open = active.find(({ run }) => run.id === sent?.run);
+      const sent = mine.agents[agent], open = all.find(({ run }) => run.id === sent?.run);
       if (open) {
-        const { run } = open, key = `claude:${agent}`;
+        const { run } = open, key = `claude:${agent}`, last = run.nativeSessions.at(-1);
         run.nativeSessions = [{ schemaVersion: 'chief.native-session/v1', id: key, provider: 'claude', externalId: agent, status: 'complete', observedAt: nowIso(), attribution: 'hook', links: [sent.link], extensions: { 'claude-code': { agentType: e.agent_type, parentSessionId: id } } }, ...run.nativeSessions.filter((x) => x.id !== key)];
-        saveRun(open, { harness: 'claude', session: id }, '');
+        saveRun(open, { hook: true, harness: 'claude', session: id, seen: last?.attribution === 'hook' ? last.status : undefined }, '');
       }
       return note((m) => { delete m.agents[agent]; });
     }
     for (const open of active) {
       open.run.status = 'paused';
       open.run.runtime.pauseReasons.push(halt[1]);
-      saveRun(open, { harness: 'claude', session: id, seen: halt[0] }, '');
+      saveRun(open, { hook: true, harness: 'claude', session: id, seen: halt[0] }, '');
     }
     if (!existsSync(STATE)) return;
-    const s = load(), rows = s.loops.filter((l) => l.status === 'active' && mine.loops[l.id]?.session === id);
+    const s = load(), rows = s.loops.filter((l) => l.status === 'active' && still('loops').includes(l.id));
     if (!rows.length) return;
-    const held = rows.map((l) => [l.id, { stage: l.stage }]);
-    for (const l of rows) Object.assign(l, { status: 'paused', stage: halt[1], updatedAt: nowIso() });
+    // What to go back to is in the row, for the next report may come from another clone.
+    for (const l of rows) Object.assign(l, { extensions: { ...l.extensions, held: { stage: l.stage } }, status: 'paused', stage: halt[1], updatedAt: nowIso() });
     commit(s);
-    note((m) => { for (const [lane, was] of held) m.loops[lane].held = was; });
   },
   run([what, ...args]) {
     if (!Object.hasOwn(RUN, what ?? '')) die(`run takes ${Object.keys(RUN).join(', ')}${what ? `, not ${what}` : ''}`);

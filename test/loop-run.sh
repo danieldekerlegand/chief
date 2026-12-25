@@ -34,7 +34,8 @@ ok round web map failed --score 6 --bar 9 --blockers 0 --majors 2 --note "two ga
 is web '.lanes[0].stages[0] | [.status, (.rounds | length), .rounds[0].measurements.majors, (.rounds[0].startedAt != null)] | tostring' '["running",1,2,true]' "PART A · one round, from its start to its verdict"
 ok round web map void
 ok round web map passed --score 9.5
-is web '.lanes[0].stages[0] | [.roundSummary.observed, .roundSummary.void, .roundSummary.current, .rounds[2].startedAt, .result.score, .result.scoreBar] | tostring' '[3,1,3,null,9.5,9]' "PART A · the count of rounds"
+ok round web map failed; is web '.lanes[0].stages[0].result.score' null "PART A · a round that nobody scored"; ok round web map passed --score 9.5
+is web '.lanes[0].stages[0] | [.roundSummary.observed, .roundSummary.void, .roundSummary.current, .rounds[2].startedAt, .result.score, .result.scoreBar] | tostring' '[5,1,5,null,9.5,9]' "PART A · the count of rounds"
 ok stage web map passed --summary Mapped
 ok ask web store --question "Which store?" --options "pg: Postgres; lite: SQLite" --stage port
 is web '.lanes[0].stages[1].status' blocked "PART A · a stage that waits"
@@ -88,6 +89,7 @@ no 'a lane is lower-case' start Quay --title Q --stages a
 no "--title says" start quay --stages a
 no '--stages needs at least one' start quay --title Q
 no 'run takes start' begin quay
+( cd "$WORK" && ROADMAP_ROOT="$WORK" node "$ROOT/scripts/roadmap-tracker.mjs" run start quay --title Q --stages a ) > "$WORK/said" 2>&1 || true; grep -qF 'is not in a Git repository' "$WORK/said" || fail "PART B · outside a repository"
 no 'unknown option --blocker ' round pier one passed --blocker 1
 [ "$(ls "$REPO/.github/loop-runs" | wc -l | tr -d ' ')" = 3 ] || fail "PART B · a refusal left a file"
 ok stage pier two running --session none; ok round pier two running --session none; cp "$(file pier)" "$WORK/before"
@@ -117,6 +119,10 @@ collect() { printf '{"workspace": {"root": "%s"}, "private": {"root": "%s"%s}}' 
 collect ''; [ "$(jq '.loopRuns | length' "$WORK/snapshot.json")" = 0 ] || fail "PART D · read without being told to"
 collect ", \"loopRuns\": \"$DEV/*/.github/loop-runs/*.json\""
 [ "$(jq -r '[.loopRuns[].title] | sort | join("|")' "$WORK/snapshot.json")" = 'Many|Pier|Pier again|Port the web app' ] || fail "PART D · what was read: $(jq -c '[.loopRuns[].title], .sources' "$WORK/snapshot.json")"
+# A loop in one of Claude Code's worktrees, with the two patterns that the page gives.
+mkdir -p "$REPO/.claude/worktrees/w/.github/loop-runs"; jq '.id = "harbour:tree:1" | .title = "In a tree"' "$(file pier)" > "$REPO/.claude/worktrees/w/.github/loop-runs/tree.json"; cp "$WORK/snapshot.json" "$WORK/first.json"
+collect "$(sed -n '/"loopRuns": \[/,/^\]}}/p' "$ROOT/docs/reference/loop-runs.md" | sed "s|^{.*\"loopRuns\"|, \"loopRuns\"|; s|^\]}}|]|; s|~/Development|$DEV|")"
+[ "$(jq -r '.loopRuns | length' "$WORK/snapshot.json")" = "$(jq '.loopRuns | length + 1' "$WORK/first.json")" ] || fail "PART D · a loop in a worktree: $(jq -c .sources "$WORK/snapshot.json")"; cp "$WORK/first.json" "$WORK/snapshot.json"
 node "$ROOT/scripts/portfolio-board.mjs" --snapshot "$WORK/snapshot.json" --out "$WORK/board" >/dev/null || fail "PART D · the board"
 grep -qF '| harbour | Pier again | ▶ active | one · 0 of 1 closed | 1 |' "$WORK/board/README.md" || fail "PART D · the board's row: $(grep Pier "$WORK/board/README.md")"
 jq '.observedAt = "soon"' "$(file pier)" > "$DEV/copy/.github/loop-runs/soon.json"; collect ", \"loopRuns\": \"$DEV/*/.github/loop-runs/*.json\"" || fail "PART D · a time that is none stopped the collection"

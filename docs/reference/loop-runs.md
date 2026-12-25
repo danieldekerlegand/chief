@@ -49,13 +49,14 @@ to commit. Other settings stay as they are. They call the repository's own copy 
 | A subagent starts and is done (`SubagentStart`, `SubagentStop`) | It is recorded with the run, and with the stage and round that were open when it was sent. With several open, only with the run, and with several runs, not at all |
 
 This holds for a run's file and for a loop in the [README tracker](readme-tracker.md) alike, and only for a loop that this
-session was the last to report. It finds the loop in any worktree of the repository, wherever the session stands, and not in another repository.
+session was the last to report. It finds the loop in any worktree of the repository, wherever the session stands, and not in another repository or clone.
 The loop's next report makes it `active` again. When a hook cannot tell whether a session
 will go on, it says nothing: a session that has ever asked something outside itself to start it again, a scheduled task or
 a watched pull request for one, is not taken for halted at the end of a turn. It never stops or starts a session, and never fails one.
 
 What a hook writes is in the working copy until somebody commits it: a session that has ended does not. On the same
-machine Chief reads it all the same. A session that was killed, or that you interrupted, runs no hook that says so.
+machine Chief reads it all the same, where that working copy [is named](#reading-them). A session that was killed, or that you interrupted, runs no hook that says so. Where another
+`Stop` hook keeps a session going, the loop reads `paused` until its next report.
 Which session reported last is kept in the checkout's Git directory (`roadmap-loops.json`), and is not committed.
 
 ## What stays unknown
@@ -77,8 +78,14 @@ Name the files in the collector's configuration, narrowly. That is the switch: w
 those in a repository.
 
 ```json
-{"private": {"root": "~/Development/private", "loopRuns": ["~/Development/*/.github/loop-runs/*.json"]}}
+{"private": {"root": "~/Development/private", "loopRuns": [
+  "~/Development/*/.github/loop-runs/*.json",
+  "~/Development/*/.claude/worktrees/*/.github/loop-runs/*.json"
+]}}
 ```
+
+The second pattern is for loops that work in Claude Code's worktrees. Chief reads working copies and fetches nothing: a
+run on another machine or branch appears once a checkout that is named here holds it.
 
 `private.root` has to be a folder that exists. A file that is not a valid record is named on the Sources page, with the reason. Two checkouts of one repository
 hold the same runs, and of each run the copy written last counts. The portfolio board lists the runs that have not

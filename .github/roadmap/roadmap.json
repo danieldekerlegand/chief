@@ -3,7 +3,7 @@
   "project": "chief",
   "title": "chief — roadmap and loop tracker",
   "lede": "chief started as a Ralph-loop tasklist runner and is now an observer-first observatory: contracts, collectors, chiefd and a portfolio app. The direction from here: make chief the easy way to follow many long-running gauntlet loops across repos, machines, harnesses (Claude Code, Codex, Antigravity, Devin, OpenCode) and companies — by owning the README tracker this page is drawn with, reading each harness's own state read-only, and using Git and GitHub as the transport and the second display.",
-  "updated": "2026-12-25T08:08:56+00:00",
+  "updated": "2026-12-25T08:15:47+00:00",
   "nextUp": "the three operator decisions in wave 1, then green CI with the Python suites in the gate.",
   "waves": [
     {
@@ -739,6 +739,13 @@
           "blockers": 0,
           "majors": 3,
           "note": "A loop in a worktree was missed, a session woken by a cloud schedule was called stopped, and a critic could be put under the wrong stage. All fixed, with five minors."
+        },
+        {
+          "at": "2026-12-25T08:15:47+00:00",
+          "score": 6,
+          "blockers": 0,
+          "majors": 2,
+          "note": "The end of a session could reopen a run that was finished in another worktree, and a paused row did not resume from another clone. Both fixed, with three minors."
         }
       ]
     },
@@ -1046,10 +1053,10 @@
       "wave": 5,
       "id": "loop-sidecar-kit",
       "title": "A reusable writer (script + skill) so /loop and workflow scripts emit loop-run/v1",
-      "status": "in-progress",
+      "status": "review",
       "category": "feature",
       "source": "portable-gauntlet-observation Phase 2",
-      "note": "Done when: a loop in any repository, with or without a tracker or chief, writes one chief.loop-run/v1 file per run through chief track run; the record validates after every command and holds null for what nobody said (activeSeconds included); a refused command changes nothing; a skill teaches Claude Code to; and the collector and board read the files only where the configuration names them, each run once.",
+      "note": "Five rounds: 6, 7, 8, 7, 8, no major left at the last. A loop writes one status file per run with chief track run, and chief track skill teaches Claude Code to. The last round's findings are fixed but not judged again. Remaining: two repositories with the same folder name and the same lane name count as one loop on the board. Not tried on macOS or in a live Claude Code session.",
       "rounds": [
         {
           "at": "2026-12-25T07:51:40+00:00",
@@ -1078,6 +1085,13 @@
           "blockers": 0,
           "majors": 1,
           "note": "The last fix hid the gauntlet runner's unfinished runs from the board, since they share one definition. Fixed, with three minors."
+        },
+        {
+          "at": "2026-12-25T08:15:47+00:00",
+          "score": 8,
+          "blockers": 0,
+          "majors": 0,
+          "note": "The page's example missed loops in Claude Code's worktrees, and a stage kept a failed round's score. Both fixed after this round."
         }
       ]
     },
@@ -1843,13 +1857,13 @@
     {
       "id": "chief-main",
       "status": "active",
-      "item": "loop-sidecar-kit",
+      "item": "claude-hooks-sidecar",
       "harness": "claude-code",
       "machine": "claude.ai cloud session",
-      "summary": "The writer for loop status files is with its third critic. The Claude Code hooks that say when a loop's session stopped are built and wait for theirs.",
+      "summary": "The status files had their five rounds and wait for the operator's word. The Claude Code hooks are with their third critic.",
       "title": "Backlog and observatory UI",
       "round": 3,
-      "updatedAt": "2026-12-25T08:00:10+00:00",
+      "updatedAt": "2026-12-25T08:15:47+00:00",
       "stage": "critic"
     }
   ]

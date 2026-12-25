@@ -34,7 +34,7 @@ QUIET='{"background_tasks":[],"session_crons":[]}'
 run() { jq -r "$1" "$REPO"/.github/loop-runs/web-*.json; }
 row() { jq -r '.loops[0] | "\(.status) \(.stage)"' "$REPO/.github/roadmap/roadmap.json"; }
 held() { [ "$(run '"\(.status) \(.runtime.pauseReasons[-1])"')" = "paused $2" ] && [ "$(row)" = "paused $2" ] || fail "$1: $(run '.status, .runtime.pauseReasons[-1]') / $(row)"
-  python3 "$ROOT/collectors/gauntlet/validate_observation.py" "$REPO"/.github/loop-runs/web-*.json >/dev/null || fail "$1 · the record"; track --check || fail "$1 · the README: $(cat "$WORK/said")"; }
+  python3 "$ROOT/collectors/gauntlet/validate_observation.py" "$REPO"/.github/loop-runs/web-*.json >/dev/null || fail "$1 · the record"; python3 "$ROOT/collectors/gauntlet/validate_tracker.py" "$REPO/.github/roadmap/roadmap.json" > "$WORK/valid" 2>&1 || fail "$1 · the tracker: $(cat "$WORK/valid")"; track --check || fail "$1 · the README: $(cat "$WORK/said")"; }
 going() { [ "$(run .status)" = active ] && [ "$(row)" = 'active critic' ] || fail "$1: $(run .status) / $(row)"; }
 again() { ok run stage web map running; ok loop web; going "$1 · taken up again"; }
 ok loop web --status active --stage critic --title Web; ok run start web --title Web --stages "map: Map it"
@@ -83,6 +83,15 @@ git -C "$REPO" add -A; git -C "$REPO" -c user.name=t -c user.email=t@t commit -q
 ( cd "$WORK/tree" && CLAUDE_CODE_SESSION_ID=s3 "$ROOT/bin/chief" track run report web --summary "In the tree" && CLAUDE_CODE_SESSION_ID=s3 "$ROOT/bin/chief" track loop web ) >/dev/null 2>&1
 hook "$(event SessionEnd s3)"; going "PART C · another checkout's copy"
 [ "$(cat "$WORK"/tree/.github/loop-runs/web-*.json "$WORK/tree/.github/roadmap/roadmap.json" | jq -r '.status // .loops[0].status' | tr '\n' ' ')" = 'paused paused ' ] || fail "PART C · a loop in a worktree"
+# Another session finishes the loop there: the end of the first one is nothing to it, and its old copy stays as it is.
+ok run stage web map running; ok loop web --status active --stage critic
+( cd "$WORK/tree" && CLAUDE_CODE_SESSION_ID=s3 "$ROOT/bin/chief" track run finish web incomplete && CLAUDE_CODE_SESSION_ID=s3 "$ROOT/bin/chief" track loop web --status complete ) >/dev/null 2>&1
+before="$(sums)"; hook "$(event SessionEnd s1)"; still "a loop that was finished in another worktree"
+# On hold here, and taken up from a clone, which knows only what was committed.
+again "PART C · back again"; ok loop web --status active --stage critic; agent Start c1; hook "$(event SessionEnd s1)"; agent Stop c1; held "PART C · its last agent" 'Its session ended'; [ "$(where c1)" != '' ] || fail "PART C · an agent that ended after its session"
+git -C "$REPO" add -A; git -C "$REPO" -c user.name=t -c user.email=t@t commit -qm y; git clone -q "$REPO" "$WORK/clone"
+( cd "$WORK/clone" && CLAUDE_CODE_SESSION_ID=s4 "$ROOT/bin/chief" track loop web --round 4 && CLAUDE_CODE_SESSION_ID=s4 "$ROOT/bin/chief" track run report web ) >/dev/null 2>&1
+[ "$(cat "$WORK"/clone/.github/loop-runs/web-*.json "$WORK/clone/.github/roadmap/roadmap.json" | jq -rc '.loops[0] // . | [.status, .stage, .extensions.held]')" = "$(printf '["active",null,null]\n["active","critic",null]')" ] || fail "PART C · taken up from a clone"
 echo "  ok   PART C — a subagent is recorded where it was sent, and a loop is found in the worktree it reports from"
 
 # ── PART D ───────────────────────────────────────────────────────────────────
