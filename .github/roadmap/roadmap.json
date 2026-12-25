@@ -3,7 +3,7 @@
   "project": "chief",
   "title": "chief — roadmap and loop tracker",
   "lede": "chief started as a Ralph-loop tasklist runner and is now an observer-first observatory: contracts, collectors, chiefd and a portfolio app. The direction from here: make chief the easy way to follow many long-running gauntlet loops across repos, machines, harnesses (Claude Code, Codex, Antigravity, Devin, OpenCode) and companies — by owning the README tracker this page is drawn with, reading each harness's own state read-only, and using Git and GitHub as the transport and the second display.",
-  "updated": "2026-12-25T09:40:46+00:00",
+  "updated": "2026-12-25T09:45:55+00:00",
   "nextUp": "the market views in wave 7, then the writer that lets any loop report itself.",
   "waves": [
     {
@@ -1626,6 +1626,13 @@
           "blockers": 0,
           "majors": 2,
           "note": "Preferred, 7 against 4; the way to a roadmap item and back got 8. At the small size a question's answers sat below the fold and a claim was squeezed into a thin column. What matters most for that kind of finding comes first now."
+        },
+        {
+          "at": "2026-12-25T09:45:55+00:00",
+          "score": 8,
+          "blockers": 0,
+          "majors": 0,
+          "note": "Preferred, 8 against 3, with nothing major. Blocked work did not say why. It now gives the reason and that step to copy, or the way to the question it waits on, and a copied roadmap item is complete."
         }
       ]
     },
@@ -2037,8 +2044,8 @@
       "machine": "claude.ai cloud session",
       "summary": "From one finding to the plans and roadmap items it touches, and back.",
       "title": "Backlog and observatory UI",
-      "round": 2,
-      "updatedAt": "2026-12-25T09:40:46+00:00",
+      "round": 3,
+      "updatedAt": "2026-12-25T09:45:55+00:00",
       "stage": "judging"
     }
   ]
