@@ -123,6 +123,7 @@ class ChiefdServerTest(unittest.TestCase):
         self.assertEqual(get("film", Range="bytes=" + "9" * 5000 + "-")[0], 200)
         self.assertEqual(get("film", Range="bytes=5-2")[0], 200)
         self.assertEqual([media_type(b"\0\0\0\x18ftyp" + brand) for brand in (b"avif", b"heic", b"isom", b"qt  ")], ["image/avif", "image/heic", "video/mp4", "video/quicktime"])
+        self.assertEqual([media_type(head) for head in (b"caf\xe9 passed, 0 failed\n", b"\x1f\x8b\x08\xe9 packed data")], ["text/plain; charset=windows-1252", None])
         self.assertEqual(len(get("film", Range="nonsense")[2]), 112)
 
     def test_health_and_snapshot_are_available(self) -> None:

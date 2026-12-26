@@ -143,7 +143,7 @@ KEPT="$REPO/.github/loop-runs/$(at proof '.evidence[0].uri')"; cmp -s "$REPO/src
 ok evidence proof s3://films/walk.mp4 --file "$WORK/film.mp4" --stage b; is proof '.evidence[1] | [.kind, .uri, (.sha256 | length), .links.roundId] | tostring' '["video","s3://films/walk.mp4",64,null]' "PART F · an address"
 ok evidence proof https://example.org/ci/7; is proof '.evidence[2] | [.kind, .sha256, .links.stageId] | tostring' '["link",null,null]' "PART F · an address nobody hashed"
 head -c 5000001 /dev/zero > "$REPO/src/big.bin"; mkdir "$REPO/src/.hid"; echo s > "$REPO/src/.hid/key"; ln -s .env "$REPO/src/plain.txt"; echo f > "$REPO/src/fresh.txt"; cp "$REPO/src/fresh.txt" "$REPO/src/id_rsa.bak"; printf -- "x\n-----BEGIN RSA PRIVATE KEY-----\n" > "$REPO/src/pasted.txt"; printf "token=ghp_%036d\n" 7 > "$REPO/src/token.txt"; cp "$REPO/src/fresh.txt" "$REPO/src/prod.env"; was="$(ls -R "$REPO/.github/loop-runs"; cksum < "$(file proof)")"
-for bad in ".env" "none.png" "." "test run.log --stage a" "big.bin" "file:///etc/hosts" "https://u:p@example.org/a" "https://example.org/a?X-Amz-Signature=1" "https://example.org/a?key=1 --public yes" "https://example.org/a#access_token=1 --public yes" "https://example.org/a?v=1" ".hid/key" "plain.txt" "id_rsa.bak" "prod.env" "pasted.txt" "token.txt" "https://example.org/a;token=abc/x.png" "fresh.txt --harness bogus" "https://example.org/a.png --kind nonsense" "https://example.org/a --stage none"; do
+for bad in ".env" "none.png" "." "test run.log --stage a" "big.bin" "file:///etc/hosts" "https://u:p@example.org/a" "https://example.org/a?X-Amz-Signature=1" "https://example.org/a?key=1 --public yes" "https://example.org/a#access_token=1 --public yes" "https://example.org/a?v=1" ".hid/key" "plain.txt" "id_rsa.bak" "prod.env" "pasted.txt" "token.txt" "https://example.org/a;token=abc/x.png" "https://hooks.slack.com/services/T0/B0/x" "https://example.org/ghp_$(printf %036d 7)/x" "fresh.txt --harness bogus" "https://example.org/a.png --kind nonsense" "https://example.org/a --stage none"; do
   case "$bad" in "test run.log"*) set -- "test run.log" --stage a ;; *) set -- $bad ;; esac
   run evidence proof "$@" && fail "PART F · taken: $bad"; [ "$(ls -R "$REPO/.github/loop-runs"; cksum < "$(file proof)")" = "$was" ] || fail "PART F · a refused command changed something: $bad"
 done
@@ -160,6 +160,8 @@ states() { collect ", \"loopRuns\": \"$REPO/.github/loop-runs/*.json\""; jq -r '
 rm "$KEPT"; [ "$(states)" = 'missing remote remote remote same same same' ] || fail "PART F · a file that is gone: $(states)"
 ok evidence proof "test run.log" --stage a; [ "$(states)" = 'same remote remote remote same same same' ] || fail "PART F · a copy that was lost: $(states)"
 echo more >> "$KEPT"; ok evidence proof "test run.log" --stage a; [ "$(states)" = 'same remote remote remote same same same' ] || fail "PART F · a copy that was altered: $(states)"
+ok round proof a failed; ok round proof a running; ok evidence proof "test run.log" --stage a
+is proof '[.lanes[0].stages[0].rounds[].evidenceIds | join(" ")] | join("|")' "e1|e8" "PART F · the same file for the next round"; is proof '[.evidence[0].uri == .evidence[7].uri] | tostring' '[true]' "PART F · one copy for both"
 echo "  ok   PART F — evidence has its hash, whether it is still that is checked, and a refused piece leaves nothing behind"
 
 # ── PART E ───────────────────────────────────────────────────────────────────

@@ -3,7 +3,7 @@
   "project": "chief",
   "title": "chief — roadmap and loop tracker",
   "lede": "chief started as a Ralph-loop tasklist runner and is now an observer-first observatory: contracts, collectors, chiefd and a portfolio app. The direction from here: make chief the easy way to follow many long-running gauntlet loops across repos, machines, harnesses (Claude Code, Codex, Antigravity, Devin, OpenCode) and companies — by owning the README tracker this page is drawn with, reading each harness's own state read-only, and using Git and GitHub as the transport and the second display.",
-  "updated": "2026-12-26T23:50:54+00:00",
+  "updated": "2026-12-26T23:55:14+00:00",
   "nextUp": "the three operator decisions in wave 1, then green CI with the Python suites in the gate.",
   "waves": [
     {
@@ -1525,10 +1525,10 @@
       "wave": 8,
       "id": "evidence-manifests",
       "title": "First-class evidence: screenshots, video, logs, hashes, object storage",
-      "status": "in-progress",
+      "status": "review",
       "category": "feature",
       "source": "ROADMAP monorepo row",
-      "note": "Done when: a loop attaches a picture, video, log or report to its run with one command, and the record holds its SHA-256; a small file travels in Git beside the record, and a large one stays in the loop's own storage, by address only; the collector says whether each file is still what was recorded, changed or gone; the observatory shows and opens it; Chief fetches and uploads nothing, and serves only what a record names, from inside its folder.",
+      "note": "Five rounds: 5, 8, 8, 9, 8, never two nines running, and nothing major since the first. The four small gaps the last one found are mended and not judged again. Nothing known is open. The operator decides: accept, or one more round.",
       "rounds": [
         {
           "at": "2026-12-26T23:33:56+00:00",
@@ -1557,6 +1557,13 @@
           "blockers": 0,
           "majors": 0,
           "note": "Every clause held. Three trivial findings, all fixed; a file that holds a common access token is now refused as well."
+        },
+        {
+          "at": "2026-12-26T23:55:14+00:00",
+          "score": 8,
+          "blockers": 0,
+          "majors": 0,
+          "note": "Every clause held. The next round could not have the same file as the last; fixed, with three smaller ones."
         }
       ]
     },
@@ -1939,11 +1946,11 @@
       "item": "evidence-manifests",
       "harness": "claude-code",
       "machine": "claude.ai cloud session",
-      "summary": "Evidence: a first 9. With its fifth and last critic.",
+      "summary": "Evidence is with the operator after five rounds (5, 8, 8, 9, 8). Next: the local service answers only to its own address.",
       "title": "Backlog and observatory UI",
-      "round": 5,
-      "updatedAt": "2026-12-26T23:50:54+00:00",
-      "stage": "critic"
+      "round": 1,
+      "updatedAt": "2026-12-26T23:55:14+00:00",
+      "stage": "build"
     }
   ]
 }

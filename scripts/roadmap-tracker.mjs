@@ -448,7 +448,9 @@ function saveRun({ path, run }, o, says, on) {
   console.log(`${says}; written to ${relative(ROOT, path)}`);
 }
 const EVIDENCE = ['report', 'log', 'document', 'image', 'video', 'artifact', 'commit', 'test', 'link'], MAX_EVIDENCE = 5e6;
-const TYPES = { png: ['image', 'image/png'], jpg: ['image', 'image/jpeg'], jpeg: ['image', 'image/jpeg'], gif: ['image', 'image/gif'], webp: ['image', 'image/webp'], mp4: ['video', 'video/mp4'], mov: ['video', 'video/quicktime'], webm: ['video', 'video/webm'], log: ['log', 'text/plain'], txt: ['document', 'text/plain'], md: ['document', 'text/markdown'], html: ['document', 'text/html'], json: ['document', 'application/json'], pdf: ['document', 'application/pdf'], zip: ['artifact', 'application/zip'] };
+// Keys and tokens that look like nothing else, and the addresses that are a key themselves.
+const SECRET = /-----BEGIN [A-Z ]*PRIVATE KEY|\b(gh[pousr]_\w{36}|github_pat_\w{50}|AKIA[0-9A-Z]{16}\b|xox[abprs]-[\w-]{20}|sk-ant-[\w-]{20})|hooks\.slack\.com\/services\/\w|api\.telegram\.org\/(file\/)?bot\d/;
+const TYPES = { avif: ['image', 'image/avif'], heic: ['image', 'image/heic'], svg: ['image', 'image/svg+xml'], xml: ['report', 'application/xml'], png: ['image', 'image/png'], jpg: ['image', 'image/jpeg'], jpeg: ['image', 'image/jpeg'], gif: ['image', 'image/gif'], webp: ['image', 'image/webp'], mp4: ['video', 'video/mp4'], mov: ['video', 'video/quicktime'], webm: ['video', 'video/webm'], log: ['log', 'text/plain'], txt: ['document', 'text/plain'], md: ['document', 'text/markdown'], html: ['document', 'text/html'], json: ['document', 'application/json'], pdf: ['document', 'application/pdf'], zip: ['artifact', 'application/zip'] };
 const RUN = {
   start(args) {
     const [lane, o] = parse(args, 'lane', ['title', 'stages', 'summary', 'project', 'harness', 'session']);
@@ -541,6 +543,7 @@ const RUN = {
       try { url = new URL(ref); } catch { die(`${ref} is not an address`); }
       const key = url.username || url.password ? 'a password' : [...new URLSearchParams(`${url.search}&${url.hash.slice(1)}&${(url.pathname.match(/[^;/]+=[^;/]*/g) ?? []).join('&')}`).keys()].find((x) => /^(x-(amz|goog)-|sig$|key$|auth$|jwt$|pwd$|policy$)|signature|password|token|secret|(api|access|pair).?(key|id)|credential/i.test(x));
       oneOf('an address', url.protocol.slice(0, -1), ['https', 'http', 's3', 'gs', 'az', 'r2', 'b2']);
+      if (SECRET.test(ref)) die('the address holds an access token. Give one that is safe for everyone to read');
       if (key) die(`the address holds a credential (${key}). Give the plain address, without what signs it`);
       // The names of keys are without number, so whatever follows the plain address is somebody's word.
       if (/[?#]/.test(ref) && o.public !== 'yes') die('what follows the ? or # of an address can be a key. Give it without, or add --public yes when anyone may have all of it');
@@ -564,15 +567,15 @@ const RUN = {
         closeSync(file);
       }
       sha256 = hash.digest('hex');
-      if (body && /-----BEGIN [A-Z ]*PRIVATE KEY|\b(gh[pousr]_\w{36}|github_pat_\w{50}|AKIA[0-9A-Z]{16}\b|xox[abprs]-[\w-]{20}|sk-ant-[\w-]{20})/.test(body.toString('latin1'))) die(`${ref} holds a private key or an access token. Take it out first`);
+      if (body && SECRET.test(body.toString('latin1'))) die(`${ref} holds a private key or an access token. Take it out first`);
     }
     const uri = away ? ref : `${basename(open.path, '.json')}/${sha256.slice(0, 8)}-${name.replace(/[^\w.-]+/g, '-').slice(-120)}`;
-    const kind = o.kind ? oneOf('--kind', o.kind, EVIDENCE) : type?.[0] ?? (away ? 'link' : 'artifact'), twice = run.evidence.find((x) => x.uri === uri && x.links?.stageId === s?.id && x.sha256 === sha256);
+    // It belongs to the round that is going on, or to the one that was judged last. Another round may have the same file.
+    const round = s?.rounds.at(-1), kind = o.kind ? oneOf('--kind', o.kind, EVIDENCE) : type?.[0] ?? (away ? 'link' : 'artifact'), twice = run.evidence.find((x) => x.uri === uri && x.links?.stageId === s?.id && x.links?.roundId === round?.id && x.sha256 === sha256);
     // The same file again is a mistake, unless the copy was lost or altered: then it is put back.
     const lost = twice && !away && !(existsSync(join(RUNS, uri)) && readFileSync(join(RUNS, uri)).equals(body));
     if (twice && !lost) die(`${ref} is there already, as ${twice.id}`);
-    // It belongs to the round that is going on, or to the one that was judged last.
-    const round = s?.rounds.at(-1), id = `e${run.evidence.reduce((n, x) => Math.max(n, Number(x.id.match(/^e(\d+)$/)?.[1] ?? 0)), 0) + 1}`;
+    const id = `e${run.evidence.reduce((n, x) => Math.max(n, Number(x.id.match(/^e(\d+)$/)?.[1] ?? 0)), 0) + 1}`;
     if (!lost) run.evidence.push({ schemaVersion: 'chief.evidence/v1', id, kind, uri, title: o.title || name || ref, ...(o.caption && { caption: o.caption }), capturedAt: nowIso(), source: 'the loop itself', sha256, mediaType: type?.[1] ?? null, links: { laneId: lane, ...(s && { stageId: s.id }), ...(round && { roundId: round.id }) } });
     if (round && !lost) round.evidenceIds = [...round.evidenceIds ?? [], id];
     if (!away) o.first = () => {

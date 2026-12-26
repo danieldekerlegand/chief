@@ -45,7 +45,8 @@ round when `--stage` names one. The record holds its SHA-256, kind, media type a
   file such as `.env`, one in a hidden folder, or one with the name of a key such as `id_rsa` or `server.pem`, is refused. The first file brings a `.gitignore` and a
   `.gitattributes` for `.github/loop-runs/`, so that Git takes a log your repository ignores elsewhere and changes no
   line ending. When Git ignores the file where it lies, the command says that this copy is carried. A file that holds a
-  private key, or a token of GitHub, AWS, Slack or Anthropic, is refused too; no other secret is recognised. To put back a copy that was lost, attach the same file again. If Git would still ignore the file, the command says so.
+  private key, or a token of GitHub, AWS, Slack or Anthropic, is refused too; no other secret is recognised. To put back a copy that was lost, attach the same file again. A later round
+  may have the same file as an earlier one. If Git would still ignore the file, the command says so.
 - **An address** (`https`, `s3`, `gs`, `az`, `r2`, `b2`) is for what is too large for Git and lies in your own storage.
   Only the address is recorded. `--file <local copy>` adds the hash of what you uploaded. An address that holds a
   password or a signature is refused, for the record is as public as the repository. Any other `?…` or `#…` needs

@@ -90,7 +90,8 @@ def media_type(head: bytes) -> str | None:
         head.decode()
     except UnicodeDecodeError as error:
         if error.start < len(head) - 4:  # it may have been cut inside a letter
-            return None
+            # Text in an older encoding has no control characters either, and a packed file has some.
+            return None if re.search(rb"[\x00-\x08\x0e-\x1a\x1c-\x1f]", head) else "text/plain; charset=windows-1252"
     return "text/plain; charset=utf-8"
 
 
