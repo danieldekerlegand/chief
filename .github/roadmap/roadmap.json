@@ -3,7 +3,7 @@
   "project": "chief",
   "title": "chief — roadmap and loop tracker",
   "lede": "chief started as a Ralph-loop tasklist runner and is now an observer-first observatory: contracts, collectors, chiefd and a portfolio app. The direction from here: make chief the easy way to follow many long-running gauntlet loops across repos, machines, harnesses (Claude Code, Codex, Antigravity, Devin, OpenCode) and companies — by owning the README tracker this page is drawn with, reading each harness's own state read-only, and using Git and GitHub as the transport and the second display.",
-  "updated": "2026-12-25T15:05:35+00:00",
+  "updated": "2026-12-26T23:11:32+00:00",
   "nextUp": "the market views in wave 7, then the writer that lets any loop report itself.",
   "waves": [
     {
@@ -1426,10 +1426,10 @@
     {
       "id": "impact-links",
       "title": "Snapshot: a finding can carry a verdict and link to the project, plan or roadmap item it affects",
-      "status": "review",
+      "status": "done",
       "category": "unblock",
       "source": "owner request 2026-12-24",
-      "note": "Five rounds: 7, 8, 8, 9, 8, never two nines running. The two gaps the last one found are mended and not judged again. Nothing known is open.",
+      "note": "Accepted by the operator on 2026-12-26, below the target of 9. Five rounds: 7, 8, 8, 9, 8, never two nines running. The two gaps the last one found are mended and not judged again. Nothing known is open.",
       "wave": 7,
       "rounds": [
         {
@@ -1467,15 +1467,16 @@
           "majors": 0,
           "note": "One README's first words sat too far down to be found, and half a character in the record stopped the reading. Both mended."
         }
-      ]
+      ],
+      "doneAt": "2026-12-26T23:11:32+00:00"
     },
     {
       "id": "market-overview",
       "title": "Market overview: every project with its status and what changed around it",
-      "status": "review",
+      "status": "done",
       "category": "feature",
       "source": "owner request 2026-12-24",
-      "note": "Five rounds: 5, 6, 5, 6, 6. Clearly preferred to the old screen each time, never a 9. The last two big complaints are reworked and not judged again. Still open: search does not put rivals first, and nothing on screen mentions the j and k keys.",
+      "note": "Accepted by the operator on 2026-12-26, below the target of 9. Five rounds: 5, 6, 5, 6, 6. Clearly preferred to the old screen each time, never a 9. The last two big complaints are reworked and not judged again. Still open: search does not put rivals first, and nothing on screen mentions the j and k keys.",
       "target": 9,
       "wave": 7,
       "rounds": [
@@ -1514,15 +1515,16 @@
           "majors": 2,
           "note": "Two judges, both 6 against 3 for the old screen. New threats were counted and not explained, and the roadmap's colours had no key. Both reworked."
         }
-      ]
+      ],
+      "doneAt": "2026-12-26T23:11:32+00:00"
     },
     {
       "id": "market-project-page",
       "title": "Project page: competitors with verdicts, claims at risk, implied work, a link to progress",
-      "status": "review",
+      "status": "done",
       "category": "feature",
       "source": "owner request 2026-12-24",
-      "note": "Five rounds: 7, 6, 7, 6, 6. Clearly preferred to the old page each time, never a 9. The last two complaints are reworked and not judged again. Still open: some rival notes read like working notes.",
+      "note": "Accepted by the operator on 2026-12-26, below the target of 9. Five rounds: 7, 6, 7, 6, 6. Clearly preferred to the old page each time, never a 9. The last two complaints are reworked and not judged again. Still open: some rival notes read like working notes.",
       "target": 9,
       "wave": 7,
       "rounds": [
@@ -1561,15 +1563,16 @@
           "majors": 2,
           "note": "Two judges, both 6, against 5 and 4 for the old page. A click could light the wrong job, and a heading broke at the small size. Both reworked: a short list where the open job stays lit with its claim and rivals."
         }
-      ]
+      ],
+      "doneAt": "2026-12-26T23:11:32+00:00"
     },
     {
       "id": "market-feed",
       "title": "Market feed: changes in open-source projects and private companies, filtered by project and verdict",
-      "status": "review",
+      "status": "done",
       "category": "feature",
       "source": "owner request 2026-12-24",
-      "note": "Five rounds: 6, 6, 7, 6, 6. Clearly preferred to the old list each time, never a 9. The last two complaints are mended and not judged again. Still open: the title does not follow the filters, and the summary pushes the first finding down.",
+      "note": "Accepted by the operator on 2026-12-26, below the target of 9. Five rounds: 6, 6, 7, 6, 6. Clearly preferred to the old list each time, never a 9. The last two complaints are mended and not judged again. Still open: the title does not follow the filters, and the summary pushes the first finding down.",
       "target": 9,
       "wave": 7,
       "rounds": [
@@ -1608,15 +1611,16 @@
           "majors": 2,
           "note": "Two judges, 7 and 6, against 5 for the old list both times. The summary counted rivals where the rows showed jobs, and the j key stopped at a folded line. Both mended."
         }
-      ]
+      ],
+      "doneAt": "2026-12-26T23:11:32+00:00"
     },
     {
       "id": "impact-view",
       "title": "Impact view: from one finding to the plans and roadmap items it affects, and back",
-      "status": "review",
+      "status": "done",
       "category": "feature",
       "source": "owner request 2026-12-24",
-      "note": "Five rounds: 7, 8, 7, 8, 7. Clearly preferred to the old page each time, never a 9. The last two complaints are reworked and not judged again. Still open: the text that says a roadmap row came from a finding does not name it until the row is chosen.",
+      "note": "Accepted by the operator on 2026-12-26, below the target of 9. Five rounds: 7, 8, 7, 8, 7. Clearly preferred to the old page each time, never a 9. The last two complaints are reworked and not judged again. Still open: the text that says a roadmap row came from a finding does not name it until the row is chosen.",
       "target": 9,
       "wave": 7,
       "rounds": [
@@ -1655,15 +1659,16 @@
           "majors": 1,
           "note": "Two judges, both 7 against 4. A finding opened with a rival's general line instead of the fact, and one page wrongly said no claim was in doubt. Both reworked: the fact leads, and a claim doubted by a related finding is shown and linked."
         }
-      ]
+      ],
+      "doneAt": "2026-12-26T23:11:32+00:00"
     },
     {
       "id": "market-desktop",
       "title": "Desktop: notify on a new threat, open straight to the finding",
-      "status": "review",
+      "status": "done",
       "category": "feature",
       "source": "owner request 2026-12-24",
-      "note": "Five rounds: 6, 8, 8, 8.5, 8. The last fault is mended and seen working, and not judged again. Still open: a try on a real Mac, where clicking a notification, the menu bar and links are not proven.",
+      "note": "Accepted by the operator on 2026-12-26, below the target of 9. Five rounds: 6, 8, 8, 8.5, 8. The last fault is mended and seen working, and not judged again. Still open: a try on a real Mac, where clicking a notification, the menu bar and links are not proven.",
       "target": 9,
       "wave": 7,
       "rounds": [
@@ -1702,15 +1707,16 @@
           "majors": 1,
           "note": "Two judges, both 8, with one fault found by both: a threat that left or eased, was marked as read and came back was listed and not told. What was marked as read is now where news starts from, seen working in the app."
         }
-      ]
+      ],
+      "doneAt": "2026-12-26T23:11:32+00:00"
     },
     {
       "id": "market-states-a11y-copy",
       "title": "Market views: responsive, keyboard, contrast, stale-data states and copy",
-      "status": "review",
+      "status": "done",
       "category": "feature",
       "source": "owner request 2026-12-24",
-      "note": "Five rounds: 5, 4, 7, 8, 7. Clearly preferred to the old version each time, never a 9. The last two gaps are mended and not judged again. Still open: small link areas on a phone, and wide screens stay half empty.",
+      "note": "Accepted by the operator on 2026-12-26, below the target of 9. Five rounds: 5, 4, 7, 8, 7. Clearly preferred to the old version each time, never a 9. The last two gaps are mended and not judged again. Still open: small link areas on a phone, and wide screens stay half empty.",
       "target": 9,
       "wave": 7,
       "rounds": [
@@ -1749,7 +1755,8 @@
           "majors": 2,
           "note": "Two judges, both 7, against 5 for the old version. Each named one gap: a project's own page was silent about a broken record, and an outage hid how old the page was. Both mended."
         }
-      ]
+      ],
+      "doneAt": "2026-12-26T23:11:32+00:00"
     },
     {
       "wave": 8,
@@ -2133,15 +2140,15 @@
   "loops": [
     {
       "id": "chief-main",
-      "status": "blocked",
+      "status": "complete",
       "item": "market-states-a11y-copy",
       "harness": "claude-code",
       "machine": "claude.ai cloud session",
-      "summary": "The market screens and the desktop app are built and wait for the operator: accept them, or ask for more rounds?",
+      "summary": "The market screens and the desktop app are accepted and wait in the pull request to be merged.",
       "title": "Backlog and observatory UI",
       "round": 5,
-      "updatedAt": "2026-12-25T15:05:35+00:00",
-      "stage": "review"
+      "updatedAt": "2026-12-26T23:11:32+00:00",
+      "stage": "accepted"
     }
   ]
 }
