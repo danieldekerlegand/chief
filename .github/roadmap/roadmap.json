@@ -3,8 +3,8 @@
   "project": "chief",
   "title": "chief — roadmap and loop tracker",
   "lede": "chief started as a Ralph-loop tasklist runner and is now an observer-first observatory: contracts, collectors, chiefd and a portfolio app. The direction from here: make chief the easy way to follow many long-running gauntlet loops across repos, machines, harnesses (Claude Code, Codex, Antigravity, Devin, OpenCode) and companies — by owning the README tracker this page is drawn with, reading each harness's own state read-only, and using Git and GitHub as the transport and the second display.",
-  "updated": "2026-12-26T23:11:32+00:00",
-  "nextUp": "the market views in wave 7, then the writer that lets any loop report itself.",
+  "updated": "2026-12-26T23:19:50+00:00",
+  "nextUp": "the writer that lets any loop report itself.",
   "waves": [
     {
       "id": 0,
@@ -123,7 +123,7 @@
       "category": "unblock",
       "source": "rosetta tracking-source-survey Q2",
       "doneAt": "2026-12-25T07:42:17+00:00",
-      "note": "Operator, 2026-12-25: keep it, as a read-only view across the operator's machines."
+      "note": "Operator, 2026-12-25: keep it, as a read-only view across the operator's machines. Operator, 2026-12-26: its import into this repository is dropped."
     },
     {
       "wave": 1,
@@ -1757,15 +1757,6 @@
         }
       ],
       "doneAt": "2026-12-26T23:11:32+00:00"
-    },
-    {
-      "wave": 8,
-      "id": "import-chief-cloud",
-      "title": "Import chief-cloud behind event/account seams (migration inventory first)",
-      "status": "decision",
-      "category": "replace",
-      "source": "portfolio-monorepo ADR",
-      "note": "Chief-cloud is kept (decide-chief-cloud-future), and the operator also said the repositories stay separate. Is this import dropped?"
     },
     {
       "wave": 8,

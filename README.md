@@ -11,17 +11,15 @@ without taking control of those native harnesses.
 
 chief started as a Ralph-loop tasklist runner and is now an observer-first observatory: contracts, collectors, chiefd and a portfolio app. The direction from here: make chief the easy way to follow many long-running gauntlet loops across repos, machines, harnesses (Claude Code, Codex, Antigravity, Devin, OpenCode) and companies — by owning the README tracker this page is drawn with, reading each harness's own state read-only, and using Git and GitHub as the transport and the second display.
 
-**53 of 67 items done** — 5 todo · 2 in-progress · 1 decision owed · 5 blocked · 1 parked · 53 done. *Updated 2026-12-26 23:11.*
+**53 of 66 items done** — 5 todo · 2 in-progress · 5 blocked · 1 parked · 53 done. *Updated 2026-12-26 23:19.*
 
-<img src=".github/roadmap/overall.svg" width="640" alt="53 of 67 items done">
+<img src=".github/roadmap/overall.svg" width="640" alt="53 of 66 items done">
 
 *One segment per item: green done · striped blue in progress · purple in review · amber decision owed · red blocked · light grey parked · grey not started.*
 
 ### Where things stand
 
-*No loop is running on this repo.* Next up: the market views in wave 7, then the writer that lets any loop report itself.
-
-**Waiting on the operator:** `import-chief-cloud` Import chief-cloud behind event/account seams (migration inventory first)
+*No loop is running on this repo.* Next up: the writer that lets any loop report itself.
 
 **Recently done:** `impact-links` (2026-12-26) · `market-overview` (2026-12-26) · `market-project-page` (2026-12-26) · `market-feed` (2026-12-26) · `impact-view` (2026-12-26)
 
@@ -35,7 +33,7 @@ chief started as a Ralph-loop tasklist runner and is now an observer-first obser
 | 5 | Loop kit | What a /loop or workflow needs to report itself | <img src=".github/roadmap/wave-5.svg" width="220" alt="3 of 4"> 3 / 4 |
 | 6 | GitHub as the second display | Checks, PR comments, issues and Projects | <img src=".github/roadmap/wave-6.svg" width="220" alt="3 of 3"> 3 / 3 |
 | 7 | UI gauntlet | The observatory and desktop app, until the judge is wowed | <img src=".github/roadmap/wave-7.svg" width="220" alt="10 of 10"> 10 / 10 |
-| 8 | Later | Imports, extraction and upkeep | <img src=".github/roadmap/wave-8.svg" width="220" alt="3 of 10"> 3 / 10 |
+| 8 | Later | Imports, extraction and upkeep | <img src=".github/roadmap/wave-8.svg" width="220" alt="3 of 9"> 3 / 9 |
 
 ### Before / after
 
@@ -62,7 +60,7 @@ chief started as a Ralph-loop tasklist runner and is now an observer-first obser
 | 0 | `portable-observation-doc` | Provider-neutral observation design | done | feature | PR #1 |
 | 0 | `readme-tracker-v0` | README tracker v0: roadmap.json → SVG bars and a README section, in ten repos<br>*This page. Seeds wave 3.* | done | feature | scripts/roadmap-tracker.mjs |
 | 1 | `decide-option0` | Approve Option 0: per-run chief.loop-run/v1 sidecars, Git as transport, opt-in read-only collection<br>*Operator, 2026-12-25: yes. A loop that opts in writes one chief.loop-run/v1 file per run in its own repository, Git carries it, and chief only reads it, where that is switched on.* | done | unblock | rosetta tracking-source-survey Q1 |
-| 1 | `decide-chief-cloud-future` | chief-cloud: a read-only multi-machine sync and hosted view, or archive<br>*Operator, 2026-12-25: keep it, as a read-only view across the operator's machines.* | done | unblock | rosetta tracking-source-survey Q2 |
+| 1 | `decide-chief-cloud-future` | chief-cloud: a read-only multi-machine sync and hosted view, or archive<br>*Operator, 2026-12-25: keep it, as a read-only view across the operator's machines. Operator, 2026-12-26: its import into this repository is dropped.* | done | unblock | rosetta tracking-source-survey Q2 |
 | 1 | `decide-option-ab-separate` | Keep Option A/B (moving tracker data or loop management) a separate quiet-time decision<br>*Operator, 2026-12-25: trackers stay where they are and chief reads them. Moving them stays a separate decision.* | done | unblock | rosetta tracking-source-survey Q3 |
 | 1 | `decide-active-seconds` | Unmeasured runtime.activeSeconds: change the contract or keep a generic observation<br>*Operator, 2026-12-25: make it optional. A loop that cannot measure its active time writes null, and it is shown as unknown. The contract changes together with the writer (loop-sidecar-kit).* | done | unblock | portable-gauntlet-observation Q2 |
 | 1 | `decide-adapter-sources` | Adapter source policy: documented sources only, or best-effort reads of SQLite/undocumented files<br>*Operator, 2026-12-24: adapters may read tools' undocumented local files, SQLite included, strictly read-only.* | done | unblock | native-harness-observer-first ADR |
@@ -112,7 +110,6 @@ chief started as a Ralph-loop tasklist runner and is now an observer-first obser
 | 7 | `market-desktop` | Desktop: notify on a new threat, open straight to the finding<br>*Accepted by the operator on 2026-12-26, below the target of 9. Five rounds: 6, 8, 8, 8.5, 8. The last fault is mended and seen working, and not judged again. Still open: a try on a real Mac, where clicking a notification, the menu bar and links are not proven.* · rounds 6 → 8 → 8 → 8.5 → 8 (target 9) | done | feature | owner request 2026-12-24 |
 | 7 | `market-states-a11y-copy` | Market views: responsive, keyboard, contrast, stale-data states and copy<br>*Accepted by the operator on 2026-12-26, below the target of 9. Five rounds: 5, 4, 7, 8, 7. Clearly preferred to the old version each time, never a 9. The last two gaps are mended and not judged again. Still open: small link areas on a phone, and wide screens stay half empty.* · rounds 5 → 4 → 7 → 8 → 7 (target 9) | done | feature | owner request 2026-12-24 |
 | 7 | `observatory-first-run` | A first start says what to do, not that nine sources failed<br>*Accepted by the operator (6, 7, 7, 8, 8, no major left). Left: offer the repositories found in other folders, say what each source would add, and a plainer example.* · rounds 6 → 7 → 7 → 8 → 8 | done | feature | found by chief-main |
-| 8 | `import-chief-cloud` | Import chief-cloud behind event/account seams (migration inventory first)<br>*Chief-cloud is kept (decide-chief-cloud-future), and the operator also said the repositories stay separate. Is this import dropped?* | decision | replace | portfolio-monorepo ADR |
 | 8 | `rosetta-watch-extract` | Extract rosetta's competitor watch into chief; keep strategy private | todo | replace | ROADMAP monorepo row |
 | 8 | `evidence-manifests` | First-class evidence: screenshots, video, logs, hashes, object storage | todo | feature | ROADMAP monorepo row |
 | 8 | `otel-signals` | OpenTelemetry-compatible run signals | todo | feature | ROADMAP monorepo row |
