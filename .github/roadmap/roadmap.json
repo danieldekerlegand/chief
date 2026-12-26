@@ -3,7 +3,7 @@
   "project": "chief",
   "title": "chief — roadmap and loop tracker",
   "lede": "chief started as a Ralph-loop tasklist runner and is now an observer-first observatory: contracts, collectors, chiefd and a portfolio app. The direction from here: make chief the easy way to follow many long-running gauntlet loops across repos, machines, harnesses (Claude Code, Codex, Antigravity, Devin, OpenCode) and companies — by owning the README tracker this page is drawn with, reading each harness's own state read-only, and using Git and GitHub as the transport and the second display.",
-  "updated": "2026-12-26T23:07:46+00:00",
+  "updated": "2026-12-26T23:12:41+00:00",
   "nextUp": "the three operator decisions in wave 1, then green CI with the Python suites in the gate.",
   "waves": [
     {
@@ -728,10 +728,10 @@
       "wave": 4,
       "id": "claude-hooks-sidecar",
       "title": "Claude Code hooks (Stop, SubagentStop) write loop-run sidecars and tracker rows",
-      "status": "in-progress",
+      "status": "review",
       "category": "feature",
       "source": "gap: attribution 'hook' exists, nothing uses it",
-      "note": "The operator asked for one more round after the fifth.",
+      "note": "Six rounds: 5, 6, 7, 7, 6, 7. chief track hooks makes Claude Code pause a loop whose session failed, ended or stopped with nothing scheduled. The last round's one major is fixed but not judged again. Never tried in a live Claude Code session or on macOS.",
       "rounds": [
         {
           "at": "2026-12-25T08:08:56+00:00",
@@ -767,6 +767,13 @@
           "blockers": 0,
           "majors": 2,
           "note": "A session that had handed its loop over could still pause it, and a loop whose worktree was merged and removed was never paused. Both fixed, with four minors."
+        },
+        {
+          "at": "2026-12-26T23:12:41+00:00",
+          "score": 7,
+          "blockers": 0,
+          "majors": 1,
+          "note": "The extra round. A loop that moved to another worktree and reported there only with round or set was not found there. Fixed, with three minors."
         }
       ]
     },
@@ -1882,11 +1889,11 @@
       "item": "claude-hooks-sidecar",
       "harness": "claude-code",
       "machine": "claude.ai cloud session",
-      "summary": "The operator accepted the status files. The Claude Code hooks are with one more critic, at the operator's word.",
+      "summary": "The Claude Code hooks had their extra round and wait for the operator's word.",
       "title": "Backlog and observatory UI",
       "round": 6,
-      "updatedAt": "2026-12-26T23:07:46+00:00",
-      "stage": "critic"
+      "updatedAt": "2026-12-26T23:12:41+00:00",
+      "stage": "waiting for the operator"
     }
   ]
 }

@@ -576,21 +576,29 @@ function told(run, o) {
 // Which session reported each loop last in this checkout, and where a subagent was sent. That is this machine's own
 // knowledge and never committed. It lies in the git directory that all worktrees share, one file per checkout, for a
 // loop goes on when the worktree it began in is merged and removed.
-function shared() { return resolve(ROOT, git('rev-parse', '--git-common-dir')); }
+function shared() {
+  const run = spawnSync('git', ['-C', ROOT, 'rev-parse', '--git-common-dir'], { encoding: 'utf8' });
+  return run.status === 0 ? resolve(ROOT, run.stdout.trim()) : undefined;
+}
 function minded() {
+  if (!shared()) return { held: { loops: {}, runs: {}, agents: {} } };   // a tracker outside Git has no worktrees
   const path = join(shared(), `roadmap-loops-${createHash('sha256').update(ROOT).digest('hex').slice(0, 12)}.json`), none = { root: ROOT, at: prefix(), loops: {}, runs: {}, agents: {} };
   try { return { path, held: { ...none, ...JSON.parse(readFileSync(path, 'utf8')) } }; } catch { return { path, held: none }; }
 }
 function note(change) {
   const { path, held } = minded(), after = structuredClone(held);
   change(after);
-  if (!same(held, after)) publish(null, { [path]: JSON.stringify(after) });
+  if (path && !same(held, after)) publish(null, { [path]: JSON.stringify(after) });
 }
 // With the time: another worktree may have taken the loop over since, and the last word counts, a run's end included.
 function mind(kind, lane, session) { note((m) => { m[kind][lane] = { session: session || null, at: Date.now() }; }); }
 // For a session, the checkouts with loops that it reported last, each with the time, and where the subagent was sent.
 function claims(id, agent) {
-  const common = shared(), last = new Map(), found = new Map(), [main] = git('worktree', 'list', '--porcelain').split('\n');
+  const common = shared(), last = new Map(), found = new Map();
+  if (!common) return { checkouts: [] };
+  // The main checkout; next to a bare repository, the worktree that has its branch.
+  const trees = git('worktree', 'list', '--porcelain').split('\n\n').map((x) => x.split('\n')), bare = trees[0].includes('bare');
+  const [main] = bare ? trees.find((x) => x.includes(`branch ${git('--git-dir', common, 'symbolic-ref', 'HEAD')}`)) ?? trees[1] ?? trees[0] : trees[0];
   const all = readdirSync(common).filter((x) => /^roadmap-loops-\w+\.json$/.test(x)).flatMap((x) => { try { return [JSON.parse(readFileSync(join(common, x), 'utf8'))]; } catch { return []; } });
   for (const { root, at, loops, runs } of all) {
     for (const [kind, lanes] of Object.entries({ loops, runs })) for (const [lane, c] of Object.entries(lanes)) {
@@ -623,17 +631,19 @@ function beckoned(path) {
 // The loop's own session that reports on an item is the loop at work. Another one that does, or a person, is not. A
 // session with several loops is at work on the one whose item it is.
 function working(s, id) {
-  const { loops } = minded().held, session = process.env.CLAUDECODE && process.env.CLAUDE_CODE_SESSION_ID;
-  const own = s.loops.filter((l) => session && loops[l.id]?.session === session), its = own.length === 1 ? own : own.filter((l) => l.item === id);
-  for (const l of its.filter(takeUp)) mind('loops', l.id, session);
+  const session = process.env.CLAUDECODE && process.env.CLAUDE_CODE_SESSION_ID;
+  if (!session) return;
+  const loops = Object.assign({}, ...claims(session).checkouts.map((x) => x.loops));
+  // Not one that somebody else reported since, unless that was a hook that put it on hold.
+  const own = s.loops.filter((l) => loops[l.id] && (l.extensions?.held || !(Date.parse(l.updatedAt) > loops[l.id]))), its = own.length === 1 ? own : own.filter((l) => l.item === id);
+  for (const l of its) { takeUp(l); mind('loops', l.id, session); }   // the loop is in this checkout now
 }
 // A loop that a hook put on hold is at work again when it reports.
 function takeUp(l) {
-  if (!l.extensions?.held) return false;
+  if (!l.extensions?.held) return;
   const { held, ...others } = l.extensions;
   if (l.status === 'paused') { l.status = 'active'; l.stage = held.stage; l.updatedAt = nowIso(); }
   if (Object.keys(others).length) l.extensions = others; else delete l.extensions;
-  return true;
 }
 
 // ---------- GitHub ----------

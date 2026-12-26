@@ -20,7 +20,7 @@ track() { ( cd "$REPO" && "$ROOT/bin/chief" track "$@" ) > "$WORK/said" 2>&1; }
 ok() { track "$@" || fail "refused: $* — $(cat "$WORK/said")"; }
 printf '{"permissions": {"allow": ["Bash(ls)"]}, "hooks": {"Stop": [{"hooks": [{"type": "command", "command": "mine"}]}]}}' > "$REPO/.claude/settings.json"
 track hooks && fail "PART A · hooks with nothing to call"
-ok init; ok skill; ok hooks; ok hooks
+ok init; ok skill; ok hooks; sed -i.bak 's/2>.dev.null; node/; node/' "$REPO/.claude/settings.json"; rm "$REPO/.claude/settings.json.bak"; ok hooks   # an earlier version's line is replaced
 SET="$REPO/.claude/settings.json"
 [ "$(jq -r '[.permissions.allow[0], (.hooks.Stop | length), .hooks.Stop[0].hooks[0].command, (.hooks.SessionEnd | length)] | join(" ")' "$SET")" = 'Bash(ls) 2 mine 1' ] || fail "PART A · the settings: $(cat "$SET")"
 # As Claude Code runs it: the settings' own command line, in a shell, where the session stands, with the event on stdin.
@@ -113,6 +113,23 @@ agent Start f1; agent Stop f1; [ -z "$(jq -r '.nativeSessions[] | select(.extern
 git -C "$WORK/pr1" add -A; git -C "$WORK/pr1" -c user.name=t -c user.email=t@t commit -qm pr1; git -C "$REPO" merge -q pr1; git -C "$REPO" worktree remove "$WORK/pr1"
 agent Stop f2; [ "$(where f2)" = 'complete hook map null critic' ] || fail "PART C · an agent whose worktree is gone: $(where f2)"
 hook "$(event StopFailure s1 '{"error":"rate_limit"}')"; held "PART C · its worktree is gone" 'The account reached its limit'; again "PART C · in the main checkout"
+# The loop's own session goes on in a new worktree, and says so with nothing but a round: it is found there, and taken up there.
+git -C "$REPO" add -A; git -C "$REPO" -c user.name=t -c user.email=t@t commit -qm r; before="$(sums)"; git -C "$REPO" worktree add -q -b pr3 "$WORK/pr3"
+there() { ( cd "$WORK/pr3" && "$ROOT/bin/chief" track "$@" ) > "$WORK/said" 2>&1 || fail "refused: $* — $(cat "$WORK/said")"; }
+its() { jq -r '.loops[0] | "\(.status) \(.stage)"' "$WORK/pr3/.github/roadmap/roadmap.json"; }
+there round imp --score 8; hook "$(event StopFailure s1 '{"error":"rate_limit"}')"; [ "$(its)" = 'paused The account reached its limit' ] || fail "PART C · a round in another worktree: $(its)"
+[ "$(row)" = 'active critic' ] || fail "PART C · the copy that the loop left: $(row)"; there set imp review; [ "$(its)" = 'active critic' ] || fail "PART C · taken up by a status: $(its)"
+# Its worktree is merged and removed. The session was started in it, and stands in the main checkout.
+hook "$(event SessionEnd s1)"; git -C "$WORK/pr3" add -A; git -C "$WORK/pr3" -c user.name=t -c user.email=t@t commit -qm pr3; ok run report web; git -C "$REPO" add -A; git -C "$REPO" -c user.name=t -c user.email=t@t commit -qm s; git -C "$REPO" -c user.name=t -c user.email=t@t merge -q pr3 >/dev/null 2>&1 || ( cd "$REPO" && git checkout -q --theirs .github/loop-runs && git add -A && git -c user.name=t -c user.email=t@t commit -qm m )
+git -C "$REPO" worktree remove --force "$WORK/pr3"; ok set imp in-progress; [ "$(row)" = 'active critic' ] || fail "PART C · taken up in the main checkout: $(row)"
+CLAUDE_PROJECT_DIR="$WORK/pr3" hook "$(event SessionEnd s1)"; [ "$(row)" = 'paused Its session ended' ] || fail "PART C · a session whose own directory is gone: $(row)"
+# A bare repository with worktrees next to it.
+git clone -q --bare "$REPO" "$WORK/all/.bare"; git -C "$WORK/all/.bare" worktree add -q -b pr4 "$WORK/all/pr4"; git -C "$WORK/all/.bare" worktree add -q "$WORK/all/main" "$(git -C "$WORK/all/.bare" symbolic-ref --short HEAD)"
+( cd "$WORK/all/pr4" && CLAUDE_CODE_SESSION_ID=s6 "$ROOT/bin/chief" track loop web --status active --stage critic && git add -A && git -c user.name=t -c user.email=t@t commit -qm pr4 && cd ../main && git merge -q pr4 && git worktree remove "$WORK/all/pr4" ) >/dev/null 2>&1 || fail "PART C · next to a bare repository"
+event SessionEnd s6 | ( cd "$WORK/all/main" && node scripts/roadmap-tracker.mjs hook ); [ "$(jq -r '.loops[0].stage' "$WORK/all/main/.github/roadmap/roadmap.json")" = 'Its session ended' ] || fail "PART C · next to a bare repository"
+again "PART C · the end"
+# Outside Git a tracker works as it did.
+mkdir -p "$WORK/plain/.github"; cp -R "$REPO/.github/roadmap" "$WORK/plain/.github/"; cp "$REPO/README.md" "$WORK/plain/"; ( cd "$WORK/plain"; export ROADMAP_ROOT="$WORK/plain" GIT_CEILING_DIRECTORIES="$WORK"; node "$ROOT/scripts/roadmap-tracker.mjs" loop web --status active ) > "$WORK/said" 2>&1 || fail "PART C · outside Git: $(cat "$WORK/said")"
 echo "  ok   PART C — a subagent is recorded where it was sent, and a loop is found in the worktree it reports from"
 
 # ── PART D ───────────────────────────────────────────────────────────────────
