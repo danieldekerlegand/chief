@@ -110,7 +110,7 @@ export function redraw(content, next, stays) {
   content.innerHTML = next;
   content.querySelectorAll('video').forEach((film) => { const was = films.find((f) => src(f) === src(film)); if (was) film.replaceWith(was); });
 }
-const KEPT = { same: 'As it was recorded', changed: 'Changed since it was recorded', missing: 'The file is gone', unread: 'Outside its folder, so not read', unchecked: 'No hash to check it by', remote: 'Kept elsewhere, not checked' };
+const KEPT = { same: 'As it was recorded', changed: 'Changed since it was recorded', missing: 'The file is gone', unread: 'Outside its folder, so not read', unchecked: 'No hash to check it by', large: 'Over 64 MB, so not checked', remote: 'Kept elsewhere, not checked' };
 /** What a loop points to as proof, and whether it still is what the loop recorded. */
 export const proofs = (all, now) => html`<div class="panel list proof">${all.map((e) => { const to = e.state === 'remote' ? link(e.uri) : ['missing', 'unread'].includes(e.state) ? null : `${globalThis.CHIEF_API || ''}api/v1/evidence?run=${encodeURIComponent(e.run)}&id=${encodeURIComponent(e.id)}`, where = [e.stage, e.round ? `round ${e.round}` : ''].filter(Boolean).join(', ');
   return html`<div class="piece"><div class="what">${to ? html`<a class="link" href="${to}" target="_blank" rel="noreferrer">${e.title}</a>` : html`<b>${e.title}</b>`}<small class="muted">${[sentence(e.kind), where, e.at === null ? '' : ago(e.at, now)].filter(Boolean).join(' · ')}</small>${e.caption ? html`<small>${e.caption}</small>` : ''}${to || e.state !== 'remote' ? '' : html`<small class="faint">${e.uri}</small>`}</div>

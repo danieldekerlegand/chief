@@ -550,7 +550,7 @@ const RUN = {
     const name = away ? new URLSearchParams(`n=${new URL(ref).pathname.split('/').at(-1).replace(/\+/g, '%2B')}`).get('n') : basename(from), type = TYPES[name.match(/\.(\w+)$/)?.[1].toLowerCase()];
     // A link is judged by what it leads to. In the repository, .github holds nothing that is hidden.
     const real = away ? '' : realpathSync(from), home = realpathSync(ROOT) + '/', secret = (real.startsWith(home) ? real.slice(home.length).replace(/^\.github\//, '') : real).split('/').find((x) => x.startsWith('.'));
-    if (!away && /(\.(pem|key|p12|pfx|env|kdbx?)|^id_(rsa|dsa|ecdsa|ed25519)|^credentials(\.\w+)?)$/i.test(basename(real))) die(`${ref} has the name of a file that holds a secret. Give a copy under another name if it does not`);
+    if (!away && /^id_(rsa|dsa|ecdsa|ed25519)|\.(pem|key|p12|pfx|env|kdbx?|tfstate)(\.|$)|^(credentials|secrets|kubeconfig|service-account)([.-]|$)/i.test(basename(real))) die(`${ref} has the name of a file that holds a secret. Give a copy under another name if it does not`);
     if (secret) die(`${ref} is hidden, or in the hidden folder ${secret}, which may hold a secret. Give a copy from another place if it does not`);
     if (!away && statSync(from).size > MAX_EVIDENCE) die(`${name} is over ${MAX_EVIDENCE / 1e6} MB, too large for Git. Put it in your own storage and give its address: run evidence ${lane} https://… --file ${ref}`);
     let sha256 = null, body;
@@ -564,21 +564,24 @@ const RUN = {
         closeSync(file);
       }
       sha256 = hash.digest('hex');
+      if (body && /-----BEGIN [A-Z ]*PRIVATE KEY/.test(body.toString('latin1'))) die(`${ref} holds a private key. Take it out first`);
     }
     const uri = away ? ref : `${basename(open.path, '.json')}/${sha256.slice(0, 8)}-${name.replace(/[^\w.-]+/g, '-').slice(-120)}`;
     const kind = o.kind ? oneOf('--kind', o.kind, EVIDENCE) : type?.[0] ?? (away ? 'link' : 'artifact'), twice = run.evidence.find((x) => x.uri === uri && x.links?.stageId === s?.id && x.sha256 === sha256);
-    if (twice) die(`${ref} is there already, as ${twice.id}`);
+    // The same file again is a mistake, unless the copy was lost or altered: then it is put back.
+    const lost = twice && !away && !(existsSync(join(RUNS, uri)) && readFileSync(join(RUNS, uri)).equals(body));
+    if (twice && !lost) die(`${ref} is there already, as ${twice.id}`);
     // It belongs to the round that is going on, or to the one that was judged last.
     const round = s?.rounds.at(-1), id = `e${run.evidence.reduce((n, x) => Math.max(n, Number(x.id.match(/^e(\d+)$/)?.[1] ?? 0)), 0) + 1}`;
-    run.evidence.push({ schemaVersion: 'chief.evidence/v1', id, kind, uri, title: o.title || name || ref, ...(o.caption && { caption: o.caption }), capturedAt: nowIso(), source: 'the loop itself', sha256, mediaType: type?.[1] ?? null, links: { laneId: lane, ...(s && { stageId: s.id }), ...(round && { roundId: round.id }) } });
-    if (round) round.evidenceIds = [...round.evidenceIds ?? [], id];
+    if (!lost) run.evidence.push({ schemaVersion: 'chief.evidence/v1', id, kind, uri, title: o.title || name || ref, ...(o.caption && { caption: o.caption }), capturedAt: nowIso(), source: 'the loop itself', sha256, mediaType: type?.[1] ?? null, links: { laneId: lane, ...(s && { stageId: s.id }), ...(round && { roundId: round.id }) } });
+    if (round && !lost) round.evidenceIds = [...round.evidenceIds ?? [], id];
     if (!away) o.first = () => {
       mkdirSync(dirname(join(RUNS, uri)), { recursive: true });
       // Git leaves out no log here, and changes no line's end and sends none to LFS, whatever the repository's rules say of other folders.
       for (const [rules, text] of [['.gitignore', '!*\n.DS_Store\n'], ['.gitattributes', '* -text -filter\n']]) if (!existsSync(join(RUNS, rules))) writeFileSync(join(RUNS, rules), text);
       writeFileSync(join(RUNS, uri), body);
     };
-    saveRun(open, o, `${lane}: ${id} is ${name || ref}`, s?.id);
+    saveRun(open, o, lost ? `${lane}: ${twice.id} has its file again` : `${lane}: ${id} is ${name || ref}`, s?.id);
     if (!away && real.startsWith(home) && spawnSync('git', ['check-ignore', '-q', real], { cwd: ROOT }).status === 0) console.error(`Git ignores ${ref} where it lies, and carries this copy to everyone who can read the repository`);
     if (!away && spawnSync('git', ['check-ignore', '-q', join(RUNS, uri)], { cwd: ROOT }).status === 0) console.error(`Git ignores ${relative(ROOT, join(RUNS, uri))}, so nobody else gets it. Change the rule, or commit it with: git add -f`);
   },

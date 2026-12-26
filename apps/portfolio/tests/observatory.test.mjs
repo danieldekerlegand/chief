@@ -84,12 +84,12 @@ test('what a source wrote is never markup, and only the web is a link', () => {
 test('evidence says where it belongs and whether it is still what was recorded', () => {
   const run = { id: 'r', title: 'R', project: 'p', status: 'active', observedAt: '2026-12-26T00:00:00Z', runtime: { summary: '', activeSeconds: null }, nativeSessions: [], operatorDecisions: [],
     lanes: [{ id: 'l', title: 'L', status: 'active', stages: [{ id: 's', title: 'Map', status: 'running', roundSummary: { observed: 1, void: 0, current: 1, cap: null }, rounds: [{ id: 's/r1', number: 1, status: 'passed' }] }] }],
-    evidence: [{ id: 'a', kind: 'image', uri: 'r/a.png', title: 'A', links: { laneId: 'l', stageId: 's', roundId: 's/r1' } }, { id: 'b', kind: 'image', uri: 'r/b.png', title: 'B', links: { laneId: 'l', stageId: 's' } }, { id: 'f', kind: 'video', uri: 'https://x.org/f.mp4', title: 'F' }, { id: 'g', kind: 'image', uri: 'https://x.org/g.png', title: 'G', links: { stageId: 's' } }, { id: 'c', kind: 'link', uri: 'javascript:alert(1)', title: '<C>', links: { laneId: 'l' } }],
-    extensions: { 'chief.portfolio': { source: '/repo/loop-runs/r.json', evidence: { a: 'changed', b: 'missing', c: 'remote', f: 'remote', g: 'remote' } } } };
+    evidence: [{ id: 'a', kind: 'image', uri: 'r/a.png', title: 'A', links: { laneId: 'l', stageId: 's', roundId: 's/r1' } }, { id: 'b', kind: 'image', uri: 'r/b.png', title: 'B', links: { laneId: 'l', stageId: 's' } }, { id: 'f', kind: 'video', uri: 'https://x.org/f.mp4', title: 'F' }, { id: 'h', kind: 'image', uri: 'r/h.svg', title: 'H', links: { stageId: 's' } }, { id: 'g', kind: 'image', uri: 'https://x.org/g.png', title: 'G', links: { stageId: 's' } }, { id: 'c', kind: 'link', uri: 'javascript:alert(1)', title: '<C>', links: { laneId: 'l' } }],
+    extensions: { 'chief.portfolio': { source: '/repo/loop-runs/r.json', evidence: { a: 'changed', b: 'missing', c: 'remote', f: 'remote', g: 'remote', h: 'same' } } } };
   const [loop] = build({ loopRuns: [run] }).loops;
   assert.deepEqual(loop.shots, []);   // a picture that changed is not what the loop saw
   run.extensions['chief.portfolio'].evidence.a = 'same'; assert.deepEqual(build({ loopRuns: [run] }).loops[0].shots.map((s) => s.after), ['/repo/loop-runs/r/a.png']);
-  assert.deepEqual(loop.proof.map((e) => [e.stage, e.round, e.state]), [['Map', 1, 'changed'], ['Map', null, 'missing'], ['', null, 'remote'], ['Map', null, 'remote'], ['', null, 'remote']]);
+  assert.deepEqual(loop.proof.map((e) => [e.stage, e.round, e.state]), [['Map', 1, 'changed'], ['Map', null, 'missing'], ['', null, 'remote'], ['Map', null, 'same'], ['Map', null, 'remote'], ['', null, 'remote']]);
   const { markup } = proofs(loop.proof, Date.now());
   assert.match(markup, /evidence\?run=r&amp;id=a/); assert.doesNotMatch(markup, /id=b"|href="javascript|<C>/); assert.match(markup, /The file is gone/); assert.doesNotMatch(markup, /src=/); assert.match(markup, /href="https:\/\/x.org\/f.mp4"/);
 });

@@ -3,7 +3,7 @@
   "project": "chief",
   "title": "chief — roadmap and loop tracker",
   "lede": "chief started as a Ralph-loop tasklist runner and is now an observer-first observatory: contracts, collectors, chiefd and a portfolio app. The direction from here: make chief the easy way to follow many long-running gauntlet loops across repos, machines, harnesses (Claude Code, Codex, Antigravity, Devin, OpenCode) and companies — by owning the README tracker this page is drawn with, reading each harness's own state read-only, and using Git and GitHub as the transport and the second display.",
-  "updated": "2026-12-26T23:40:53+00:00",
+  "updated": "2026-12-26T23:46:15+00:00",
   "nextUp": "the three operator decisions in wave 1, then green CI with the Python suites in the gate.",
   "waves": [
     {
@@ -1543,6 +1543,13 @@
           "blockers": 0,
           "majors": 0,
           "note": "A log still being written did not match its own hash, and a changed picture was shown unmarked. Both fixed, with three smaller ones."
+        },
+        {
+          "at": "2026-12-26T23:46:08+00:00",
+          "score": 8,
+          "blockers": 0,
+          "majors": 0,
+          "note": "A copy that was lost could not be attached again, and the command said it was there. Fixed, with three smaller ones."
         }
       ]
     },
@@ -1907,6 +1914,15 @@
       "wave": 4,
       "title": "Try the Claude Code hooks on a real loop, on the operator's Mac",
       "note": "Needs a live session on the operator's machine: chief track hooks in one repository, commit, let a loop reach the end of a turn, and look at its tracker row."
+    },
+    {
+      "id": "chiefd-host-check",
+      "status": "todo",
+      "category": "fix",
+      "source": "found by chief-main",
+      "wave": 8,
+      "title": "The local service answers only to its own address",
+      "note": "Done when: chiefd refuses a request whose Host header is not an address it was started on, so a web page elsewhere cannot read the workspace by pointing its own name at this machine; reaching it through a container or a tunnel still works, with one documented setting."
     }
   ],
   "loops": [
@@ -1916,10 +1932,10 @@
       "item": "evidence-manifests",
       "harness": "claude-code",
       "machine": "claude.ai cloud session",
-      "summary": "Evidence: scored 8 with nothing major. A growing log is now kept as it was hashed, and a picture that changed is no longer shown as what the loop saw. With its third critic.",
+      "summary": "Evidence: 8 again with nothing major. Attaching a lost file again now puts it back, and a file that holds a private key is refused. With its fourth critic.",
       "title": "Backlog and observatory UI",
-      "round": 3,
-      "updatedAt": "2026-12-26T23:40:53+00:00",
+      "round": 4,
+      "updatedAt": "2026-12-26T23:46:15+00:00",
       "stage": "critic"
     }
   ]

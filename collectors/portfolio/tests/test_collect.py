@@ -68,6 +68,8 @@ class CollectorTests(unittest.TestCase):
             root=Path(d); (root/'run/.git').mkdir(parents=True); (root/'secret').write_text('x'); (root/'run/.git/config').write_text('x'); (root/'run/link').symlink_to(root/'secret'); (root/'run/a').write_text('x')
             state=lambda uri, digest='0'*64: evidence_state(root/'run', {"uri": uri, "sha256": digest})
             self.assertEqual([state(uri) for uri in ('../secret',str(root/'secret'),'link','.git/config','a\0b')], ['unread']*5)
+            with (root/'run/big').open('wb') as big: big.truncate(64_000_001)
+            self.assertEqual(state('big'), 'large')
             self.assertEqual([state('a'),state('a',None),state('none'),state('s3://a/b')], ['changed','unchecked','missing','remote'])
 
     def test_a_file_that_is_not_a_valid_loop_run_is_named(self):

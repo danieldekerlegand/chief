@@ -26,7 +26,7 @@ harness, or a workflow script, runs the same commands: they need Node 18 and Git
 | `start <lane> --title … --stages "id: Title; id: Title" [--summary …] [--project …]` | Begin a run. Refused while the lane has one that has not ended |
 | `stage <lane> <stage> <status> [--title …] [--cap N] [--summary …]` | Move a stage, or add one. `not-started` · `queued` · `blocked` · `running` · `judging` · `paused` · `passed` · `capped` · `failed` · `skipped` |
 | `round <lane> <stage> <status> [--score N] [--bar N] [--blockers N] [--majors N] [--note …] [--phase …]` | Begin a round (`queued` · `running` · `builder-complete` · `judging`), or give it its verdict (`passed` · `failed` · `void` · `capped`). A verdict with no round open is a round of its own, whose start is unknown |
-| `evidence <lane> <file\|address> [--title …] [--caption …] [--stage …] [--kind …] [--file …]` | Attach something to look at, and [its hash](#evidence) |
+| `evidence <lane> <file\|address> [--title …] [--caption …] [--stage …] [--kind …] [--file …] [--public yes]` | Attach something to look at, and [its hash](#evidence) |
 | `report <lane> [--status active\|paused\|blocked] [--summary …] [--active-seconds N]` | Say how the run stands |
 | `ask <lane> <question> --question … --options "id: Label; id: Label" [--title …] [--stage …]` | Put a question to the operator. The stage it holds up is `blocked` |
 | `answer <lane> <question> <option>` | Record what the operator said |
@@ -44,7 +44,8 @@ round when `--stage` names one. The record holds its SHA-256, kind, media type a
 - **A file** is copied to `.github/loop-runs/<run>/`, beside the record, so Git carries both. It may have 5 MB. A hidden
   file such as `.env`, one in a hidden folder, or one with the name of a key such as `id_rsa` or `server.pem`, is refused. The first file brings a `.gitignore` and a
   `.gitattributes` for `.github/loop-runs/`, so that Git takes a log your repository ignores elsewhere and changes no
-  line ending. When Git ignores the file where it lies, the command says that this copy is carried. If Git would still ignore the file, the command says so.
+  line ending. When Git ignores the file where it lies, the command says that this copy is carried. A file that holds a
+  private key is refused too. To put back a copy that was lost, attach the same file again. If Git would still ignore the file, the command says so.
 - **An address** (`https`, `s3`, `gs`, `az`, `r2`, `b2`) is for what is too large for Git and lies in your own storage.
   Only the address is recorded. `--file <local copy>` adds the hash of what you uploaded. An address that holds a
   password or a signature is refused, for the record is as public as the repository. Any other `?…` or `#…` needs
@@ -54,7 +55,7 @@ round when `--stage` names one. The record holds its SHA-256, kind, media type a
 is left out. Look through a log for secrets before you attach it.
 
 Chief uploads and fetches nothing. When it reads a run it hashes the files beside the record again, and the observatory says of each
-whether it is as recorded, changed since, or gone. What lies at an address is not checked. The observatory opens a
+whether it is as recorded, changed since, or gone. What lies at an address, or is over 64 MB, is not checked. The observatory opens a
 file only if it is named in the record and lies in the record's own folder; an HTML page is shown as its text.
 
 ## When the session stops

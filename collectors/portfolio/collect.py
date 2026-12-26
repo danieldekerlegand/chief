@@ -251,8 +251,10 @@ def evidence_state(folder: Path, item: dict[str, Any]) -> str:
             return "unread"
         if not path.is_file():
             return "missing"
-        if not item.get("sha256") or path.stat().st_size > EVIDENCE_BYTES:
+        if not item.get("sha256"):
             return "unchecked"
+        if path.stat().st_size > EVIDENCE_BYTES:
+            return "large"
         return "same" if hashlib.sha256(path.read_bytes()).hexdigest() == item["sha256"] else "changed"
     except (OSError, ValueError):
         return "unread"

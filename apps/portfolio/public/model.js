@@ -69,7 +69,7 @@ function fromTracker(tracker) {
 
 function fromRun(run) {
   const asked = run.operatorDecisions.filter((d) => d.status === 'pending' && d.links?.stageId), held = (lane, s) => s.status === 'blocked' && asked.some((d) => d.links.stageId === s.id && (!d.links.laneId || d.links.laneId === lane.id));
-  const shown = run.extensions?.['chief.portfolio'] || {}, source = shown.source || '', evidence = (run.evidence || []).filter((e) => e.kind === 'image' && !['missing', 'remote', 'changed', 'unread'].includes(shown.evidence?.[e.id]) && !/^[a-z][a-z0-9+.-]+:/i.test(e.uri));   // a picture is shown only while it is what the loop saw, and what lies elsewhere is only a link
+  const shown = run.extensions?.['chief.portfolio'] || {}, source = shown.source || '', evidence = (run.evidence || []).filter((e) => e.kind === 'image' && !['missing', 'remote', 'changed', 'unread'].includes(shown.evidence?.[e.id]) && !/^[a-z][a-z0-9+.-]+:|\.svg$/i.test(e.uri));   // an SVG is served as its text; a picture is shown only while it is what the loop saw, and what lies elsewhere is only a link
   // A file beside the record is named from there.
   const placed = (uri) => (/^([a-z][a-z0-9+.-]+:|\/)/i.test(uri) || !source ? uri : `${source.replace(/\/[^/]*$/, '')}/${uri}`);
   const lanes = run.lanes.map((lane) => {
