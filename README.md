@@ -11,7 +11,7 @@ without taking control of those native harnesses.
 
 chief started as a Ralph-loop tasklist runner and is now an observer-first observatory: contracts, collectors, chiefd and a portfolio app. The direction from here: make chief the easy way to follow many long-running gauntlet loops across repos, machines, harnesses (Claude Code, Codex, Antigravity, Devin, OpenCode) and companies — by owning the README tracker this page is drawn with, reading each harness's own state read-only, and using Git and GitHub as the transport and the second display.
 
-**46 of 61 items done** — 2 todo · 3 in-progress · 2 decision owed · 7 blocked · 1 parked · 46 done. *Updated 2026-12-26 23:24.*
+**46 of 61 items done** — 2 todo · 3 in-progress · 2 decision owed · 7 blocked · 1 parked · 46 done. *Updated 2026-12-26 23:35.*
 
 <img src=".github/roadmap/overall.svg" width="640" alt="46 of 61 items done">
 
@@ -21,7 +21,7 @@ chief started as a Ralph-loop tasklist runner and is now an observer-first obser
 
 | Loop lane | Status | Working on | Round | Harness · machine | Updated | Latest |
 |---|---|---|---|---|---|---|
-| Backlog and observatory UI | ▶ active | `evidence-manifests` · critic | 1 | claude-code · claude.ai cloud session | 2026-12-26 23:24 | Evidence: a run holds its pictures, videos and logs with their hashes, and the observatory shows whether each is still what was recorded. With its first critic. |
+| Backlog and observatory UI | ▶ active | `evidence-manifests` · critic | 2 | claude-code · claude.ai cloud session | 2026-12-26 23:35 | Evidence: after its first critic, Git carries every attached file, a video plays through a refresh, and the page loads nothing from elsewhere. With its second critic. |
 
 **Waiting on the operator:** `decide-chief-cloud-future` chief-cloud: a read-only multi-machine sync and hosted view, or archive · `decide-option-ab-separate` Keep Option A/B (moving tracker data or loop management) a separate quiet-time decision
 
@@ -110,7 +110,7 @@ chief started as a Ralph-loop tasklist runner and is now an observer-first obser
 | 7 | `observatory-first-run` | A first start says what to do, not that nine sources failed<br>*Accepted by the operator (6, 7, 7, 8, 8, no major left). Left: offer the repositories found in other folders, say what each source would add, and a plainer example.* · rounds 6 → 7 → 7 → 8 → 8 | done | feature | found by chief-main |
 | 8 | `import-chief-cloud` | Import chief-cloud behind event/account seams (migration inventory first)<br>*Waits on decide-chief-cloud-future* | blocked | replace | portfolio-monorepo ADR |
 | 8 | `rosetta-watch-extract` | Extract rosetta's competitor watch into chief; keep strategy private | todo | replace | ROADMAP monorepo row |
-| 8 | `evidence-manifests` | First-class evidence: screenshots, video, logs, hashes, object storage<br>*Done when: a loop attaches a picture, video, log or report to its run with one command, and the record holds its SHA-256; a small file travels in Git beside the record, and a large one stays in the loop's own storage, by address only; the collector says whether each file is still what was recorded, changed or gone; the observatory shows and opens it; Chief fetches and uploads nothing, and serves only what a record names, from inside its folder.* | in-progress | feature | ROADMAP monorepo row |
+| 8 | `evidence-manifests` | First-class evidence: screenshots, video, logs, hashes, object storage<br>*Done when: a loop attaches a picture, video, log or report to its run with one command, and the record holds its SHA-256; a small file travels in Git beside the record, and a large one stays in the loop's own storage, by address only; the collector says whether each file is still what was recorded, changed or gone; the observatory shows and opens it; Chief fetches and uploads nothing, and serves only what a record names, from inside its folder.* · rounds 5 | in-progress | feature | ROADMAP monorepo row |
 | 8 | `otel-signals` | OpenTelemetry-compatible run signals | todo | feature | ROADMAP monorepo row |
 | 8 | `provider-breadth` | Keep the provider roster and model lists current | in-progress | feature | ROADMAP |
 | 8 | `bash32-upkeep` | Hold the bash-3.2 and shellcheck bar | in-progress | fix | ROADMAP |
@@ -506,7 +506,7 @@ tree at once.
 
 ## Status
 
-**v0.9.123** (current version: [`VERSION`](VERSION)) — extracted from a production setup where it drives real multi-tasklist
+**v0.9.124** (current version: [`VERSION`](VERSION)) — extracted from a production setup where it drives real multi-tasklist
 programs, then generalized: self-installing/updating, a cross-repo run monitor,
 hardened merge safety (no-work guard, verify-failure re-engagement, mid-merge
 crash recovery), and offline end-to-end tests. Known limit: parallel drivers rely on the

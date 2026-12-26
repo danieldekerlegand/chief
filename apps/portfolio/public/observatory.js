@@ -255,7 +255,7 @@ const VIEWS = [['loops', 'Loops', (m) => m.loops.filter((l) => l.group !== 'ende
   ['history', 'Activity', () => 0], ['library', 'Library', (m) => m.proposed.length + m.research.length + m.ideas.length + m.competitors.length], ['sources', 'Sources', (m) => m.gaps.length]];
 const INSIDE = { loop: 'loops', project: 'projects', decision: 'decisions' };
 
-/* Drawing. Focus, open lists and dividers outlive a refresh, which can come at any moment. */
+/* Drawing. Focus, open lists, dividers and a video that plays outlive a refresh, which can come at any moment. */
 function draw(moved) {
   const parts = route(), now = Date.now(), m = page.model, at = INSIDE[parts[0]] || parts[0], chosen = VIEWS.find((v) => v?.[0] === at) || VIEWS[0], view = page.query ? 'find' : INSIDE[parts[0]] ? parts[0] : chosen[0], content = $('#content');
   $('#nav').innerHTML = VIEWS.map((v) => (v ? html`<a href="${to(v[0])}" ${v === chosen ? html`aria-current="page"` : ''}>${v[1]}${m && v[2](m) ? html`<b class="${v[0] === 'decisions' || (v[0] === 'sources' && m.gaps.length) ? 'hot' : ''}">${v[2](m)}</b>` : ''}</a>` : html`<hr>`).markup).join('');
@@ -274,10 +274,13 @@ function draw(moved) {
   page.notice = at === 'sources' ? '' : page.began && m.loops.length ? html`<p class="notice is-good">${badge('passed', 'It is running')}<span>${m.loops[0].title} is your first loop. Open it to follow every round.</span></p>` : m.failed ? html`<p class="notice">${badge('failed', 'Not read')}<span>The last reading failed, so this may be out of date. ${m.failed}</span></p>` : old ? html`<p class="notice">${badge('quiet', 'Out of date')}<span>Everything here was read ${ago(m.collected, now)}, on ${when(m.collected)}.</span></p>` : page.live ? '' : html`<p class="notice">${badge('quiet', 'Connection lost')}<span>Chief stopped answering. This is what it said ${ago(m.collected, now).toLowerCase()}. The page connects again by itself.</span></p>`;
   const next = show[view](m, now, parts).markup;
   document.title = `${m.decisions.length ? `(${m.decisions.length}) ` : ''}${chosen[1]} · Chief`;
-  if (next === page.drawn && !moved) return;
+  if (!moved && (next === page.drawn || content.contains(document.fullscreenElement))) return;
   page.drawn = next;
   const focus = document.activeElement?.id, open = moved ? null : new Map([...content.querySelectorAll('details[id]')].map((d) => [d.id, d.open])), slid = moved ? [] : [...content.querySelectorAll('.frame input')].map((i) => i.value), side = content.querySelector('.side')?.scrollTop;
+  const films = moved ? [] : [...content.querySelectorAll('video')];
   content.innerHTML = next;
+  // The very same element goes back, and a browser plays on when that is done at once.
+  content.querySelectorAll('video').forEach((film) => { const was = films.find((f) => f.getAttribute('src') === film.getAttribute('src')); if (was) film.replaceWith(was); });
   content.querySelectorAll('details[id]').forEach((d) => { if (open?.has(d.id)) d.open = open.get(d.id); });
   content.querySelectorAll('.frame input').forEach((input, i) => { if (slid[i]) { input.value = slid[i]; input.parentElement.style.setProperty('--at', `${slid[i]}%`); } });
   if (!moved && side) content.querySelector('.side').scrollTop = side;

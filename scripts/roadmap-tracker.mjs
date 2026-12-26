@@ -442,6 +442,7 @@ function saveRun({ path, run }, o, says, on) {
     // The last to report comes last: the run is its. Whether it still runs is for its harness to say, through a hook.
     run.nativeSessions = [...run.nativeSessions.filter((x) => x !== known), { schemaVersion: 'chief.native-session/v1', id: key, provider: harness, externalId: id, status: o.seen ?? 'unknown', observedAt: at, attribution: o.seen ? 'hook' : 'tracker', links: [link] }];
   }
+  o.first?.();   // what the record names is there before it, and only when all else is in order
   publish(null, { [path]: JSON.stringify(run, null, 2) + '\n' });
   if (!o.hook) mind('runs', lane.id, !RUN_ENDED.includes(run.status) && harness === 'claude' && id === process.env.CLAUDE_CODE_SESSION_ID && id);
   console.log(`${says}; written to ${relative(ROOT, path)}`);
@@ -531,21 +532,25 @@ const RUN = {
   },
   // Something to look at: a small file is copied beside the record, and of one that lies elsewhere the address is kept.
   evidence(args) {
-    const [lane, ref, o] = parse(args, 'lane file-or-address', ['title', 'caption', 'stage', 'kind', 'file', 'harness', 'session']), open = goingOn(lane), { run } = open;
+    const [lane, ref, o] = parse(args, 'lane file-or-address', ['title', 'caption', 'stage', 'kind', 'file', 'public', 'harness', 'session']), open = goingOn(lane), { run } = open;
     const s = o.stage && (run.lanes[0].stages.find((x) => x.id === o.stage) || die(`${lane} has no stage ${o.stage}`)), away = /^[a-z][a-z0-9+.-]+:/i.test(ref) && !existsSync(ref);
     if (!away && o.file) die('--file is the local copy of what lies at an address');
     if (away) {
       // The record is read by everyone who can read the repository, so an address may not open the door for them.
       let url;
       try { url = new URL(ref); } catch { die(`${ref} is not an address`); }
-      const key = url.username || url.password ? 'a password' : [...url.searchParams.keys()].find((x) => /^(x-(amz|goog)-|sig$|signature|password)|token|secret|api.?key|credential/i.test(x));
+      const key = url.username || url.password ? 'a password' : [...new URLSearchParams(`${url.search}&${url.hash.slice(1)}`).keys()].find((x) => /^(x-(amz|goog)-|sig$|key$|auth$|jwt$|pwd$|policy$)|signature|password|token|secret|(api|access|pair).?(key|id)|credential/i.test(x));
       oneOf('an address', url.protocol.slice(0, -1), ['https', 'http', 's3', 'gs', 'az', 'r2', 'b2']);
       if (key) die(`the address holds a credential (${key}). Give the plain address, without what signs it`);
+      // The names of keys are without number, so whatever follows the plain address is somebody's word.
+      if (/[?#]/.test(ref) && o.public !== 'yes') die('what follows the ? or # of an address can be a key. Give it without, or add --public yes when anyone may have all of it');
     }
     const from = away ? o.file && resolve(o.file) : [resolve(ref), join(ROOT, ref)].find((x) => existsSync(x)) ?? die(`no file at ${ref}`);
     if (from && !(existsSync(from) && statSync(from).isFile())) die(`${from} is not a file`);
-    const name = away ? decodeURIComponent(new URL(ref).pathname.split('/').at(-1)) : basename(from), type = TYPES[name.match(/\.(\w+)$/)?.[1].toLowerCase()];
-    if (!away && name.startsWith('.')) die(`${name} is a hidden file, which may hold a secret. Give a copy under another name if it does not`);
+    const name = away ? new URLSearchParams(`n=${new URL(ref).pathname.split('/').at(-1).replace(/\+/g, '%2B')}`).get('n') : basename(from), type = TYPES[name.match(/\.(\w+)$/)?.[1].toLowerCase()];
+    // A link is judged by what it leads to. In the repository, .github holds nothing that is hidden.
+    const real = away ? '' : realpathSync(from), home = realpathSync(ROOT) + '/', secret = (real.startsWith(home) ? real.slice(home.length).replace(/^\.github\//, '') : real).split('/').find((x) => x.startsWith('.'));
+    if (secret) die(`${ref} is hidden, or in the hidden folder ${secret}, which may hold a secret. Give a copy from another place if it does not`);
     if (!away && statSync(from).size > MAX_EVIDENCE) die(`${name} is over ${MAX_EVIDENCE / 1e6} MB, too large for Git. Put it in your own storage and give its address: run evidence ${lane} https://… --file ${ref}`);
     let sha256 = null;
     if (from) {
@@ -561,8 +566,14 @@ const RUN = {
     const round = s?.rounds.at(-1), id = `e${run.evidence.reduce((n, x) => Math.max(n, Number(x.id.match(/^e(\d+)$/)?.[1] ?? 0)), 0) + 1}`;
     run.evidence.push({ schemaVersion: 'chief.evidence/v1', id, kind, uri, title: o.title || name || ref, ...(o.caption && { caption: o.caption }), capturedAt: nowIso(), source: 'the loop itself', sha256, mediaType: type?.[1] ?? null, links: { laneId: lane, ...(s && { stageId: s.id }), ...(round && { roundId: round.id }) } });
     if (round) round.evidenceIds = [...round.evidenceIds ?? [], id];
-    if (!away) { mkdirSync(dirname(join(RUNS, uri)), { recursive: true }); copyFileSync(from, join(RUNS, uri)); }
+    if (!away) o.first = () => {
+      mkdirSync(dirname(join(RUNS, uri)), { recursive: true });
+      // Git leaves out no log here, and changes no line's end, whatever the repository's rules say of other folders.
+      for (const [rules, text] of [['.gitignore', '!*\n.DS_Store\n'], ['.gitattributes', '* -text\n']]) if (!existsSync(join(RUNS, rules))) writeFileSync(join(RUNS, rules), text);
+      copyFileSync(from, join(RUNS, uri));
+    };
     saveRun(open, o, `${lane}: ${id} is ${name || ref}`, s?.id);
+    if (!away && spawnSync('git', ['check-ignore', '-q', join(RUNS, uri)], { cwd: ROOT }).status === 0) console.error(`Git ignores ${relative(ROOT, join(RUNS, uri))}, so nobody else gets it. Change the rule, or commit it with: git add -f`);
   },
   // What the operator said. It is never the loop's to choose.
   answer(args) {
