@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import argparse
 import hashlib
+import ipaddress
 import json
 import mimetypes
 import os
@@ -184,6 +185,7 @@ class ChiefdHTTPServer(ThreadingHTTPServer):
         self.history = history
         self.refresher = refresher
         self.started_at = time.monotonic()
+        self.names = {name.strip().lower().rstrip(".") for name in ("localhost", address[0], *os.environ.get("CHIEFD_ALLOWED_HOSTS", "").split(","))} - {""}
         super().__init__(address, ChiefdHandler)
 
 
@@ -202,6 +204,23 @@ class ChiefdHandler(BaseHTTPRequestHandler):
         if origin in ALLOWED_ORIGINS or origin.startswith("http://127.0.0.1:"):
             return origin
         return None
+
+    def _misaddressed(self) -> bool:
+        """Refuse a request sent to a name that is not this service's.
+
+        A web page can point its own name at this machine, and the browser then takes this service
+        for a part of that page and lets it read everything. It cannot do that with a number.
+        """
+        given = self.headers.get("Host", "")
+        try:
+            name = (urlsplit(f"//{given}").hostname or "").rstrip(".")
+            if not given or name in self.server.names or ipaddress.ip_address(name):
+                return False
+        except ValueError:
+            pass
+        self.close_connection = True  # what else it sent is not read
+        self._json(HTTPStatus.MISDIRECTED_REQUEST, {"error": "host_not_allowed", "message": "Add this name to CHIEFD_ALLOWED_HOSTS if it is yours"})
+        return True
 
     def _headers(self, content_type: str, length: int | None = None) -> None:
         self.send_header("Content-Type", content_type)
@@ -239,6 +258,8 @@ class ChiefdHandler(BaseHTTPRequestHandler):
         self.do_GET()
 
     def do_GET(self) -> None:  # noqa: N802 - stdlib callback name
+        if self._misaddressed():
+            return
         path = urlsplit(self.path).path
         if path == "/health":
             self._health()
@@ -264,6 +285,8 @@ class ChiefdHandler(BaseHTTPRequestHandler):
             self._static(path)
 
     def do_POST(self) -> None:  # noqa: N802 - stdlib callback name
+        if self._misaddressed():
+            return
         path = urlsplit(self.path).path
         if path != "/api/v1/refresh":
             self._json(HTTPStatus.NOT_FOUND, {"error": "not_found"})

@@ -3,7 +3,7 @@
   "project": "chief",
   "title": "chief — roadmap and loop tracker",
   "lede": "chief started as a Ralph-loop tasklist runner and is now an observer-first observatory: contracts, collectors, chiefd and a portfolio app. The direction from here: make chief the easy way to follow many long-running gauntlet loops across repos, machines, harnesses (Claude Code, Codex, Antigravity, Devin, OpenCode) and companies — by owning the README tracker this page is drawn with, reading each harness's own state read-only, and using Git and GitHub as the transport and the second display.",
-  "updated": "2026-12-26T23:55:14+00:00",
+  "updated": "2026-12-26T23:56:59+00:00",
   "nextUp": "the three operator decisions in wave 1, then green CI with the Python suites in the gate.",
   "waves": [
     {
@@ -1931,7 +1931,7 @@
     },
     {
       "id": "chiefd-host-check",
-      "status": "todo",
+      "status": "in-progress",
       "category": "fix",
       "source": "found by chief-main",
       "wave": 8,
@@ -1946,11 +1946,11 @@
       "item": "evidence-manifests",
       "harness": "claude-code",
       "machine": "claude.ai cloud session",
-      "summary": "Evidence is with the operator after five rounds (5, 8, 8, 9, 8). Next: the local service answers only to its own address.",
+      "summary": "Evidence is with the operator after five rounds (5, 8, 8, 9, 8). The local service now answers only to its own address: with its first critic.",
       "title": "Backlog and observatory UI",
       "round": 1,
-      "updatedAt": "2026-12-26T23:55:14+00:00",
-      "stage": "build"
+      "updatedAt": "2026-12-26T23:56:59+00:00",
+      "stage": "critic"
     }
   ]
 }

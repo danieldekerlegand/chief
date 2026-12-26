@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import http.client
+import http.client
 import json
 import sys
 import subprocess
@@ -9,6 +10,7 @@ import threading
 import unittest
 import unittest.mock
 from pathlib import Path
+from unittest.mock import patch
 from urllib.error import HTTPError
 from urllib.parse import quote
 from urllib.request import Request, urlopen
@@ -66,6 +68,22 @@ class ChiefdServerTest(unittest.TestCase):
     def get_json(self, path: str) -> tuple[dict, object]:
         with urlopen(f"{self.base}{path}", timeout=2) as response:
             return json.load(response), response.headers
+
+    def test_a_name_that_is_not_its_own_is_refused(self) -> None:
+        def ask(host: str, path: str = "/api/v1/snapshot", method: str = "GET") -> int:
+            connection = http.client.HTTPConnection(*self.service.address, timeout=5)
+            self.addCleanup(connection.close)
+            connection.request(method, path, headers={"Host": host} if host else {})
+            return connection.getresponse().status
+
+        for host in ("evil.example", "evil.example:4174", "127.0.0.1.evil.example", "localhost.evil.example", "[bad", "evil.example@", "a b"):
+            self.assertEqual([ask(host), ask(host, "/"), ask(host, "/health", "HEAD"), ask(host, "/api/v1/refresh", "POST")], [421] * 4, host)
+        for host in ("", "localhost", "LOCALHOST:4174", "localhost.", "127.0.0.1:1", "[::1]:4174", "192.168.1.7:4174"):
+            self.assertEqual(ask(host), 200, host)
+        with patch.dict("os.environ", {"CHIEFD_ALLOWED_HOSTS": "desk.example, Chief.test"}):
+            own = ChiefdServer(snapshot=self.snapshot, port=0, quiet=True)
+        self.addCleanup(own.httpd.server_close)
+        self.assertLessEqual({"desk.example", "chief.test", "127.0.0.1", "localhost"}, own.httpd.names)
 
     def test_images_come_only_from_what_a_source_named_and_from_inside_it(self) -> None:
         root = Path(self.temp.name)
