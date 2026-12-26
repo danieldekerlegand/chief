@@ -3,7 +3,7 @@
   "project": "chief",
   "title": "chief — roadmap and loop tracker",
   "lede": "chief started as a Ralph-loop tasklist runner and is now an observer-first observatory: contracts, collectors, chiefd and a portfolio app. The direction from here: make chief the easy way to follow many long-running gauntlet loops across repos, machines, harnesses (Claude Code, Codex, Antigravity, Devin, OpenCode) and companies — by owning the README tracker this page is drawn with, reading each harness's own state read-only, and using Git and GitHub as the transport and the second display.",
-  "updated": "2026-12-26T23:17:33+00:00",
+  "updated": "2026-12-26T23:24:01+00:00",
   "nextUp": "the three operator decisions in wave 1, then green CI with the Python suites in the gate.",
   "waves": [
     {
@@ -1525,9 +1525,10 @@
       "wave": 8,
       "id": "evidence-manifests",
       "title": "First-class evidence: screenshots, video, logs, hashes, object storage",
-      "status": "todo",
+      "status": "in-progress",
       "category": "feature",
-      "source": "ROADMAP monorepo row"
+      "source": "ROADMAP monorepo row",
+      "note": "Done when: a loop attaches a picture, video, log or report to its run with one command, and the record holds its SHA-256; a small file travels in Git beside the record, and a large one stays in the loop's own storage, by address only; the collector says whether each file is still what was recorded, changed or gone; the observatory shows and opens it; Chief fetches and uploads nothing, and serves only what a record names, from inside its folder."
     },
     {
       "wave": 8,
@@ -1899,11 +1900,11 @@
       "item": "evidence-manifests",
       "harness": "claude-code",
       "machine": "claude.ai cloud session",
-      "summary": "The hooks are accepted. Next: evidence that a run can point to, with its hash.",
+      "summary": "Evidence: a run holds its pictures, videos and logs with their hashes, and the observatory shows whether each is still what was recorded. With its first critic.",
       "title": "Backlog and observatory UI",
-      "round": 0,
-      "updatedAt": "2026-12-26T23:17:33+00:00",
-      "stage": "designing"
+      "round": 1,
+      "updatedAt": "2026-12-26T23:24:01+00:00",
+      "stage": "critic"
     }
   ]
 }

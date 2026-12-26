@@ -10,6 +10,8 @@ const out = resolve(process.argv[2] || '.'), here = dirname(fileURLToPath(import
 const NOW = Date.now(), H = 60, D = 24 * H;
 const ago = (minutes) => new Date(NOW - minutes * 60e3).toISOString();
 mkdirSync(out, { recursive: true });
+mkdirSync(join(root, 'tidewater/evidence'), { recursive: true });
+writeFileSync(join(root, 'tidewater/evidence/tests.log'), '48 passed, 0 failed\n'); writeFileSync(join(root, 'tidewater/evidence/critic.md'), 'Names overlap where boats cluster.\n');
 for (const repo of ['orchard', 'lantern', 'tidewater']) cpSync(join(here, 'shots'), join(root, repo, 'shots'), { recursive: true });
 
 const contract = (item, i, [minutes, score, blockers = 0, majors = 0, note = '']) => ({ schemaVersion: 'chief.round/v1', id: `${item.id}-r${i + 1}`, number: i + 1, phase: 'judged', startedAt: null, completedAt: ago(minutes),
@@ -65,8 +67,10 @@ const run = {
   nativeSessions: [native('b41', 'claude', 'Harbour map: water lane', 'active', 420, 4)], findings: [], events: [], followOnWork: [],
   operatorDecisions: [{ schemaVersion: 'chief.operator-decision/v1', id: 'units', status: 'pending', title: 'Feet or metres on the tide alerts?', question: 'Local skippers read feet, and the chart authority publishes metres. The alert has room for one.', requestedAt: ago(205), resolvedAt: null, links: { laneId: 'tides', stageId: 'T2' }, selectedOptionId: null,
     options: [{ id: 'metres', label: 'Metres', description: 'Matches the official charts. Skippers convert in their heads.' }, { id: 'feet', label: 'Feet', description: 'What the harbour says out loud. Differs from the chart.' }, { id: 'setting', label: 'Ask each skipper once', description: 'Right for everyone. Adds a step and half a day of work.' }] }],
-  evidence: [{ schemaVersion: 'chief.evidence/v1', id: 'map', kind: 'image', uri: join(root, 'tidewater/shots/map-after.jpg'), title: 'Harbour map', caption: 'the harbour at dusk, with boats named', capturedAt: ago(95), source: 'loop', links: { laneId: 'water', stageId: 'W4' } }],
-  sources: [{ kind: 'tracker', ref: 'harbour-map', observedAt: ago(12), authority: 'loop' }], extensions: { 'chief.portfolio': { source: join(root, 'tidewater/loop-run.json') } },
+  evidence: [{ schemaVersion: 'chief.evidence/v1', id: 'map', kind: 'image', uri: join(root, 'tidewater/shots/map-after.jpg'), title: 'Harbour map', caption: 'the harbour at dusk, with boats named', capturedAt: ago(95), source: 'loop', links: { laneId: 'water', stageId: 'W4' } },
+    ...[['tests', 'log', 'tests.log', 'Tests of the motion code', '', 'W4', 'same', 97, 'W4-r2'], ['critic', 'report', 'critic.md', 'What the critic of round 2 wrote', 'Edited after its verdict', 'W4', 'changed', 94, 'W4-r2'], ['survey', 'document', 'survey.pdf', 'Survey the coastline was checked against', '', 'W0', 'missing', 2 * D + 910], ['full', 'video', 's3://tidewater-film/harbour/full-day.mp4', 'A whole day in the harbour', '2.1 GB, kept in the project’s own storage', 'W4', 'remote', 90]]
+      .map(([id, kind, uri, title, caption, stageId, , at, roundId]) => ({ schemaVersion: 'chief.evidence/v1', id, kind, uri: uri.includes(':') ? uri : `evidence/${uri}`, title, caption, capturedAt: ago(at), source: 'loop', sha256: 'c0de'.repeat(16), links: { laneId: 'water', stageId, ...(roundId && { roundId }) } }))],
+  sources: [{ kind: 'tracker', ref: 'harbour-map', observedAt: ago(12), authority: 'loop' }], extensions: { 'chief.portfolio': { source: join(root, 'tidewater/loop-run.json'), evidence: { map: 'same', tests: 'same', critic: 'changed', survey: 'missing', full: 'remote' } } },
 };
 const row = (id, project, title, status, progress, label, updated, summary, more = {}) => ({ id, project, title, status, progress, progressLabel: label, updated: updated === null ? '' : ago(updated), summary, source: join(root, 'site', id.replace('site:', ''), 'state.json'), url: '', media: [], ...more });
 const runs = [

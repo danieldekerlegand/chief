@@ -71,6 +71,10 @@ class ObservationContractTests(unittest.TestCase):
         data = self.fixture()
         data["nativeSessions"][0]["madeUpState"] = True
         self.assertTrue(any("unknown property madeUpState" in error for error in MODULE.validate(data)))
+        run = self.fixture()
+        piece = {"schemaVersion": "chief.evidence/v1", "id": "e", "kind": "log", "uri": "a.log", "title": "A", "capturedAt": "2026-12-26T00:00:00Z", "source": "x", "links": {"laneId": "nobody"}}
+        run["evidence"] += [piece, piece]
+        self.assertEqual([e for e in MODULE.validate(run) if "evidence" in e], ["evidence e: unknown lane nobody"] * 2 + ["duplicate evidence id: e"])
 
     def test_lens_rounds_may_share_the_current_number(self):
         data = self.fixture()

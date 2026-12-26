@@ -92,6 +92,36 @@ class ChiefdServerTest(unittest.TestCase):
         for refused in [f"{repo}/shots/{name}" for name in ("unnamed.png", "notes.png", "link.png", "gone.png")] + [f"{repo}/../outside.png", f"{root}/outside.png", "/etc/hosts", "", "\0"]:
             self.assertEqual(status(refused), 404, refused)
 
+    def test_evidence_comes_only_from_beside_its_record(self) -> None:
+        folder = Path(self.temp.name) / "loop-runs"
+        (folder / "r").mkdir(parents=True)
+        (folder / "r/page.html").write_text("<script>1</script>")
+        (folder / "r/film.mp4").write_bytes(b"\0\0\0\x18ftypmp42" + bytes(range(100)))
+        (folder / "r/.env").write_text("SECRET=1")
+        (Path(self.temp.name) / "outside.log").write_text("x")
+        uris = {"page": "r/page.html", "film": "r/film.mp4", "env": "r/.env", "out": "../outside.log", "gone": "r/gone", "far": "https://example.org/a", "dir": "r"}
+        document = json.loads(self.snapshot.read_text())
+        document["loopRuns"] = [{"id": "one:1", "evidence": [{"id": key, "kind": "log", "uri": uri} for key, uri in uris.items()], "extensions": {"chief.portfolio": {"source": str(folder / "r.json")}}}]
+        self.snapshot.write_text(json.dumps(document))
+
+        def get(key: str, **headers: str):
+            try:
+                with urlopen(Request(f"{self.base}/api/v1/evidence?run=one%3A1&id={key}", headers=headers), timeout=2) as response:
+                    return response.status, response.headers, response.read()
+            except HTTPError as error:
+                return error.code, error.headers, b""
+
+        status, headers, body = get("page")
+        self.assertEqual((status, headers["Content-Type"], body), (200, "text/plain; charset=utf-8", b"<script>1</script>"))
+        for key in ("env", "out", "gone", "far", "dir", "nobody"):
+            self.assertEqual(get(key)[0], 404, key)
+        status, headers, body = get("film", Range="bytes=2-5")
+        self.assertEqual((status, headers["Content-Type"], headers["Content-Range"], body), (206, "video/mp4", "bytes 2-5/112", b"\0\x18ft"))
+        self.assertEqual(get("film", Range="bytes=-2")[2], b"bc")
+        self.assertEqual(get("film", Range="bytes=110-")[2], b"bc")
+        self.assertEqual(get("film", Range="bytes=500-")[0], 416)
+        self.assertEqual(len(get("film", Range="nonsense")[2]), 112)
+
     def test_health_and_snapshot_are_available(self) -> None:
         health, _ = self.get_json("/health")
         self.assertEqual(health["service"], "chiefd")

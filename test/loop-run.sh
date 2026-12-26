@@ -6,6 +6,7 @@
 #   PART B  a refused command changes nothing.
 #   PART C  a run that is given up leaves nothing that reads as still going.
 #   PART D  the collector and the board read it where they are told to, once, and never write to it.
+#   PART F  evidence is copied or named by its address, with its hash, and the collector says whether it is still that.
 #   PART E  `chief track skill` gives a repository all that a loop without chief needs.
 set -euo pipefail
 
@@ -134,13 +135,31 @@ grep -F '| Pier: ' "$WORK/board2/README.md" >/dev/null || grep -F '| Pier | ' "$
 [ "$(sum)" = "$before" ] || fail "PART D · a reader changed a file"
 echo "  ok   PART D — read where the configuration says, each run once, and never written"
 
+# ── PART F ───────────────────────────────────────────────────────────────────
+printf 'one line\n' > "$REPO/src/test run.log"; printf 'SECRET=1\n' > "$REPO/src/.env"; printf 'film' > "$WORK/film.mp4"; HASH="$(python3 -c 'import hashlib; print(hashlib.sha256(b"one line\n").hexdigest())')"
+ok start proof --title Proof --stages "a: A; b: B"; ok round proof a judging; ok evidence proof "test run.log" --stage a --title "The tests"
+is proof '.evidence[0] | [.id, .kind, .mediaType, .sha256, .links.roundId] | join(" ")' "e1 log text/plain $HASH a/r1" "PART F · what is recorded"; is proof '.lanes[0].stages[0].rounds[0].evidenceIds | join(" ")' e1 "PART F · the round"
+KEPT="$REPO/.github/loop-runs/$(at proof '.evidence[0].uri')"; cmp -s "$REPO/src/test run.log" "$KEPT" || fail "PART F · the copy"
+ok evidence proof s3://films/walk.mp4 --file "$WORK/film.mp4" --stage b; is proof '.evidence[1] | [.kind, .uri, (.sha256 | length), .links.roundId] | tostring' '["video","s3://films/walk.mp4",64,null]' "PART F · an address"
+ok evidence proof https://example.org/ci/7; is proof '.evidence[2] | [.kind, .sha256, .links.stageId] | tostring' '["link",null,null]' "PART F · an address nobody hashed"
+head -c 5000001 /dev/zero > "$REPO/src/big.bin"; was="$(ls -R "$REPO/.github/loop-runs"; cksum < "$(file proof)")"
+for bad in ".env" "none.png" "." "test run.log --stage a" "big.bin" "file:///etc/hosts" "https://u:p@example.org/a" "https://example.org/a?X-Amz-Signature=1" "https://example.org/a.png --kind nonsense" "https://example.org/a --stage none"; do
+  case "$bad" in "test run.log"*) set -- "test run.log" --stage a ;; *) set -- $bad ;; esac
+  run evidence proof "$@" && fail "PART F · taken: $bad"; [ "$(ls -R "$REPO/.github/loop-runs"; cksum < "$(file proof)")" = "$was" ] || fail "PART F · a refused command changed something: $bad"
+done
+run evidence proof big.bin || true; grep -qF -- '--file big.bin' "$WORK/said" || fail "PART F · the way out: $(cat "$WORK/said")"
+states() { collect ", \"loopRuns\": \"$REPO/.github/loop-runs/*.json\""; jq -r '.loopRuns[] | select(.title == "Proof") | .extensions["chief.portfolio"].evidence | join(" ")' "$WORK/snapshot.json"; }
+[ "$(states)" = 'same remote remote' ] || fail "PART F · what is still so: $(states)"; echo more >> "$KEPT"; [ "$(states)" = 'changed remote remote' ] || fail "PART F · a changed file: $(states)"
+rm "$KEPT"; [ "$(states)" = 'missing remote remote' ] || fail "PART F · a file that is gone: $(states)"
+echo "  ok   PART F — evidence has its hash, whether it is still that is checked, and a refused piece leaves nothing behind"
+
 # ── PART E ───────────────────────────────────────────────────────────────────
 ( cd "$REPO/src" && "$ROOT/bin/chief" track skill ) > "$WORK/said" 2>&1 || fail "PART E · $(cat "$WORK/said")"
 cmp -s "$ROOT/scripts/roadmap-tracker.mjs" "$REPO/scripts/roadmap-tracker.mjs" || fail "PART E · the script is not there"
 grep -q '^name: loop-status$' "$REPO/.claude/skills/loop-status/SKILL.md" || fail "PART E · the skill is not there"
 # The lines that the skill shows, each in a shell of its own as an agent runs them, make a whole run.
-sed -n '/^node .* run /{ s/--stage <stage>/--stage port/; s/<lane>/skill/g; s/<stage>/map/g; s/<question-id>/store/; s/<option>/pg/; p; }' "$REPO/.claude/skills/loop-status/SKILL.md" > "$WORK/shown"
-[ "$(wc -l < "$WORK/shown" | tr -d ' ')" = 8 ] || fail "PART E · the skill shows: $(cat "$WORK/shown")"
+sed -n '/^node .* run /{ s/--stage <stage>/--stage port/; s/<lane>/skill/g; s/<stage>/map/g; s/<question-id>/store/; s/<option>/pg/; s|<file>|scripts/roadmap-tracker.mjs|; p; }' "$REPO/.claude/skills/loop-status/SKILL.md" > "$WORK/shown"
+[ "$(wc -l < "$WORK/shown" | tr -d ' ')" = 9 ] || fail "PART E · the skill shows: $(cat "$WORK/shown")"
 while IFS= read -r line; do
   case "$line" in *' finish '*) run stage skill map passed; run stage skill port skipped ;; esac
   ( cd "$REPO" && bash -c "$line" ) > "$WORK/said" 2>&1 </dev/null || fail "PART E · $line: $(cat "$WORK/said")"

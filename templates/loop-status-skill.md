@@ -13,6 +13,7 @@ node scripts/roadmap-tracker.mjs run start <lane> --title "What this run is for"
 node scripts/roadmap-tracker.mjs run round <lane> <stage> running               # a round begins …
 node scripts/roadmap-tracker.mjs run round <lane> <stage> failed --score 6 --bar 9 --blockers 0 --majors 2 --note "One line"    # … and its verdict: passed, failed, void or capped
 node scripts/roadmap-tracker.mjs run stage <lane> <stage> passed --summary "What came of it"      # or running, blocked, capped, failed, skipped
+node scripts/roadmap-tracker.mjs run evidence <lane> <file> --stage <stage> --title "The new map" --caption "What it shows"    # a picture, a video, a log, a report
 node scripts/roadmap-tracker.mjs run report <lane> --status paused --summary "Why, and what is next"     # or active, blocked
 node scripts/roadmap-tracker.mjs run ask <lane> <question-id> --question "Which store?" --options "pg: Postgres; lite: SQLite" --stage <stage>
 node scripts/roadmap-tracker.mjs run answer <lane> <question-id> <option>       # only what the operator said
@@ -26,6 +27,9 @@ node scripts/roadmap-tracker.mjs run finish <lane> complete --summary "What was 
   loop waits or ends. Not on every step.
 - Say only what you know. Leave out a score nobody gave. Pass `--active-seconds` to `report` or `finish` only
   when the loop measured its time at work; otherwise it stays unknown.
+- Give evidence for what a stage or a verdict claims: the screenshot, the test's log, the critic's report. The command copies
+  the file beside the record, up to 5 MB. A larger one goes to the project's own storage, if it has one, and you give its
+  address with `--file <local copy>`. Look a log through for secrets first: Git carries it to everyone.
 - Choose no answer for the operator. `ask`, then wait.
 - Commit the file with the work, by its path, and push as you do anyway:
   `git add .github/loop-runs && git commit -m "…" -- .github/loop-runs`. Nothing else carries it.

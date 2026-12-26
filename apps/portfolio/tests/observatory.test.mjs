@@ -8,7 +8,7 @@ import { join } from 'node:path';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { build, loopStatus, stageStatus } from '../public/model.js';
-import { axis, climb, html, link, meter, shot } from '../public/parts.js';
+import { axis, climb, html, link, meter, shot, proofs } from '../public/parts.js';
 
 const NOW = Date.UTC(2026, 11, 24, 12), ago = (hours) => new Date(NOW - hours * 3600e3).toISOString();
 const row = (id, status, more = {}) => ({ id, project: 'p', title: id, status, updated: ago(1), ...more });
@@ -81,6 +81,17 @@ test('what a source wrote is never markup, and only the web is a link', () => {
   assert.doesNotMatch(shot({ before: null, after: 'javascript:alert(1)', caption: '<i>', at: null }, NOW, '').markup, /src="javascript:|<i>/);
 });
 
+test('evidence says where it belongs and whether it is still what was recorded', () => {
+  const run = { id: 'r', title: 'R', project: 'p', status: 'active', observedAt: '2026-12-26T00:00:00Z', runtime: { summary: '', activeSeconds: null }, nativeSessions: [], operatorDecisions: [],
+    lanes: [{ id: 'l', title: 'L', status: 'active', stages: [{ id: 's', title: 'Map', status: 'running', roundSummary: { observed: 1, void: 0, current: 1, cap: null }, rounds: [{ id: 's/r1', number: 1, status: 'passed' }] }] }],
+    evidence: [{ id: 'a', kind: 'image', uri: 'r/a.png', title: 'A', links: { laneId: 'l', stageId: 's', roundId: 's/r1' } }, { id: 'b', kind: 'image', uri: 'r/b.png', title: 'B', links: { laneId: 'l', stageId: 's' } }, { id: 'c', kind: 'link', uri: 'javascript:alert(1)', title: '<C>', links: { laneId: 'l' } }],
+    extensions: { 'chief.portfolio': { source: '/repo/loop-runs/r.json', evidence: { a: 'changed', b: 'missing', c: 'remote' } } } };
+  const [loop] = build({ loopRuns: [run] }).loops;
+  assert.deepEqual(loop.shots.map((s) => s.after), ['/repo/loop-runs/r/a.png']);
+  assert.deepEqual(loop.proof.map((e) => [e.stage, e.round, e.state]), [['Map', 1, 'changed'], ['Map', null, 'missing'], ['', null, 'remote']]);
+  const { markup } = proofs(loop.proof, Date.now());
+  assert.match(markup, /evidence\?run=r&amp;id=a/); assert.doesNotMatch(markup, /id=b"|href="javascript|<C>/); assert.match(markup, /The file is gone/);
+});
 test('the demo workspace fills every screen', () => {
   const dir = mkdtempSync(join(tmpdir(), 'chief-demo-'));
   try {

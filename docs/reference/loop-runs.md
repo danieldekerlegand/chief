@@ -26,6 +26,7 @@ harness, or a workflow script, runs the same commands: they need Node 18 and Git
 | `start <lane> --title … --stages "id: Title; id: Title" [--summary …] [--project …]` | Begin a run. Refused while the lane has one that has not ended |
 | `stage <lane> <stage> <status> [--title …] [--cap N] [--summary …]` | Move a stage, or add one. `not-started` · `queued` · `blocked` · `running` · `judging` · `paused` · `passed` · `capped` · `failed` · `skipped` |
 | `round <lane> <stage> <status> [--score N] [--bar N] [--blockers N] [--majors N] [--note …] [--phase …]` | Begin a round (`queued` · `running` · `builder-complete` · `judging`), or give it its verdict (`passed` · `failed` · `void` · `capped`). A verdict with no round open is a round of its own, whose start is unknown |
+| `evidence <lane> <file\|address> [--title …] [--caption …] [--stage …] [--kind …] [--file …]` | Attach something to look at, and [its hash](#evidence) |
 | `report <lane> [--status active\|paused\|blocked] [--summary …] [--active-seconds N]` | Say how the run stands |
 | `ask <lane> <question> --question … --options "id: Label; id: Label" [--title …] [--stage …]` | Put a question to the operator. The stage it holds up is `blocked` |
 | `answer <lane> <question> <option>` | Record what the operator said |
@@ -34,6 +35,24 @@ harness, or a workflow script, runs the same commands: they need Node 18 and Git
 In Claude Code each command records which session reports, by itself; `--session none` leaves it out. Any other
 harness gives both `--session <id>`, its own id for the session, and `--harness`: `codex`, `opencode`, `chief`,
 `devin`, `amp` or `other`. A command that is refused exits 2 and changes nothing.
+
+## Evidence
+
+`run evidence web shots/after.png --stage map --title "The new map"` attaches a file to the run, and to the stage's last
+round when `--stage` names one. The record holds its SHA-256, kind, media type and time.
+
+- **A file** is copied to `.github/loop-runs/<run>/`, beside the record, so Git carries both. It may have 5 MB. A hidden
+  file such as `.env` is refused.
+- **An address** (`https`, `s3`, `gs`, `az`, `r2`, `b2`) is for what is too large for Git and lies in your own storage.
+  Only the address is recorded. `--file <local copy>` adds the hash of what you uploaded. An address that holds a
+  password or a signature is refused, for the record is as public as the repository.
+
+`--kind` is `report`, `log`, `document`, `image`, `video`, `artifact`, `commit`, `test` or `link`, and follows from the file's name when it
+is left out. Look through a log for secrets before you attach it.
+
+Chief uploads and fetches nothing. When it reads a run it hashes the files beside the record again, and the observatory says of each
+whether it is as recorded, changed since, or gone. What lies at an address is not checked. The observatory opens a
+file only if it is named in the record and lies in the record's own folder; an HTML page is shown as its text.
 
 ## When the session stops
 

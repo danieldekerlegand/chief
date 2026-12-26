@@ -234,6 +234,30 @@ def external_runs(private_root: Path, pattern: str) -> tuple[list[dict[str, Any]
     return runs, issues
 
 
+EVIDENCE_BYTES = 64_000_000
+
+
+def evidence_state(folder: Path, item: dict[str, Any]) -> str:
+    """Whether a piece of evidence is still the file that was recorded.
+
+    Only a file in the record's own folder is read, and nothing is fetched: what lies
+    elsewhere is ``remote``, and what may not be read is ``unread``.
+    """
+    if re.match(r"[A-Za-z][A-Za-z0-9+.-]+:", item["uri"]):
+        return "remote"
+    try:
+        path, root = (folder / item["uri"]).resolve(), folder.resolve()
+        if any(part.startswith(".") for part in path.relative_to(root).parts):
+            return "unread"
+        if not path.is_file():
+            return "missing"
+        if not item.get("sha256") or path.stat().st_size > EVIDENCE_BYTES:
+            return "unchecked"
+        return "same" if hashlib.sha256(path.read_bytes()).hexdigest() == item["sha256"] else "changed"
+    except (OSError, ValueError):
+        return "unread"
+
+
 def loop_run_manifests(private_root: Path, patterns: str | list[str]) -> tuple[list[dict[str, Any]], list[str]]:
     """Import every valid loop-run manifest, and name every file that is not one.
 
@@ -275,6 +299,9 @@ def loop_run_manifests(private_root: Path, patterns: str | list[str]) -> tuple[l
         item["extensions"]["chief.portfolio"] = {"source": str(path)}
         if item["id"] not in runs or parse_time(item["observedAt"]) > parse_time(runs[item["id"]]["observedAt"]):
             runs[item["id"]] = item
+    for item in runs.values():
+        shown = item["extensions"]["chief.portfolio"]
+        shown["evidence"] = {one["id"]: evidence_state(Path(shown["source"]).parent, one) for one in item["evidence"]}
     return list(runs.values()), issues
 
 

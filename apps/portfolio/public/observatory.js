@@ -1,6 +1,6 @@
 import { example } from './example.js';
 import { build, GROUPS, PROVIDERS } from './model.js';
-import { ago, axis, badge, chart, climb, DAY, empty, hit, html, icon, judged, link, marks, meter, plural, sentence, short, shot, span, tally, ticks, timeline, when, WORDS } from './parts.js';
+import { ago, axis, badge, chart, climb, DAY, empty, hit, html, icon, judged, link, marks, meter, plural, proofs, sentence, short, shot, span, tally, ticks, timeline, when, WORDS } from './parts.js';
 
 // The desktop app serves this page itself, and listens for `chief:model` to keep its menu.
 const API = window.CHIEF_API || '';
@@ -138,6 +138,7 @@ show.loop = (m, now, [, id, wanted]) => {
     ${loop.decisions.map(call)}
     ${lanes.length ? html`<div class="split"><div><section>${title(loop.unit === 'items' ? 'Roadmap' : 'Stages')}<div class="panel">${colours(stages)}${lanes}</div></section></div>${stagePanel(chosen, now, loop.unit)}</div>${gantt(loop, now)}` : html`<div class="panel empty"><strong>That is all it reports</strong>${loop.kind === 'session' ? 'This is a session with a timer or a goal, not a tracked loop.' : loop.round ? 'It gives the number of its round, but no stages and no scores.' : 'It names no stages and no rounds.'}${loop.group === 'ended' ? '' : html` <code>chief track init</code> in its repository starts a roadmap, which would fill this page.`}</div>`}
     ${loop.shots.length ? html`<section>${title('Before and after', plural(loop.shots.length, 'shot'))}<div class="shots">${[...loop.shots].sort((a, b) => (b.at ?? 0) - (a.at ?? 0)).slice(0, 6).map((s) => shot(s, now, ''))}</div></section>` : ''}
+    ${loop.proof?.length ? html`<section>${title('Evidence', plural(loop.proof.length, 'piece'))}${proofs([...loop.proof].sort((a, b) => (b.at ?? 0) - (a.at ?? 0)), now)}</section>` : ''}
     ${sessions.length ? html`<section>${title('Sessions', '')}${sessionList(sessions, now, m.loops)}</section>` : ''}
     ${loop.source ? html`<p class="faint" style="font-size:12.5px;overflow-wrap:anywhere;margin-top:20px">Read from ${loop.source}</p>` : ''}`;
 };

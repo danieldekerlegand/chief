@@ -21,7 +21,7 @@
 //   node scripts/roadmap-tracker.mjs link <id> [--issue <number|none>] [--dry-run] tie an item to a GitHub issue
 //   node scripts/roadmap-tracker.mjs sync [--dry-run]                             linked issues and the board, both ways
 //   node scripts/roadmap-tracker.mjs merge [--take ours|theirs]             settle a git merge conflict in the tracker
-//   node scripts/roadmap-tracker.mjs run <start|stage|round|report|ask|answer|finish> <lane> …
+//   node scripts/roadmap-tracker.mjs run <start|stage|round|evidence|report|ask|answer|finish> <lane> …
 //                                                                           one file per run of a loop; needs no tracker
 //   node scripts/roadmap-tracker.mjs hook           what Claude Code's hooks call; 'chief track hooks' sets it up
 //
@@ -33,7 +33,7 @@
 
 import { spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { copyFileSync, readdirSync, readFileSync, writeFileSync, mkdirSync, existsSync, linkSync, realpathSync, renameSync, rmSync, statSync } from 'node:fs';
+import { closeSync, copyFileSync, openSync, readSync, readdirSync, readFileSync, writeFileSync, mkdirSync, existsSync, linkSync, realpathSync, renameSync, rmSync, statSync } from 'node:fs';
 import { basename, dirname, join, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { isDeepStrictEqual as same } from 'node:util';
@@ -446,6 +446,8 @@ function saveRun({ path, run }, o, says, on) {
   if (!o.hook) mind('runs', lane.id, !RUN_ENDED.includes(run.status) && harness === 'claude' && id === process.env.CLAUDE_CODE_SESSION_ID && id);
   console.log(`${says}; written to ${relative(ROOT, path)}`);
 }
+const EVIDENCE = ['report', 'log', 'document', 'image', 'video', 'artifact', 'commit', 'test', 'link'], MAX_EVIDENCE = 5e6;
+const TYPES = { png: ['image', 'image/png'], jpg: ['image', 'image/jpeg'], jpeg: ['image', 'image/jpeg'], gif: ['image', 'image/gif'], webp: ['image', 'image/webp'], mp4: ['video', 'video/mp4'], mov: ['video', 'video/quicktime'], webm: ['video', 'video/webm'], log: ['log', 'text/plain'], txt: ['document', 'text/plain'], md: ['document', 'text/markdown'], html: ['document', 'text/html'], json: ['document', 'application/json'], pdf: ['document', 'application/pdf'], zip: ['artifact', 'application/zip'] };
 const RUN = {
   start(args) {
     const [lane, o] = parse(args, 'lane', ['title', 'stages', 'summary', 'project', 'harness', 'session']);
@@ -526,6 +528,41 @@ const RUN = {
     if (s) s.status = 'blocked';
     run.operatorDecisions.push({ schemaVersion: 'chief.operator-decision/v1', id, status: 'pending', title: o.title || o.question, question: o.question, requestedAt: nowIso(), resolvedAt: null, links: { laneId: lane, ...(s && { stageId: s.id }) }, options, selectedOptionId: null, ...(was && { extensions: { 'chief.loop-writer': { was } } }) });
     saveRun(open, o, `${lane} asks the operator: ${id}`, s?.id);
+  },
+  // Something to look at: a small file is copied beside the record, and of one that lies elsewhere the address is kept.
+  evidence(args) {
+    const [lane, ref, o] = parse(args, 'lane file-or-address', ['title', 'caption', 'stage', 'kind', 'file', 'harness', 'session']), open = goingOn(lane), { run } = open;
+    const s = o.stage && (run.lanes[0].stages.find((x) => x.id === o.stage) || die(`${lane} has no stage ${o.stage}`)), away = /^[a-z][a-z0-9+.-]+:/i.test(ref) && !existsSync(ref);
+    if (!away && o.file) die('--file is the local copy of what lies at an address');
+    if (away) {
+      // The record is read by everyone who can read the repository, so an address may not open the door for them.
+      let url;
+      try { url = new URL(ref); } catch { die(`${ref} is not an address`); }
+      const key = url.username || url.password ? 'a password' : [...url.searchParams.keys()].find((x) => /^(x-(amz|goog)-|sig$|signature|password)|token|secret|api.?key|credential/i.test(x));
+      oneOf('an address', url.protocol.slice(0, -1), ['https', 'http', 's3', 'gs', 'az', 'r2', 'b2']);
+      if (key) die(`the address holds a credential (${key}). Give the plain address, without what signs it`);
+    }
+    const from = away ? o.file && resolve(o.file) : [resolve(ref), join(ROOT, ref)].find((x) => existsSync(x)) ?? die(`no file at ${ref}`);
+    if (from && !(existsSync(from) && statSync(from).isFile())) die(`${from} is not a file`);
+    const name = away ? decodeURIComponent(new URL(ref).pathname.split('/').at(-1)) : basename(from), type = TYPES[name.match(/\.(\w+)$/)?.[1].toLowerCase()];
+    if (!away && name.startsWith('.')) die(`${name} is a hidden file, which may hold a secret. Give a copy under another name if it does not`);
+    if (!away && statSync(from).size > MAX_EVIDENCE) die(`${name} is over ${MAX_EVIDENCE / 1e6} MB, too large for Git. Put it in your own storage and give its address: run evidence ${lane} https://… --file ${ref}`);
+    let sha256 = null;
+    if (from) {
+      const hash = createHash('sha256'), piece = Buffer.alloc(1 << 20), file = openSync(from, 'r');   // a recording can be larger than what Node reads at once
+      for (let n; (n = readSync(file, piece, 0, piece.length, null)) > 0;) hash.update(piece.subarray(0, n));
+      closeSync(file);
+      sha256 = hash.digest('hex');
+    }
+    const uri = away ? ref : `${basename(open.path, '.json')}/${sha256.slice(0, 8)}-${name.replace(/[^\w.-]+/g, '-')}`;
+    const kind = o.kind ? oneOf('--kind', o.kind, EVIDENCE) : type?.[0] ?? (away ? 'link' : 'artifact'), twice = run.evidence.find((x) => x.uri === uri && x.links?.stageId === s?.id && x.sha256 === sha256);
+    if (twice) die(`${ref} is there already, as ${twice.id}`);
+    // It belongs to the round that is going on, or to the one that was judged last.
+    const round = s?.rounds.at(-1), id = `e${run.evidence.reduce((n, x) => Math.max(n, Number(x.id.match(/^e(\d+)$/)?.[1] ?? 0)), 0) + 1}`;
+    run.evidence.push({ schemaVersion: 'chief.evidence/v1', id, kind, uri, title: o.title || name || ref, ...(o.caption && { caption: o.caption }), capturedAt: nowIso(), source: 'the loop itself', sha256, mediaType: type?.[1] ?? null, links: { laneId: lane, ...(s && { stageId: s.id }), ...(round && { roundId: round.id }) } });
+    if (round) round.evidenceIds = [...round.evidenceIds ?? [], id];
+    if (!away) { mkdirSync(dirname(join(RUNS, uri)), { recursive: true }); copyFileSync(from, join(RUNS, uri)); }
+    saveRun(open, o, `${lane}: ${id} is ${name || ref}`, s?.id);
   },
   // What the operator said. It is never the loop's to choose.
   answer(args) {
@@ -619,15 +656,13 @@ function halted(e) {
   if (e.hook_event_name === 'SessionEnd') return ['stopped', 'Its session ended'];
   if (e.hook_event_name === 'StopFailure') return [e.error === 'rate_limit' ? 'rate-limited' : 'failed', FAILED[e.error] ?? `Claude Code stopped: ${e.error || 'unknown error'}`];
   // The end of a turn is the end of the work only when nothing will wake the session again.
-  if (e.hook_event_name !== 'Stop' || ![e.background_tasks, e.session_crons].every((x) => Array.isArray(x) && !x.length) || beckoned(e.transcript_path) !== false) return undefined;
+  if (e.hook_event_name !== 'Stop' || ![e.background_tasks, e.session_crons].every((x) => Array.isArray(x) && !x.length)) return undefined;
+  // Nor when it ever asked something outside itself, by its transcript. One that cannot be read does not tell.
+  try { const all = readFileSync(e.transcript_path); if (OUTSIDE.some((tool) => all.includes(`${tool}","input":`))) return undefined; } catch { return undefined; }
   return ['waiting', 'Its session stopped with nothing scheduled'];
 }
 // Tools that have something outside the session start it again. The event lists only what the session itself holds.
 const OUTSIDE = ['CronCreate', 'RemoteTrigger', 'send_later', 'create_trigger', 'update_trigger', 'subscribe_pr_activity', 'watch_url', 'create_session', 'send_message'];
-// Whether the session ever used one of them, from its transcript. Undefined when that cannot be read.
-function beckoned(path) {
-  try { const all = readFileSync(path); return OUTSIDE.some((tool) => all.includes(`${tool}","input":`)); } catch { return undefined; }
-}
 // The loop's own session that reports on an item is the loop at work. Another one that does, or a person, is not. A
 // session with several loops is at work on the one whose item it is.
 function working(s, id) {

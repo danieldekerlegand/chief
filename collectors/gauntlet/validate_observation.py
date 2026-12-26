@@ -172,6 +172,12 @@ def validate_semantics(data: dict[str, Any]) -> list[str]:
             for link in links:
                 check_link(link, f"{item_name} {item.get('id')}")
 
+    evidence = data.get("evidence", [])
+    for item in evidence:
+        if item.get("links", {}).get("laneId"):
+            check_link(item["links"], f"evidence {item['id']}")
+    for value in sorted({item["id"] for item in evidence if sum(other["id"] == item["id"] for other in evidence) > 1}):
+        errors.append(f"duplicate evidence id: {value}")
     evidence_ids = {item.get("id") for item in data.get("evidence", [])}
     session_ids = {item.get("id") for item in data.get("nativeSessions", [])}
     finding_ids = {item.get("id") for item in data.get("findings", [])}

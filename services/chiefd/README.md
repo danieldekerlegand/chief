@@ -24,7 +24,8 @@ from other hosts.
 | `GET /api/v1/snapshot` | Current collector output with `ETag` / `If-None-Match` support |
 | `GET /api/v1/events` | Server-sent events; emits `snapshot.updated` when the source changes |
 | `GET /api/v1/history` | Durable recent lifecycle events projected into local SQLite |
-| `GET /api/v1/image?path=` | A PNG or JPEG the snapshot names, and only from inside the repository, site or manifest directory that named it |
+| `GET /api/v1/image?path=` | A picture the snapshot names, and only from inside the repository, site or manifest directory that named it |
+| `GET /api/v1/evidence?run=&id=` | One piece of a run's evidence, whole or by range, and only from the folder that holds the run's record. The type goes by the content; a web page is sent as text |
 | `POST /api/v1/refresh` | Re-read configured sources without controlling any provider session |
 | `GET /` | Optional static portfolio dashboard |
 
