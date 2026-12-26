@@ -42,9 +42,9 @@ harness gives both `--session <id>`, its own id for the session, and `--harness`
 round when `--stage` names one. The record holds its SHA-256, kind, media type and time.
 
 - **A file** is copied to `.github/loop-runs/<run>/`, beside the record, so Git carries both. It may have 5 MB. A hidden
-  file such as `.env`, or one in a hidden folder, is refused. The first file brings a `.gitignore` and a
+  file such as `.env`, one in a hidden folder, or one with the name of a key such as `id_rsa` or `server.pem`, is refused. The first file brings a `.gitignore` and a
   `.gitattributes` for `.github/loop-runs/`, so that Git takes a log your repository ignores elsewhere and changes no
-  line ending. If Git would still ignore the file, the command says so.
+  line ending. When Git ignores the file where it lies, the command says that this copy is carried. If Git would still ignore the file, the command says so.
 - **An address** (`https`, `s3`, `gs`, `az`, `r2`, `b2`) is for what is too large for Git and lies in your own storage.
   Only the address is recorded. `--file <local copy>` adds the hash of what you uploaded. An address that holds a
   password or a signature is refused, for the record is as public as the repository. Any other `?…` or `#…` needs

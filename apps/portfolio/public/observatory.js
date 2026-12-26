@@ -1,6 +1,6 @@
 import { example } from './example.js';
 import { build, GROUPS, PROVIDERS } from './model.js';
-import { ago, axis, badge, chart, climb, DAY, empty, hit, html, icon, judged, link, marks, meter, plural, proofs, sentence, short, shot, span, tally, ticks, timeline, when, WORDS } from './parts.js';
+import { ago, axis, badge, chart, climb, DAY, empty, hit, html, icon, judged, link, marks, meter, plural, proofs, redraw, sentence, short, shot, span, tally, ticks, timeline, when, WORDS } from './parts.js';
 
 // The desktop app serves this page itself, and listens for `chief:model` to keep its menu.
 const API = window.CHIEF_API || '';
@@ -277,10 +277,7 @@ function draw(moved) {
   if (!moved && (next === page.drawn || content.contains(document.fullscreenElement))) return;
   page.drawn = next;
   const focus = document.activeElement?.id, open = moved ? null : new Map([...content.querySelectorAll('details[id]')].map((d) => [d.id, d.open])), slid = moved ? [] : [...content.querySelectorAll('.frame input')].map((i) => i.value), side = content.querySelector('.side')?.scrollTop;
-  const films = moved ? [] : [...content.querySelectorAll('video')];
-  content.innerHTML = next;
-  // The very same element goes back, and a browser plays on when that is done at once.
-  content.querySelectorAll('video').forEach((film) => { const was = films.find((f) => f.getAttribute('src') === film.getAttribute('src')); if (was) film.replaceWith(was); });
+  redraw(content, next, !moved);
   content.querySelectorAll('details[id]').forEach((d) => { if (open?.has(d.id)) d.open = open.get(d.id); });
   content.querySelectorAll('.frame input').forEach((input, i) => { if (slid[i]) { input.value = slid[i]; input.parentElement.style.setProperty('--at', `${slid[i]}%`); } });
   if (!moved && side) content.querySelector('.side').scrollTop = side;

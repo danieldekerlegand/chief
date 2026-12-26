@@ -3,7 +3,7 @@
   "project": "chief",
   "title": "chief — roadmap and loop tracker",
   "lede": "chief started as a Ralph-loop tasklist runner and is now an observer-first observatory: contracts, collectors, chiefd and a portfolio app. The direction from here: make chief the easy way to follow many long-running gauntlet loops across repos, machines, harnesses (Claude Code, Codex, Antigravity, Devin, OpenCode) and companies — by owning the README tracker this page is drawn with, reading each harness's own state read-only, and using Git and GitHub as the transport and the second display.",
-  "updated": "2026-12-26T23:35:16+00:00",
+  "updated": "2026-12-26T23:40:53+00:00",
   "nextUp": "the three operator decisions in wave 1, then green CI with the Python suites in the gate.",
   "waves": [
     {
@@ -1536,6 +1536,13 @@
           "blockers": 0,
           "majors": 3,
           "note": "A log Git ignores was left behind, a video restarted at every refresh, and the page loaded remote pictures by itself. All fixed, with five smaller ones."
+        },
+        {
+          "at": "2026-12-26T23:40:53+00:00",
+          "score": 8,
+          "blockers": 0,
+          "majors": 0,
+          "note": "A log still being written did not match its own hash, and a changed picture was shown unmarked. Both fixed, with three smaller ones."
         }
       ]
     },
@@ -1909,10 +1916,10 @@
       "item": "evidence-manifests",
       "harness": "claude-code",
       "machine": "claude.ai cloud session",
-      "summary": "Evidence: after its first critic, Git carries every attached file, a video plays through a refresh, and the page loads nothing from elsewhere. With its second critic.",
+      "summary": "Evidence: scored 8 with nothing major. A growing log is now kept as it was hashed, and a picture that changed is no longer shown as what the loop saw. With its third critic.",
       "title": "Backlog and observatory UI",
-      "round": 2,
-      "updatedAt": "2026-12-26T23:35:16+00:00",
+      "round": 3,
+      "updatedAt": "2026-12-26T23:40:53+00:00",
       "stage": "critic"
     }
   ]

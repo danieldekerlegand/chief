@@ -432,7 +432,7 @@ class ChiefdHandler(BaseHTTPRequestHandler):
             kind = media_type(handle.read(4096)) or "application/octet-stream"
             first, last = 0, size - 1
             # A player asks for a video in pieces, and Safari plays none that comes whole.
-            wanted = re.fullmatch(r"bytes=(\d*)-(\d*)", self.headers.get("Range", ""))
+            wanted = re.fullmatch(r"bytes=(\d{0,18})-(\d{0,18})", self.headers.get("Range", ""))
             if wanted and any(wanted.groups()):
                 start, end = wanted.groups()
                 first = int(start) if start else max(0, size - int(end))

@@ -539,7 +539,7 @@ const RUN = {
       // The record is read by everyone who can read the repository, so an address may not open the door for them.
       let url;
       try { url = new URL(ref); } catch { die(`${ref} is not an address`); }
-      const key = url.username || url.password ? 'a password' : [...new URLSearchParams(`${url.search}&${url.hash.slice(1)}`).keys()].find((x) => /^(x-(amz|goog)-|sig$|key$|auth$|jwt$|pwd$|policy$)|signature|password|token|secret|(api|access|pair).?(key|id)|credential/i.test(x));
+      const key = url.username || url.password ? 'a password' : [...new URLSearchParams(`${url.search}&${url.hash.slice(1)}&${(url.pathname.match(/[^;/]+=[^;/]*/g) ?? []).join('&')}`).keys()].find((x) => /^(x-(amz|goog)-|sig$|key$|auth$|jwt$|pwd$|policy$)|signature|password|token|secret|(api|access|pair).?(key|id)|credential/i.test(x));
       oneOf('an address', url.protocol.slice(0, -1), ['https', 'http', 's3', 'gs', 'az', 'r2', 'b2']);
       if (key) die(`the address holds a credential (${key}). Give the plain address, without what signs it`);
       // The names of keys are without number, so whatever follows the plain address is somebody's word.
@@ -550,16 +550,22 @@ const RUN = {
     const name = away ? new URLSearchParams(`n=${new URL(ref).pathname.split('/').at(-1).replace(/\+/g, '%2B')}`).get('n') : basename(from), type = TYPES[name.match(/\.(\w+)$/)?.[1].toLowerCase()];
     // A link is judged by what it leads to. In the repository, .github holds nothing that is hidden.
     const real = away ? '' : realpathSync(from), home = realpathSync(ROOT) + '/', secret = (real.startsWith(home) ? real.slice(home.length).replace(/^\.github\//, '') : real).split('/').find((x) => x.startsWith('.'));
+    if (!away && /(\.(pem|key|p12|pfx|env|kdbx?)|^id_(rsa|dsa|ecdsa|ed25519)|^credentials(\.\w+)?)$/i.test(basename(real))) die(`${ref} has the name of a file that holds a secret. Give a copy under another name if it does not`);
     if (secret) die(`${ref} is hidden, or in the hidden folder ${secret}, which may hold a secret. Give a copy from another place if it does not`);
     if (!away && statSync(from).size > MAX_EVIDENCE) die(`${name} is over ${MAX_EVIDENCE / 1e6} MB, too large for Git. Put it in your own storage and give its address: run evidence ${lane} https://… --file ${ref}`);
-    let sha256 = null;
+    let sha256 = null, body;
     if (from) {
-      const hash = createHash('sha256'), piece = Buffer.alloc(1 << 20), file = openSync(from, 'r');   // a recording can be larger than what Node reads at once
-      for (let n; (n = readSync(file, piece, 0, piece.length, null)) > 0;) hash.update(piece.subarray(0, n));
-      closeSync(file);
+      const hash = createHash('sha256');
+      // What is hashed is what is kept, though a log may be growing meanwhile.
+      if (!away) hash.update(body = readFileSync(from));
+      else {   // a recording can be larger than what Node reads at once
+        const piece = Buffer.alloc(1 << 20), file = openSync(from, 'r');
+        for (let n; (n = readSync(file, piece, 0, piece.length, null)) > 0;) hash.update(piece.subarray(0, n));
+        closeSync(file);
+      }
       sha256 = hash.digest('hex');
     }
-    const uri = away ? ref : `${basename(open.path, '.json')}/${sha256.slice(0, 8)}-${name.replace(/[^\w.-]+/g, '-')}`;
+    const uri = away ? ref : `${basename(open.path, '.json')}/${sha256.slice(0, 8)}-${name.replace(/[^\w.-]+/g, '-').slice(-120)}`;
     const kind = o.kind ? oneOf('--kind', o.kind, EVIDENCE) : type?.[0] ?? (away ? 'link' : 'artifact'), twice = run.evidence.find((x) => x.uri === uri && x.links?.stageId === s?.id && x.sha256 === sha256);
     if (twice) die(`${ref} is there already, as ${twice.id}`);
     // It belongs to the round that is going on, or to the one that was judged last.
@@ -568,11 +574,12 @@ const RUN = {
     if (round) round.evidenceIds = [...round.evidenceIds ?? [], id];
     if (!away) o.first = () => {
       mkdirSync(dirname(join(RUNS, uri)), { recursive: true });
-      // Git leaves out no log here, and changes no line's end, whatever the repository's rules say of other folders.
-      for (const [rules, text] of [['.gitignore', '!*\n.DS_Store\n'], ['.gitattributes', '* -text\n']]) if (!existsSync(join(RUNS, rules))) writeFileSync(join(RUNS, rules), text);
-      copyFileSync(from, join(RUNS, uri));
+      // Git leaves out no log here, and changes no line's end and sends none to LFS, whatever the repository's rules say of other folders.
+      for (const [rules, text] of [['.gitignore', '!*\n.DS_Store\n'], ['.gitattributes', '* -text -filter\n']]) if (!existsSync(join(RUNS, rules))) writeFileSync(join(RUNS, rules), text);
+      writeFileSync(join(RUNS, uri), body);
     };
     saveRun(open, o, `${lane}: ${id} is ${name || ref}`, s?.id);
+    if (!away && real.startsWith(home) && spawnSync('git', ['check-ignore', '-q', real], { cwd: ROOT }).status === 0) console.error(`Git ignores ${ref} where it lies, and carries this copy to everyone who can read the repository`);
     if (!away && spawnSync('git', ['check-ignore', '-q', join(RUNS, uri)], { cwd: ROOT }).status === 0) console.error(`Git ignores ${relative(ROOT, join(RUNS, uri))}, so nobody else gets it. Change the rule, or commit it with: git add -f`);
   },
   // What the operator said. It is never the loop's to choose.

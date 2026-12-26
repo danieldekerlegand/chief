@@ -8,7 +8,7 @@ import { join } from 'node:path';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { build, loopStatus, stageStatus } from '../public/model.js';
-import { axis, climb, html, link, meter, shot, proofs } from '../public/parts.js';
+import { axis, climb, html, link, meter, shot, proofs, redraw } from '../public/parts.js';
 
 const NOW = Date.UTC(2026, 11, 24, 12), ago = (hours) => new Date(NOW - hours * 3600e3).toISOString();
 const row = (id, status, more = {}) => ({ id, project: 'p', title: id, status, updated: ago(1), ...more });
@@ -87,10 +87,17 @@ test('evidence says where it belongs and whether it is still what was recorded',
     evidence: [{ id: 'a', kind: 'image', uri: 'r/a.png', title: 'A', links: { laneId: 'l', stageId: 's', roundId: 's/r1' } }, { id: 'b', kind: 'image', uri: 'r/b.png', title: 'B', links: { laneId: 'l', stageId: 's' } }, { id: 'f', kind: 'video', uri: 'https://x.org/f.mp4', title: 'F' }, { id: 'g', kind: 'image', uri: 'https://x.org/g.png', title: 'G', links: { stageId: 's' } }, { id: 'c', kind: 'link', uri: 'javascript:alert(1)', title: '<C>', links: { laneId: 'l' } }],
     extensions: { 'chief.portfolio': { source: '/repo/loop-runs/r.json', evidence: { a: 'changed', b: 'missing', c: 'remote', f: 'remote', g: 'remote' } } } };
   const [loop] = build({ loopRuns: [run] }).loops;
-  assert.deepEqual(loop.shots.map((s) => s.after), ['/repo/loop-runs/r/a.png']);
+  assert.deepEqual(loop.shots, []);   // a picture that changed is not what the loop saw
+  run.extensions['chief.portfolio'].evidence.a = 'same'; assert.deepEqual(build({ loopRuns: [run] }).loops[0].shots.map((s) => s.after), ['/repo/loop-runs/r/a.png']);
   assert.deepEqual(loop.proof.map((e) => [e.stage, e.round, e.state]), [['Map', 1, 'changed'], ['Map', null, 'missing'], ['', null, 'remote'], ['Map', null, 'remote'], ['', null, 'remote']]);
   const { markup } = proofs(loop.proof, Date.now());
   assert.match(markup, /evidence\?run=r&amp;id=a/); assert.doesNotMatch(markup, /id=b"|href="javascript|<C>/); assert.match(markup, /The file is gone/); assert.doesNotMatch(markup, /src=/); assert.match(markup, /href="https:\/\/x.org\/f.mp4"/);
+});
+test('a video that stays on the page is the same element after a refresh', () => {
+  const film = (src) => ({ getAttribute: () => src, replaceWith(was) { page.films[page.films.indexOf(this)] = was; } });
+  const page = { films: [film('a'), film('b')], querySelectorAll: () => [...page.films], set innerHTML(next) { page.films = next.split(' ').map(film); } }, [a, b] = page.films;
+  redraw(page, 'b c', true); assert.equal(page.films[0], b); assert.notEqual(page.films[1], a);
+  redraw(page, 'b', false); assert.notEqual(page.films[0], b);
 });
 test('the demo workspace fills every screen', () => {
   const dir = mkdtempSync(join(tmpdir(), 'chief-demo-'));

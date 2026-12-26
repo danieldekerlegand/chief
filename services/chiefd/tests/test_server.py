@@ -120,6 +120,7 @@ class ChiefdServerTest(unittest.TestCase):
         self.assertEqual(get("film", Range="bytes=-2")[2], b"bc")
         self.assertEqual(get("film", Range="bytes=110-")[2], b"bc")
         self.assertEqual(get("film", Range="bytes=500-")[0], 416)
+        self.assertEqual(get("film", Range="bytes=" + "9" * 5000 + "-")[0], 200)
         self.assertEqual(len(get("film", Range="nonsense")[2]), 112)
 
     def test_health_and_snapshot_are_available(self) -> None:
