@@ -35,7 +35,7 @@ no `.chief/config`. The vendored copy takes the same commands, except `init`, `v
 | `chief track link <id> [--issue <number\|none>] [--dry-run]` | Open an issue for an item, tie it to one that exists, or let go of it. Run again, it says which it is |
 | `chief track sync [--dry-run]` | Bring linked items, their [issues and a board](#issues-and-a-board) in line, both ways |
 | `chief track merge [--take ours\|theirs]` | Settle a git [merge conflict](#two-branches-one-tracker) in the tracker |
-| `chief track run <start\|stage\|round\|report\|ask\|answer\|finish> <lane> …` | Write [one status file per run](loop-runs.md) of a loop. It needs no tracker |
+| `chief track run <start\|stage\|round\|evidence\|report\|ask\|answer\|finish> <lane> …` | Write [one status file per run](loop-runs.md) of a loop. It needs no tracker |
 | `chief track skill` | Give the repository a Claude Code skill that writes those files |
 | `chief track hooks` | Have Claude Code itself say when a loop's session [stops, fails or ends](loop-runs.md#when-the-session-stops) |
 

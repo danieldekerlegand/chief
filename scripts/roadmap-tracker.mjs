@@ -564,7 +564,7 @@ const RUN = {
         closeSync(file);
       }
       sha256 = hash.digest('hex');
-      if (body && /-----BEGIN [A-Z ]*PRIVATE KEY/.test(body.toString('latin1'))) die(`${ref} holds a private key. Take it out first`);
+      if (body && /-----BEGIN [A-Z ]*PRIVATE KEY|\b(gh[pousr]_\w{36}|github_pat_\w{50}|AKIA[0-9A-Z]{16}\b|xox[abprs]-[\w-]{20}|sk-ant-[\w-]{20})/.test(body.toString('latin1'))) die(`${ref} holds a private key or an access token. Take it out first`);
     }
     const uri = away ? ref : `${basename(open.path, '.json')}/${sha256.slice(0, 8)}-${name.replace(/[^\w.-]+/g, '-').slice(-120)}`;
     const kind = o.kind ? oneOf('--kind', o.kind, EVIDENCE) : type?.[0] ?? (away ? 'link' : 'artifact'), twice = run.evidence.find((x) => x.uri === uri && x.links?.stageId === s?.id && x.sha256 === sha256);

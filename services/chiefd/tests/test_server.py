@@ -15,7 +15,7 @@ from urllib.request import Request, urlopen
 
 from collectors.portfolio.collect import collect
 from services.chiefd.collector import PortfolioRefresher, default_config
-from services.chiefd.server import ChiefdServer
+from services.chiefd.server import ChiefdServer, media_type
 from services.chiefd.store import HistoryStore
 
 
@@ -121,6 +121,8 @@ class ChiefdServerTest(unittest.TestCase):
         self.assertEqual(get("film", Range="bytes=110-")[2], b"bc")
         self.assertEqual(get("film", Range="bytes=500-")[0], 416)
         self.assertEqual(get("film", Range="bytes=" + "9" * 5000 + "-")[0], 200)
+        self.assertEqual(get("film", Range="bytes=5-2")[0], 200)
+        self.assertEqual([media_type(b"\0\0\0\x18ftyp" + brand) for brand in (b"avif", b"heic", b"isom", b"qt  ")], ["image/avif", "image/heic", "video/mp4", "video/quicktime"])
         self.assertEqual(len(get("film", Range="nonsense")[2]), 112)
 
     def test_health_and_snapshot_are_available(self) -> None:

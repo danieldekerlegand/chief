@@ -3,7 +3,7 @@
   "project": "chief",
   "title": "chief — roadmap and loop tracker",
   "lede": "chief started as a Ralph-loop tasklist runner and is now an observer-first observatory: contracts, collectors, chiefd and a portfolio app. The direction from here: make chief the easy way to follow many long-running gauntlet loops across repos, machines, harnesses (Claude Code, Codex, Antigravity, Devin, OpenCode) and companies — by owning the README tracker this page is drawn with, reading each harness's own state read-only, and using Git and GitHub as the transport and the second display.",
-  "updated": "2026-12-26T23:46:15+00:00",
+  "updated": "2026-12-26T23:50:54+00:00",
   "nextUp": "the three operator decisions in wave 1, then green CI with the Python suites in the gate.",
   "waves": [
     {
@@ -1550,6 +1550,13 @@
           "blockers": 0,
           "majors": 0,
           "note": "A copy that was lost could not be attached again, and the command said it was there. Fixed, with three smaller ones."
+        },
+        {
+          "at": "2026-12-26T23:50:54+00:00",
+          "score": 9,
+          "blockers": 0,
+          "majors": 0,
+          "note": "Every clause held. Three trivial findings, all fixed; a file that holds a common access token is now refused as well."
         }
       ]
     },
@@ -1932,10 +1939,10 @@
       "item": "evidence-manifests",
       "harness": "claude-code",
       "machine": "claude.ai cloud session",
-      "summary": "Evidence: 8 again with nothing major. Attaching a lost file again now puts it back, and a file that holds a private key is refused. With its fourth critic.",
+      "summary": "Evidence: a first 9. With its fifth and last critic.",
       "title": "Backlog and observatory UI",
-      "round": 4,
-      "updatedAt": "2026-12-26T23:46:15+00:00",
+      "round": 5,
+      "updatedAt": "2026-12-26T23:50:54+00:00",
       "stage": "critic"
     }
   ]

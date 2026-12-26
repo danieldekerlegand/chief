@@ -81,7 +81,9 @@ def media_type(head: bytes) -> str | None:
     if head[:4] == b"RIFF" and head[8:12] == b"WEBP":
         return "image/webp"
     if head[4:8] == b"ftyp":
-        return "video/quicktime" if head[8:10] == b"qt" else "video/mp4"
+        # The same box begins a picture of a phone or a browser.
+        pictures = {b"avif": "image/avif", b"avis": "image/avif", b"heic": "image/heic", b"heix": "image/heic", b"mif1": "image/heif"}
+        return pictures.get(head[8:12]) or ("video/quicktime" if head[8:10] == b"qt" else "video/mp4")
     if b"\0" in head:
         return None
     try:
@@ -433,7 +435,9 @@ class ChiefdHandler(BaseHTTPRequestHandler):
             first, last = 0, size - 1
             # A player asks for a video in pieces, and Safari plays none that comes whole.
             wanted = re.fullmatch(r"bytes=(\d{0,18})-(\d{0,18})", self.headers.get("Range", ""))
-            if wanted and any(wanted.groups()):
+            if wanted and (not any(wanted.groups()) or all(wanted.groups()) and int(wanted[1]) > int(wanted[2])):
+                wanted = None  # not a range, so the whole file is the answer
+            if wanted:
                 start, end = wanted.groups()
                 first = int(start) if start else max(0, size - int(end))
                 last = min(last, int(end)) if start and end else last
@@ -443,8 +447,8 @@ class ChiefdHandler(BaseHTTPRequestHandler):
                     self._headers("text/plain", 0)
                     self.end_headers()
                     return
-            self.send_response(HTTPStatus.PARTIAL_CONTENT if wanted and any(wanted.groups()) else HTTPStatus.OK)
-            if wanted and any(wanted.groups()):
+            self.send_response(HTTPStatus.PARTIAL_CONTENT if wanted else HTTPStatus.OK)
+            if wanted:
                 self.send_header("Content-Range", f"bytes {first}-{last}/{size}")
             self.send_header("Accept-Ranges", "bytes")
             self.send_header("Content-Disposition", "attachment" if kind == "application/octet-stream" else "inline")
