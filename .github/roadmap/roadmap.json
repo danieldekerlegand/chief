@@ -3,7 +3,7 @@
   "project": "chief",
   "title": "chief — roadmap and loop tracker",
   "lede": "chief started as a Ralph-loop tasklist runner and is now an observer-first observatory: contracts, collectors, chiefd and a portfolio app. The direction from here: make chief the easy way to follow many long-running gauntlet loops across repos, machines, harnesses (Claude Code, Codex, Antigravity, Devin, OpenCode) and companies — by owning the README tracker this page is drawn with, reading each harness's own state read-only, and using Git and GitHub as the transport and the second display.",
-  "updated": "2026-12-26T23:12:41+00:00",
+  "updated": "2026-12-26T23:17:33+00:00",
   "nextUp": "the three operator decisions in wave 1, then green CI with the Python suites in the gate.",
   "waves": [
     {
@@ -728,10 +728,10 @@
       "wave": 4,
       "id": "claude-hooks-sidecar",
       "title": "Claude Code hooks (Stop, SubagentStop) write loop-run sidecars and tracker rows",
-      "status": "review",
+      "status": "done",
       "category": "feature",
       "source": "gap: attribution 'hook' exists, nothing uses it",
-      "note": "Six rounds: 5, 6, 7, 7, 6, 7. chief track hooks makes Claude Code pause a loop whose session failed, ended or stopped with nothing scheduled. The last round's one major is fixed but not judged again. Never tried in a live Claude Code session or on macOS.",
+      "note": "Accepted by the operator after six rounds: 5, 6, 7, 7, 6, 7. chief track hooks makes Claude Code pause a loop whose session failed, ended or stopped with nothing scheduled. Tested with simulated events only; the live trial is an item of its own.",
       "rounds": [
         {
           "at": "2026-12-25T08:08:56+00:00",
@@ -775,7 +775,8 @@
           "majors": 1,
           "note": "The extra round. A loop that moved to another worktree and reported there only with round or set was not found there. Fixed, with three minors."
         }
-      ]
+      ],
+      "doneAt": "2026-12-26T23:17:24+00:00"
     },
     {
       "wave": 4,
@@ -1880,20 +1881,29 @@
         }
       ],
       "doneAt": "2026-12-25T06:06:11+00:00"
+    },
+    {
+      "id": "hooks-live-trial",
+      "status": "blocked",
+      "category": "unblock",
+      "source": "found by chief-main",
+      "wave": 4,
+      "title": "Try the Claude Code hooks on a real loop, on the operator's Mac",
+      "note": "Needs a live session on the operator's machine: chief track hooks in one repository, commit, let a loop reach the end of a turn, and look at its tracker row."
     }
   ],
   "loops": [
     {
       "id": "chief-main",
       "status": "active",
-      "item": "claude-hooks-sidecar",
+      "item": "evidence-manifests",
       "harness": "claude-code",
       "machine": "claude.ai cloud session",
-      "summary": "The Claude Code hooks had their extra round and wait for the operator's word.",
+      "summary": "The hooks are accepted. Next: evidence that a run can point to, with its hash.",
       "title": "Backlog and observatory UI",
-      "round": 6,
-      "updatedAt": "2026-12-26T23:12:41+00:00",
-      "stage": "waiting for the operator"
+      "round": 0,
+      "updatedAt": "2026-12-26T23:17:33+00:00",
+      "stage": "designing"
     }
   ]
 }
