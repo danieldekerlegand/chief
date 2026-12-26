@@ -11,9 +11,9 @@ without taking control of those native harnesses.
 
 chief started as a Ralph-loop tasklist runner and is now an observer-first observatory: contracts, collectors, chiefd and a portfolio app. The direction from here: make chief the easy way to follow many long-running gauntlet loops across repos, machines, harnesses (Claude Code, Codex, Antigravity, Devin, OpenCode) and companies — by owning the README tracker this page is drawn with, reading each harness's own state read-only, and using Git and GitHub as the transport and the second display.
 
-**44 of 60 items done** — 3 todo · 2 in-progress · 2 review · 2 decision owed · 6 blocked · 1 parked · 44 done. *Updated 2026-12-25 08:37.*
+**45 of 60 items done** — 3 todo · 3 in-progress · 2 decision owed · 6 blocked · 1 parked · 45 done. *Updated 2026-12-26 23:07.*
 
-<img src=".github/roadmap/overall.svg" width="640" alt="44 of 60 items done">
+<img src=".github/roadmap/overall.svg" width="640" alt="45 of 60 items done">
 
 *One segment per item: green done · striped blue in progress · purple in review · amber decision owed · red blocked · light grey parked · grey not started.*
 
@@ -21,11 +21,11 @@ chief started as a Ralph-loop tasklist runner and is now an observer-first obser
 
 | Loop lane | Status | Working on | Round | Harness · machine | Updated | Latest |
 |---|---|---|---|---|---|---|
-| Backlog and observatory UI | ▶ active | `claude-hooks-sidecar` · waiting for the operator | 5 | claude-code · claude.ai cloud session | 2026-12-25 08:37 | The status files and the Claude Code hooks both had their five rounds and wait for the operator's word. |
+| Backlog and observatory UI | ▶ active | `claude-hooks-sidecar` · critic | 6 | claude-code · claude.ai cloud session | 2026-12-26 23:07 | The operator accepted the status files. The Claude Code hooks are with one more critic, at the operator's word. |
 
 **Waiting on the operator:** `decide-chief-cloud-future` chief-cloud: a read-only multi-machine sync and hosted view, or archive · `decide-option-ab-separate` Keep Option A/B (moving tracker data or loop management) a separate quiet-time decision
 
-**Recently done:** `decide-active-seconds` (2026-12-25) · `decide-option0` (2026-12-25) · `tracker-merge-conflicts` (2026-12-25) · `claude-loop-schedule` (2026-12-25) · `session-correlation` (2026-12-25)
+**Recently done:** `loop-sidecar-kit` (2026-12-26) · `decide-active-seconds` (2026-12-25) · `decide-option0` (2026-12-25) · `tracker-merge-conflicts` (2026-12-25) · `claude-loop-schedule` (2026-12-25)
 
 | Wave | Theme | Focus | Progress |
 |---|---|---|---|
@@ -34,7 +34,7 @@ chief started as a Ralph-loop tasklist runner and is now an observer-first obser
 | 2 | Truth and green | Red CI, the Python suites outside the gate, stale records | <img src=".github/roadmap/wave-2.svg" width="220" alt="9 of 12"> 9 / 12 |
 | 3 | README trackers as a chief capability | The renderer, contract and portfolio board behind every repo's tracker | <img src=".github/roadmap/wave-3.svg" width="220" alt="7 of 7"> 7 / 7 |
 | 4 | Harness adapters | Each harness's own state, read-only, into chief.* records | <img src=".github/roadmap/wave-4.svg" width="220" alt="6 of 9"> 6 / 9 |
-| 5 | Loop kit | What a /loop or workflow needs to report itself | <img src=".github/roadmap/wave-5.svg" width="220" alt="3 of 4"> 3 / 4 |
+| 5 | Loop kit | What a /loop or workflow needs to report itself | <img src=".github/roadmap/wave-5.svg" width="220" alt="4 of 4"> 4 / 4 |
 | 6 | GitHub as the second display | Checks, PR comments, issues and Projects | <img src=".github/roadmap/wave-6.svg" width="220" alt="3 of 3"> 3 / 3 |
 | 7 | UI gauntlet | The observatory and desktop app, until the judge is wowed | <img src=".github/roadmap/wave-7.svg" width="220" alt="3 of 3"> 3 / 3 |
 | 8 | Later | Imports, extraction and upkeep | <img src=".github/roadmap/wave-8.svg" width="220" alt="3 of 10"> 3 / 10 |
@@ -88,7 +88,7 @@ chief started as a Ralph-loop tasklist runner and is now an observer-first obser
 | 3 | `portfolio-board` | A generated cross-repo board (a README like vibe-trackers') with every repo's bars and live loops<br>*Accepted by the operator on 2026-12-25 after seven rounds: 7, 7, 7, 7, 7, 6, 6. The last round's two majors were fixed afterwards and not judged again. Left, documented: two clones count twice, and trackers written as prose are not read.* · rounds 7 → 7 → 7 → 7 → 7 → 6 → 6 | done | feature | ~/vibe-trackers README |
 | 3 | `vibe-trackers-adapter` | Project vibe-trackers and cuneiform-loops state into the same board, read-only<br>*Read against the real sites, tested on invented ones. Done when: every open row is on the board once, with its own status, and nothing unknown reads as zero or done.* · rounds 8 → 6 → 9 → 9 | done | feature | rosetta tracking-source-survey |
 | 3 | `shots-pipeline` | Before/after screenshots: resize, commit, caption, show on the board<br>*Accepted by the operator (6, 7, 9, 7, 7, 8). One command resizes, stores and captions a before/after pair and shows it on the board. Not checked: sips on a real Mac.* · rounds 6 → 7 → 9 → 7 → 7 → 8 | done | feature | argos .github/ux-progress |
-| 4 | `claude-hooks-sidecar` | Claude Code hooks (Stop, SubagentStop) write loop-run sidecars and tracker rows<br>*Five rounds: 5, 6, 7, 7, 6. chief track hooks makes Claude Code pause a loop whose session failed, ended or stopped with nothing scheduled. The last round's two majors are fixed but not judged again. Never tried in a live Claude Code session or on macOS.* · rounds 5 → 6 → 7 → 7 → 6 | review | feature | gap: attribution 'hook' exists, nothing uses it |
+| 4 | `claude-hooks-sidecar` | Claude Code hooks (Stop, SubagentStop) write loop-run sidecars and tracker rows<br>*The operator asked for one more round after the fifth.* · rounds 5 → 6 → 7 → 7 → 6 | in-progress | feature | gap: attribution 'hook' exists, nothing uses it |
 | 4 | `claude-transcript-adapter` | Read ~/.claude/projects JSONL and sessions read-only<br>*Accepted by the operator (7, 7, 7, 7, 7, 8). Every recent session is listed with its state, branch and last activity, and no conversation text is copied. Left, documented: once Claude starts again, a session killed mid-turn reads as active for up to 15 minutes. Not checked on macOS.* · rounds 7 → 7 → 7 → 7 → 7 → 8 | done | feature | gap analysis |
 | 4 | `claude-loop-schedule` | Observe /loop iterations, wakeups, scheduled tasks and cloud sessions<br>*Accepted by the operator on 2026-12-25 after seven rounds: 7, 6, 6, 5, 6, 6, 6. The last round's two majors were fixed afterwards and not judged again. Left: a branch made inside a fork, and one hour a year when the clocks go back.* · rounds 7 → 6 → 6 → 5 → 6 → 6 → 6 | done | feature | gap analysis |
 | 4 | `codex-rollout-adapter` | Codex: read session rollouts and goals for status, turns and liveness<br>*Accepted by the operator (7, 9, 7, 8, 9). Checked against files Codex 0.180 wrote: each thread shows its branch, goal and how its last turn went, and a killed one never reads as running.* · rounds 7 → 9 → 7 → 8 → 9 | done | feature | native-observation-adapters.md |
@@ -97,7 +97,7 @@ chief started as a Ralph-loop tasklist runner and is now an observer-first obser
 | 4 | `antigravity-adapter` | Add antigravity to the provider enum and read ~/.gemini/antigravity<br>*Needs sample files: Antigravity is a desktop app that cannot run in the loop's container. A look at ~/.gemini/antigravity on the operator's machine would unblock it.* | blocked | feature | gap analysis |
 | 4 | `session-correlation` | Correlate native sessions to loop lanes by cwd, worktree, branch and sidecar links<br>*Accepted by the operator on 2026-12-25 after seven rounds: 6, 8, 7, 8, 7, 7, 8, the last without a blocker or a major.* · rounds 6 → 8 → 7 → 8 → 7 → 7 → 8 | done | feature | ADR stable observation model |
 | 4 | `gauntlet-scores` | Record critic scores (the 1–10 rubric) as chief.round measurements<br>*Done when: score, target, blockers and majors have fixed names in chief.round/v1, a tracker's critic rounds appear in the snapshot in that shape, and a missing number stays unknown.* · rounds 9 → 9 | done | feature | owner's gauntlet practice |
-| 5 | `loop-sidecar-kit` | A reusable writer (script + skill) so /loop and workflow scripts emit loop-run/v1<br>*Five rounds: 6, 7, 8, 7, 8, no major left at the last. A loop writes one status file per run with chief track run, and chief track skill teaches Claude Code to. The last round's findings are fixed but not judged again. Remaining: two repositories with the same folder name and the same lane name count as one loop on the board. Not tried on macOS or in a live Claude Code session.* · rounds 6 → 7 → 8 → 7 → 8 | review | feature | portable-gauntlet-observation Phase 2 |
+| 5 | `loop-sidecar-kit` | A reusable writer (script + skill) so /loop and workflow scripts emit loop-run/v1<br>*Accepted by the operator after five rounds: 6, 7, 8, 7, 8. A loop writes one status file per run with chief track run, and chief track skill teaches Claude Code to. Known gap: two repositories with the same folder name and the same lane name count as one loop on the board. Not tried on macOS or in a live Claude Code session.* · rounds 6 → 7 → 8 → 7 → 8 | done | feature | portable-gauntlet-observation Phase 2 |
 | 5 | `loop-init` | chief loop init: drop LOOP.md, roadmap.json and the renderer into a repo<br>*Accepted by the operator (8, 8, 9, 7, 9). Built as chief track init: one command gives a repo a valid state, the loop brief and the renderer, and a second run replaces nothing.* · rounds 8 → 8 → 9 → 7 → 9 | done | feature | backlog scan 2026-12-23 |
 | 5 | `rubric-library` | A rubric library: UI 'wowed' rubric, code-quality rubric, research rubric<br>*Built as .github/roadmap/rubrics, which chief track init copies. Done when: a fresh critic can score a code, UI or research item from one file, with severity defined, and the loop brief hands it out.* · rounds 8 → 8 → 9 → 9 | done | feature | cuneiform-loops RUBRIC.md |
 | 5 | `gauntlet-runner-129` | Agent SDK gauntlet runner apps/console-run (US-1…7)<br>*Accepted by the operator (4, 5, 6, 6, 8). Not checked: a paid run, the real CLI's permission matching, the macOS Keychain.* · rounds 4 → 5 → 6 → 6 → 8 | done | feature | tasks/chief/completed/129-chief-console.json |
