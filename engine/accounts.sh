@@ -10,9 +10,13 @@
 # Needs CHIEF_RUNS, CHIEF_PREFIX and engine/otlp.sh's CHIEF_SIGNALS_JQ.
 
 # account_path FILE — the one way in which the path of that env file is written, since it is what an account is known by.
-account_path() { printf '%s/%s\n' "$(cd -P "$(dirname "$1")" && pwd)" "$(basename "$1")"; }
+account_path() {
+  local file="$1" to
+  while [ -L "$file" ]; do to="$(readlink "$file")"; case "$to" in /*) file="$to" ;; *) file="$(dirname "$file")/$to" ;; esac; done
+  printf '%s/%s\n' "$(cd -P "$(dirname "$file")" && pwd)" "$(basename "$file")"
+}
 
-# account_pick PROVIDER — sets ACCOUNT_PICK_LABEL and ACCOUNT_PICK_ENV, both empty when there is
+# account_pick PROVIDER [NAME] — with a NAME, the account of that name if it is listed, open or not. It sets ACCOUNT_PICK_LABEL and ACCOUNT_PICK_ENV, both empty when there is
 # nothing to choose from, and says on stderr what it chose and why. 2 when the list cannot be used.
 account_pick() {
   local list="${CHIEF_ACCOUNTS_FILE:-$CHIEF_PREFIX/accounts.list}" n=0 label provider path rest="" names="" log now state
@@ -37,6 +41,16 @@ account_pick() {
     case $'\n'"$rest" in *$'\t'"$path"$'\n'*) echo "accounts: $list:$n: another line for $provider has the same env file, so it is the same account" >&2; return 2 ;; esac
     names="$names$label "; rest="$rest$label"$'\t'"$path"$'\n'
   done < "$list"
+  if [ -n "${2:-}" ]; then
+    while IFS=$'\t' read -r label path; do
+      [ "$label" = "$2" ] || continue
+      ACCOUNT_PICK_LABEL="$label"; [ "$path" = - ] || ACCOUNT_PICK_ENV="$path"
+      echo "accounts: this run is on $label, as you asked" >&2
+    done <<EOF
+$rest
+EOF
+    return 0
+  fi
   [ -n "$names" ] || return 0
 
   # Chief never waits more than six hours for a limit, so an older log has nothing to say.
@@ -45,6 +59,9 @@ $(find "$CHIEF_RUNS/" -maxdepth 1 -name '*.events.jsonl' -mmin -365 2>/dev/null)
 EOF
   now="$(date +%s)"
   state="$({ [ -z "${logs[0]:-}" ] || LC_ALL=C awk 1 "${logs[@]}"; } | jq -Rnr --arg rest "$rest" --arg provider "$1" --argjson now "$now" "$CHIEF_SIGNALS_JQ"'
+    # A turn is proof that its account was open when it passed a story, or cost something and did not end in what may be a limit.
+    def worked($said; $n): $said[$n].event == "agent.turn" and (($n > 0 and $said[$n - 1].event == "story.passed")
+      or ($said[$n + 1].event != "tasklist.suspected-limit" and ([$said[$n].usage | objects | .input_tokens, .output_tokens, .total_tokens, .cost_usd | numbers | select(. > 0)] | length > 0)));
     ($rest | split("\n") | map(select(. != "") | split("\t") | {label: .[0], env: .[1]})) as $accounts
     | [inputs | select(test("[^ \t\r]"))] as $lines | ($lines | known) as $read
     | [ $read | map(select(.runId | type == "string")) | group_by(.runId)[] | sort_by(.ts) | .[0].ts as $began
@@ -53,12 +70,12 @@ EOF
         | select($on.provider == $provider and $on.preset == null) | ($on.account_env // "-") as $env
         | map(select(.name != null)) | group_by(.name)[] | . as $said | to_entries[] | .key as $n | .value
         # A turn that worked says that the account was open when its run began, whatever had been before.
-        | if .event == "agent.turn" and (refused($said; $n) | not) then {env: $env, open: $began} else empty end,
+        | if worked($said; $n) then {env: $env, open: $began} else empty end,
         (if .event == "tasklist.rate-limit-wait" or .event == "tasklist.rate-limited" then .limit.retry_at?
            elif .refusal == "exhausted" or .refusal == "credential" then 0 else empty end) as $until
         | {env: $env, ts, until: ($until // 0),
            # The same tasklist went on after it, so whatever it was is over, and so is what came before it.
-           over: any(range($n + 1; $said | length); . as $i | $said[$i] | .event == "agent.turn" and (refused($said; $i) | not))} ] as $hits
+           over: any(range($n + 1; $said | length); worked($said; .))} ] as $hits
     | [ $accounts[] | . as $a | [$hits[] | select(.env == $a.env)] as $mine
         | ([$mine[] | .open // (select(.over) | .ts)] | max // -1) as $since
         # A refusal has no time of its own: it stands for as long as chief would wait for a limit.
@@ -67,7 +84,7 @@ EOF
     | (map(select(.until == 0))[0] // min_by(.until)) as $first
     | def why: if . == infinite then "was refused, and nothing says until when" else "is at its usage limit until about \(strflocaltime("%a %H:%M"))" end;
       "\($first.label)\t\($first.env)",
-      (($lines | length) - ($read | length) | if . > 0 then "\(.) lines of the event logs could not be read, so a limit that they hold is not known here" else empty end),
+      (($lines | length) - ($read | length) | if . > 0 then "lines of the event logs that could not be read: \(.); a limit that they hold is not known here" else empty end),
       (.[] | select(.until > 0) | "\(.label) \(.until | why)"),
       (if $first.until == 0 then empty else "every account that is listed for \($provider) is shut; " + (if $first.until == infinite then "\($first.label) is tried again, as nothing says which opens first"
         else "\($first.label) is the first to open, so the run starts there and waits" end) end)

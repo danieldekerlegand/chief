@@ -11,7 +11,7 @@ without taking control of those native harnesses.
 
 chief started as a Ralph-loop tasklist runner and is now an observer-first observatory: contracts, collectors, chiefd and a portfolio app. The direction from here: make chief the easy way to follow many long-running gauntlet loops across repos, machines, harnesses (Claude Code, Codex, Antigravity, Devin, OpenCode) and companies — by owning the README tracker this page is drawn with, reading each harness's own state read-only, and using Git and GitHub as the transport and the second display.
 
-**58 of 70 items done** — 3 in-progress · 1 review · 6 blocked · 2 parked · 58 done. *Updated 2026-12-27 01:40.*
+**58 of 70 items done** — 3 in-progress · 1 review · 6 blocked · 2 parked · 58 done. *Updated 2026-12-27 01:43.*
 
 <img src=".github/roadmap/overall.svg" width="640" alt="58 of 70 items done">
 
@@ -21,7 +21,7 @@ chief started as a Ralph-loop tasklist runner and is now an observer-first obser
 
 | Loop lane | Status | Working on | Round | Harness · machine | Updated | Latest |
 |---|---|---|---|---|---|---|
-| Backlog and observatory UI | ▶ active | `otel-signals` · critic | 11 | claude-code · claude.ai cloud session | 2026-12-27 01:40 | The dashboard figures have had their five rounds and wait for the operator: no serious fault is left. Account picking is with its fourth critic. |
+| Backlog and observatory UI | ▶ active | `otel-signals` · critic | 12 | claude-code · claude.ai cloud session | 2026-12-27 01:43 | Account picking goes to its fifth critic, and a listed account can be chosen by its name. The dashboard figures wait for the operator. |
 
 **Recently done:** `worktree-failed-event` (2026-12-27) · `chiefd-host-check` (2026-12-27) · `evidence-manifests` (2026-12-27) · `claude-hooks-sidecar` (2026-12-26) · `impact-links` (2026-12-26)
 
@@ -124,7 +124,7 @@ chief started as a Ralph-loop tasklist runner and is now an observer-first obser
 | 8 | `tracker-merge-conflicts` | Two branches that both report to the tracker always conflict: on its updated line, the README section and the bars<br>*Done when: after a merge, rebase or cherry-pick that conflicts in the tracker, one command (chief track merge, or the vendored renderer's merge) settles it: what each side added or changed is kept, item by item, a loop's newest report wins, rounds and shots of both stay, the README section and the bars are drawn anew, and the settled files are staged. Where both sides say something different of the same thing nothing is written and each such place is named, and --take decides them. Conflicts elsewhere, in the README too, are left to the person. The other commands name it when they meet a conflict. Tested, documented, and in the loop brief. Accepted by the operator on 2026-12-25 after five rounds: 6, 7, 7, 7, 8, the last without a blocker or a major. Its minors were fixed afterwards and not judged again. Left: where both sides put items in a new order, that of ours counts, and two shots of one item in the same second share a file name.* · rounds 6 → 7 → 7 → 7 → 8 | done | fix | found by chief-main |
 | 8 | `chiefd-host-check` | The local service answers only to its own address<br>*Done when: chiefd refuses a request whose Host header is not an address it was started on, so a web page elsewhere cannot read the workspace by pointing its own name at this machine; reaching it through a container or a tunnel still works, with one documented setting.* · rounds 8 → 9 → 9 | done | fix | found by chief-main |
 | 8 | `worktree-failed-event` | A tasklist whose worktree cannot be made says so in the event stream<br>*Done when: each place where the driver writes WORKTREE-FAILED also emits a tasklist event with state failed, documented in the catalogue and tested; until then such a tasklist looks unfinished to anyone who follows the stream.* · rounds 8 → 9 → 9 | done | fix | found by chief-main |
-| 8 | `account-picking` | Pick the account for a run by itself, from the accounts listed on this machine<br>*Done when: with a list of accounts on this machine, chief run starts on the first listed account of its provider whose usage window is open, by the limits and refusals that chief's own logs hold; when all are shut it says which opens first and starts there; an account that somebody names wins; without a list nothing changes; a list that cannot be used stops the run; no credential is read, logged or stored; and docs/reference/account-credentials.md says all this.* · rounds 7 → 7 → 8 | in-progress | feature | operator, 2026-12-27 |
+| 8 | `account-picking` | Pick the account for a run by itself, from the accounts listed on this machine<br>*Done when: with a list of accounts on this machine, chief run starts on the first listed account of its provider whose usage window is open, by the limits and refusals that chief's own logs hold; when all are shut it says which opens first and starts there; an account that somebody names wins; without a list nothing changes; a list that cannot be used stops the run; no credential is read, logged or stored; and docs/reference/account-credentials.md says all this.* · rounds 7 → 7 → 8 → 8 | in-progress | feature | operator, 2026-12-27 |
 
 </details>
 
@@ -513,7 +513,7 @@ tree at once.
 
 ## Status
 
-**v0.9.144** (current version: [`VERSION`](VERSION)) — extracted from a production setup where it drives real multi-tasklist
+**v0.9.145** (current version: [`VERSION`](VERSION)) — extracted from a production setup where it drives real multi-tasklist
 programs, then generalized: self-installing/updating, a cross-repo run monitor,
 hardened merge safety (no-work guard, verify-failure re-engagement, mid-merge
 crash recovery), and offline end-to-end tests. Known limit: parallel drivers rely on the

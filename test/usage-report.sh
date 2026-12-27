@@ -49,7 +49,7 @@ mkdir "$WORK/limited"
   line 700 tasklist.re-dispatch ',"limit":{"hit":true}'; line 600 agent.turn ',"usage":{"cost_usd":0.1}'; line 500 agent.turn ',"usage":{"cost_usd":0.2}'; line 400 run.finished; echo 'torn {'; } > "$WORK/limited/limited.events.jsonl"
 json="$(CHIEF_RUNS="$WORK/limited" bash "$ROOT/bin/chief" usage --json 2> "$WORK/said")"
 jq -e --argjson eta "$((now - 100))" '.total == {turns:2, input_tokens:null, output_tokens:null, total_tokens:null, cost_usd:0.3, limit_incidents:1, wait_seconds:100, last_reset_eta:$eta}' <<<"$json" > /dev/null || fail "a limit: $json"
-grep -q '1 lines of the logs could not be read' "$WORK/said" || fail "a line that was cut off went unsaid"
+grep -q 'could not be read: 1;' "$WORK/said" || fail "a line that was cut off went unsaid"
 CHIEF_RUNS="$WORK/limited" bash "$ROOT/bin/chief" usage --prometheus > "$WORK/figures"
 for want in 'agent_turns{.*} 2' 'usage_limit_hits{.*} 1' 'usage_limit_wait_seconds{.*} 100' 'cost_usd{.*} 0.3'; do grep -q "^chief_$want\$" "$WORK/figures" || fail "the figures say otherwise, no $want: $(cat "$WORK/figures")"; done
 

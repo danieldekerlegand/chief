@@ -281,7 +281,8 @@ run flags:
                      the name this run's account is REPORTED under — in \`chief ps\`/\`chief monitor\`,
                      the run registry and the run.started event — so an operator can see which
                      account a run spends without any surface carrying its secrets. Defaults to the
-                     --account-env file's basename. Also settable as CHIEF_ACCOUNT_LABEL.
+                     --account-env file's basename. Also settable as CHIEF_ACCOUNT_LABEL. Without
+                     --account-env, the name of a listed account selects it.
       --merge-batch[=N]
                      OPT-IN MERGE QUEUE: batch up to N merge-ready branches, stack them on the
                      base and verify the batch TIP ONCE instead of paying the verify gate once
@@ -766,15 +767,16 @@ cmd_run() {
   # worktree, so a relative path handed onward would resolve somewhere else entirely.
   # Unreadable = a launch error, never a silent fall-back to the inherited account.
   account_env="${account_env:-${CHIEF_ACCOUNT_ENV_FILE:-}}"
-  # Nobody named one: take it from the accounts that are listed on this machine, if any are. A preset brings an
+  # Nobody named an env file: take it from the accounts that are listed on this machine, if any are, and by name if one was given. A preset brings an
   # endpoint and a credential of its own, and an account's would take their place: a paid one under --local.
   # shellcheck source=engine/accounts.sh
   . "$ENGINE/accounts.sh"
-  if [ -z "$preset$account_env$account_label${CHIEF_ACCOUNT_LABEL:-}" ]; then
+  if [ -z "$preset$account_env" ]; then
+    account_label="${account_label:-${CHIEF_ACCOUNT_LABEL:-}}"
     # shellcheck source=engine/otlp.sh
     . "$ENGINE/otlp.sh"
-    account_pick "$provider" || exit 2
-    account_env="$ACCOUNT_PICK_ENV" account_label="$ACCOUNT_PICK_LABEL"
+    account_pick "$provider" "$account_label" || exit 2
+    account_env="$ACCOUNT_PICK_ENV" account_label="${account_label:-$ACCOUNT_PICK_LABEL}"
   fi
   if [ -n "$account_env" ]; then
     case "$account_env" in /*) ;; *) account_env="$PWD/$account_env" ;; esac
@@ -1113,7 +1115,7 @@ cmd_usage() {
     return 1
   }
   f="${rows%%$'\n'*}"; rows="${rows#"$f"}"; rows="${rows#$'\n'}"
-  [ "$f" -eq 0 ] || echo "chief usage: $f lines of the logs could not be read, so what they said is missing here" >&2
+  [ "$f" -eq 0 ] || echo "chief usage: lines of the logs that could not be read: $f; what they said is missing here" >&2
 
   if [ "$json" -eq 1 ]; then
     jq -n --arg repo "$repo" --argjson days "${days:-null}" --arg rows "$rows" '

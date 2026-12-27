@@ -2428,6 +2428,13 @@
           "blockers": 0,
           "majors": 0,
           "note": "No serious fault. One env file whose path was written in two ways counted as two accounts; and in a container, the list is not in ~/.chief. Both fixed, with three smaller ones."
+        },
+        {
+          "at": "2026-12-27T01:43:56+00:00",
+          "score": 8,
+          "blockers": 0,
+          "majors": 0,
+          "note": "No serious fault. A check in the test failed now and then on a busy machine; a turn that may have hit a limit opened a shut account; and the name of a listed account did not select it. All fixed."
         }
       ]
     }
@@ -2439,12 +2446,12 @@
       "item": "otel-signals",
       "harness": "claude-code",
       "machine": "claude.ai cloud session",
-      "summary": "The dashboard figures have had their five rounds and wait for the operator: no serious fault is left. Account picking is with its fourth critic.",
+      "summary": "Account picking goes to its fifth critic, and a listed account can be chosen by its name. The dashboard figures wait for the operator.",
       "title": "Backlog and observatory UI",
-      "round": 11,
-      "updatedAt": "2026-12-27T01:40:17+00:00",
+      "round": 12,
+      "updatedAt": "2026-12-27T01:43:56+00:00",
       "stage": "critic"
     }
   ],
-  "updated": "2026-12-27T01:40:17+00:00"
+  "updated": "2026-12-27T01:43:56+00:00"
 }
