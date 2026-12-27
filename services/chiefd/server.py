@@ -185,7 +185,13 @@ class ChiefdHTTPServer(ThreadingHTTPServer):
         self.history = history
         self.refresher = refresher
         self.started_at = time.monotonic()
-        self.names = {name.strip().lower().rstrip(".") for name in ("localhost", address[0], *os.environ.get("CHIEFD_ALLOWED_HOSTS", "").split(","))} - {""}
+        self.names = {"localhost", address[0].lower()}
+        for given in filter(None, map(str.strip, os.environ.get("CHIEFD_ALLOWED_HOSTS", "").split(","))):
+            # As it is copied from the address bar, it may have a port or all of the address.
+            name = urlsplit(given if "//" in given else f"//{given}").hostname
+            if not name:
+                raise ValueError(f"CHIEFD_ALLOWED_HOSTS: {given} is not a name")
+            self.names.add(name.rstrip("."))
         super().__init__(address, ChiefdHandler)
 
 

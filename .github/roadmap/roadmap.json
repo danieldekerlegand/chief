@@ -3,7 +3,7 @@
   "project": "chief",
   "title": "chief — roadmap and loop tracker",
   "lede": "chief started as a Ralph-loop tasklist runner and is now an observer-first observatory: contracts, collectors, chiefd and a portfolio app. The direction from here: make chief the easy way to follow many long-running gauntlet loops across repos, machines, harnesses (Claude Code, Codex, Antigravity, Devin, OpenCode) and companies — by owning the README tracker this page is drawn with, reading each harness's own state read-only, and using Git and GitHub as the transport and the second display.",
-  "updated": "2026-12-27T00:00:19+00:00",
+  "updated": "2026-12-27T00:00:45+00:00",
   "nextUp": "the three operator decisions in wave 1, then green CI with the Python suites in the gate.",
   "waves": [
     {
@@ -1937,7 +1937,16 @@
       "source": "found by chief-main",
       "wave": 8,
       "title": "The local service answers only to its own address",
-      "note": "Done when: chiefd refuses a request whose Host header is not an address it was started on, so a web page elsewhere cannot read the workspace by pointing its own name at this machine; reaching it through a container or a tunnel still works, with one documented setting."
+      "note": "Done when: chiefd refuses a request whose Host header is not an address it was started on, so a web page elsewhere cannot read the workspace by pointing its own name at this machine; reaching it through a container or a tunnel still works, with one documented setting.",
+      "rounds": [
+        {
+          "at": "2026-12-27T00:00:44+00:00",
+          "score": 8,
+          "blockers": 0,
+          "majors": 0,
+          "note": "The hole was real and is closed in a real browser. An allowed name given with its port did not count; fixed. The older npm run portfolio:serve had the same hole, and now is chiefd itself."
+        }
+      ]
     }
   ],
   "loops": [
@@ -1947,10 +1956,10 @@
       "item": "evidence-manifests",
       "harness": "claude-code",
       "machine": "claude.ai cloud session",
-      "summary": "Evidence is done: accepted by the operator. The local service now answers only to its own address: with its first critic.",
+      "summary": "The local service answers only to its own address, and so does the older portfolio:serve command: with its second critic.",
       "title": "Backlog and observatory UI",
-      "round": 1,
-      "updatedAt": "2026-12-27T00:00:19+00:00",
+      "round": 2,
+      "updatedAt": "2026-12-27T00:00:45+00:00",
       "stage": "critic"
     }
   ]
