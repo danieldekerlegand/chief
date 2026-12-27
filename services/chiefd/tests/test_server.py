@@ -173,6 +173,36 @@ class CollectorBootstrapTest(unittest.TestCase):
             self.assertFalse(refresher.refresh())
             self.assertIn("portfolio.json", refresher.last_error)
 
+    def test_a_market_record_that_breaks_leaves_the_last_whole_one_in_place(self) -> None:
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            config, snapshot, record = root / "portfolio.json", root / "snapshot.json", root / "market.json"
+            good = json.loads((Path(__file__).parents[3] / "packages/contracts/fixtures/market.json").read_text())
+            bad = json.loads(json.dumps(good))
+            bad["competitors"][0]["projects"][0]["verdict"] = "scary"
+            config.write_text(json.dumps({"workspace": {"root": str(root)}, "private": {"root": str(root), "market": "market.json"}}))
+            refresher = PortfolioRefresher(config, snapshot)
+
+            def read(written: dict) -> tuple[dict, dict]:
+                record.write_text(json.dumps(written))
+                self.assertTrue(refresher.refresh())
+                document = json.loads(snapshot.read_text())
+                return document, next(source for source in document["sources"] if source["kind"] == "market-record")
+
+            document, source = read(bad)
+            self.assertIsNone(document["market"], "there is no earlier one to show")
+            self.assertNotIn("heldFrom", source)
+            whole = read(good)[0]["generatedAt"]
+            for _ in range(2):
+                document, source = read(bad)
+                self.assertEqual(good, document["market"])
+                self.assertEqual((whole, "degraded"), (source["heldFrom"], source["status"]))
+                self.assertIn("scary", source["message"])
+            good["competitors"][0]["name"] = "Renamed"
+            document, source = read(good)
+            self.assertEqual("Renamed", document["market"]["competitors"][0]["name"])
+            self.assertNotIn("heldFrom", source)
+
     def test_a_failed_reading_keeps_the_last_one_and_says_why(self) -> None:
         with tempfile.TemporaryDirectory() as temporary:
             root = Path(temporary)

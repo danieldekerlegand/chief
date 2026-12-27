@@ -197,7 +197,11 @@ if grep -q '$MARK' docs.txt 2>/dev/null || grep -q '$MARK' staged.txt 2>/dev/nul
   echo "verify: the operator's uncommitted work is in the tree — the gate is not measuring the branch"
   exit 1
 fi
-if [ "\${CHIEF_TEST_SLOW_VERIFY:-0}" = 1 ]; then sleep 8; fi
+# Slow, so section C can kill it here; it says when it has started in the work repo.
+if [ "\${CHIEF_TEST_SLOW_VERIFY:-0}" = 1 ]; then
+  if [ -f .chief/state/parallel/dc-kill.critical ]; then : > "$WORK/gate-running"; fi
+  sleep 8
+fi
 echo "verify: ok"
 exit 0
 VERIFY
@@ -250,23 +254,29 @@ git -C "$REPO" log --oneline -20 -S"$MARK" main -- docs.txt staged.txt | grep -q
   && fail "the operator's uncommitted work was COMMITTED by chief — parking must never turn into authorship"
 
 # ── C. KILLED MID-MERGE — the work outlives the process that borrowed it ──────
+# The cache is off: it would skip the slow verify this run is to be killed in.
 git -C "$REPO" reset -q --hard HEAD >/dev/null 2>&1 || true   # hand the fixture back a pristine checkout
 CUR=dc-kill
 set -m
 ( cd "$REPO" && PATH="$WORK/fakebin:$PATH" \
     WT_ROOT="$WORK/wt" CHIEF_TEST_BASE_REPO="$REPO" CHIEF_TEST_MARK="$MARK" \
-    CHIEF_TEST_SLOW_VERIFY=1 "$CHIEF" run dc-kill ) >"$WORK/dc-kill.log" 2>&1 &
+    CHIEF_TEST_SLOW_VERIFY=1 CHIEF_VERIFY_CACHE=0 "$CHIEF" run dc-kill ) >"$WORK/dc-kill.log" 2>&1 &
 RUNPID=$!
 set +m
 CRIT="$REPO/.chief/state/parallel/dc-kill.critical"
 w=0
 while [ "$w" -lt 400 ]; do
-  [ -f "$CRIT" ] && grep -q '^stash=' "$CRIT" 2>/dev/null && break
+  # Not as soon as the stash is recorded: git may still be switching branches then, and
+  # a kill there leaves its index.lock behind, which is another case than this one.
+  [ -f "$WORK/gate-running" ] && grep -q '^stash=' "$CRIT" 2>/dev/null && break
   sleep 0.25; w=$(( w + 1 ))
 done
 grep -q '^stash=' "$CRIT" 2>/dev/null \
   || { kill -9 -"$RUNPID" 2>/dev/null || kill -9 "$RUNPID" 2>/dev/null || true
        fail "the merge phase never recorded the parked stash in its .critical marker — a hard kill would have no trail to follow"; }
+[ -f "$WORK/gate-running" ] \
+  || { kill -9 -"$RUNPID" 2>/dev/null || kill -9 "$RUNPID" 2>/dev/null || true
+       fail "the merge-time verify never started, so there was no moment to kill it in"; }
 KSHA="$(sed -n 's/^stash=//p' "$CRIT" | head -1)"
 # SIGKILL the whole process group: no trap runs, nothing gets a chance to clean up.
 kill -9 -"$RUNPID" 2>/dev/null || kill -9 "$RUNPID" 2>/dev/null || true

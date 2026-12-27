@@ -38,6 +38,17 @@ is listed as waiting, with its age, until a later run says something else of it.
 `RUNNING.md`, and folders whose name starts with a dot are not read, unless a pattern names the folder. Single
 Claude, Codex and OpenCode sessions are in the observatory only.
 
+The Market screen shows what changes around each project: its rivals with a verdict, the nearest threat (the one whose
+work is most urgent), and what to do first. A project opens in place, with each question, its suggested answer and a
+button that copies it. The feed lists
+every verdict by day, new ones first, for one project, verdict or kind; the filters are in the address. Its own page adds what the project says of itself that a rival has made untrue or
+contested. There each question lists its choices, the suggested one first, and picking one copies the question with that answer.
+Claims and rivals carry the number of the work that answers them, and those of the open one are lit. The heading counts new verdicts, work, priorities and questions since you last marked it as
+read, or since your first look, which your browser remembers. A question that is only reworded is not counted. It reads
+`private.market`, one `chief.market/v1` file a private workspace writes, or `portfolio/market.json` in that workspace
+when no file is named, and is empty without one. A record that breaks its format is not read in part: the last whole one stays, with its date, what is wrong and a repair to copy. `workspace.system`, a `name` and a list of `projects`, puts projects that work as one system above the rest.
+`workspace.links`, a list of a `name` and a `url`, adds other tools below the views.
+
 `trackers` names sites of `<page>/state.json` files. Each page is one entry, and so is every row of a
 page's `runs`; a page takes its status from its rows. `project` says which project a site's loops belong to.
 A status, a count or a file that cannot be read is reported as unknown or named on the Sources page.

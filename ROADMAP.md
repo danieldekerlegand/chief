@@ -21,9 +21,9 @@ shipped capabilities vs. planned harness improvements and maps them to those tas
 
 ## Development-operations monorepo — 🚧 active
 
-The runner remains a dependency-free package. Reusable Chief Cloud and Rosetta capabilities now
-converge here as observer applications, contracts, and collectors; private workspace data stays in
-a separately configured source. The boundary and migration rules are recorded in
+The runner remains a dependency-free package. Reusable Rosetta capabilities now converge here as
+observer applications, contracts, and collectors; Chief Cloud stays in its own repository, and private
+workspace data stays in a separately configured source. The boundary and migration rules are recorded in
 [`docs/decisions/portfolio-monorepo.md`](docs/decisions/portfolio-monorepo.md).
 
 | Status | Milestone | Evidence |
@@ -34,7 +34,7 @@ a separately configured source. The boundary and migration rules are recorded in
 | ✅ | Local `chiefd` API, SSE updates, and durable SQLite history | `services/chiefd` |
 | ✅ | Live observatory UI for loops, decisions, backlog, projects, roadmaps, history, research, and sources | `apps/portfolio` |
 | ✅ | Installable macOS/Linux Tauri tray shell with autostart and notifications | `apps/desktop` |
-| ⬜ | Import the former Chief Cloud control plane behind the engine's existing event and account seams | migration inventory required before source movement |
+| 🚫 | Import the former Chief Cloud control plane behind the engine's existing event and account seams | dropped by the operator on 2026-12-26: Chief Cloud stays a read-only view across machines, in its own repository |
 | ⬜ | Extract Rosetta's reusable competitor watch and source adapters while preserving its private strategy as workspace data | compatibility collector reads Rosetta in place first |
 | ⬜ | Emit OpenTelemetry-compatible run signals, also readable by Prometheus, and add optional trace-backend adapters | preserve Chief NDJSON as the local source contract |
 | ⬜ | Pick the account for a run by itself, from the accounts listed on this machine | on the existing `--account-env` seam; never read, log or store a credential |
