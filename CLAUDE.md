@@ -472,6 +472,9 @@ engine/
                      #   module's. Liveness AND an idle-age floor, so a run between iterations
                      #   is safe; an unanswerable mtime reads as "leave it alone", never as old.
                      #   CHIEF_SWEEP=0 opts out
+  accounts.sh        #   which LISTED account a run starts on ($CHIEF_PREFIX/accounts.list; no list, no
+                     #   change). What is known of an account is what chief's own event logs say: which
+                     #   one a run was on, and until when a limit shuts it. It never opens an env file
   otlp.sh            #   one run's event log as an OpenTelemetry trace (`chief events --otlp`): a PROJECTION
                      #   of events.sh's stream, printed and never SENT. A turn is a span only when its
                      #   provider gave a duration — a start chief made up would look like a measured one.

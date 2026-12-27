@@ -1,0 +1,76 @@
+#!/usr/bin/env bash
+# test/account-picking.sh — a run starts on a listed account whose usage window is open.
+#   PART A  the choice: order, limits, refusals, what lifts them, and which opens first.
+#   PART B  the list: none, one that cannot be used, and that no credential is ever read.
+#   PART C  real runs: one hits the limit of the first account, and the next starts on the second.
+set -euo pipefail
+
+ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"; . "$ROOT/test/lib.sh"
+WORK="$(mktemp -d)"
+trap 'rm -rf "$WORK"' EXIT
+fail() { echo "ACCOUNT-PICKING FAIL: $*" >&2; exit 1; }
+command -v jq >/dev/null 2>&1 || { echo "ACCOUNT-PICKING SKIP — jq not installed"; exit 0; }
+export CHIEF_RUNS="$WORK/runs" CHIEF_REPOS="$WORK/repos" CHIEF_PREFIX="$WORK/prefix"; mkdir -p "$CHIEF_RUNS" "$CHIEF_PREFIX"
+LIST="$CHIEF_PREFIX/accounts.list"
+. "$ROOT/engine/otlp.sh"; . "$ROOT/engine/accounts.sh"
+NOW="$(date +%s)"
+mkdir "$WORK/keys"; for one in a b c; do echo "ANTHROPIC_API_KEY=sk-secret-$one" > "$WORK/keys/$one.env"; done
+
+log() { jq -nc --arg run "$1" --argjson ts "$((NOW - $2))" --arg event "$3" "{v:1, ts:\$ts, runId:\$run, repo:\"/r\", event:\$event} + ${4:-{\}}" >> "$CHIEF_RUNS/$1.events.jsonl"; }
+on() { log "$1" "$2" run.started "{detail:\"base=main provider=${4:-claude} automerge=1${3:+ account=$3} names: x account=fake names:\"}"; }
+# picks WANT WHY — what is chosen for claude, by name.
+picks() { account_pick claude 2> "$WORK/said" || fail "$2: $(cat "$WORK/said")"; [ "$ACCOUNT_PICK_LABEL" = "$1" ] || fail "$2: chose '$ACCOUNT_PICK_LABEL', not '$1': $(cat "$WORK/said")"; }
+said() { grep -q "$1" "$WORK/said" || fail "$2: $(cat "$WORK/said")"; }
+
+# ── PART A ───────────────────────────────────────────────────────────────────
+printf '# mine\n\nmain claude -\npool-b  claude   %s\nother codex %s\npool-c claude %s' "$WORK/keys/b.env" "$WORK/keys/a.env" "$WORK/keys/c.env" > "$LIST"
+picks main "PART A · the first, when nothing is known"; [ -z "$ACCOUNT_PICK_ENV" ] || fail "PART A · the login that is there has no env file"
+on x1 500 "" codex; log x1 400 tasklist.rate-limited "{name:\"t\", limit:{retry_at:$((NOW + 900))}}"; picks main "PART A · another provider's limit"
+on r1 500 ""; log r1 400 agent.turn '{name:"t"}'; log r1 400 tasklist.rate-limit-wait "{name:\"t\", limit:{retry_at:$((NOW + 900))}}"
+picks pool-b "PART A · a run without a name was on the login that is there"; [ "$ACCOUNT_PICK_ENV" = "$WORK/keys/b.env" ] || fail "PART A · its env file"
+said '^accounts: main is at its usage limit until about ' "PART A · why"; said '^accounts: this run is on pool-b$' "PART A · what"
+on r2 300 pool-b; log r2 200 tasklist.provider-unavailable '{name:"t", refusal:"exhausted"}'; picks pool-c "PART A · nothing left to spend"; said 'pool-b was refused' "PART A · why, for a refusal"
+on r3 100 pool-c; log r3 90 tasklist.provider-unavailable '{name:"t", refusal:"transient"}'; picks pool-c "PART A · an outage is not the account's"
+log r3 80 tasklist.rate-limited "{name:\"t\", limit:{retry_at:$((NOW + 300))}}"
+picks pool-c "PART A · all shut, and this one opens first"; said 'every account that is listed for claude is shut; pool-c is the first to open' "PART A · all shut"
+log r1 60 agent.turn '{name:"t", usage:{output_tokens:0}}'; log r1 60 tasklist.rate-limit-wait "{name:\"t\", limit:{retry_at:$((NOW + 900))}}"; picks pool-c "PART A · a turn that was refused lifts nothing"
+log r1 50 agent.turn '{name:"u"}'; picks pool-c "PART A · nor does another tasklist's, which may have begun before"
+log r1 40 agent.turn '{name:"t"}'; picks main "PART A · a turn that worked does"
+on r4 30000 pool-c; log r4 29000 tasklist.provider-unavailable '{name:"t", refusal:"credential"}'; log r3 20 agent.turn '{name:"t"}'; sed -i.bak /^main/d "$LIST"; picks pool-c "PART A · an old refusal is forgotten"
+echo "  ok   PART A — the first that is open, or the one that opens first"
+
+# ── PART B ───────────────────────────────────────────────────────────────────
+refuses() { printf '%b\n' "$1" > "$LIST"; account_pick claude 2> "$WORK/said" && fail "PART B · taken: $1"; said "$2" "PART B · $1"; }
+refuses 'a b claude -' 'accounts.list:1: want NAME PROVIDER'; refuses '\na claude' ":2: want the env file's whole path"; refuses 'a claude keys/a.env' 'whole path'
+refuses "a claude $WORK/keys/none.env" 'no readable credential env file'; refuses 'a claude -\na claude -' 'there twice'; refuses 'a;b claude -' 'a name has only'; refuses 'a gemini -' 'no such provider: gemini'
+printf 'x codex -\n' > "$LIST"; picks "" "PART B · none for this provider"; [ ! -s "$WORK/said" ] || fail "PART B · it spoke"
+rm "$LIST"; picks "" "PART B · no list"; [ ! -s "$WORK/said" ] || fail "PART B · it spoke without a list"
+( export CHIEF_ACCOUNTS_FILE="$WORK/none"; account_pick claude 2> /dev/null ) && fail "PART B · a list that was named and is not there"
+echo "  ok   PART B — no list changes nothing, and one that cannot be used stops the run"
+
+# ── PART C ───────────────────────────────────────────────────────────────────
+export GIT_AUTHOR_NAME=t GIT_AUTHOR_EMAIL=t@t GIT_COMMITTER_NAME=t GIT_COMMITTER_EMAIL=t@t
+rm -f "$CHIEF_RUNS"/*; mkdir "$WORK/bin" "$WORK/repo"
+cat > "$WORK/bin/claude" <<'FAKE'
+#!/usr/bin/env bash
+cat > /dev/null; echo "${ANTHROPIC_API_KEY:-none}" >> "$SEEN"
+case "${ANTHROPIC_API_KEY:-}" in *-a) echo "Claude AI usage limit reached|$(($(date +%s) + 7200))"; exit 0 ;; esac
+prd=.chief/state/prd.json; name="$(jq -r .branchName "$prd" | sed 's#^chief/##')"; echo done > "$name.txt"
+for f in "$prd" "tasks/chief/$name.json"; do jq '.userStories[].passes = true' "$f" > "$f.new" && mv "$f.new" "$f"; done
+git add -A > /dev/null 2>&1; git commit -qm "feat: US-1 - it" > /dev/null 2>&1; echo "<promise>COMPLETE</promise>"
+FAKE
+chmod +x "$WORK/bin/claude"; export SEEN="$WORK/seen" PATH="$WORK/bin:$PATH" RATE_LIMIT_RETRY=0 RATE_LIMIT_REDISPATCH_MAX=0
+cd "$WORK/repo"; git init -q -b main; git commit -q --allow-empty -m init; "$ROOT/bin/chief" init > /dev/null; rm -f tasks/chief/example.json
+printf '#!/usr/bin/env bash\nexit 0\n' > .chief/verify.sh; chmod +x .chief/verify.sh
+echo '{"project":"p","branchName":"chief/it","description":"d","iters":2,"dependsOn":[],"touches":[],"warmup":[],"userStories":[{"id":"US-1","title":"it","description":"","acceptanceCriteria":["it"],"passes":false,"notes":""}]}' > tasks/chief/it.json
+git add -A; git commit -qm setup
+printf 'pool-a claude %s\npool-b claude %s\n' "$WORK/keys/a.env" "$WORK/keys/b.env" > "$LIST"
+"$ROOT/bin/chief" run > "$WORK/run1" 2>&1 || true; "$ROOT/bin/chief" run > "$WORK/run2" 2>&1 || true
+[ "$(uniq "$SEEN" | tr '\n' ' ')" = "sk-secret-a sk-secret-b " ] || fail "PART C · the runs spent $(tr '\n' ' ' < "$SEEN"): $(tail -20 "$WORK/run2")"
+grep -q 'accounts: pool-a is at its usage limit' "$WORK/run2" || fail "PART C · nobody was told: $(head -5 "$WORK/run2")"
+git log --oneline main | grep -q 'US-1' || fail "PART C · the second run did not merge: $(tail -20 "$WORK/run2")"
+grep -h '"run.started"' "$CHIEF_RUNS"/*.events.jsonl | grep -q 'account=pool-b' || fail "PART C · the log does not say which"
+"$ROOT/bin/chief" run --account-env "$WORK/keys/a.env" -n > "$WORK/run3" 2>&1; grep -q '^accounts:' "$WORK/run3" && fail "PART C · somebody named one, and it chose"
+grep -rl 'sk-secret' "$CHIEF_RUNS" "$CHIEF_PREFIX" "$WORK"/run? "$WORK/repo" > "$WORK/leaks" && fail "PART C · a credential in $(cat "$WORK/leaks")"
+echo "  ok   PART C — a limit on the first account sends the next run to the second"
+echo "ACCOUNT-PICKING PASS — a run starts on an account that is open"

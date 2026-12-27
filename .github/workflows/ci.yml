@@ -203,6 +203,9 @@ jobs:
       - name: A run as an OpenTelemetry trace
         run: bash test/otlp.sh
 
+      - name: A run starts on a listed account that is open
+        run: bash test/account-picking.sh
+
       - name: What the runs came to, for Prometheus
         run: bash test/usage-metrics.sh
 
@@ -215,6 +218,7 @@ jobs:
           chmod +x "$RUNNER_TEMP/jq16/jq"
           PATH="$RUNNER_TEMP/jq16:$PATH" bash test/otlp.sh
           PATH="$RUNNER_TEMP/jq16:$PATH" bash test/usage-metrics.sh
+          PATH="$RUNNER_TEMP/jq16:$PATH" bash test/account-picking.sh
 
       - name: Decision verdicts (refusal, unpark, retirement, event stream)
         run: bash test/decision.sh

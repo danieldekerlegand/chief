@@ -1,15 +1,14 @@
 # Account credentials — running under a designated provider account
 
-> **Status:** Current · **Updated:** 2026-08-14 · **Owner:** chief
+> **Status:** Current · **Updated:** 2026-12-27 · **Owner:** chief
 
 By default a chief run spends **whatever account the invoking shell already carries**:
 `engine/agent.sh` execs the provider CLI (`claude`, `devin`, `opencode`, `amp`) and it
 inherits the environment, so it authenticates the same way it would if you had typed
 the command yourself.
 
-That is the right default for a human at a terminal and the wrong one for anything that
-runs chief *on behalf of someone else* — a daemon with several accounts to spend, a CI
-job, a container. Those callers need to say **which account this run uses**, without
+That is the right default for one account and the wrong one for somebody with several, a CI
+job or a container. Those need to say **which account this run uses**, without
 the credential ending up in a log, a registry entry, or an `argv` some other user can
 read out of `ps`.
 
@@ -20,9 +19,9 @@ place:
 chief run --account-env ~/.chief/accounts/pool-a.env --account-label pool-a
 ```
 
-Chief designates **one account per run** and does nothing else with it — no pooling, no
-balancing, no rotation, no credential storage. Those belong to the caller (see
-[Who drives this](#who-drives-this)).
+A run has **one account** from its start to its end. You name it as above, or you
+[list your accounts](#let-chief-pick) once and chief starts each run on one that is open.
+Chief does not store a credential, move a run to another account or spread runs evenly.
 
 ## The knob
 
@@ -143,19 +142,41 @@ needs in one file (there is no merging of designations), and remember the seam o
 sets environment — a CLI that stores auth in a fixed, unconfigurable path cannot be
 switched this way, and needs one container or one user per account instead.
 
-## Who drives this
+## Let chief pick
 
-This is the **runner-side account designation**, and it is deliberately the whole of
-chief's involvement. A multi-account operator wants pooling: pick the account with
-headroom, hand this run to it, react when it hits a usage limit, rebalance. That policy
-needs state chief does not have — every account's quota, every concurrent run across
-every repo — so it lives in the caller.
+List the accounts of this machine in `~/.chief/accounts.list`, one on a line and the one you like best first: a name,
+the provider, and the whole path of its env file. A `-` in place of the path is the login that is there anyway.
 
-chief-cloud's account pooling and capacity balancing is that caller: its daemon keeps
-the pool, chooses an account per run, writes (or points at) the env file, and shells out
-to `chief run --account-env … --account-label …`. It then reads back which account the
-run used from the registry, the event stream, or the headless summary. Chief's job is
-the seam and the non-leakage guarantee; the balancing is not chief's to make.
+```
+# name    provider  env file
+main      claude    -
+pool-b    claude    ~/.chief/accounts/pool-b.env
+work      codex     /srv/keys/codex-work.env
+```
+
+`chief run` then starts on the first account of its provider that is open, and says so:
+
+```
+accounts: main is at its usage limit until about Tue 14:30
+accounts: this run is on pool-b
+```
+
+- **What it knows** is what chief wrote down itself: the [event log](events.md) of a run has the run's account and every
+  usage limit that it hit. Nobody is asked, so a limit that you hit outside chief is not known, and the run finds out.
+- **Shut** is an account whose limit has not lifted yet, by the time at which chief meant to try again: the one the
+  provider named, or an hour where it named none, and never more than six. So a weekly limit is tried again after six
+  hours. An account that was refused because nothing is left to spend, or because its credential is wrong, is shut for six
+  hours too. Work that went on afterwards, on the same tasklist, opens it earlier.
+- **When all are shut**, chief says which opens first and starts there. The run then waits as any run at its limit does.
+- **An account that you name wins.** With `--account-env`, `--account-label` or either of their settings, the list is not read.
+- **Without a list, nothing changes.** The same holds when it has no account for the run's provider.
+- **A list that cannot be used stops the run** before it begins, with the line that is wrong: chief never falls back to an
+  account you did not choose. That includes an env file that is not there.
+- **No credential is read here.** Chief looks whether the env file is there, and opens it only for the agent's turn, as above.
+- **The account is known by its name.** Keep a name for the same account, also when you use `--account-label` by hand.
+- The list can be elsewhere, with `CHIEF_ACCOUNTS_FILE`. `chief run -n` shows what would be picked.
+
+Two runs that start at the same time pick the same account. A run that hits its limit stays on its account and waits.
 
 ## See also
 

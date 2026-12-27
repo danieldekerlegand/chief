@@ -29,6 +29,9 @@ CHIEF_SIGNALS_JQ='
   def ends: (.event | startswith("tasklist.")) and .event != "tasklist.rate-limit-wait" and (.state as $state
     | ["done", "failed", "blocked", "paused", "rate-limited", "provider-unavailable", "awaiting-review",
        "awaiting-approval", "awaiting-decision", "decision-declined", "retired"] | index([$state]) != null);
+  # The engine reports a turn before it knows that the provider refused it. Such a one, with nothing spent, was none.
+  def refused($next): .event == "agent.turn" and ($next.event // "" | IN("tasklist.rate-limit-wait", "tasklist.rate-limited", "tasklist.provider-unavailable"))
+    and ([.usage | objects | .input_tokens, .output_tokens, .total_tokens, .cost_usd | numbers | select(. > 0)] | length == 0);
   # The readable lines, each with its number.
   def known: [to_entries[] | .key as $n | .value | (try fromjson catch null)
     | select(type == "object" and .v == 1 and (.ts | type == "number" and . >= 0 and . < 1e10) and (.event | type) == "string"
@@ -117,11 +120,9 @@ chief_figures() {
     | [ $runs[] | . as $run | .all | map(select(.name != null)) | group_by(.name)[] | select(any(.[]; .event == "tasklist.launched") and .[-1].ts >= $cutoff)
         | ([.[] | select(.event == "tasklist.launched" or ends)][-1]) as $stop
         | {by: ($run.by + [if $stop.event != "tasklist.launched" then $stop.event | ltrimstr("tasklist.") elif $run.state == "running" then "running" else "unfinished" end]), what: 1} ] as $tasklists
-    # The engine reports a turn before it knows that the provider refused it. Such a one, with nothing spent, was none.
     | [ $runs[] | . as $run | .all | map(select(.name != null)) | group_by(.name)[] | to_entries as $said | $said[] | .key as $n | .value
         | select(.event == "agent.turn" and .ts >= $cutoff)
-        | select((($said[$n + 1].value.event // "") | IN("tasklist.rate-limit-wait", "tasklist.rate-limited", "tasklist.provider-unavailable"))
-            and ([.usage | objects | .input_tokens, .output_tokens, .total_tokens, .cost_usd | numbers | select(. > 0)] | length == 0) | not)
+        | select(refused($said[$n + 1].value) | not)
         | {by: ($run.by + [.usage | objects | .model | strings] | .[3] //= null), what: .} ] as $turns
     # A wait is over when chief meant to try again, or before it, when the tasklist went on or the run ended. One
     # that nothing followed in a run that was killed, or that chief was not going to end by itself, has no known length.

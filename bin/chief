@@ -272,7 +272,10 @@ run flags:
                      the iteration hooks keep chief's own environment. A file so secrets never
                      reach argv; unreadable = a launch error, never a silent fall-back to the
                      inherited account. Also settable as CHIEF_ACCOUNT_ENV_FILE (environment or
-                     .chief/config). Chief designates ONE account per run and does no pooling.
+                     .chief/config). A run has ONE account. When none is named and there is a list of
+                     them in ~/.chief/accounts.list (NAME PROVIDER ENV-FILE on a line), the run starts
+                     on the first that is not at its usage limit, or on the one that opens first:
+                     docs/reference/account-credentials.md
       --account-label NAME
                      the name this run's account is REPORTED under — in \`chief ps\`/\`chief monitor\`,
                      the run registry and the run.started event — so an operator can see which
@@ -762,6 +765,15 @@ cmd_run() {
   # worktree, so a relative path handed onward would resolve somewhere else entirely.
   # Unreadable = a launch error, never a silent fall-back to the inherited account.
   account_env="${account_env:-${CHIEF_ACCOUNT_ENV_FILE:-}}"
+  # Nobody named one: take it from the accounts that are listed on this machine, if any are.
+  if [ -z "$account_env$account_label${CHIEF_ACCOUNT_LABEL:-}" ]; then
+    # shellcheck source=engine/otlp.sh
+    . "$ENGINE/otlp.sh"
+    # shellcheck source=engine/accounts.sh
+    . "$ENGINE/accounts.sh"
+    account_pick "$provider" || exit 2
+    account_env="$ACCOUNT_PICK_ENV" account_label="$ACCOUNT_PICK_LABEL"
+  fi
   if [ -n "$account_env" ]; then
     case "$account_env" in /*) ;; *) account_env="$PWD/$account_env" ;; esac
     if [ ! -f "$account_env" ] || [ ! -r "$account_env" ]; then

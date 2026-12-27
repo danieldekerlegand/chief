@@ -1,0 +1,72 @@
+#!/usr/bin/env bash
+# engine/accounts.sh — which of the accounts listed on this machine a run starts on.
+#
+# The list is the operator's own file, $CHIEF_PREFIX/accounts.list, and without it nothing here
+# does anything. What is known of an account comes from chief's own event logs: a run says which
+# account it is on, and a limit says when chief meant to try again. NO CREDENTIAL IS READ: an
+# account's env file is looked at to see that it is there, and only engine/agent.sh opens it.
+# docs/reference/account-credentials.md
+#
+# Needs CHIEF_RUNS, CHIEF_PREFIX and engine/otlp.sh's CHIEF_SIGNALS_JQ.
+
+# account_pick PROVIDER — sets ACCOUNT_PICK_LABEL and ACCOUNT_PICK_ENV, both empty when there is
+# nothing to choose from, and says on stderr what it chose and why. 2 when the list cannot be used.
+account_pick() {
+  local list="${CHIEF_ACCOUNTS_FILE:-$CHIEF_PREFIX/accounts.list}" n=0 label provider path rest="" names="" log now state
+  local logs=()
+  ACCOUNT_PICK_LABEL="" ACCOUNT_PICK_ENV=""
+  if [ ! -f "$list" ] || [ ! -r "$list" ]; then
+    [ -e "$list" ] || [ -n "${CHIEF_ACCOUNTS_FILE:-}" ] || return 0
+    echo "accounts: cannot read the list $list" >&2; return 2
+  fi
+  while read -r label provider path || [ -n "$label" ]; do
+    n=$((n + 1)); path="${path%$'\r'}"
+    case "$label" in ''|'#'*) continue ;; *[!A-Za-z0-9._-]*) echo "accounts: $list:$n: a name has only letters, digits, dots, dashes and underscores: $label" >&2; return 2 ;; esac
+    case "$provider" in claude|devin|opencode|amp|codex) ;; *) echo "accounts: $list:$n: want NAME PROVIDER ENV-FILE, and no such provider: ${provider:-none given}" >&2; return 2 ;; esac
+    [ "$provider" = "$1" ] || continue
+    case "$path" in '~/'*) path="$HOME/${path#'~/'}" ;; esac
+    case "$path" in
+      -) ;;
+      /*) [ -f "$path" ] && [ -r "$path" ] || { echo "accounts: $list:$n: no readable credential env file at $path" >&2; return 2; } ;;
+      *) echo "accounts: $list:$n: want the env file's whole path, or - for the login that is there anyway: ${path:-none given}" >&2; return 2 ;;
+    esac
+    case " $names" in *" $label "*) echo "accounts: $list:$n: $label is there twice for $provider" >&2; return 2 ;; esac
+    names="$names$label "; rest="$rest$label"$'\t'"$path"$'\n'
+  done < "$list"
+  [ -n "$names" ] || return 0
+
+  # Chief never waits more than six hours for a limit, so an older log has nothing to say.
+  while IFS= read -r log; do logs+=("$log"); done <<EOF
+$(find "$CHIEF_RUNS" -maxdepth 1 -name '*.events.jsonl' -mmin -365 2>/dev/null)
+EOF
+  now="$(date +%s)"
+  state="$({ [ -z "${logs[0]}" ] || LC_ALL=C awk 1 "${logs[@]}"; } | jq -Rnr --arg rest "$rest" --arg provider "$1" --argjson now "$now" "$CHIEF_SIGNALS_JQ"'
+    ($rest | split("\n") | map(select(. != "") | split("\t") | {label: .[0], env: .[1]})) as $accounts
+    | [ [inputs] | known | map(select(.runId | type == "string")) | group_by(.runId)[] | sort_by(.ts)
+        | ([.[] | select(.event == "run.started") | .detail // ""][0] // "" | split(" names:")[0] // "") as $on
+        | select(($on | capture("(^| )provider=(?<is>[^ ]+)").is) == $provider)
+        | ([$on | capture(" account=(?<is>.+)$").is][0]) as $name
+        | map(select(.name != null)) | group_by(.name)[] | . as $said | to_entries[] | .key as $n | .value
+        | (if .event == "tasklist.rate-limit-wait" or .event == "tasklist.rate-limited" then .limit.retry_at?
+           elif .refusal == "exhausted" or .refusal == "credential" then 0 else empty end) as $until
+        | {label: $name, ts, until: ($until // 0),
+           # The same tasklist went on after it, so whatever it was is over, and so is what came before it.
+           over: any(range($n + 1; $said | length); . as $i | $said[$i] | .event == "agent.turn" and (refused($said[$i + 1]) | not))} ] as $hits
+    | [ $accounts[] | . as $a | [$hits[] | select(.label == $a.label or ($a.env == "-" and .label == null))] as $mine
+        | ([$mine[] | select(.over) | .ts] | max // -1) as $since
+        # A refusal has no time of its own: it stands for as long as chief would wait for a limit.
+        | [$mine[] | select(.ts > $since) | if .until > 0 then .until else select(.ts > $now - 21600) | infinite end | select(. > $now)] as $shut
+        | $a + {until: ($shut | max // 0)} ]
+    | (map(select(.until == 0))[0] // min_by(.until)) as $first
+    | def why: if . == infinite then "was refused, and nothing says until when" else "is at its usage limit until about \(strflocaltime("%a %H:%M"))" end;
+      "\($first.label)\t\($first.env)",
+      (.[] | select(.until > 0) | "\(.label) \(.until | why)"),
+      (if $first.until > 0 then "every account that is listed for \($provider) is shut; \($first.label) is the first to open, so the run starts there and waits" else empty end)
+  ')" || { echo "accounts: could not read the event logs in $CHIEF_RUNS" >&2; return 2; }
+  IFS=$'\t' read -r ACCOUNT_PICK_LABEL ACCOUNT_PICK_ENV <<EOF
+$state
+EOF
+  [ "$ACCOUNT_PICK_ENV" != - ] || ACCOUNT_PICK_ENV=""
+  printf '%s\n' "$state" | sed '1d; s/^/accounts: /' >&2
+  echo "accounts: this run is on $ACCOUNT_PICK_LABEL" >&2
+}

@@ -2373,12 +2373,12 @@
     },
     {
       "id": "account-picking",
-      "status": "todo",
+      "status": "in-progress",
       "category": "feature",
       "source": "operator, 2026-12-27",
       "wave": 8,
       "title": "Pick the account for a run by itself, from the accounts listed on this machine",
-      "note": "Today chief run --account-env takes one account, chosen by the caller. Start on the listed account whose usage window is open, and when all are closed say which opens first. chief already records limit hits and reset times. Never read, log or store a credential, and change nothing when no list exists. docs/reference/account-credentials.md leaves the choosing to chief-cloud, which no longer does it, so that page has to be rewritten."
+      "note": "Done when: with a list of accounts on this machine, chief run starts on the first listed account of its provider whose usage window is open, by the limits and refusals that chief's own logs hold; when all are shut it says which opens first and starts there; an account that somebody names wins; without a list nothing changes; a list that cannot be used stops the run; no credential is read, logged or stored; and docs/reference/account-credentials.md says all this."
     }
   ],
   "loops": [
@@ -2388,12 +2388,12 @@
       "item": "otel-signals",
       "harness": "claude-code",
       "machine": "claude.ai cloud session",
-      "summary": "Figures for a dashboard: refused requests are no longer turns, and times say whose they are. With its second critic.",
+      "summary": "Figures for a dashboard are with their second critic. A run now picks its account from a list, and goes to its first.",
       "title": "Backlog and observatory UI",
       "round": 7,
-      "updatedAt": "2026-12-27T01:02:20+00:00",
+      "updatedAt": "2026-12-27T01:06:24+00:00",
       "stage": "critic"
     }
   ],
-  "updated": "2026-12-27T01:02:20+00:00"
+  "updated": "2026-12-27T01:06:24+00:00"
 }
