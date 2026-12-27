@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import argparse
 import hashlib
+import html
 import json
 import os
 import re
@@ -28,7 +29,7 @@ from collectors.observers.git import GitAdapter
 from collectors.observers.tracker import TrackerAdapter
 from collectors.portfolio.correlate import correlate
 from collectors.portfolio.tracker_sites import matching, load_json, read_site, status_word
-from collectors.gauntlet.validate_observation import validate as validate_loop_run
+from collectors.gauntlet.validate_observation import CONTRACT_DIR, _load_schema, validate as validate_loop_run, validate_schema
 from collectors.gauntlet.validate_tracker import VERSION as TRACKER_VERSION, critic_rounds, validate as validate_readme_tracker
 
 STATUS = {
@@ -88,6 +89,33 @@ def active_tasklists(repo: Path) -> list[Path]:
     return sorted(p for p in root.glob("*.json") if p.is_file()) if root.is_dir() else []
 
 
+def about(repo: Path) -> str:
+    """What a repository says it is: the first sentence of its README's own prose, past badges, banners and a rendered roadmap."""
+    try:
+        text = (repo / "README.md").read_text(encoding="utf-8", errors="replace")
+    except OSError:
+        return ""
+    text = re.sub(r"<!-- *([\w-]+):start.*?(?:<!-- *\1:end[^>]*-->|\Z)|<!--.*?-->|^(?:```|~~~).*?^(?:```|~~~)|<h1.*?</h1>|^[^\n]+\n=+ *$|^\[[^\]\n]+\]:[^\n]*$", "", text[:200_000], flags=re.S | re.M)[:20_000]
+    for block in re.split(r"\n\s*\n", text):
+        lines = [line.strip().lstrip("> ") for line in block.strip().splitlines()]
+        while lines and (not lines[0] or lines[0].startswith("#")):
+            lines.pop(0)
+        said = " ".join(lines)
+        said = re.sub(r"!?\[!\[[^\]]*\]\([^)]*\)\]\([^)]*\)|!\[[^\]]*\]\([^)]*\)", "", said)
+        links = re.compile(r"\[([^\]]*)\]\([^)]*\)")
+        if said.startswith("[!") or not re.search(r"\w", links.sub("", said)):
+            continue
+        # What stands between backticks is the README's own words, tags and all.
+        said = re.sub(r"`([^`]*)`|<[^>]+>", lambda found: found[1] or "", links.sub(r"\1", said)).replace("*", "")
+        said = html.unescape(said).strip()
+        if re.match(r"Status:|[|\-=+]|\d+\. ", said) or re.match(r"\d+ of \d+ ", said) or len(said) < 12:
+            continue
+        sentence = re.match(r".*?(?<!\b[A-Z][a-z])(?<!\b[A-Z])[.!?](?=\s+[A-Z“\"]|$)", said)
+        said = (sentence[0] if sentence else said).rstrip(".")
+        return said if len(said) <= 200 else said[:199].rsplit(" ", 1)[0] + "…"
+    return ""
+
+
 def scan_projects(root: Path, exclude: set[str], roadmap_names: list[str]) -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:
     projects, roadmap, stores = [], [], set()
     # A link comes after what it points at, so a repository keeps its own name.
@@ -127,9 +155,9 @@ def scan_projects(root: Path, exclude: set[str], roadmap_names: list[str]) -> tu
             except ValueError:
                 pass
         projects.append({
-            "id": name, "name": name, "path": str(repo), "description": last[2] if len(last) == 3 else "",
+            "id": name, "name": name, "path": str(repo), "description": about(repo),
             "tags": [],
-            "activity": {"branch": run_git(repo, "branch", "--show-current"), "lastCommitAt": latest_when, "lastCommit": last[1] if len(last) == 3 else "", "dirtyFiles": len(dirty_lines), "activeTasklists": len(tasks), "worktrees": worktrees, "checkouts": checkouts, "iterating": bool(tasks or worktrees > 1 or recent)},
+            "activity": {"branch": run_git(repo, "branch", "--show-current"), "lastCommitAt": latest_when, "lastCommit": last[2] if len(last) == 3 else "", "dirtyFiles": len(dirty_lines), "activeTasklists": len(tasks), "worktrees": worktrees, "checkouts": checkouts, "iterating": bool(tasks or worktrees > 1 or recent)},
             "roadmap": {"source": roadmap_path or "", "total": len(items), "complete": sum(x["status"] == "complete" for x in items), "active": sum(x["status"] == "active" for x in items), "planned": sum(x["status"] in {"planned", "unknown", "blocked"} for x in items)},
         })
     return projects, roadmap
@@ -154,6 +182,56 @@ def parse_competitors(path: Path) -> list[dict[str, Any]]:
         verdict = cells[-1] if len(cells) > 3 else "known"
         findings.append({"id": stable_id(project, cells[0]), "project": project, "title": cells[0], "status": verdict.upper()[:80], "summary": summary[:800], "source": f"{path}:{line_no}", "url": "", "features": []})
     return findings
+
+
+def read_market(path: Path, trackers: list[dict[str, Any]], projects: list[dict[str, Any]], private_root: Path) -> tuple[dict[str, Any] | None, list[str], list[str]]:
+    """The workspace's market record, what is wrong with it, and what it holds and could not be checked. One that breaks its contract is not shown in part."""
+    schema = CONTRACT_DIR / "market.schema.json"
+    try:
+        record = load_json(path)
+        json.dumps(record, ensure_ascii=False).encode()  # half a character passes every other check
+    except (ValueError, OSError, RecursionError) as exc:
+        return None, [f"unreadable: {exc or type(exc).__name__}"], []
+    version = record.get("schemaVersion") if isinstance(record, dict) else None
+    if version != "chief.market/v1" and str(version).startswith("chief.market/"):
+        return None, [f"its schemaVersion is {version}, which this chief does not read"], []
+    errors = validate_schema(record, _load_schema(schema), schema_path=schema)
+    if errors:
+        at = re.match(r"\$\.(competitors|impacts)\[(\d+)\]", errors[0])
+        entry = record[at[1]][int(at[2])] if at else None
+        named = f"{entry['id']}: " if isinstance(entry, dict) and isinstance(entry.get("id"), str) else ""
+        return None, [f"invalid: {named}{errors[0]}" + (f" (and {len(errors) - 1} more)" if len(errors) > 1 else "")], []
+    known = Counter(entry["id"] for entry in record["competitors"])
+    issues = [f"the work {name} is listed {times} times" for name, times in Counter(impact["id"] for impact in record["impacts"]).items() if times > 1]
+    places = {project["id"]: Path(project["path"]) for project in projects}
+    boards = {tracker["project"]: tracker["state"] and {item["id"] for item in tracker["state"]["items"]} for tracker in trackers}
+    issues += [f"{name} is listed {times} times" for name, times in known.items() if times > 1]
+    for entry in record["competitors"]:
+        issues += [f"{entry['id']} is judged {times} times for {name}" for name, times in Counter(judged["project"] for judged in entry["projects"]).items() if times > 1]
+    judged = {entry["project"] for competitor in record["competitors"] for entry in competitor["projects"]}
+    apart, unread = sorted((judged | {impact["project"] for impact in record["impacts"]}) - set(places)), set()
+    for impact in record["impacts"]:
+        lost = [name for name in impact["competitors"] if name not in known] + [name for name in impact.get("after", []) if all(name != other["id"] for other in record["impacts"])]
+        here, board = places.get(impact["project"]), boards.get(impact["project"], set())
+        # Without the project's checkout, or a board that reads, a link may well be right: that is said, and is not a fault.
+        if here and board is not None:
+            lost += [item for item in impact["items"] if item not in board]
+        if here and board is None and impact["items"]:
+            unread.add(impact["project"])
+        # The plan is a file below one of the two, and nowhere else. The section after a # is not looked for.
+        try:
+            found = not impact["plan"] or any((root / impact["plan"].split("#")[0]).resolve().is_relative_to(root.resolve()) and (root / impact["plan"].split("#")[0]).is_file() for root in (here, private_root) if root)
+        except (ValueError, OSError):
+            found = False
+        if not found and here:
+            lost.append(impact["plan"].split("#")[0] or impact["plan"])
+        if lost:
+            issues.append(f"{impact['id']} names {', '.join(lost)}, which cannot be found")
+    said = [f"{len(record['competitors'])} competitors, {len(record['impacts'])} {'piece' if len(record['impacts']) == 1 else 'pieces'} of work"]
+    said += [f"{len(record['leftOut'])} left out by its writer"] if record.get("leftOut") else []
+    said += [f"not projects of this workspace, so not checked: {', '.join(apart)}"] if apart else []
+    said += [f"no roadmap could be read to check: {', '.join(sorted(unread))}"] if unread else []
+    return record, issues, said
 
 
 def parse_ideas(path: Path) -> list[dict[str, Any]]:
@@ -383,6 +461,17 @@ def link_gauntlet_runs(gauntlets: list[dict[str, Any]], runs: list[dict[str, Any
                              "source": active.get("source", "")} if active else None)
 
 
+def setting(workspace: dict[str, Any], name: str, many: bool, good: Any, needs: str, where: Path, sources: list[dict[str, Any]]) -> dict[str, Any]:
+    """One optional setting of the workspace, or a list of them. What is written wrong is left out and said to be."""
+    given = workspace.get(name)
+    if given is None:
+        return {}
+    kept = [one for one in (given if many and isinstance(given, list) else [given]) if good(one)]
+    if len(kept) < (len(given) if many and isinstance(given, list) else 1):
+        sources.append({"id": name, "kind": f"workspace-{name}", "location": str(where), "status": "invalid", "message": f"workspace.{name} needs {needs}, so what has not is left out"})
+    return {name: kept if many else kept[0]} if kept else {}
+
+
 def collect(config_path: Path) -> dict[str, Any]:
     config = json.loads(config_path.read_text())
     workspace = config["workspace"]
@@ -410,7 +499,22 @@ def collect(config_path: Path) -> dict[str, Any]:
         private = {}
     competitor_path = private_root / private.get("competitors", "")
     ideas_path = private_root / private.get("ideas", "")
-    competitors = parse_competitors(competitor_path)
+    def text(one: Any, key: str) -> bool:
+        return isinstance(one, dict) and isinstance(one.get(key), str) and bool(one[key].strip())
+    extras = setting(workspace, "system", False, lambda s: text(s, "name") and isinstance(s.get("projects"), list) and all(isinstance(name, str) for name in s["projects"]), "a name and a list of projects", config_path, sources)
+    extras |= setting(workspace, "links", True, lambda one: text(one, "name") and text(one, "url") and re.fullmatch(r"https?://[^/\s\[\]:@?#%<>^|\\]+(:\d{1,4}|:[1-5]\d{4}|:6[0-4]\d{3}|:65[0-4]\d\d|:655[0-2]\d|:6553[0-5])?([/?#]\S*)?", one["url"], re.I), "a name and a web address for each", config_path, sources)
+    market_path = private_root / str(private.get("market") or "portfolio/market.json")
+    market = None
+    if private and (private.get("market") or os.path.lexists(market_path)):
+        market, market_issues, said = read_market(market_path, trackers, projects, private_root)
+        sources.append({"id": "market", "kind": "market-record", "location": str(market_path), "status": "degraded" if market_issues else "ok", "message": "; ".join([*said, *market_issues])})
+    # The register's own tables are only guessed at, so they are read only when there is no record.
+    if market:
+        competitors = [{"id": stable_id(judged["project"], entry["id"]), "project": judged["project"], "title": entry["name"], "status": judged["verdict"].upper(),
+                        "summary": (judged["why"] or entry.get("about", ""))[:800], "source": str(market_path), "url": entry["url"], "features": []}
+                       for entry in market["competitors"] for judged in entry["projects"]]
+    else:
+        competitors = parse_competitors(competitor_path)
     try:
         ideas = parse_ideas(ideas_path)
     except (OSError, ValueError) as exc:  # one half-written file must not cost every other source
@@ -453,7 +557,7 @@ def collect(config_path: Path) -> dict[str, Any]:
     correlate(observed["nativeSessions"], projects, loop_runs)
     for batch in observed["adapters"]:
         sources.append({"id": f"observer-{batch['adapter']}", "kind": "native-observer", "location": batch["adapter"], "status": batch["status"], "message": "; ".join(batch.get("issues", []))})
-    return {"schemaVersion": "chief.portfolio/v1", "generatedAt": datetime.now(timezone.utc).isoformat(), "workspace": {"name": workspace.get("name", root.name), "root": str(root), "config": str(config_path)}, "projects": projects, "roadmap": roadmap, "trackers": trackers, "competitors": competitors, "ideas": ideas, "runs": runs, "loopRuns": loop_runs, "nativeSessions": observed["nativeSessions"], "observations": observed["observations"], "events": observed["events"], "research": research, "gauntlets": gauntlets, "sources": sources}
+    return {"schemaVersion": "chief.portfolio/v1", "generatedAt": datetime.now(timezone.utc).isoformat(), "workspace": {"name": workspace.get("name", root.name), "root": str(root), "config": str(config_path), **extras}, "projects": projects, "roadmap": roadmap, "trackers": trackers, "competitors": competitors, "market": market, "ideas": ideas, "runs": runs, "loopRuns": loop_runs, "nativeSessions": observed["nativeSessions"], "observations": observed["observations"], "events": observed["events"], "research": research, "gauntlets": gauntlets, "sources": sources}
 
 
 def main() -> None:

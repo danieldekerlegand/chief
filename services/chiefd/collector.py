@@ -67,7 +67,19 @@ class PortfolioRefresher:
     def refresh(self) -> bool:
         with self._lock:
             try:
-                self._write(collect(self.config_path))
+                document = collect(self.config_path)
+                broken = next((source for source in document["sources"] if source["kind"] == "market-record" and document["market"] is None), None)
+                if broken:
+                    # One wrong entry must not hide the whole market, and must not be guessed around: the last whole record stays.
+                    try:
+                        last = json.loads(self.snapshot_path.read_text())
+                        before = next(source for source in last["sources"] if source["kind"] == "market-record" and source["location"] == broken["location"])
+                        if last["market"]:
+                            broken["heldFrom"] = before.get("heldFrom") or last["generatedAt"]
+                            document.update(market=last["market"], competitors=last["competitors"])
+                    except (OSError, ValueError, TypeError, LookupError, AttributeError, StopIteration):
+                        pass  # there is no earlier reading of this record
+                self._write(document)
                 self.last_error = None
                 return True
             # Any fault: a configuration of the wrong shape must leave the service up to say so.

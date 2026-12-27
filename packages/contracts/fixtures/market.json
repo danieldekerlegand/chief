@@ -1,0 +1,15 @@
+{
+  "schemaVersion": "chief.market/v1",
+  "updated": "2026-01-05",
+  "competitors": [
+    {"id": "example/slotkeeper", "name": "slotkeeper", "kind": "open-source", "url": "https://example.org/slotkeeper", "about": "Bookings for small teams", "stars": 1200, "licence": "MIT", "pushed": "2026-01-04", "archived": false, "notFound": false, "nextReadAt": null,
+      "projects": [{"project": "orchard", "verdict": "threat", "judgedAt": "2026-01-05", "why": "holds a slot while a group decides"}, {"project": "gull", "verdict": "ignore", "judgedAt": "2026-01-05", "why": "sends no messages"}]},
+    {"id": "Mooring Co", "name": "Mooring Co", "kind": "company", "url": "https://example.com/mooring", "about": "Sells berth bookings by the month", "stars": null, "licence": null, "pushed": null, "archived": false, "notFound": false, "nextReadAt": "2026-02-04",
+      "projects": [{"project": "orchard", "verdict": "unjudged", "judgedAt": null, "why": ""}]}
+  ],
+  "impacts": [
+    {"id": "hold-a-slot", "project": "orchard", "title": "Say which slot is held", "detail": "slotkeeper shows a held slot to everybody else. Orchard does not.", "category": "fix", "impact": "high", "why": "Two groups can choose one slot.", "operator": false, "competitors": ["example/slotkeeper"], "items": ["first-item"], "plan": null}
+  ],
+  "scans": [{"project": "orchard", "at": "2026-01-05", "complete": true}],
+  "leftOut": []
+}
