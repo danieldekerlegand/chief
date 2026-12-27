@@ -927,6 +927,8 @@ events_newest() {
   local f newest=""
   for f in "$CHIEF_RUNS"/*.events.jsonl; do
     [ -e "$f" ] || continue
+    # As a trace, only a run will do; what was decided between runs has a log of its own.
+    case "${otlp:-}$f" in 1*/decisions.events.jsonl|1*/retirements.events.jsonl) continue ;; esac
     if [ -z "$newest" ] || [ "$f" -nt "$newest" ]; then newest="$f"; fi
   done
   [ -n "$newest" ] && printf '%s' "$newest"
@@ -1006,7 +1008,7 @@ EOF
     command -v jq >/dev/null 2>&1 || { echo "chief events: --otlp needs jq" >&2; return 1; }
     # The run's own word for its id: a log that was copied may have any name.
     local going="" live
-    id="$(jq -Rnr 'first(inputs | fromjson? | objects | .runId | strings | select(. != ""))' "$file" 2>/dev/null)" || id=""
+    id="$(jq -Rnr '[inputs | (try fromjson catch null) | objects | .runId | strings | select(. != "")][0] // ""' "$file" 2>/dev/null)" || id=""
     [ -n "$id" ] || id="$(events_id_of "$file")"
     # Not `events_live_ids | grep -q`: under pipefail that is false whenever another run comes after this one.
     live="$(events_live_ids)" || true
@@ -1014,7 +1016,8 @@ EOF
     [ -z "$going" ] || echo "chief events: $id is still going, so this is what it has done so far" >&2
     # shellcheck source=engine/otlp.sh
     . "$ENGINE/otlp.sh"
-    chief_otlp "$file" "$id" "$going" "$VERSION" || { echo "chief events: $file holds no run" >&2; return 1; }
+    chief_otlp "$file" "$id" "$going" "$VERSION" || {
+      [ $? = 4 ] && echo "chief events: $file holds no run" >&2 || echo "chief events: $file could not be made into a trace" >&2; return 1; }
     return 0
   fi
 

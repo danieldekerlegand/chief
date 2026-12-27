@@ -119,7 +119,7 @@ curl -sS -H 'Content-Type: application/json' --data-binary @run.json http://loca
 
 `--otlp` prints one run as one document in OpenTelemetry's own JSON (OTLP/JSON, traces). **Chief sends it nowhere**; the
 second line is yours to run, against your own collector. The stream above stays the source contract, and the trace is made
-from it alone.
+from it alone. It needs jq 1.6 or later.
 
 | Span | From | To |
 |---|---|---|
@@ -136,10 +136,10 @@ from it alone.
   on elsewhere.
 - **An error** is only what the run itself calls a failure. A usage limit, a pause or a wait for a person is not one.
   `chief.outcome` holds the word.
-- **A turn**, span or event, has `chief.usage.` `input_tokens`, `output_tokens`, `total_tokens`, `cost_usd` and `turns`, and
-  the model as `gen_ai.request.model`. What was not reported is left out, never zero. The tokens do not have
-  OpenTelemetry's own `gen_ai.usage.*` names: there the input counts what was read from a cache, and what a provider
-  prints as input may not.
+- **A turn**, span or event, has its `chief.detail`, which says which iteration it was, the model as
+  `gen_ai.request.model`, and `chief.usage.` `input_tokens`, `output_tokens`, `total_tokens`, `cost_usd` and `turns`.
+  What was not reported is left out, never zero. The tokens do not have OpenTelemetry's own `gen_ai.usage.*` names:
+  there the input counts what was read from a cache, and what a provider prints as input may not.
 - **Ids** come from the run's id, so a run has the same trace however often it is printed. A backend that keeps both
   copies shows a run twice, so send one that is over.
 - A line that cannot be read is skipped, and `chief.unreadable_lines` counts them.

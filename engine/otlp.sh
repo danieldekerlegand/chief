@@ -15,7 +15,8 @@
 #   • A span needs an end. What had not finished ends at the last thing that is known,
 #     and says chief.finished=false.
 
-# chief_otlp LOG RUN_ID LIVE(1|'') VERSION -> the document on stdout; 1 when it holds no run.
+# chief_otlp LOG RUN_ID LIVE(1|'') VERSION -> the document on stdout; 4 when it holds no run.
+# It runs on jq 1.6, where `$end` is a syntax error and first(inputs) reads on to the last line.
 chief_otlp() {
   local hash
   hash="$(printf 'chief-run %s' "$2" | git -C / hash-object --stdin)" || return 1
@@ -40,9 +41,9 @@ chief_otlp() {
       | ["done", "failed", "blocked", "paused", "rate-limited", "provider-unavailable", "awaiting-review",
          "awaiting-approval", "awaiting-decision", "decision-declined", "retired"] | index([$state]) != null);
     def timed: .event == "agent.turn" and ((.usage.duration_ms? // 0) | type == "number" and . > 0);
-    def span($n; $parent; $name; $start; $end): {traceId: $hash[0:32], spanId: ($n | span_id)}
+    def span($n; $parent; $name; $start; $stop): {traceId: $hash[0:32], spanId: ($n | span_id)}
       + (if $parent == null then {} else {parentSpanId: ($parent | span_id)} end)
-      + {name: $name, kind: 1, startTimeUnixNano: ($start | ns), endTimeUnixNano: ([$start, $end] | max | ns)};
+      + {name: $name, kind: 1, startTimeUnixNano: ($start | ns), endTimeUnixNano: ([$start, $stop] | max | ns)};
     def status($bad; $why): if $bad then {status: {code: 2, message: $why}} else {} end;
 
     [inputs | select(test("[^ \t\r]"))] as $lines
@@ -53,27 +54,26 @@ chief_otlp() {
     | if any($log[]; .event == "run.started" or .event == "tasklist.launched") | not then empty else
       ([$log[] | select(.event == "run.started")][0].ts // $log[0].ts) as $start
     | [$log[] | select(.event == "run.finished")][-1] as $over
-    | ($over.ts // $log[-1].ts) as $end
+    | ($over.ts // $log[-1].ts) as $stop
     # What a tasklist says before it is launched, or between two launches, belongs to the run.
     | (reduce $log[] as $e ({tasks: [], at: {}, rest: []};
         if $e.event == "tasklist.launched" and $e.name != null then .at[$e.name] = (.tasks | length) | .tasks += [[$e]]
-        elif ($e.event | startswith("run.")) then .
         elif $e.name != null and .at[$e.name] != null and $e.state != "pending" then .tasks[.at[$e.name]] += [$e]
         else .rest += [$e] end)) as $told
-    | [ span(0; null; "chief run"; $start; $end) + {attributes: [
+    | [ span(0; null; "chief run"; $start; $stop) + {attributes: [
           attr("chief.run.id"; $id), attr("chief.finished"; $over != null), attr("chief.outcome"; $over.state?),
           attr("chief.running"; if $live == "1" and $over == null then true else null end),
           attr("chief.unreadable_lines"; ($lines | length) - ($log | length) | if . > 0 then . else null end)],
         events: ($told.rest | map(noted))} + status($over.state? // "" | failed; $over.state?),
         ($told.tasks[] | . as $task | $task[0] as $first | ([$task[] | select(ends)][-1]) as $last
-          | span($first.line; 0; "tasklist " + $first.name; $first.ts; if $last then $task[-1].ts else $end end) + {attributes: [
+          | span($first.line; 0; "tasklist " + $first.name; $first.ts; if $last then $task[-1].ts else $stop end) + {attributes: [
               attr("chief.tasklist"; $first.name), attr("chief.finished"; $last != null),
               attr("chief.outcome"; if $last then $last.event | ltrimstr("tasklist.") else null end)],
             events: [$task[1:][] | select(timed | not) | noted]}
             + status($last.state? == "failed"; [$last.event?, $last.detail?] | map(select(. != null)) | join(": ")),
           ($task[] | select(timed)
             | span(.line; $first.line; "agent turn"; .ts - .usage.duration_ms / 1000; .ts) + {attributes: [
-                attr("chief.tasklist"; .name), used]})) ] as $spans
+                attr("chief.tasklist"; .name), attr("chief.detail"; .detail), used]})) ] as $spans
     | {resourceSpans: [{resource: {attributes: [attr("service.name"; "chief"), attr("chief.repo"; $log[0].repo // null | if . then split("/")[-1] else null end)]},
         scopeSpans: [{scope: {name: "chief.events", version: $version}, spans: $spans}]}]} end
   ' "$1"
