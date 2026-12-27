@@ -34,7 +34,7 @@ a separately configured source. The boundary and migration rules are recorded in
 | ✅ | Live observatory UI for loops, decisions, backlog, projects, roadmaps, history, research, and sources | `apps/portfolio` |
 | ✅ | Installable macOS/Linux Tauri tray shell with autostart and notifications | `apps/desktop` |
 | ⬜ | Import the former Chief Cloud control plane behind the engine's existing event and account seams | migration inventory required before source movement |
-| ⬜ | Extract Rosetta's reusable competitor watch and source adapters while preserving its private strategy as workspace data | compatibility collector reads Rosetta in place first |
+| ⏸️ | Rosetta's competitor watch stays private (operator, 2026-12-27); Chief reads its results as workspace data and none of its code moves here | compatibility collector reads the private workspace |
 | 🔨 | Emit OpenTelemetry-compatible run signals (`chief events --otlp`, 0.9.129); optional trace-backend adapters are open | preserve Chief NDJSON as the local source contract |
 | ✅ | First-class evidence for a loop's run: screenshots, video, logs, documents, hashes, and object storage by address | `docs/reference/loop-runs.md` |
 

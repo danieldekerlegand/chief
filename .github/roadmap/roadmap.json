@@ -3,7 +3,7 @@
   "project": "chief",
   "title": "chief — roadmap and loop tracker",
   "lede": "chief started as a Ralph-loop tasklist runner and is now an observer-first observatory: contracts, collectors, chiefd and a portfolio app. The direction from here: make chief the easy way to follow many long-running gauntlet loops across repos, machines, harnesses (Claude Code, Codex, Antigravity, Devin, OpenCode) and companies — by owning the README tracker this page is drawn with, reading each harness's own state read-only, and using Git and GitHub as the transport and the second display.",
-  "updated": "2026-12-27T00:11:56+00:00",
+  "updated": "2026-12-27T00:17:39+00:00",
   "nextUp": "the three operator decisions in wave 1, then green CI with the Python suites in the gate.",
   "waves": [
     {
@@ -1517,10 +1517,10 @@
       "wave": 8,
       "id": "rosetta-watch-extract",
       "title": "Extract rosetta's competitor watch into chief; keep strategy private",
-      "status": "blocked",
+      "status": "parked",
       "category": "replace",
       "source": "ROADMAP monorepo row",
-      "note": "Rosetta is private and this repository is public, so its code can only come here with the operator's word: which files may be published, if any. The market record that chief now reads may already be enough."
+      "note": "Operator, 2026-12-27: rosetta stays private, so none of its code is published here. Chief reads a market record from a private workspace instead."
     },
     {
       "wave": 8,
@@ -1973,10 +1973,10 @@
       "item": "evidence-manifests",
       "harness": "claude-code",
       "machine": "claude.ai cloud session",
-      "summary": "A run as an OpenTelemetry trace, printed and never sent: with its first critic.",
+      "summary": "A run as an OpenTelemetry trace: with its first critic. Rosetta stays private, by the operator's word.",
       "title": "Backlog and observatory UI",
       "round": 1,
-      "updatedAt": "2026-12-27T00:11:56+00:00",
+      "updatedAt": "2026-12-27T00:17:39+00:00",
       "stage": "critic"
     }
   ]

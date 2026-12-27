@@ -45,6 +45,9 @@ adapters. Neither relationship makes the fabric part of the development-operatio
 
 ## Rosetta migration
 
+> **2026-12-27:** the operator keeps Rosetta private. Its code does not move into this public repository; it stays the
+> private workspace source whose records Chief reads. Where the text below plans a move, that part no longer holds.
+
 The existing Rosetta repository first acts as the private workspace source. Reusable watch,
 catalog, and projection logic moves here only after its data dependencies are explicit. Its
 private strategy and topology remain readable throughout the migration; no source move is allowed
