@@ -11,9 +11,9 @@ without taking control of those native harnesses.
 
 chief started as a Ralph-loop tasklist runner and is now an observer-first observatory: contracts, collectors, chiefd and a portfolio app. The direction from here: make chief the easy way to follow many long-running gauntlet loops across repos, machines, harnesses (Claude Code, Codex, Antigravity, Devin, OpenCode) and companies — by owning the README tracker this page is drawn with, reading each harness's own state read-only, and using Git and GitHub as the transport and the second display.
 
-**58 of 69 items done** — 2 in-progress · 1 review · 6 blocked · 2 parked · 58 done. *Updated 2026-12-27 00:49.*
+**58 of 70 items done** — 1 todo · 3 in-progress · 6 blocked · 2 parked · 58 done. *Updated 2026-12-27 00:51.*
 
-<img src=".github/roadmap/overall.svg" width="640" alt="58 of 69 items done">
+<img src=".github/roadmap/overall.svg" width="640" alt="58 of 70 items done">
 
 *One segment per item: green done · striped blue in progress · purple in review · amber decision owed · red blocked · light grey parked · grey not started.*
 
@@ -21,7 +21,7 @@ chief started as a Ralph-loop tasklist runner and is now an observer-first obser
 
 | Loop lane | Status | Working on | Round | Harness · machine | Updated | Latest |
 |---|---|---|---|---|---|---|
-| Backlog and observatory UI | ⏸ paused | `otel-signals` · critic | 5 | claude-code · claude.ai cloud session | 2026-12-27 00:49 | The failed-worktree event is done. The OpenTelemetry trace waits for the operator: 7, 7, 7, 9, 8, with everything found mended. |
+| Backlog and observatory UI | ▶ active | `otel-signals` · build | 5 | claude-code · claude.ai cloud session | 2026-12-27 00:51 | The operator widened run signals to figures that Prometheus can read. Building those. |
 
 **Recently done:** `worktree-failed-event` (2026-12-27) · `chiefd-host-check` (2026-12-27) · `evidence-manifests` (2026-12-27) · `claude-hooks-sidecar` (2026-12-26) · `impact-links` (2026-12-26)
 
@@ -35,7 +35,7 @@ chief started as a Ralph-loop tasklist runner and is now an observer-first obser
 | 5 | Loop kit | What a /loop or workflow needs to report itself | <img src=".github/roadmap/wave-5.svg" width="220" alt="4 of 4"> 4 / 4 |
 | 6 | GitHub as the second display | Checks, PR comments, issues and Projects | <img src=".github/roadmap/wave-6.svg" width="220" alt="3 of 3"> 3 / 3 |
 | 7 | UI gauntlet | The observatory and desktop app, until the judge is wowed | <img src=".github/roadmap/wave-7.svg" width="220" alt="10 of 10"> 10 / 10 |
-| 8 | Later | Imports, extraction and upkeep | <img src=".github/roadmap/wave-8.svg" width="220" alt="6 of 11"> 6 / 11 |
+| 8 | Later | Imports, extraction and upkeep | <img src=".github/roadmap/wave-8.svg" width="220" alt="6 of 12"> 6 / 12 |
 
 ### Before / after
 
@@ -115,7 +115,7 @@ chief started as a Ralph-loop tasklist runner and is now an observer-first obser
 | 7 | `observatory-first-run` | A first start says what to do, not that nine sources failed<br>*Accepted by the operator (6, 7, 7, 8, 8, no major left). Left: offer the repositories found in other folders, say what each source would add, and a plainer example.* · rounds 6 → 7 → 7 → 8 → 8 | done | feature | found by chief-main |
 | 8 | `rosetta-watch-extract` | Extract rosetta's competitor watch into chief; keep strategy private<br>*Operator, 2026-12-27: rosetta stays private, so none of its code is published here. Chief reads a market record from a private workspace instead.* | parked | replace | ROADMAP monorepo row |
 | 8 | `evidence-manifests` | First-class evidence: screenshots, video, logs, hashes, object storage<br>*Accepted by the operator on 2026-12-27, below the target of 9 twice running. Five rounds: 5, 8, 8, 9, 8, with nothing major since the first. The four small gaps the last one found are mended and not judged again. Nothing known is open.* · rounds 5 → 8 → 8 → 9 → 8 | done | feature | ROADMAP monorepo row |
-| 8 | `otel-signals` | OpenTelemetry-compatible run signals<br>*Five rounds: 7, 7, 7, 9, 8, with nothing major in the last two. The gap that the last one found, a count written as 1200.0, is mended and tested and not judged again. Nothing known is open. The operator accepts it or asks for one more round.* · rounds 7 → 7 → 7 → 9 → 8 | review | feature | ROADMAP monorepo row |
+| 8 | `otel-signals` | Run signals for OpenTelemetry and Prometheus<br>*Run outcomes, durations, tokens, cost, usage-limit hits and waits, by repo and provider, so an existing dashboard or alert can read them. A figure the provider did not report is left out, never sent as zero. Prometheus added by the operator on 2026-12-27. Until then the item was a run as a trace, chief events --otlp, which is built: 7, 7, 7, 9, 8, with everything found mended. The figures are next.* · rounds 7 → 7 → 7 → 9 → 8 | in-progress | feature | ROADMAP monorepo row |
 | 8 | `provider-breadth` | Keep the provider roster and model lists current | in-progress | feature | ROADMAP |
 | 8 | `bash32-upkeep` | Hold the bash-3.2 and shellcheck bar | in-progress | fix | ROADMAP |
 | 8 | `conflict-predictor` | Conflict-predictor binding behind touches | parked | feature | ROADMAP open threads |
@@ -124,6 +124,7 @@ chief started as a Ralph-loop tasklist runner and is now an observer-first obser
 | 8 | `tracker-merge-conflicts` | Two branches that both report to the tracker always conflict: on its updated line, the README section and the bars<br>*Done when: after a merge, rebase or cherry-pick that conflicts in the tracker, one command (chief track merge, or the vendored renderer's merge) settles it: what each side added or changed is kept, item by item, a loop's newest report wins, rounds and shots of both stay, the README section and the bars are drawn anew, and the settled files are staged. Where both sides say something different of the same thing nothing is written and each such place is named, and --take decides them. Conflicts elsewhere, in the README too, are left to the person. The other commands name it when they meet a conflict. Tested, documented, and in the loop brief. Accepted by the operator on 2026-12-25 after five rounds: 6, 7, 7, 7, 8, the last without a blocker or a major. Its minors were fixed afterwards and not judged again. Left: where both sides put items in a new order, that of ours counts, and two shots of one item in the same second share a file name.* · rounds 6 → 7 → 7 → 7 → 8 | done | fix | found by chief-main |
 | 8 | `chiefd-host-check` | The local service answers only to its own address<br>*Done when: chiefd refuses a request whose Host header is not an address it was started on, so a web page elsewhere cannot read the workspace by pointing its own name at this machine; reaching it through a container or a tunnel still works, with one documented setting.* · rounds 8 → 9 → 9 | done | fix | found by chief-main |
 | 8 | `worktree-failed-event` | A tasklist whose worktree cannot be made says so in the event stream<br>*Done when: each place where the driver writes WORKTREE-FAILED also emits a tasklist event with state failed, documented in the catalogue and tested; until then such a tasklist looks unfinished to anyone who follows the stream.* · rounds 8 → 9 → 9 | done | fix | found by chief-main |
+| 8 | `account-picking` | Pick the account for a run by itself, from the accounts listed on this machine<br>*Today chief run --account-env takes one account, chosen by the caller. Start on the listed account whose usage window is open, and when all are closed say which opens first. chief already records limit hits and reset times. Never read, log or store a credential, and change nothing when no list exists. docs/reference/account-credentials.md leaves the choosing to chief-cloud, which no longer does it, so that page has to be rewritten.* | todo | feature | operator, 2026-12-27 |
 
 </details>
 
@@ -512,7 +513,7 @@ tree at once.
 
 ## Status
 
-**v0.9.136** (current version: [`VERSION`](VERSION)) — extracted from a production setup where it drives real multi-tasklist
+**v0.9.137** (current version: [`VERSION`](VERSION)) — extracted from a production setup where it drives real multi-tasklist
 programs, then generalized: self-installing/updating, a cross-repo run monitor,
 hardened merge safety (no-work guard, verify-failure re-engagement, mid-merge
 crash recovery), and offline end-to-end tests. Known limit: parallel drivers rely on the

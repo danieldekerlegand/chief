@@ -1901,11 +1901,10 @@
     {
       "wave": 8,
       "id": "otel-signals",
-      "title": "OpenTelemetry-compatible run signals",
-      "status": "review",
+      "title": "Run signals for OpenTelemetry and Prometheus",
       "category": "feature",
       "source": "ROADMAP monorepo row",
-      "note": "Five rounds: 7, 7, 7, 9, 8, with nothing major in the last two. The gap that the last one found, a count written as 1200.0, is mended and tested and not judged again. Nothing known is open. The operator accepts it or asks for one more round.",
+      "note": "Run outcomes, durations, tokens, cost, usage-limit hits and waits, by repo and provider, so an existing dashboard or alert can read them. A figure the provider did not report is left out, never sent as zero. Prometheus added by the operator on 2026-12-27. Until then the item was a run as a trace, chief events --otlp, which is built: 7, 7, 7, 9, 8, with everything found mended. The figures are next.",
       "rounds": [
         {
           "at": "2026-12-27T00:18:18+00:00",
@@ -1942,7 +1941,8 @@
           "majors": 0,
           "note": "A whole number written as 1200.0 spoiled the document. Fixed after this round."
         }
-      ]
+      ],
+      "status": "in-progress"
     },
     {
       "wave": 8,
@@ -2363,21 +2363,30 @@
         }
       ],
       "doneAt": "2026-12-27T00:49:53+00:00"
+    },
+    {
+      "id": "account-picking",
+      "status": "todo",
+      "category": "feature",
+      "source": "operator, 2026-12-27",
+      "wave": 8,
+      "title": "Pick the account for a run by itself, from the accounts listed on this machine",
+      "note": "Today chief run --account-env takes one account, chosen by the caller. Start on the listed account whose usage window is open, and when all are closed say which opens first. chief already records limit hits and reset times. Never read, log or store a credential, and change nothing when no list exists. docs/reference/account-credentials.md leaves the choosing to chief-cloud, which no longer does it, so that page has to be rewritten."
     }
   ],
   "loops": [
     {
       "id": "chief-main",
-      "status": "paused",
+      "status": "active",
       "item": "otel-signals",
       "harness": "claude-code",
       "machine": "claude.ai cloud session",
-      "summary": "The failed-worktree event is done. The OpenTelemetry trace waits for the operator: 7, 7, 7, 9, 8, with everything found mended.",
+      "summary": "The operator widened run signals to figures that Prometheus can read. Building those.",
       "title": "Backlog and observatory UI",
       "round": 5,
-      "updatedAt": "2026-12-27T00:49:54+00:00",
-      "stage": "critic"
+      "updatedAt": "2026-12-27T00:51:52+00:00",
+      "stage": "build"
     }
   ],
-  "updated": "2026-12-27T00:49:54+00:00"
+  "updated": "2026-12-27T00:51:52+00:00"
 }
