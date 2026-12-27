@@ -144,6 +144,8 @@ from it alone. It needs jq 1.6 or later.
   copies shows a run twice, so send one that is over.
 - A line that cannot be read is skipped, and `chief.unreadable_lines` counts them.
 
+What all the runs came to, as figures for a dashboard, is [`chief usage --prometheus`](usage.md#for-a-dashboard---prometheus-and---otlp).
+
 The repository's path is left out, but its folder's name is there, and `chief.detail` is the free text of the stream: it
 can name branches, files and paths. Look at the document before you send it to anyone else's server.
 

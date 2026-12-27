@@ -1904,7 +1904,7 @@
       "title": "Run signals for OpenTelemetry and Prometheus",
       "category": "feature",
       "source": "ROADMAP monorepo row",
-      "note": "Run outcomes, durations, tokens, cost, usage-limit hits and waits, by repo and provider, so an existing dashboard or alert can read them. A figure the provider did not report is left out, never sent as zero. Prometheus added by the operator on 2026-12-27. Until then the item was a run as a trace, chief events --otlp, which is built: 7, 7, 7, 9, 8, with everything found mended. The figures are next.",
+      "note": "Done when: one command prints run outcomes, durations, tokens, cost, usage-limit hits and waits, by repo and provider, in Prometheus's text format, and its own checker takes it, so an existing dashboard or alert can read them; the same figures, and one run as a trace, come in OpenTelemetry's JSON, and its collector takes both; a figure the provider did not report is left out, never sent as zero, and counted as not reported; and chief itself sends nothing anywhere. The trace had 7, 7, 7, 9, 8 before the operator added Prometheus on 2026-12-27; the rounds since are of both.",
       "rounds": [
         {
           "at": "2026-12-27T00:18:18+00:00",
@@ -2381,12 +2381,12 @@
       "item": "otel-signals",
       "harness": "claude-code",
       "machine": "claude.ai cloud session",
-      "summary": "The operator widened run signals to figures that Prometheus can read. Building those.",
+      "summary": "What the runs came to, as figures that Prometheus and OpenTelemetry can read. With its first critic.",
       "title": "Backlog and observatory UI",
-      "round": 5,
-      "updatedAt": "2026-12-27T00:51:52+00:00",
-      "stage": "build"
+      "round": 6,
+      "updatedAt": "2026-12-27T00:56:02+00:00",
+      "stage": "critic"
     }
   ],
-  "updated": "2026-12-27T00:51:52+00:00"
+  "updated": "2026-12-27T00:56:02+00:00"
 }

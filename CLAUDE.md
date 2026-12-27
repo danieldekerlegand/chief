@@ -474,7 +474,10 @@ engine/
                      #   CHIEF_SWEEP=0 opts out
   otlp.sh            #   one run's event log as an OpenTelemetry trace (`chief events --otlp`): a PROJECTION
                      #   of events.sh's stream, printed and never SENT. A turn is a span only when its
-                     #   provider gave a duration — a start chief made up would look like a measured one
+                     #   provider gave a duration — a start chief made up would look like a measured one.
+                     #   And chief_figures: every run on the host as gauges for Prometheus or OTLP
+                     #   (`chief usage --prometheus|--otlp`). The jq both share is CHIEF_SIGNALS_JQ, and
+                     #   it runs on jq 1.6, where a variable may not be named after a keyword
   reap.sh            #   find + reap ORPHANED chief processes, in TWO KINDS reported separately
                      #   because they cost different things to end: agent WORK (a process tree with
                      #   no live, registered run behind it) and an abandoned VIEW (a `chief monitor`

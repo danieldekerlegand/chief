@@ -118,7 +118,8 @@ Usage:
                               as an OpenTelemetry trace instead, and sends nothing. This is the contract
                               chief-cloud and embedding hosts read: docs/reference/events.md
   chief usage [--days N]      report turns, provider usage, and rate-limit incidents from the
-       [--repo PATH] [--json] existing event logs; --json emits one machine-readable document
+       [--repo PATH]          existing event logs; --json emits one machine-readable document,
+                              --prometheus and --otlp the figures for a dashboard, by repo and provider
   chief models [provider]     list the models you can pass to --model: live from the provider for
                               devin/opencode, the stable family aliases for claude, none for amp/codex
                               (no arg = all)
@@ -1036,18 +1037,20 @@ EOF
 # Usage is nullable in the event schema, so blank measurements remain distinct from zero.
 cmd_usage() {
   local files=() f rows totals row id turns in out total cost hits wait reset
-  local days="" repo="" json=0 cutoff now
+  local days="" repo="" json=0 as="" cutoff now
   while [ $# -gt 0 ]; do
     case "$1" in
       --days|-d) shift; days="${1:-}" ;;
       --repo|--scope) shift; repo="${1:-}" ;;
       --json) json=1 ;;
-      -h|--help) printf '%s\n' 'Usage: chief usage [--days N] [--repo PATH|--scope PATH] [--json]'; return 0 ;;
+      --prometheus|--otlp) as="$as${1#--}" ;;
+      -h|--help) printf '%s\n' 'Usage: chief usage [--days N] [--repo PATH|--scope PATH] [--json|--prometheus|--otlp]'; return 0 ;;
       -*) echo "chief usage: unknown flag: $1" >&2; return 2 ;;
       *) echo "chief usage: unexpected argument: $1" >&2; return 2 ;;
     esac
     shift
   done
+  case "$json$as" in 0|1|0prometheus|0otlp) ;; *) echo 'chief usage: --json, --prometheus and --otlp are three forms of one report; choose one' >&2; return 2 ;; esac
   if [ -n "$days" ]; then
     case "$days" in ''|*[!0-9]*|0) echo 'chief usage: --days wants a positive integer' >&2; return 2 ;; esac
   fi
@@ -1060,6 +1063,14 @@ cmd_usage() {
   for f in "$CHIEF_RUNS"/*.events.jsonl; do
     [ -f "$f" ] && files+=("$f")
   done
+  if [ -n "$as" ]; then
+    # shellcheck source=engine/otlp.sh
+    . "$ENGINE/otlp.sh"
+    [ "${#files[@]}" -gt 0 ] || echo "chief usage: no event logs in $CHIEF_RUNS" >&2
+    chief_figures "$as" "$repo" "$cutoff" "$now" "$(events_live_ids)" "$VERSION" "${files[@]:-/dev/null}" \
+      || { echo "chief usage: could not read event logs in $CHIEF_RUNS" >&2; return 1; }
+    return 0
+  fi
   if [ "${#files[@]}" -eq 0 ]; then
     if [ "$json" -eq 1 ]; then
       jq -n --arg repo "$repo" --argjson days "${days:-null}" \
