@@ -3,7 +3,7 @@
   "project": "chief",
   "title": "chief — roadmap and loop tracker",
   "lede": "chief started as a Ralph-loop tasklist runner and is now an observer-first observatory: contracts, collectors, chiefd and a portfolio app. The direction from here: make chief the easy way to follow many long-running gauntlet loops across repos, machines, harnesses (Claude Code, Codex, Antigravity, Devin, OpenCode) and companies — by owning the README tracker this page is drawn with, reading each harness's own state read-only, and using Git and GitHub as the transport and the second display.",
-  "updated": "2026-12-27T00:04:58+00:00",
+  "updated": "2026-12-27T00:09:07+00:00",
   "nextUp": "the three operator decisions in wave 1, then green CI with the Python suites in the gate.",
   "waves": [
     {
@@ -1517,9 +1517,10 @@
       "wave": 8,
       "id": "rosetta-watch-extract",
       "title": "Extract rosetta's competitor watch into chief; keep strategy private",
-      "status": "todo",
+      "status": "blocked",
       "category": "replace",
-      "source": "ROADMAP monorepo row"
+      "source": "ROADMAP monorepo row",
+      "note": "Rosetta is private and this repository is public, so its code can only come here with the operator's word: which files may be published, if any. The market record that chief now reads may already be enough."
     },
     {
       "wave": 8,
@@ -1572,9 +1573,10 @@
       "wave": 8,
       "id": "otel-signals",
       "title": "OpenTelemetry-compatible run signals",
-      "status": "todo",
+      "status": "in-progress",
       "category": "feature",
-      "source": "ROADMAP monorepo row"
+      "source": "ROADMAP monorepo row",
+      "note": "Done when: one command turns a run that chief recorded into OpenTelemetry's own JSON, with the run, each tasklist, iteration and check as spans on one timeline; an ordinary collector accepts it; a run that is still going, was killed or has odd lines gives a valid document that says so; what is unknown is left out; and chief itself sends nothing anywhere."
     },
     {
       "wave": 8,
@@ -1932,7 +1934,7 @@
     },
     {
       "id": "chiefd-host-check",
-      "status": "in-progress",
+      "status": "done",
       "category": "fix",
       "source": "found by chief-main",
       "wave": 8,
@@ -1952,8 +1954,16 @@
           "blockers": 0,
           "majors": 0,
           "note": "Closed in a real browser, for both commands. Three trivial findings, all fixed: unusable names are refused at the start, and the older command serves what it collected and has a test."
+        },
+        {
+          "at": "2026-12-27T00:08:55+00:00",
+          "score": 9,
+          "blockers": 0,
+          "majors": 0,
+          "note": "The second 9 running. Two trivial notes: a misleading message, mended, and a line on the history file, added."
         }
-      ]
+      ],
+      "doneAt": "2026-12-27T00:08:55+00:00"
     }
   ],
   "loops": [
@@ -1963,11 +1973,11 @@
       "item": "evidence-manifests",
       "harness": "claude-code",
       "machine": "claude.ai cloud session",
-      "summary": "The local service answers only to its own address: a first 9, with its third critic.",
+      "summary": "The local service now answers only to its own address: passed with two 9s. Next: a run's signals in OpenTelemetry's format.",
       "title": "Backlog and observatory UI",
-      "round": 3,
-      "updatedAt": "2026-12-27T00:04:58+00:00",
-      "stage": "critic"
+      "round": 1,
+      "updatedAt": "2026-12-27T00:09:07+00:00",
+      "stage": "build"
     }
   ]
 }

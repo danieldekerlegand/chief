@@ -193,7 +193,7 @@ class ChiefdHTTPServer(ThreadingHTTPServer):
             except ValueError:
                 name = ""
             if not re.fullmatch(r"[a-z0-9_.:-]+", name):
-                raise SystemExit(f"chiefd: CHIEFD_ALLOWED_HOSTS: {given} is not the name of one host")
+                raise SystemExit(f"chiefd: CHIEFD_ALLOWED_HOSTS: {given} is not the name of one host; an IP address needs no entry")
             self.names.add(name)
         super().__init__(address, ChiefdHandler)
 

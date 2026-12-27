@@ -11,9 +11,9 @@ without taking control of those native harnesses.
 
 chief started as a Ralph-loop tasklist runner and is now an observer-first observatory: contracts, collectors, chiefd and a portfolio app. The direction from here: make chief the easy way to follow many long-running gauntlet loops across repos, machines, harnesses (Claude Code, Codex, Antigravity, Devin, OpenCode) and companies — by owning the README tracker this page is drawn with, reading each harness's own state read-only, and using Git and GitHub as the transport and the second display.
 
-**47 of 62 items done** — 2 todo · 3 in-progress · 2 decision owed · 7 blocked · 1 parked · 47 done. *Updated 2026-12-27 00:04.*
+**48 of 62 items done** — 3 in-progress · 2 decision owed · 8 blocked · 1 parked · 48 done. *Updated 2026-12-27 00:09.*
 
-<img src=".github/roadmap/overall.svg" width="640" alt="47 of 62 items done">
+<img src=".github/roadmap/overall.svg" width="640" alt="48 of 62 items done">
 
 *One segment per item: green done · striped blue in progress · purple in review · amber decision owed · red blocked · light grey parked · grey not started.*
 
@@ -21,11 +21,11 @@ chief started as a Ralph-loop tasklist runner and is now an observer-first obser
 
 | Loop lane | Status | Working on | Round | Harness · machine | Updated | Latest |
 |---|---|---|---|---|---|---|
-| Backlog and observatory UI | ▶ active | `evidence-manifests` · critic | 3 | claude-code · claude.ai cloud session | 2026-12-27 00:04 | The local service answers only to its own address: a first 9, with its third critic. |
+| Backlog and observatory UI | ▶ active | `evidence-manifests` · build | 1 | claude-code · claude.ai cloud session | 2026-12-27 00:09 | The local service now answers only to its own address: passed with two 9s. Next: a run's signals in OpenTelemetry's format. |
 
 **Waiting on the operator:** `decide-chief-cloud-future` chief-cloud: a read-only multi-machine sync and hosted view, or archive · `decide-option-ab-separate` Keep Option A/B (moving tracker data or loop management) a separate quiet-time decision
 
-**Recently done:** `evidence-manifests` (2026-12-27) · `claude-hooks-sidecar` (2026-12-26) · `loop-sidecar-kit` (2026-12-26) · `decide-active-seconds` (2026-12-25) · `decide-option0` (2026-12-25)
+**Recently done:** `chiefd-host-check` (2026-12-27) · `evidence-manifests` (2026-12-27) · `claude-hooks-sidecar` (2026-12-26) · `loop-sidecar-kit` (2026-12-26) · `decide-active-seconds` (2026-12-25)
 
 | Wave | Theme | Focus | Progress |
 |---|---|---|---|
@@ -37,7 +37,7 @@ chief started as a Ralph-loop tasklist runner and is now an observer-first obser
 | 5 | Loop kit | What a /loop or workflow needs to report itself | <img src=".github/roadmap/wave-5.svg" width="220" alt="4 of 4"> 4 / 4 |
 | 6 | GitHub as the second display | Checks, PR comments, issues and Projects | <img src=".github/roadmap/wave-6.svg" width="220" alt="3 of 3"> 3 / 3 |
 | 7 | UI gauntlet | The observatory and desktop app, until the judge is wowed | <img src=".github/roadmap/wave-7.svg" width="220" alt="3 of 3"> 3 / 3 |
-| 8 | Later | Imports, extraction and upkeep | <img src=".github/roadmap/wave-8.svg" width="220" alt="4 of 11"> 4 / 11 |
+| 8 | Later | Imports, extraction and upkeep | <img src=".github/roadmap/wave-8.svg" width="220" alt="5 of 11"> 5 / 11 |
 
 ### Before / after
 
@@ -109,16 +109,16 @@ chief started as a Ralph-loop tasklist runner and is now an observer-first obser
 | 7 | `desktop-native-shell` | Desktop app: a native tray summary, deep links, per-loop notifications instead of an iframe<br>*Accepted by the operator (5, 7, 6, 6, 7, never a blocker). Every major found is fixed. Not checked: anything on a real Mac beyond the build, an installed package opening chief:// links, a real desktop's tray and notifications.* · rounds 5 → 7 → 6 → 6 → 7 (target 9) | done | feature | apps/desktop |
 | 7 | `observatory-first-run` | A first start says what to do, not that nine sources failed<br>*Accepted by the operator (6, 7, 7, 8, 8, no major left). Left: offer the repositories found in other folders, say what each source would add, and a plainer example.* · rounds 6 → 7 → 7 → 8 → 8 | done | feature | found by chief-main |
 | 8 | `import-chief-cloud` | Import chief-cloud behind event/account seams (migration inventory first)<br>*Waits on decide-chief-cloud-future* | blocked | replace | portfolio-monorepo ADR |
-| 8 | `rosetta-watch-extract` | Extract rosetta's competitor watch into chief; keep strategy private | todo | replace | ROADMAP monorepo row |
+| 8 | `rosetta-watch-extract` | Extract rosetta's competitor watch into chief; keep strategy private<br>*Rosetta is private and this repository is public, so its code can only come here with the operator's word: which files may be published, if any. The market record that chief now reads may already be enough.* | blocked | replace | ROADMAP monorepo row |
 | 8 | `evidence-manifests` | First-class evidence: screenshots, video, logs, hashes, object storage<br>*Accepted by the operator on 2026-12-27, below the target of 9 twice running. Five rounds: 5, 8, 8, 9, 8, with nothing major since the first. The four small gaps the last one found are mended and not judged again. Nothing known is open.* · rounds 5 → 8 → 8 → 9 → 8 | done | feature | ROADMAP monorepo row |
-| 8 | `otel-signals` | OpenTelemetry-compatible run signals | todo | feature | ROADMAP monorepo row |
+| 8 | `otel-signals` | OpenTelemetry-compatible run signals<br>*Done when: one command turns a run that chief recorded into OpenTelemetry's own JSON, with the run, each tasklist, iteration and check as spans on one timeline; an ordinary collector accepts it; a run that is still going, was killed or has odd lines gives a valid document that says so; what is unknown is left out; and chief itself sends nothing anywhere.* | in-progress | feature | ROADMAP monorepo row |
 | 8 | `provider-breadth` | Keep the provider roster and model lists current | in-progress | feature | ROADMAP |
 | 8 | `bash32-upkeep` | Hold the bash-3.2 and shellcheck bar | in-progress | fix | ROADMAP |
 | 8 | `conflict-predictor` | Conflict-predictor binding behind touches | parked | feature | ROADMAP open threads |
 | 8 | `gen-dependency-check` | chief gen -n accepts circular and unknown dependencies and exits 0<br>*Accepted by the operator (8, 8, 8, 8, 9; nothing major in any). Left: a circle through a tasklist staged in --out is not seen. Not checked: bash 3.2 by hand.* · rounds 8 → 8 → 8 → 8 → 9 | done | fix | found by chief-main |
 | 8 | `cigate-run-window` | chief cigate looks at the last 100 runs of every workflow, so a busy one can hide the gate's own run<br>*Done: 6, 8, 8, 9, 9. However busy a repository is, each workflow is reported by its own run, and no answer reads as unknown. Left, documented: after a workflow's file is renamed, the old file's runs answer for it until its first run.* · rounds 6 → 8 → 8 → 9 → 9 | done | fix | found by chief-main |
 | 8 | `tracker-merge-conflicts` | Two branches that both report to the tracker always conflict: on its updated line, the README section and the bars<br>*Done when: after a merge, rebase or cherry-pick that conflicts in the tracker, one command (chief track merge, or the vendored renderer's merge) settles it: what each side added or changed is kept, item by item, a loop's newest report wins, rounds and shots of both stay, the README section and the bars are drawn anew, and the settled files are staged. Where both sides say something different of the same thing nothing is written and each such place is named, and --take decides them. Conflicts elsewhere, in the README too, are left to the person. The other commands name it when they meet a conflict. Tested, documented, and in the loop brief. Accepted by the operator on 2026-12-25 after five rounds: 6, 7, 7, 7, 8, the last without a blocker or a major. Its minors were fixed afterwards and not judged again. Left: where both sides put items in a new order, that of ours counts, and two shots of one item in the same second share a file name.* · rounds 6 → 7 → 7 → 7 → 8 | done | fix | found by chief-main |
-| 8 | `chiefd-host-check` | The local service answers only to its own address<br>*Done when: chiefd refuses a request whose Host header is not an address it was started on, so a web page elsewhere cannot read the workspace by pointing its own name at this machine; reaching it through a container or a tunnel still works, with one documented setting.* · rounds 8 → 9 | in-progress | fix | found by chief-main |
+| 8 | `chiefd-host-check` | The local service answers only to its own address<br>*Done when: chiefd refuses a request whose Host header is not an address it was started on, so a web page elsewhere cannot read the workspace by pointing its own name at this machine; reaching it through a container or a tunnel still works, with one documented setting.* · rounds 8 → 9 → 9 | done | fix | found by chief-main |
 
 </details>
 

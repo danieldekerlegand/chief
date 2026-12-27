@@ -26,6 +26,9 @@ npm run portfolio:collect
 npm run portfolio:serve
 ```
 
+`npm run portfolio:serve` collects once and starts [chiefd](../../services/chiefd/README.md) on port 4173, which keeps its history in a small
+database in your user data folder.
+
 `npm run portfolio:board` collects anew and writes the snapshot as one Markdown page, `apps/portfolio/board/README.md`:
 every repository's roadmap bar, the open loops with how long ago each reported, the decisions waiting on
 the operator and the latest before/after images. The page quotes private repositories, so that directory is
