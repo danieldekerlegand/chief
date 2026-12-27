@@ -24,15 +24,17 @@ chief_otlp() {
     def hex: [range(8) as $n | ((. / pow(16; 7 - $n)) | floor) % 16 | "0123456789abcdef"[.:.+1]] | add;
     def span_id: $hash[32:40] + hex;
     def ns: (. * 1000 | round | tostring) + "000000";
+    # A number that no parser would take is no number: the rest of the run is worth more than it.
+    def sane: isnan or fabs > 1e15 | not;
     def attr($key; $value):
-      if $value == null then empty
+      if $value == null or ($value | type == "number" and (sane | not)) then empty
       else {key: $key, value: ($value | if type == "boolean" then {boolValue: .}
         elif type == "number" then (if . == floor then {intValue: tostring} else {doubleValue: .} end)
         else {stringValue: tostring} end)} end;
     # A cost is a decimal number whatever its value: a key whose type changes is refused by some backends.
     def used: (.usage | objects) as $u | attr("gen_ai.request.model"; $u.model),
       (["input_tokens", "output_tokens", "total_tokens", "turns"][] as $key | attr("chief.usage." + $key; $u[$key])),
-      ($u.cost_usd | numbers | {key: "chief.usage.cost_usd", value: {doubleValue: .}});
+      ($u.cost_usd | numbers | select(sane) | {key: "chief.usage.cost_usd", value: {doubleValue: .}});
     def noted: {timeUnixNano: (.ts | ns), name: .event, attributes: [
       attr("chief.tasklist"; .name), attr("chief.story"; .story), attr("chief.state"; .state), attr("chief.detail"; .detail),
       attr("chief.refusal"; .refusal), attr("chief.limit.retry_at"; .limit.retry_at?), attr("chief.limit.waits"; .limit.waits?), used]};
@@ -40,7 +42,7 @@ chief_otlp() {
     def ends: (.event | startswith("tasklist.")) and .event != "tasklist.rate-limit-wait" and (.state as $state
       | ["done", "failed", "blocked", "paused", "rate-limited", "provider-unavailable", "awaiting-review",
          "awaiting-approval", "awaiting-decision", "decision-declined", "retired"] | index([$state]) != null);
-    def timed: .event == "agent.turn" and ((.usage.duration_ms? // 0) | type == "number" and . > 0);
+    def timed: .event == "agent.turn" and ((.usage.duration_ms? // 0) | type == "number" and . > 0 and . < 1e10);
     def span($n; $parent; $name; $start; $stop): {traceId: $hash[0:32], spanId: ($n | span_id)}
       + (if $parent == null then {} else {parentSpanId: ($parent | span_id)} end)
       + {name: $name, kind: 1, startTimeUnixNano: ($start | ns), endTimeUnixNano: ([$start, $stop] | max | ns)};

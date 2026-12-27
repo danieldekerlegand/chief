@@ -1927,6 +1927,13 @@
           "blockers": 0,
           "majors": 1,
           "note": "It did not run on jq 1.6, which Ubuntu 22.04 has. Fixed and tested there in CI; a turn says which iteration it was, and a real collector took the documented line."
+        },
+        {
+          "at": "2026-12-27T00:42:38+00:00",
+          "score": 9,
+          "blockers": 0,
+          "majors": 0,
+          "note": "Real runs, live, stopped and killed, were taken by a real collector. Numbers that cannot be are now left out."
         }
       ]
     },
@@ -2332,6 +2339,13 @@
           "blockers": 0,
           "majors": 0,
           "note": "Every such failure is an event, but its reason could be git's advice and not git's reason. Fixed, with a check."
+        },
+        {
+          "at": "2026-12-27T00:42:39+00:00",
+          "score": 9,
+          "blockers": 0,
+          "majors": 0,
+          "note": "Each failure is one event with git's reason. A hook that fails without a word now says that there was no reason."
         }
       ]
     }
@@ -2343,12 +2357,12 @@
       "item": "otel-signals",
       "harness": "claude-code",
       "machine": "claude.ai cloud session",
-      "summary": "A run as an OpenTelemetry trace now works on older systems too. With its fourth critic.",
+      "summary": "The OpenTelemetry trace and the failed-worktree event both reached 9. With their last critic.",
       "title": "Backlog and observatory UI",
-      "round": 4,
-      "updatedAt": "2026-12-27T00:31:35+00:00",
+      "round": 5,
+      "updatedAt": "2026-12-27T00:42:39+00:00",
       "stage": "critic"
     }
   ],
-  "updated": "2026-12-27T00:33:05+00:00"
+  "updated": "2026-12-27T00:42:39+00:00"
 }
