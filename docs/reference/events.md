@@ -172,6 +172,7 @@ Every line is an independently valid JSON object:
 | `state` | string \| null | the coarse state it lands in — the same vocabulary `chief ps` shows |
 | `detail` | string \| null | **free text for a human.** Not part of the machine contract — never parse it |
 | `refusal` | string \| null | on the two provider events only: the verdict on a request the provider would not serve — `"transient"` (waited out and retried) · `"exhausted"` (the account has no usage left) · `"credential"` (the key is wrong, revoked, or not entitled). Null everywhere else. Unlike `detail` this **is** machine contract: the three were one human sentence until v0.9.36, and a subscriber acts differently on each — wait, top the account up, replace the key |
+| `run` | object \| null | on `run.started` only, since v0.9.143: what the run is on. `provider`; `account`, the name it is reported under; `account_env`, the path of its env file, never a value out of it; and `preset`. Each is null when there is none |
 | `usage` | object \| null | tokens / cost / duration for the turn, when the provider printed them — see [Usage, cost and limit](#usage-cost-and-limit-the-nullable-provider-dependent-block) |
 | `limit` | object \| null | the usage-limit accounting behind a rate-limit event — same section |
 

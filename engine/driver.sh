@@ -2353,6 +2353,7 @@ headless_announce
 # are pruned first — they outlive their run by design, so nothing else bounds them.
 events_prune "$CHIEF_RUNS" "${CHIEF_EVENTS_KEEP_DAYS:-14}"
 event_emit run.started state=running \
+  provider="$PROVIDER" account="$ACCOUNT_LABEL" account_env="$ACCOUNT_ENV_FILE" preset="${CHIEF_PRESET:-}" \
   detail="base=$BASE_BRANCH parallel=$PARALLEL machine_budget=$CHIEF_MACHINE_BUDGET machine_budget_disabled=$CHIEF_MACHINE_BUDGET_DISABLED provider=$PROVIDER automerge=$AUTO_MERGE_MAIN${ACCOUNT_LABEL:+ account=$ACCOUNT_LABEL} names:$NAMES"
 # Reap ORPHANED agent loops left by a prior crashed run on THIS repo. We hold the
 # driver lock, so nothing legitimate is using them.

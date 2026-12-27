@@ -3,7 +3,7 @@
 #
 # The list is the operator's own file, $CHIEF_PREFIX/accounts.list, and without it nothing here
 # does anything. What is known of an account comes from chief's own event logs: a run says which
-# account it is on, and a limit says when chief meant to try again. NO CREDENTIAL IS READ: an
+# env file it is on, and a limit says when chief meant to try again. NO CREDENTIAL IS READ: an
 # account's env file is looked at to see that it is there, and only engine/agent.sh opens it.
 # docs/reference/account-credentials.md
 #
@@ -16,45 +16,46 @@ account_pick() {
   local logs=()
   ACCOUNT_PICK_LABEL="" ACCOUNT_PICK_ENV=""
   if [ ! -f "$list" ] || [ ! -r "$list" ]; then
-    [ -e "$list" ] || [ -n "${CHIEF_ACCOUNTS_FILE:-}" ] || return 0
+    [ -e "$list" ] || [ -L "$list" ] || [ -n "${CHIEF_ACCOUNTS_FILE:-}" ] || return 0
     echo "accounts: cannot read the list $list" >&2; return 2
   fi
   while read -r label provider path || [ -n "$label" ]; do
     n=$((n + 1)); label="${label%$'\r'}" path="${path%$'\r'}"
-    case "$label" in ''|'#'*) continue ;; *[!A-Za-z0-9._-]*) echo "accounts: $list:$n: a name has only letters, digits, dots, dashes and underscores: $label" >&2; return 2 ;; esac
-    case "$provider" in claude|devin|opencode|amp|codex) ;; *) echo "accounts: $list:$n: want NAME PROVIDER ENV-FILE, and no such provider: ${provider:-none given}" >&2; return 2 ;; esac
+    case "$label" in ''|'#'*) continue ;; *[!A-Za-z0-9._-]*) echo "accounts: $list:$n: a name has only letters, digits, dots, dashes and underscores" >&2; return 2 ;; esac
+    case "$provider" in claude|devin|opencode|amp|codex) ;; *) echo "accounts: $list:$n: want NAME PROVIDER ENV-FILE, and the provider is claude, devin, opencode, amp or codex" >&2; return 2 ;; esac
     [ "$provider" = "$1" ] || continue
     case "$path" in '~/'*) path="$HOME/${path#'~/'}" ;; esac
     case "$path" in
       -) ;;
       /*) [ -f "$path" ] && [ -r "$path" ] || { echo "accounts: $list:$n: no readable credential env file at $path" >&2; return 2; } ;;
-      *) echo "accounts: $list:$n: want the env file's whole path, or - for the login that is there anyway: ${path:-none given}" >&2; return 2 ;;
+      *) echo "accounts: $list:$n: want the env file's whole path, or - for the login that is there anyway" >&2; return 2 ;;
     esac
     case " $names" in *" $label "*) echo "accounts: $list:$n: $label is there twice for $provider" >&2; return 2 ;; esac
+    case $'\n'"$rest" in *$'\t'"$path"$'\n'*) echo "accounts: $list:$n: another line for $provider has the same env file, so it is the same account" >&2; return 2 ;; esac
     names="$names$label "; rest="$rest$label"$'\t'"$path"$'\n'
   done < "$list"
   [ -n "$names" ] || return 0
 
   # Chief never waits more than six hours for a limit, so an older log has nothing to say.
-  while IFS= read -r log; do if [ -r "$log" ]; then logs+=("$log"); fi; done <<EOF
+  while IFS= read -r log; do if [ -r "$log" ]; then logs+=("$log"); elif [ -n "$log" ]; then echo "accounts: cannot read $log, so a limit that it holds is not known here" >&2; fi; done <<EOF
 $(find "$CHIEF_RUNS/" -maxdepth 1 -name '*.events.jsonl' -mmin -365 2>/dev/null)
 EOF
   now="$(date +%s)"
   state="$({ [ -z "${logs[0]:-}" ] || LC_ALL=C awk 1 "${logs[@]}"; } | jq -Rnr --arg rest "$rest" --arg provider "$1" --argjson now "$now" "$CHIEF_SIGNALS_JQ"'
     ($rest | split("\n") | map(select(. != "") | split("\t") | {label: .[0], env: .[1]})) as $accounts
     | [ [inputs] | known | map(select(.runId | type == "string")) | group_by(.runId)[] | sort_by(.ts) | .[0].ts as $began
-        | ([.[] | select(.event == "run.started") | .detail // ""][0] // "" | split(" names:")[0] // "") as $on
-        | select(($on | capture("(^| )provider=(?<is>[^ ]+)").is) == $provider)
-        | ([$on | capture(" account=(?<is>.+)$").is][0]) as $name
+        # An account is its env file, whatever name it had. A preset had a key of its own, so it says nothing.
+        | ([.[] | select(.event == "run.started") | .run | objects][0]) as $on
+        | select($on.provider == $provider and $on.preset == null) | ($on.account_env // "-") as $env
         | map(select(.name != null)) | group_by(.name)[] | . as $said | to_entries[] | .key as $n | .value
         # A turn that worked says that the account was open when its run began, whatever had been before.
-        | if .event == "agent.turn" and (refused($said[$n + 1]) | not) then {label: $name, open: $began} else empty end,
+        | if .event == "agent.turn" and (refused($said[$n + 1]) | not) then {env: $env, open: $began} else empty end,
         (if .event == "tasklist.rate-limit-wait" or .event == "tasklist.rate-limited" then .limit.retry_at?
            elif .refusal == "exhausted" or .refusal == "credential" then 0 else empty end) as $until
-        | {label: $name, ts, until: ($until // 0),
+        | {env: $env, ts, until: ($until // 0),
            # The same tasklist went on after it, so whatever it was is over, and so is what came before it.
            over: any(range($n + 1; $said | length); . as $i | $said[$i] | .event == "agent.turn" and (refused($said[$i + 1]) | not))} ] as $hits
-    | [ $accounts[] | . as $a | [$hits[] | select(.label == $a.label or ($a.env == "-" and .label == null))] as $mine
+    | [ $accounts[] | . as $a | [$hits[] | select(.env == $a.env)] as $mine
         | ([$mine[] | .open // (select(.over) | .ts)] | max // -1) as $since
         # A refusal has no time of its own: it stands for as long as chief would wait for a limit.
         | [$mine[] | select(.ts and .ts > $since) | if .until > 0 then .until else select(.ts > $now - 21600) | infinite end | select(. > $now)] as $shut

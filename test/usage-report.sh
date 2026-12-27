@@ -17,7 +17,9 @@ repo="$(cd -P "$repo" && pwd)"
 # One provider reported no usage at all, but did hit a limit and waited 60s.
 printf '%s\n' \
   "{\"v\":1,\"schema\":\"chief.event/1\",\"ts\":$now,\"runId\":\"null-provider\",\"repo\":\"$repo\",\"event\":\"agent.turn\",\"usage\":null,\"limit\":null}" \
+  "{\"v\":1,\"ts\":$now,\"runId\":\"null-provider\",\"repo\":\"$repo\",\"event\":\"story.passed\"}" \
   "{\"v\":1,\"schema\":\"chief.event/1\",\"ts\":$now,\"runId\":\"null-provider\",\"repo\":\"$repo\",\"event\":\"tasklist.rate-limit-wait\",\"usage\":null,\"limit\":{\"hit\":true,\"retry_at\":$((now + 60)),\"waits\":1,\"max_waits\":8}}" \
+  "{\"v\":1,\"ts\":$((now + 60)),\"runId\":\"null-provider\",\"repo\":\"$repo\",\"event\":\"run.finished\"}" \
   > "$WORK/runs/null-provider.events.jsonl"
 
 # A second provider reported usage on one turn and null on another.
@@ -36,6 +38,20 @@ jq -e '
   ([.runs[] | select(.run_id == "null-provider")][0].usage.input_tokens == null) and
   ([.runs[] | select(.run_id == "null-provider")][0].limits.incidents == 1)
 ' <<<"$json" >/dev/null || { echo "$json" >&2; fail "fixture aggregation did not preserve measured values, null usage, and limit wait"; }
+
+table="$(CHIEF_RUNS="$WORK/runs" bash "$ROOT/bin/chief" usage --repo "$repo")"
+[ "$(grep '^null-provider' <<<"$table" | cut -c33-39,40-54,86-97 | tr -s ' ')" = " 1 " ] || fail "a figure that is not known moved the others in its row: $table"
+
+# What the provider refused was no turn, a re-dispatch is no second limit, and a wait that was cut short is not counted in full.
+line() { printf '{"v":1,"ts":%s,"runId":"limited","repo":"%s","event":"%s","name":"t"%s}\n' "$((now - $1))" "$repo" "$2" "${3:-}"; }
+mkdir "$WORK/limited"
+{ line 900 run.started; line 800 agent.turn; line 800 tasklist.rate-limited ",\"limit\":{\"hit\":true,\"retry_at\":$((now - 100))}"
+  line 700 tasklist.re-dispatch ',"limit":{"hit":true}'; line 600 agent.turn ',"usage":{"cost_usd":0.1}'; line 500 agent.turn ',"usage":{"cost_usd":0.2}'; line 400 run.finished; echo 'torn {'; } > "$WORK/limited/limited.events.jsonl"
+json="$(CHIEF_RUNS="$WORK/limited" bash "$ROOT/bin/chief" usage --json 2> "$WORK/said")"
+jq -e --argjson eta "$((now - 100))" '.total == {turns:2, input_tokens:null, output_tokens:null, total_tokens:null, cost_usd:0.3, limit_incidents:1, wait_seconds:100, last_reset_eta:$eta}' <<<"$json" > /dev/null || fail "a limit: $json"
+grep -q '1 lines of the logs could not be read' "$WORK/said" || fail "a line that was cut off went unsaid"
+CHIEF_RUNS="$WORK/limited" bash "$ROOT/bin/chief" usage --prometheus > "$WORK/figures"
+for want in 'agent_turns{.*} 2' 'usage_limit_hits{.*} 1' 'usage_limit_wait_seconds{.*} 100' 'cost_usd{.*} 0.3'; do grep -q "^chief_$want\$" "$WORK/figures" || fail "the figures say otherwise, no $want: $(cat "$WORK/figures")"; done
 
 help="$(CHIEF_RUNS="$WORK/runs" bash "$ROOT/bin/chief" usage --help)"
 [[ "$help" == *"chief usage"* && "$help" == *"--json"* ]] || fail "usage --help omitted the command shape"

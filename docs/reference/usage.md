@@ -31,7 +31,8 @@ The JSON form is one document on stdout:
 ```
 
 Unavailable provider measurements are `null` in JSON and empty in the fixed-width
-human table; they are never reported as zero.
+human table; they are never reported as zero. `wait_seconds` is `null` too when there was a limit and no wait of
+known length. The table, the JSON and the figures below count the same turns, limits and waits.
 
 ## For a dashboard: `--prometheus` and `--otlp`
 

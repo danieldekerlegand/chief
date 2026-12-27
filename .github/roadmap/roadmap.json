@@ -1954,6 +1954,13 @@
           "blockers": 0,
           "majors": 1,
           "note": "The figures again: when a run ended on a usage limit, the time to try again was missing or out of date. Fixed, with four small ones: a live run that --days dropped, noise in summed costs, and two descriptions."
+        },
+        {
+          "at": "2026-12-27T01:22:45+00:00",
+          "score": 8,
+          "blockers": 0,
+          "majors": 0,
+          "note": "No serious fault. The older chief usage table counted refused requests as turns, re-dispatches as limits, and waits in full when they were cut short. The table, the JSON and the figures now count by the same rules."
         }
       ],
       "status": "in-progress"
@@ -2393,6 +2400,13 @@
           "blockers": 0,
           "majors": 1,
           "note": "chief run --local with a listed opencode account sent its turns to that account. A preset no longer uses the list. Also fixed: work in a later run opens an account again, what is said when all were refused, lists from Windows, and a linked folder of runs."
+        },
+        {
+          "at": "2026-12-27T01:22:45+00:00",
+          "score": 7,
+          "blockers": 0,
+          "majors": 1,
+          "note": "A --local run counted for the login that is there, so it could open a shut account or shut a good one. The log now has provider, account and preset as fields of their own, an account is known by its env file, and a bad list is never repeated on screen."
         }
       ]
     }
@@ -2404,12 +2418,12 @@
       "item": "otel-signals",
       "harness": "claude-code",
       "machine": "claude.ai cloud session",
-      "summary": "A local run no longer ends up on a listed account. Account picking and the dashboard figures are each with a critic.",
+      "summary": "chief usage and the dashboard figures now count alike, and an account is known by its env file. Both are back with critics.",
       "title": "Backlog and observatory UI",
-      "round": 9,
-      "updatedAt": "2026-12-27T01:13:46+00:00",
+      "round": 10,
+      "updatedAt": "2026-12-27T01:22:46+00:00",
       "stage": "critic"
     }
   ],
-  "updated": "2026-12-27T01:13:46+00:00"
+  "updated": "2026-12-27T01:22:46+00:00"
 }

@@ -1049,7 +1049,7 @@ EOF
 # become a second ledger: there is no state file, provider call, or registry mutation here.
 # Usage is nullable in the event schema, so blank measurements remain distinct from zero.
 cmd_usage() {
-  local files=() f rows totals row id turns in out total cost hits wait reset
+  local files=() f rows
   local days="" repo="" json=0 as="" cutoff now
   while [ $# -gt 0 ]; do
     case "$1" in
@@ -1063,7 +1063,7 @@ cmd_usage() {
     esac
     shift
   done
-  case "$json$as" in 0|1|0prometheus|0otlp) ;; *) echo 'chief usage: --json, --prometheus and --otlp are three forms of one report; choose one' >&2; return 2 ;; esac
+  case "$json$as" in 0|1|0prometheus|0otlp) ;; *) echo 'chief usage: --json, --prometheus and --otlp are forms of one report; choose one' >&2; return 2 ;; esac
   if [ -n "$days" ]; then
     case "$days" in ''|*[!0-9]*|0) echo 'chief usage: --days wants a positive integer' >&2; return 2 ;; esac
   fi
@@ -1076,9 +1076,9 @@ cmd_usage() {
   for f in "$CHIEF_RUNS"/*.events.jsonl; do
     [ -f "$f" ] && files+=("$f")
   done
+  # shellcheck source=engine/otlp.sh
+  . "$ENGINE/otlp.sh"
   if [ -n "$as" ]; then
-    # shellcheck source=engine/otlp.sh
-    . "$ENGINE/otlp.sh"
     # Not an empty report: that would take the place of the last good one.
     [ "${#files[@]}" -gt 0 ] || { echo "chief usage: no event logs in $CHIEF_RUNS" >&2; return 1; }
     chief_figures "$as" "$repo" "$cutoff" "$now" "$(events_live_ids)" "$VERSION" "${files[@]}" \
@@ -1093,28 +1093,25 @@ cmd_usage() {
     return 0
   fi
 
-  rows="$(jq -r -s --arg repo "$repo" --argjson cutoff "$cutoff" '
-    def present_sum($key):
-      [ .[] | .usage?[$key]? | select(type == "number") ] as $v
-      | if ($v|length) == 0 then "" else (($v|add)|tostring) end;
-    [ .[] | select((.ts // 0) >= $cutoff)
-      | select($repo == "" or (.repo? == $repo) or ((.repo? // "") | startswith($repo + "/"))) ] as $events
-    | $events
-    | group_by(.runId) | .[]
-    | [ .[] | select(.event == "agent.turn") ] as $turns
-    | [ .[] | select(.limit?.hit == true) ] as $limits
-    | ($limits | sort_by(.ts) | map(.limit.retry_at? | select(type == "number"))
-       | if length == 0 then "" else (.[-1]|tostring) end) as $reset
-    | ([ $limits[] | select((.limit.retry_at? | type) == "number")
-          | ((.limit.retry_at - .ts) | select(. > 0)) ] | add // 0) as $wait
-    | [((.[0].runId) // "unknown"), ($turns|length|tostring),
-       (present_sum("input_tokens")), (present_sum("output_tokens")),
-       (present_sum("total_tokens")), (present_sum("cost_usd")),
-       ($limits|length|tostring), ($wait|tostring), $reset] | @tsv
-  ' "${files[@]}")" || {
+  # Counted as the figures are: the same turns, and the same limits and waits.
+  rows="$(LC_ALL=C awk 1 "${files[@]}" | jq -Rnr --arg repo "$repo" --argjson cutoff "$cutoff" --argjson now "$now" --arg live "$(events_live_ids)" "$CHIEF_SIGNALS_JQ"'
+    def text: if . == null then "" else tostring end;
+    ($live | split("\n")) as $going
+    | [inputs | select(test("[^ \t\r]"))] as $lines | ($lines | known) as $read
+    | ($lines | length) - ($read | length),
+      ($read | map(select($repo == "" or .repo == $repo or ((.repo // "") | startswith($repo + "/")))) | group_by(.runId)[] | sort_by(.ts)
+        | (.[0].runId | IN($going[])) as $goes | select($goes or .[-1].ts >= $cutoff)
+        | [taken | select(.ts >= $cutoff)] as $turns | [limits($cutoff; $now; $goes)] as $limits
+        | def sum($key): [$turns[] | .usage | objects | .[$key] | numbers | select(sane and . >= 0)] | if length > 0 then add else null end;
+          [(.[0].runId // "unknown"), ($turns | length), sum("input_tokens"), sum("output_tokens"), sum("total_tokens"), (sum("cost_usd") | dollars),
+           ([$limits[] | select(.ts >= $cutoff)] | length), (if $limits == [] then 0 else [$limits[].waited | numbers] | if . == [] then null else add end end),
+           ([$limits[].retry | numbers] | max)] | map(text) | @tsv)
+  ')" || {
     echo "chief usage: could not read event logs in $CHIEF_RUNS" >&2
     return 1
   }
+  f="${rows%%$'\n'*}"; rows="${rows#"$f"}"; rows="${rows#$'\n'}"
+  [ "$f" -eq 0 ] || echo "chief usage: $f lines of the logs could not be read, so what they said is missing here" >&2
 
   if [ "$json" -eq 1 ]; then
     jq -n --arg repo "$repo" --argjson days "${days:-null}" --arg rows "$rows" '
@@ -1122,8 +1119,8 @@ cmd_usage() {
       def sum($i): (nums($i)|if length==0 then null else add end);
       ($rows|split("\n")|map(select(length>0)|split("\t"))) as $r |
       {chief:"usage",scope:{repo:(if $repo=="" then null else $repo end),days:$days},
-       runs:($r|map({run_id:.[0],turns:(.[1]|tonumber),usage:{input_tokens:(if .[2]=="" then null else (.[2]|tonumber) end),output_tokens:(if .[3]=="" then null else (.[3]|tonumber) end),total_tokens:(if .[4]=="" then null else (.[4]|tonumber) end),cost_usd:(if .[5]=="" then null else (.[5]|tonumber) end)},limits:{incidents:(.[6]|tonumber),wait_seconds:(.[7]|tonumber),last_reset_eta:(if .[8]=="" then null else (.[8]|tonumber) end)}})),
-       total:{turns:([$r[]|.[1]|tonumber]|add//0),input_tokens:sum(2),output_tokens:sum(3),total_tokens:sum(4),cost_usd:sum(5),limit_incidents:([$r[]|.[6]|tonumber]|add//0),wait_seconds:([$r[]|.[7]|tonumber]|add//0),last_reset_eta:([ $r[]|.[8]|select(length>0)|tonumber]|if length==0 then null else max end)}}
+       runs:($r|map({run_id:.[0],turns:(.[1]|tonumber),usage:{input_tokens:(if .[2]=="" then null else (.[2]|tonumber) end),output_tokens:(if .[3]=="" then null else (.[3]|tonumber) end),total_tokens:(if .[4]=="" then null else (.[4]|tonumber) end),cost_usd:(if .[5]=="" then null else (.[5]|tonumber) end)},limits:{incidents:(.[6]|tonumber),wait_seconds:(if .[7]=="" then null else (.[7]|tonumber) end),last_reset_eta:(if .[8]=="" then null else (.[8]|tonumber) end)}})),
+       total:{turns:([$r[]|.[1]|tonumber]|add//0),input_tokens:sum(2),output_tokens:sum(3),total_tokens:sum(4),cost_usd:(sum(5)|if . then . * 1e9 | round / 1e9 else . end),limit_incidents:([$r[]|.[6]|tonumber]|add//0),wait_seconds:(if $r == [] then 0 else sum(7) end),last_reset_eta:([ $r[]|.[8]|select(length>0)|tonumber]|if length==0 then null else max end)}}
     '
     return 0
   fi
@@ -1131,25 +1128,13 @@ cmd_usage() {
   printf 'Usage report · %s\n' "$CHIEF_RUNS"
   printf '%-32s %6s %14s %15s %14s %10s %6s %10s %16s\n' \
     'Run' 'Turns' 'Input tokens' 'Output tokens' 'Total tokens' 'Cost (USD)' 'Limits' 'Wait (s)' 'Last reset ETA'
-  printf '%s\n' "$rows" | while IFS="$(printf '\t')" read -r id turns in out total cost hits wait reset; do
-    printf '%-32s %6s %14s %15s %14s %10s %6s %10s %16s\n' \
-      "$id" "$turns" "$in" "$out" "$total" "$cost" "$hits" "$wait" "$reset"
-  done
-
-  totals="$(printf '%s\n' "$rows" | jq -r -R -s '
-    split("\n") | map(select(length > 0) | split("\t")) as $r
-    | ["TOTAL", ($r|map(.[1]|tonumber)|add|tostring),
-       (if ([$r[]|.[2]|select(length > 0)]|length)==0 then "" else ([$r[]|.[2]|tonumber]|add|tostring) end),
-       (if ([$r[]|.[3]|select(length > 0)]|length)==0 then "" else ([$r[]|.[3]|tonumber]|add|tostring) end),
-       (if ([$r[]|.[4]|select(length > 0)]|length)==0 then "" else ([$r[]|.[4]|tonumber]|add|tostring) end),
-       (if ([$r[]|.[5]|select(length > 0)]|length)==0 then "" else ([$r[]|.[5]|tonumber]|add|tostring) end),
-       ($r|map(.[6]|tonumber)|add|tostring), ($r|map(.[7]|tonumber)|add|tostring),
-       ([$r[]|.[8]|select(length > 0)]|if length == 0 then "" else .[-1] end)] | @tsv
-  ' )"
-  printf '%s\n' "$totals" | while IFS="$(printf '\t')" read -r id turns in out total cost hits wait reset; do
-    printf '%-32s %6s %14s %15s %14s %10s %6s %10s %16s\n' \
-      "$id" "$turns" "$in" "$out" "$total" "$cost" "$hits" "$wait" "$reset"
-  done
+  # awk, because a shell that reads fields between tabs runs the empty ones together.
+  printf '%s\n' "$rows" | LC_ALL=C awk -F '\t' -v line='%-32s %6s %14s %15s %14s %10s %6s %10s %16s\n' '
+    NF { printf line, $1, $2, $3, $4, $5, $6, $7, $8, $9
+         for (n = 2; n < 9; n++) if ($n != "") { sum[n] += $n; known[n] = 1 }
+         if ($9 + 0 > last + 0) last = $9 }
+    END { for (n = 2; n < 9; n++) sum[n] = !known[n] ? "" : n == 6 ? sum[n] "" : sprintf("%.0f", sum[n])
+          printf line, "TOTAL", sum[2], sum[3], sum[4], sum[5], sum[6], sum[7], sum[8], last }'
 }
 
 # chief models [provider] — what to pass to --model. Delegates to each provider's own

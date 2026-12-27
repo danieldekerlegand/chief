@@ -32,6 +32,19 @@ CHIEF_SIGNALS_JQ='
   # The engine reports a turn before it knows that the provider refused it. Such a one, with nothing spent, was none.
   def refused($next): .event == "agent.turn" and ($next.event // "" | IN("tasklist.rate-limit-wait", "tasklist.rate-limited", "tasklist.provider-unavailable"))
     and ([.usage | objects | .input_tokens, .output_tokens, .total_tokens, .cost_usd | numbers | select(. > 0)] | length == 0);
+  # The turns that a run took, from its lines in their order.
+  def taken: group_by(.name)[] | . as $said | to_entries[] | .key as $n | .value | select(.event == "agent.turn" and (refused($said[$n + 1]) | not));
+  # The usage limits of a run, from its lines in their order: when each was hit, when chief meant to try again, and how
+  # long was waited after $cutoff. A wait is over at that time, or before it, when the tasklist went on or the run ended.
+  # One that nothing followed in a run that was killed, or that chief was not going to end by itself, has no known length.
+  def limits($cutoff; $now; $live): . as $all | ([.[] | select(.event == "run.finished") | .ts][-1]) as $over
+    | to_entries[] | .key as $n | .value | select(.event == "tasklist.rate-limit-wait" or .event == "tasklist.rate-limited") | . as $hit
+    | ([first($all[$n + 1:][] | select(.name == $hit.name) | .ts)][0]
+        // (if $live and $over == null then $now elif .event == "tasklist.rate-limit-wait" then $over else null end)) as $on
+    | ([.limit.retry_at?, $on | numbers | select(sane)] | if length == 2 then min else null end) as $until | select(.ts >= $cutoff or ($until // 0) > $cutoff)
+    | {ts, retry: ([.limit.retry_at? | numbers | select(sane)][0]), waited: (if $until then [$until - ([$hit.ts, $cutoff] | max), 0] | max else null end)};
+  # No sum of dollars is that exact, and adding them up leaves noise in the last digits.
+  def dollars: if . then . * 1e9 | round / 1e9 else . end;
   # The readable lines, each with its number.
   def known: [to_entries[] | .key as $n | .value | (try fromjson catch null)
     | select(type == "object" and .v == 1 and (.ts | type == "number" and . >= 0 and . < 1e10) and (.event | type) == "string"
@@ -110,7 +123,8 @@ chief_figures() {
     | [inputs | select(test("[^ \t\r]"))] as $lines | ($lines | known) as $read
     | [ $read | map(select(.runId | type == "string" and . != "")) | group_by(.runId)[] | sort_by(.ts) | select(of_a_run)
         | ([.[].repo | strings][0]) as $path | select($repo == "" or $path == $repo or ($path // "" | startswith($repo + "/")))
-        | ([.[] | select(.event == "run.started") | .detail // "" | capture("(^| )provider=(?<is>[^ ]+)").is][0]) as $provider
+        # Before 0.9.143 only the sentence said it.
+        | ([.[] | select(.event == "run.started") | .run.provider? // (.detail // "" | capture("(^| )provider=(?<is>[^ ]+)").is)][0]) as $provider
         | {by: [($path // null | if . then split("/") | map(select(. != ""))[-1] else null end), $path, $provider], all: ., in: map(select(.ts >= $cutoff)),
            last: .[-1].ts, over: ([.[] | select(.event == "run.finished")][-1]), start: ([.[] | select(.event == "run.started")][0].ts)}
         | .state = if .over then .over.state // "unknown" elif .all[0].runId | IN($going[]) then "running" else "unfinished" end
@@ -120,17 +134,9 @@ chief_figures() {
     | [ $runs[] | . as $run | .all | map(select(.name != null)) | group_by(.name)[] | select(any(.[]; .event == "tasklist.launched") and .[-1].ts >= $cutoff)
         | ([.[] | select(.event == "tasklist.launched" or ends)][-1]) as $stop
         | {by: ($run.by + [if $stop.event != "tasklist.launched" then $stop.event | ltrimstr("tasklist.") elif $run.state == "running" then "running" else "unfinished" end]), what: 1} ] as $tasklists
-    | [ $runs[] | . as $run | .all | map(select(.name != null)) | group_by(.name)[] | to_entries as $said | $said[] | .key as $n | .value
-        | select(.event == "agent.turn" and .ts >= $cutoff)
-        | select(refused($said[$n + 1].value) | not)
+    | [ $runs[] | . as $run | .all | taken | select(.ts >= $cutoff)
         | {by: ($run.by + [.usage | objects | .model | strings] | .[3] //= null), what: .} ] as $turns
-    # A wait is over when chief meant to try again, or before it, when the tasklist went on or the run ended. One
-    # that nothing followed in a run that was killed, or that chief was not going to end by itself, has no known length.
-    | [ $runs[] | . as $run | .all | to_entries[] | .key as $n | .value | select(.event == "tasklist.rate-limit-wait" or .event == "tasklist.rate-limited") | . as $hit
-        | ([$run.all[$n + 1:][] | select(.name == $hit.name) | .ts][0]
-            // (if $run.state == "running" then $now elif .event == "tasklist.rate-limit-wait" then $run.over.ts else null end)) as $on
-        | ([.limit.retry_at?, $on | numbers | select(sane)] | if length == 2 then min else null end) as $until | select(.ts >= $cutoff or ($until // 0) > $cutoff)
-        | {by: $run.by, what: {retry: .limit.retry_at?, waited: (if $until then [$until - ([$hit.ts, $cutoff] | max), 0] | max else null end)}} ] as $limits
+    | [ $runs[] | . as $run | .all | limits($cutoff; $now; $run.state == "running") | {by: $run.by, what: .} ] as $limits
     | [ ($runs | map({by: (.by + [.state]), what: 1}) | each($who + ["outcome"]; figure("runs"; "Runs, by how they ended."; "{run}"; length))),
         ($runs | map({by, what: .}) | each($who;
             figure("run_seconds"; "Time that finished runs took."; "s"; [.[] | select(.over and .start) | .over.ts - ([.start, $cutoff] | max)] | if length > 0 then add else null end),
@@ -143,14 +149,15 @@ chief_figures() {
             figure("input_tokens"; "Input tokens, as the provider reported them."; "{token}"; reported("input_tokens")),
             figure("output_tokens"; "Output tokens, as the provider reported them."; "{token}"; reported("output_tokens")),
             figure("total_tokens"; "Total tokens, where the provider reported a total of its own."; "{token}"; reported("total_tokens")),
-            figure("cost_usd"; "Cost in US dollars, as the provider reported it."; "{USD}"; reported("cost_usd") | if . then . * 1e6 | round / 1e6 else . end))),
-        ($turns | map(. as $turn | [["tokens", ["input_tokens", "output_tokens", "total_tokens"]], ["cost", ["cost_usd"]], ["time", ["duration_ms"]]][] as [$of, $keys]
-            | {by: ($turn.by + [$of]), what: (if [$turn.what.usage | objects as $u | $keys[] | $u[.] | numbers] | length > 0 then 0 else 1 end)}) | each($who + ["model", "of"];
+            figure("cost_usd"; "Cost in US dollars, as the provider reported it."; "{USD}"; reported("cost_usd") | dollars))),
+        ($turns | map(. as $turn | ([$turn.what.usage | objects][0] // {}) as $said
+            | [["tokens", ["input_tokens", "output_tokens"]], ["cost", ["cost_usd"]], ["time", ["duration_ms"]]][] as [$of, $keys]
+            | {by: ($turn.by + [$of]), what: (if all($keys[]; $said[.] | type == "number") or ($of == "tokens" and ($said.total_tokens | type == "number")) then 0 else 1 end)}) | each($who + ["model", "of"];
             figure("agent_turns_unmeasured"; "Turns for which the provider did not report this."; "{turn}"; add))),
         (($lines | length) - ($read | length) | if . > 0 then figure("unreadable_lines"; "Lines of the logs that could not be read, so that what they said is missing here."; "{line}"; .) + {labels: {}} else empty end),
         ($limits | each($who;
             figure("usage_limit_wait_seconds"; "Time that tasklists waited after a usage limit, up to when chief meant to try again, added up."; "s"; [.[].waited | numbers] | if length > 0 then add else null end),
-            figure("usage_limit_retry_timestamp_seconds"; "The latest time at which chief meant to try again after a usage limit."; "s"; [.[].retry | numbers | select(sane)] | max))) ]
+            figure("usage_limit_retry_timestamp_seconds"; "The latest time at which chief meant to try again after a usage limit."; "s"; [.[].retry | numbers] | max))) ]
     | group_by(.name)
     | if $form == "otlp" then {resourceMetrics: [{resource: {attributes: [attr("service.name"; "chief")]}, scopeMetrics: [{scope: {name: "chief.usage", version: $version},
           metrics: map({name: .[0].name, description: .[0].help, unit: .[0].unit, gauge: {dataPoints: map({timeUnixNano: ($now * 1000 | tostring + "000000"), asDouble: .value,

@@ -3,7 +3,7 @@
 > **Status:** Current · **Updated:** 2026-12-27 · **Owner:** chief
 
 By default a chief run spends **whatever account the invoking shell already carries**:
-`engine/agent.sh` execs the provider CLI (`claude`, `devin`, `opencode`, `amp`) and it
+`engine/agent.sh` execs the provider CLI (`claude`, `devin`, `opencode`, `amp`, `codex`) and it
 inherits the environment, so it authenticates the same way it would if you had typed
 the command yourself.
 
@@ -136,6 +136,7 @@ documentation. The common shapes:
 | `opencode` | the provider credential its configured backend reads (`ANTHROPIC_API_KEY`, `OPENAI_API_KEY`, an OpenAI-compatible `OPENAI_BASE_URL` + key — see [`docs/guides/local-inference-preset.md`](../guides/local-inference-preset.md)), and/or `XDG_CONFIG_HOME` to swap its `opencode/` auth store |
 | `devin` | its API/session credential, and/or the config home its `devin` CLI login is stored under |
 | `amp` | its API key (`AMP_API_KEY`) and/or its config home |
+| `codex` | its API key (`OPENAI_API_KEY`) and/or its config home (`CODEX_HOME`) |
 
 Two rules make the "and/or config home" case work: put **every** variable that account
 needs in one file (there is no merging of designations), and remember the seam only
@@ -162,7 +163,7 @@ accounts: this run is on pool-b
 ```
 
 - **What it knows** is what chief wrote down itself: the [event log](events.md) of a run has the run's account and every
-  usage limit that it hit. Nobody is asked, so a limit that you hit outside chief is not known, and the run finds out.
+  usage limit that it hit. A run that chief only suspects of having hit one does not count. Nobody is asked, so a limit that you hit outside chief is not known, and the run finds out.
 - **Shut** is an account whose limit has not lifted yet, by the time at which chief meant to try again: the one the
   provider named, or an hour where it named none, and never more than six. So a weekly limit is tried again after six
   hours. An account that was refused because nothing is left to spend, or because its credential is wrong, is shut for six
@@ -171,12 +172,15 @@ accounts: this run is on pool-b
 - **When all are shut**, chief says which opens first and starts there. The run then waits as any run at its limit does.
   When all of them were refused, nothing says which opens first: the run tries the first again, and stops if it is refused.
 - **An account that you name wins.** With `--account-env`, `--account-label` or either of their settings, the list is not read.
-- **`--local`, or any other preset, does not use the list**: it brings an endpoint and a key of its own.
+- **`--local`, or any other preset, does not use the list**: it brings an endpoint and a key of its own, and what
+  happens there says nothing about an account.
 - **Without a list, nothing changes.** The same holds when it has no account for the run's provider.
 - **A list that cannot be used stops the run** before it begins, with the line that is wrong: chief never falls back to an
   account you did not choose. That includes an env file that is not there.
 - **No credential is read here.** Chief looks whether the env file is there, and opens it only for the agent's turn, as above.
-- **The account is known by its name.** Keep a name for the same account, also when you use `--account-label` by hand.
+- **An account is known by its env file**, whatever name a run had: keep the file where it is. A run without one counts for
+  the `-` line.
+- **A run inside an agent's turn** keeps the account of the run around it, and does not use the list.
 - The list can be elsewhere, with `CHIEF_ACCOUNTS_FILE`. `chief run -n` shows what would be picked.
 
 Two runs that start at the same time pick the same account. A run that hits its limit stays on its account and waits.
