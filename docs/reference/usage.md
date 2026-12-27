@@ -62,7 +62,7 @@ a trace is [`chief events --otlp`](events.md#as-an-opentelemetry-trace-chief-eve
 | `chief_input_tokens`, `chief_output_tokens`, `chief_total_tokens` | tokens | `model` |
 | `chief_cost_usd` | cost | `model` |
 | `chief_usage_limit_hits` | times that a provider said its limit was reached | |
-| `chief_usage_limit_wait_seconds` | time that tasklists waited before chief tried again, added up: four that wait an hour side by side make four hours | |
+| `chief_usage_limit_wait_seconds` | time that tasklists waited, up to when chief meant to try again, added up: four that wait an hour side by side make four hours | |
 | `chief_usage_limit_retry_timestamp_seconds` | the latest time at which chief meant to try again | |
 | `chief_unreadable_lines` | lines of the logs that could not be read, for the whole host and only when there are any | |
 
@@ -72,6 +72,10 @@ a trace is [`chief events --otlp`](events.md#as-an-opentelemetry-trace-chief-eve
   those, and `chief_agent_turns_unmeasured` says how many are not in it.
 - **When chief tries again is not when the limit lifts.** Chief takes the time from the provider's message where it can read
   one, and a time of its own where it cannot, and never waits more than six hours at once.
+- **A wait can last longer than its figure.** Chief starts a tasklist again once nothing else is running, and that extra time is
+  not in it. A wait of unknown length, as when the run was killed in the middle, is in `chief_usage_limit_hits` only.
+- **`chief_input_tokens` is what the provider prints as input.** Claude prints what it read from or wrote to its cache
+  elsewhere, and chief does not record that, so the figure can be far below what was sent. The cost has it all.
 - **`--days N` counts what happened in those days.** Of a run or a wait that began before them, only the part inside counts.
   A run or a tasklist counts whole, by how it ended.
 - **They are gauges, not counters**: each is a sum over the logs that chief still has, 14 days of them unless

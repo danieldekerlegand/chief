@@ -60,6 +60,8 @@ has 'chief_runs{repo="o\"dd\\",path="/srv/o\"dd\\",outcome="unfinished"} 1' "PAR
 has 'chief_tasklists{repo="o\"dd\\",path="/srv/o\"dd\\",outcome="rate-limited"} 1' "PART A"
 [ "$(grep -v '^#' "$WORK/out" | sed 's/ [^ ]*$//' | sort | uniq -d)" = "" ] || fail "PART A · a line twice"
 [ "$(grep -c '^# TYPE chief_runs ' "$WORK/out")" = 1 ] || fail "PART A · a type twice"
+C='repo="o\"dd\\",path="/srv/o\"dd\\"'
+has "chief_usage_limit_retry_timestamp_seconds{$C} $((NOW - 100))" "PART A · a wait of unknown length still has its time to try again"
 has "chief_unreadable_lines 1" "PART A · a torn line, and the next log is whole"
 # A run that began three days ago and ended within the last one: only that day counts.
 say long /srv/long 259200 run.started '{detail:"provider=claude"}'; say long /srv/long 259000 tasklist.launched '{name:"l"}'
@@ -68,6 +70,16 @@ say long /srv/long 75000 agent.turn '{name:"l", usage:{cost_usd:2}}'; say long /
 figures --days 1; L='repo="long",path="/srv/long",provider="claude"'; has "chief_cost_usd{$L} 2" "PART A · --days"
 for part in run_seconds:16400 usage_limit_wait_seconds:6400; do got="$(sed -n "s/^chief_${part%:*}{$(printf '%s' "$L" | sed 's#/#.#g')} //p" "$WORK/out")"
   [ "$((got - ${part#*:}))" -ge -60 ] && [ "$((got - ${part#*:}))" -le 60 ] || fail "PART A · --days cuts ${part%:*}: $got"; done
+# Parked for good after a limit that was waited out: the later time counts. One that goes on in silence is still a run.
+say park /srv/park 900 run.started '{detail:"provider=claude"}'; say park /srv/park 800 tasklist.rate-limit-wait "{name:\"p\", limit:{retry_at:$((NOW - 700))}}"
+say park /srv/park 690 agent.turn '{name:"p", usage:{cost_usd:0.1}}'; say park /srv/park 680 agent.turn '{name:"p", usage:{cost_usd:0.2}}'
+say park /srv/park 600 tasklist.rate-limited "{name:\"p\", limit:{retry_at:$((NOW + 500))}}"; say park /srv/park 599 run.finished '{state:"held"}'
+sed 's/"two"/"quiet"/; s/"ts":[0-9]*/"ts":'$((NOW - 100000))'/' "$CHIEF_RUNS/two.events.jsonl" | sed 's#/srv/api#/srv/quiet#' > "$CHIEF_RUNS/quiet.events.jsonl"
+printf 'pid=%s\nrunid=quiet\n' "$$" > "$CHIEF_RUNS/quiet.run"
+figures --days 1; P='repo="park",path="/srv/park",provider="claude"'; has "chief_usage_limit_retry_timestamp_seconds{$P} $((NOW + 500))" "PART A · parked, and the run is over"
+has "chief_usage_limit_wait_seconds{$P} 100" "PART A · only the wait that is known"; has "chief_cost_usd{$P} 0.3" "PART A · no noise in a sum"
+has 'chief_runs{repo="quiet",path="/srv/quiet",provider="codex",outcome="running"} 1' "PART A · --days, and a run that goes on"
+rm "$CHIEF_RUNS/park.events.jsonl" "$CHIEF_RUNS/quiet.events.jsonl" "$CHIEF_RUNS/quiet.run"
 figures --repo "$WORK"; grep -v unreadable "$WORK/out" > "$WORK/none" || true; [ ! -s "$WORK/none" ] || fail "PART A · another repository"
 echo "  ok   PART A — outcomes, times, tokens, cost and limits, by repository and provider"
 

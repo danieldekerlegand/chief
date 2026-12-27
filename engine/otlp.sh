@@ -114,7 +114,7 @@ chief_figures() {
         | {by: [($path // null | if . then split("/") | map(select(. != ""))[-1] else null end), $path, $provider], all: ., in: map(select(.ts >= $cutoff)),
            last: .[-1].ts, over: ([.[] | select(.event == "run.finished")][-1]), start: ([.[] | select(.event == "run.started")][0].ts)}
         | .state = if .over then .over.state // "unknown" elif .all[0].runId | IN($going[]) then "running" else "unfinished" end
-        | select(.in | length > 0) ] as $runs
+        | select(.state == "running" or (.in | length > 0)) ] as $runs
     | ["repo", "path", "provider"] as $who
     # A tasklist counts once for each run, by the last end that it came to there.
     | [ $runs[] | . as $run | .all | map(select(.name != null)) | group_by(.name)[] | select(any(.[]; .event == "tasklist.launched") and .[-1].ts >= $cutoff)
@@ -130,7 +130,7 @@ chief_figures() {
         | ([$run.all[$n + 1:][] | select(.name == $hit.name) | .ts][0]
             // (if $run.state == "running" then $now elif .event == "tasklist.rate-limit-wait" then $run.over.ts else null end)) as $on
         | ([.limit.retry_at?, $on | numbers | select(sane)] | if length == 2 then min else null end) as $until | select(.ts >= $cutoff or ($until // 0) > $cutoff)
-        | {by: $run.by, what: {retry: .limit.retry_at?, waited: ($until | numbers | [. - ([$hit.ts, $cutoff] | max), 0] | max)}} ] as $limits
+        | {by: $run.by, what: {retry: .limit.retry_at?, waited: (if $until then [$until - ([$hit.ts, $cutoff] | max), 0] | max else null end)}} ] as $limits
     | [ ($runs | map({by: (.by + [.state]), what: 1}) | each($who + ["outcome"]; figure("runs"; "Runs, by how they ended."; "{run}"; length))),
         ($runs | map({by, what: .}) | each($who;
             figure("run_seconds"; "Time that finished runs took."; "s"; [.[] | select(.over and .start) | .over.ts - ([.start, $cutoff] | max)] | if length > 0 then add else null end),
@@ -143,13 +143,13 @@ chief_figures() {
             figure("input_tokens"; "Input tokens, as the provider reported them."; "{token}"; reported("input_tokens")),
             figure("output_tokens"; "Output tokens, as the provider reported them."; "{token}"; reported("output_tokens")),
             figure("total_tokens"; "Total tokens, where the provider reported a total of its own."; "{token}"; reported("total_tokens")),
-            figure("cost_usd"; "Cost in US dollars, as the provider reported it."; "{USD}"; reported("cost_usd")))),
+            figure("cost_usd"; "Cost in US dollars, as the provider reported it."; "{USD}"; reported("cost_usd") | if . then . * 1e6 | round / 1e6 else . end))),
         ($turns | map(. as $turn | [["tokens", ["input_tokens", "output_tokens", "total_tokens"]], ["cost", ["cost_usd"]], ["time", ["duration_ms"]]][] as [$of, $keys]
             | {by: ($turn.by + [$of]), what: (if [$turn.what.usage | objects as $u | $keys[] | $u[.] | numbers] | length > 0 then 0 else 1 end)}) | each($who + ["model", "of"];
             figure("agent_turns_unmeasured"; "Turns for which the provider did not report this."; "{turn}"; add))),
         (($lines | length) - ($read | length) | if . > 0 then figure("unreadable_lines"; "Lines of the logs that could not be read, so that what they said is missing here."; "{line}"; .) + {labels: {}} else empty end),
         ($limits | each($who;
-            figure("usage_limit_wait_seconds"; "Time that tasklists waited before chief tried again after a usage limit, added up."; "s"; [.[].waited] | if length > 0 then add else null end),
+            figure("usage_limit_wait_seconds"; "Time that tasklists waited after a usage limit, up to when chief meant to try again, added up."; "s"; [.[].waited | numbers] | if length > 0 then add else null end),
             figure("usage_limit_retry_timestamp_seconds"; "The latest time at which chief meant to try again after a usage limit."; "s"; [.[].retry | numbers | select(sane)] | max))) ]
     | group_by(.name)
     | if $form == "otlp" then {resourceMetrics: [{resource: {attributes: [attr("service.name"; "chief")]}, scopeMetrics: [{scope: {name: "chief.usage", version: $version},
