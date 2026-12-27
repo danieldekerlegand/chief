@@ -109,7 +109,7 @@ run spends so an operator can see it, and never publishes what that account is:
 | --- | --- |
 | run registry (`$CHIEF_RUNS/<pid>.run`) | `account=<env-file path>` · `accountlabel=<label>` |
 | `chief ps` / `chief monitor` | an `acct:<label>` segment on the run header |
-| the event stream (`run.started` detail) | `account=<label>` |
+| the event stream (`run.started`) | `run.account`, the label, and `run.account_env`, the env file's path; the label is in `detail` too |
 | `chief run --headless` summary JSON | `account:{label,envFile}` (both `null` when undesignated) |
 | `CHIEF_VERBOSE` / `chief run -V` trace | `account=<label> env=<path>`, plus the **count** of variables applied |
 | per-iteration logs (`chief logs`), `*.live.json`, `.chief/state/`, commits | nothing about the account's values |
@@ -145,7 +145,7 @@ switched this way, and needs one container or one user per account instead.
 
 ## Let chief pick
 
-List the accounts of this machine in `~/.chief/accounts.list`, one on a line and the one you like best first: a name,
+List the accounts of this machine in `~/.chief/accounts.list`, or `$CHIEF_PREFIX/accounts.list` where that is set, one on a line and the one you like best first: a name,
 the provider, and the whole path of its env file. A `-` in place of the path is the login that is there anyway.
 
 ```
@@ -178,7 +178,7 @@ accounts: this run is on pool-b
 - **A list that cannot be used stops the run** before it begins, with the line that is wrong: chief never falls back to an
   account you did not choose. That includes an env file that is not there.
 - **No credential is read here.** Chief looks whether the env file is there, and opens it only for the agent's turn, as above.
-- **An account is known by its env file**, whatever name a run had: keep the file where it is. A run without one counts for
+- **An account is known by its env file**, whatever name a run had and however its path was written: keep the file where it is. A run without one counts for
   the `-` line.
 - **A run inside an agent's turn** keeps the account of the run around it, and does not use the list.
 - The list can be elsewhere, with `CHIEF_ACCOUNTS_FILE`. `chief run -n` shows what would be picked.

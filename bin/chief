@@ -273,7 +273,8 @@ run flags:
                      reach argv; unreadable = a launch error, never a silent fall-back to the
                      inherited account. Also settable as CHIEF_ACCOUNT_ENV_FILE (environment or
                      .chief/config). A run has ONE account. When none is named and there is a list of
-                     them in ~/.chief/accounts.list (NAME PROVIDER ENV-FILE on a line), the run starts
+                     them in \$CHIEF_PREFIX/accounts.list, which is in ~/.chief unless you moved it (NAME
+                     PROVIDER ENV-FILE on a line), the run starts
                      on the first that is not at its usage limit, or on the one that opens first:
                      docs/reference/account-credentials.md
       --account-label NAME
@@ -767,11 +768,11 @@ cmd_run() {
   account_env="${account_env:-${CHIEF_ACCOUNT_ENV_FILE:-}}"
   # Nobody named one: take it from the accounts that are listed on this machine, if any are. A preset brings an
   # endpoint and a credential of its own, and an account's would take their place: a paid one under --local.
+  # shellcheck source=engine/accounts.sh
+  . "$ENGINE/accounts.sh"
   if [ -z "$preset$account_env$account_label${CHIEF_ACCOUNT_LABEL:-}" ]; then
     # shellcheck source=engine/otlp.sh
     . "$ENGINE/otlp.sh"
-    # shellcheck source=engine/accounts.sh
-    . "$ENGINE/accounts.sh"
     account_pick "$provider" || exit 2
     account_env="$ACCOUNT_PICK_ENV" account_label="$ACCOUNT_PICK_LABEL"
   fi
@@ -781,6 +782,7 @@ cmd_run() {
       echo "--account-env: no readable credential env file at $account_env" >&2
       exit 2
     fi
+    account_env="$(account_path "$account_env")"
     export CHIEF_ACCOUNT_ENV_FILE="$account_env"
   else
     unset CHIEF_ACCOUNT_ENV_FILE
@@ -1120,7 +1122,7 @@ cmd_usage() {
       ($rows|split("\n")|map(select(length>0)|split("\t"))) as $r |
       {chief:"usage",scope:{repo:(if $repo=="" then null else $repo end),days:$days},
        runs:($r|map({run_id:.[0],turns:(.[1]|tonumber),usage:{input_tokens:(if .[2]=="" then null else (.[2]|tonumber) end),output_tokens:(if .[3]=="" then null else (.[3]|tonumber) end),total_tokens:(if .[4]=="" then null else (.[4]|tonumber) end),cost_usd:(if .[5]=="" then null else (.[5]|tonumber) end)},limits:{incidents:(.[6]|tonumber),wait_seconds:(if .[7]=="" then null else (.[7]|tonumber) end),last_reset_eta:(if .[8]=="" then null else (.[8]|tonumber) end)}})),
-       total:{turns:([$r[]|.[1]|tonumber]|add//0),input_tokens:sum(2),output_tokens:sum(3),total_tokens:sum(4),cost_usd:(sum(5)|if . then . * 1e9 | round / 1e9 else . end),limit_incidents:([$r[]|.[6]|tonumber]|add//0),wait_seconds:(if $r == [] then 0 else sum(7) end),last_reset_eta:([ $r[]|.[8]|select(length>0)|tonumber]|if length==0 then null else max end)}}
+       total:{turns:([$r[]|.[1]|tonumber]|add//0),input_tokens:sum(2),output_tokens:sum(3),total_tokens:sum(4),cost_usd:(sum(5)|if . then . * 1e9 | round / 1e9 else . end),limit_incidents:([$r[]|.[6]|tonumber]|add//0),wait_seconds:((sum(7) // 0) as $all | if $all == 0 and any($r[]; .[7] == "") then null else $all end),last_reset_eta:([ $r[]|.[8]|select(length>0)|tonumber]|if length==0 then null else max end)}}
     '
     return 0
   fi
@@ -1132,8 +1134,10 @@ cmd_usage() {
   printf '%s\n' "$rows" | LC_ALL=C awk -F '\t' -v line='%-32s %6s %14s %15s %14s %10s %6s %10s %16s\n' '
     NF { printf line, $1, $2, $3, $4, $5, $6, $7, $8, $9
          for (n = 2; n < 9; n++) if ($n != "") { sum[n] += $n; known[n] = 1 }
+         if ($8 == "") unknown = 1
          if ($9 + 0 > last + 0) last = $9 }
-    END { for (n = 2; n < 9; n++) sum[n] = !known[n] ? "" : n == 6 ? sum[n] "" : sprintf("%.0f", sum[n])
+    END { if (unknown && !sum[8]) known[8] = 0
+          for (n = 2; n < 9; n++) sum[n] = !known[n] ? "" : n == 6 ? sprintf("%.15g", sum[n]) : sprintf("%.0f", sum[n])
           printf line, "TOTAL", sum[2], sum[3], sum[4], sum[5], sum[6], sum[7], sum[8], last }'
 }
 

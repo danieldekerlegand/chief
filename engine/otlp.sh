@@ -29,18 +29,19 @@ CHIEF_SIGNALS_JQ='
   def ends: (.event | startswith("tasklist.")) and .event != "tasklist.rate-limit-wait" and (.state as $state
     | ["done", "failed", "blocked", "paused", "rate-limited", "provider-unavailable", "awaiting-review",
        "awaiting-approval", "awaiting-decision", "decision-declined", "retired"] | index([$state]) != null);
-  # The engine reports a turn before it knows that the provider refused it. Such a one, with nothing spent, was none.
-  def refused($next): .event == "agent.turn" and ($next.event // "" | IN("tasklist.rate-limit-wait", "tasklist.rate-limited", "tasklist.provider-unavailable"))
-    and ([.usage | objects | .input_tokens, .output_tokens, .total_tokens, .cost_usd | numbers | select(. > 0)] | length == 0);
+  # Whether line $n of what a tasklist said is a turn that never was: the engine reports one before it knows that the
+  # provider refused it. Nothing was spent on it, and no story was passed in it.
+  def refused($said; $n): ($said[$n + 1]) as $next | $said[$n].event == "agent.turn" and ($n == 0 or $said[$n - 1].event != "story.passed") and ($next.event // "" | IN("tasklist.rate-limit-wait", "tasklist.rate-limited", "tasklist.provider-unavailable"))
+    and ([$said[$n].usage | objects | .input_tokens, .output_tokens, .total_tokens, .cost_usd | numbers | select(. > 0)] | length == 0);
   # The turns that a run took, from its lines in their order.
-  def taken: group_by(.name)[] | . as $said | to_entries[] | .key as $n | .value | select(.event == "agent.turn" and (refused($said[$n + 1]) | not));
+  def taken: group_by(.name)[] | . as $said | to_entries[] | .key as $n | .value | select(.event == "agent.turn" and (refused($said; $n) | not));
   # The usage limits of a run, from its lines in their order: when each was hit, when chief meant to try again, and how
   # long was waited after $cutoff. A wait is over at that time, or before it, when the tasklist went on or the run ended.
   # One that nothing followed in a run that was killed, or that chief was not going to end by itself, has no known length.
-  def limits($cutoff; $now; $live): . as $all | ([.[] | select(.event == "run.finished") | .ts][-1]) as $over
+  def limits($cutoff; $now; $live): . as $all | ([.[] | select(.event == "run.finished")][-1]) as $over
     | to_entries[] | .key as $n | .value | select(.event == "tasklist.rate-limit-wait" or .event == "tasklist.rate-limited") | . as $hit
     | ([first($all[$n + 1:][] | select(.name == $hit.name) | .ts)][0]
-        // (if $live and $over == null then $now elif .event == "tasklist.rate-limit-wait" then $over else null end)) as $on
+        // (if $live and $over == null then $now elif .event == "tasklist.rate-limit-wait" or $over.state == "interrupted" then $over.ts else null end)) as $on
     | ([.limit.retry_at?, $on | numbers | select(sane)] | if length == 2 then min else null end) as $until | select(.ts >= $cutoff or ($until // 0) > $cutoff)
     | {ts, retry: ([.limit.retry_at? | numbers | select(sane)][0]), waited: (if $until then [$until - ([$hit.ts, $cutoff] | max), 0] | max else null end)};
   # No sum of dollars is that exact, and adding them up leaves noise in the last digits.

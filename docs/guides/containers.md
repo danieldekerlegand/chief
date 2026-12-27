@@ -28,7 +28,7 @@ docker run --rm \
 
 | variable | what it settles | default without it |
 |---|---|---|
-| `CHIEF_PREFIX` | all host-wide state: `runs/`, `repos`, `worktrees/` | `$HOME/.chief`, then `$XDG_STATE_HOME/chief`, then `${TMPDIR:-/tmp}/chief-<uid>` |
+| `CHIEF_PREFIX` | all host-wide state: `runs/`, `repos`, `worktrees/`, and the [list of accounts](../reference/account-credentials.md#let-chief-pick) if you keep one | `$HOME/.chief`, then `$XDG_STATE_HOME/chief`, then `${TMPDIR:-/tmp}/chief-<uid>` |
 | `CHIEF_WORKTREE_ROOT` | the worktree tree only, relocatable off the prefix | `<prefix>/worktrees` |
 | `CHIEF_RUNS` / `CHIEF_REPOS` | the run registry / known-repos list, each on its own | `<prefix>/runs`, `<prefix>/repos` |
 | `CHIEF_GIT_SAFE_DIRECTORY` | **opt-in**: makes git operate on a repo owned by another uid | unset — chief refuses up front with a diagnosis |

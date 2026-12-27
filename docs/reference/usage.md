@@ -53,16 +53,16 @@ a trace is [`chief events --otlp`](events.md#as-an-opentelemetry-trace-chief-eve
 
 | Figure | What it is | Also by |
 |---|---|---|
-| `chief_runs` | runs, by how they ended: the state of `run.finished`, or `running`, or `unfinished` for one that was killed | `outcome` |
+| `chief_runs` | runs, by how they ended: the state of `run.finished`, or `running`, or `unfinished` for one that was killed, or that goes on where chief cannot see it, as in another container | `outcome` |
 | `chief_tasklists` | tasklists that were started, by the last end each came to in a run: `merged`, `verify-failed`, `rate-limited` and so on | `outcome` |
 | `chief_run_seconds` | time that finished runs took | |
 | `chief_last_run_end_timestamp_seconds` | when a run last finished | |
-| `chief_agent_turns` | turns that an agent took; a request that the provider refused, with nothing spent, is none | `model` |
+| `chief_agent_turns` | turns that an agent took; a request that the provider refused, with nothing spent and no story passed, is none | `model` |
 | `chief_agent_turns_unmeasured` | those for which the provider did not report `of`: `tokens`, `cost` or `time` | `model`, `of` |
 | `chief_agent_seconds` | time that turns took | `model` |
 | `chief_input_tokens`, `chief_output_tokens`, `chief_total_tokens` | tokens | `model` |
 | `chief_cost_usd` | cost | `model` |
-| `chief_usage_limit_hits` | times that a provider said its limit was reached | |
+| `chief_usage_limit_hits` | times that a provider said its limit was reached; an account with nothing left to spend is not one, and shows as the tasklist outcome `provider-unavailable` | |
 | `chief_usage_limit_wait_seconds` | time that tasklists waited, up to when chief meant to try again, added up: four that wait an hour side by side make four hours | |
 | `chief_usage_limit_retry_timestamp_seconds` | the latest time at which chief meant to try again | |
 | `chief_unreadable_lines` | lines of the logs that could not be read, for the whole host and only when there are any | |

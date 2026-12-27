@@ -6,7 +6,7 @@
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"; . "$ROOT/test/lib.sh"
-WORK="$(mktemp -d)"
+WORK="$(cd -P "$(mktemp -d)" && pwd)"
 trap 'rm -rf "$WORK"' EXIT
 fail() { echo "ACCOUNT-PICKING FAIL: $*" >&2; exit 1; }
 command -v jq >/dev/null 2>&1 || { echo "ACCOUNT-PICKING SKIP — jq not installed"; exit 0; }
@@ -83,6 +83,13 @@ grep -h '"run.started"' "$CHIEF_RUNS"/*.events.jsonl | jq -se --arg env "$WORK/k
 printf 'paid opencode %s\n' "$WORK/keys/a.env" > "$LIST"
 CHIEF_LOCAL_ENDPOINT=http://127.0.0.1:9/v1 CHIEF_LOCAL_MODEL=x/y "$ROOT/bin/chief" run --local -n > "$WORK/run4" 2>&1; grep -q '^accounts:' "$WORK/run4" && fail "PART C · a preset was sent to a listed account"
 "$ROOT/bin/chief" run --opencode -n > "$WORK/run5" 2>&1; grep -q '^accounts: this run is on paid' "$WORK/run5" || fail "PART C · without the preset it is: $(cat "$WORK/run5")"
-grep -rl 'sk-secret'  "$CHIEF_RUNS" "$CHIEF_PREFIX" "$WORK"/run? "$WORK/repo" > "$WORK/leaks" && fail "PART C · a credential in $(cat "$WORK/leaks")"
+# The same file, written another way, is the same account; and what is set, by a flag or by the run around this one, wins.
+rm -f "$CHIEF_RUNS"/*; printf 'pool-a claude %s\npool-b claude %s\n' "$WORK/keys//a.env" "$WORK/repo/../keys/b.env" > "$LIST"
+jq '.branchName = "chief/two" | .userStories[].passes = false' tasks/chief/completed/it.json > tasks/chief/two.json; git add -A; git commit -qm two
+"$ROOT/bin/chief" run --account-env ../keys/a.env > "$WORK/run6" 2>&1 || true
+"$ROOT/bin/chief" run -n > "$WORK/run7" 2>&1; grep -q '^accounts: this run is on pool-b' "$WORK/run7" || fail "PART C · a path from here: $(head -5 "$WORK/run7")"
+CHIEF_ACCOUNT_LABEL=mine "$ROOT/bin/chief" run -n > "$WORK/run8" 2>&1; grep -q '^accounts:' "$WORK/run8" && fail "PART C · a run that has its account chose another"
+echo 'torn {' > "$CHIEF_RUNS/torn.events.jsonl"; "$ROOT/bin/chief" run -n > "$WORK/run9" 2>&1; grep -q '^accounts: 1 lines of the event logs could not be read' "$WORK/run9" || fail "PART C · a line that was cut off went unsaid"
+grep -rl 'sk-secret'   "$CHIEF_RUNS" "$CHIEF_PREFIX" "$WORK"/run? "$WORK/repo" > "$WORK/leaks" && fail "PART C · a credential in $(cat "$WORK/leaks")"
 echo "  ok   PART C — a limit on the first account sends the next run to the second"
 echo "ACCOUNT-PICKING PASS — a run starts on an account that is open"
