@@ -1904,7 +1904,7 @@
       "title": "Run signals for OpenTelemetry and Prometheus",
       "category": "feature",
       "source": "ROADMAP monorepo row",
-      "note": "Done when: one command prints run outcomes, durations, tokens, cost, usage-limit hits and waits, by repo and provider, in Prometheus's text format, and its own checker takes it, so an existing dashboard or alert can read them; the same figures, and one run as a trace, come in OpenTelemetry's JSON, and its collector takes both; a figure the provider did not report is left out, never sent as zero, and counted as not reported; and chief itself sends nothing anywhere. The trace had 7, 7, 7, 9, 8 before the operator added Prometheus on 2026-12-27; the rounds since are of both.",
+      "note": "Accepted by the operator on 2026-12-27 after five rounds, the last an 8 with no serious fault. chief usage --prometheus and --otlp print what the runs came to; chief events --otlp prints one run as a trace. Not in the figures, and said on the page: a turn stopped midway, and some turns of a provider that prints no usage.",
       "rounds": [
         {
           "at": "2026-12-27T00:18:18+00:00",
@@ -1977,7 +1977,8 @@
           "note": "No serious fault; the figures matched the critic's own model of 660 random runs. Two gaps, now said on the page: a turn that was stopped midway is in no figure, and without usage from the provider a long turn that hit a limit looks like a refused request."
         }
       ],
-      "status": "review"
+      "status": "done",
+      "doneAt": "2026-12-27T01:46:33+00:00"
     },
     {
       "wave": 8,
@@ -2446,12 +2447,12 @@
       "item": "otel-signals",
       "harness": "claude-code",
       "machine": "claude.ai cloud session",
-      "summary": "Account picking goes to its fifth critic, and a listed account can be chosen by its name. The dashboard figures wait for the operator.",
+      "summary": "The operator accepted the dashboard figures. Account picking is with its fifth and last critic.",
       "title": "Backlog and observatory UI",
       "round": 12,
-      "updatedAt": "2026-12-27T01:43:56+00:00",
+      "updatedAt": "2026-12-27T01:46:34+00:00",
       "stage": "critic"
     }
   ],
-  "updated": "2026-12-27T01:43:56+00:00"
+  "updated": "2026-12-27T01:46:34+00:00"
 }
