@@ -128,8 +128,9 @@ from it alone.
 | `agent turn` | its end, less the duration its provider gave | `agent.turn` |
 
 - **Every other line** is an event on the span it happened in, with `chief.story`, `chief.state`, `chief.detail` and
-  `chief.refusal` where the line has them, and `chief.limit.retry_at` and `chief.limit.waits` at a usage limit. So is a turn whose provider gave no duration: the log does not say when it
-  began. Such a turn still has all its figures. When a verify began is not in the log either, so only its verdict is there.
+  `chief.refusal` where the line has them, and `chief.limit.retry_at` and `chief.limit.waits` at a usage limit. So is a
+  turn whose provider gave no duration: the log does not say when it began. Such a turn still has all its figures.
+  When a verify began is not in the log either, so only its verdict is there.
 - **What had not finished** ends at the last thing that is known, and has `chief.finished=false`. For a run that is
   still going `chief.running=true` is there too; without it, chief cannot tell whether the run was killed or is going
   on elsewhere.
@@ -209,6 +210,7 @@ Cross-check liveness against `chief ps` / the run file's pid.
 | `tasklist.rebase-refused` | `failed` | the rebase was refused by a safety check |
 | `tasklist.merge-conflict` | `failed` | the merge itself conflicted |
 | `tasklist.checkout-failed` | `failed` | the branch could not be checked out for the merge phase |
+| `tasklist.worktree-failed` | `failed` | its worktree could not be made, so no agent was started. `detail` has git's own reason |
 | `tasklist.no-work` | `failed` | the false-complete guard fired: COMPLETE with no commits. `detail` also reports what is UNCOMMITTED in the worktree when there is anything — "no commits" and "nothing at all" are different findings |
 | `tasklist.unverified` | `failed` | the evidence gate fired: chief was asked to force-pass a story whose `notes` say nothing about how it was done (`detail` counts them; the run log quotes the criteria) |
 | `tasklist.research` | `running` | the up-front research document was produced (and persisted) or reused from a previous run / a human's edit — `detail` carries the path |

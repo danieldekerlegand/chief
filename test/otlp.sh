@@ -50,11 +50,14 @@ grep -q '/home/ann' "$WORK/trace" && fail "PART A · the repository's path is in
 echo "  ok   PART A — a run, its tasklists and its turns are spans on one timeline, and nothing unknown is made up"
 
 # ── PART B ───────────────────────────────────────────────────────────────────
-head -6 "$CHIEF_RUNS/over.events.jsonl" > "$CHIEF_RUNS/cut.events.jsonl"; printf '\n{"v":1,"ts":10\n[]\n{"v":2,"ts":1,"event":"x"}\n{"v":1,"ts":10,"event":"story.passed","name":7}\n' >> "$CHIEF_RUNS/cut.events.jsonl"
+head -6 "$CHIEF_RUNS/over.events.jsonl" > "$CHIEF_RUNS/cut.events.jsonl"; printf '\n{"v":1,"ts":10\n[]\n{"v":2,"ts":1,"event":"x"}\n{"v":1,"ts":10,"event":"story.passed","name":7}\n{"v":1,"ts":1e300,"event":"x"}\n' >> "$CHIEF_RUNS/cut.events.jsonl"
 trace cut
 is 'map("\(.a["chief.finished"]) \(.a["chief.outcome"]) \(.endTimeUnixNano)") | join("|")' 'false null 1050000000000|false null 1050000000000|null null 1050000000000|false null 1050000000000' "PART B · a run that was cut off"
-is '.[0].a | [."chief.unreadable_lines", ."chief.running"] | tostring' '["4",null]' "PART B · lines that cannot be read"
-printf 'pid=%s\nrunid=cut\n' "$$" > "$CHIEF_RUNS/$$.run"; trace cut; is '.[0].a["chief.running"]' true "PART B · a run that is going"; grep -q 'still going' "$WORK/said" || fail "PART B · nobody was told that it is going"
+is '.[0].a | [."chief.unreadable_lines", ."chief.running"] | tostring' '["5",null]' "PART B · lines that cannot be read"
+printf 'pid=%s\nrunid=r\n' "$$" > "$CHIEF_RUNS/$$.run"; trace cut; is '.[0].a["chief.running"]' true "PART B · a run that is going"
+sleep 0 & wait $!; gone=$!; printf 'pid=%s\nrunid=old\n' "$gone" > "$CHIEF_RUNS/zz.run"; printf 'pid=%s\nrunid=other\n' "$$" > "$CHIEF_RUNS/zy.run"
+trace cut; is '.[0].a["chief.running"]' true "PART B · one of several runs that are going"
+cp "$CHIEF_RUNS/cut.events.jsonl" "$WORK/copy"; trace "$WORK/copy"; is '.[0].a["chief.run.id"]' r "PART B · a copy under another name"; grep -q 'still going' "$WORK/said" || fail "PART B · nobody was told that it is going"
 say 1 tasklist.decision '{name:"a", state:"proceed"}' > "$CHIEF_RUNS/decisions.events.jsonl"; : > "$CHIEF_RUNS/empty.events.jsonl"
 for none in decisions empty nothere; do "$ROOT/bin/chief" events "$none" --otlp > "$WORK/trace" 2> "$WORK/said" && fail "PART B · $none was taken"; [ ! -s "$WORK/trace" ] && [ -s "$WORK/said" ] || fail "PART B · $none: $(cat "$WORK/trace" "$WORK/said")"; done
 echo "  ok   PART B — a run that did not end says so, and a log without a run is refused"

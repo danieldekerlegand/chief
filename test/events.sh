@@ -365,6 +365,20 @@ printf '%s' "$rl" | jq -e --argjson eta "$EV_RESET" \
   || fail "the published retry_at differs from the ETA the scheduler recorded"
 echo "   ok  $n4 events: tasklist.rate-limited carries the parsed reset ETA the scheduler itself is using"
 
+# ══ RUN 5 — a worktree that cannot be made ═══════════════════════════════════
+# Its branch is checked out somewhere else, which git refuses to do twice. No agent is
+# ever started, and the stream says that it failed and why.
+echo "events: run 5 — a worktree that cannot be made"
+mkrepo "$WORK/taken" evwt "US-1" 'echo "verify: ok"; exit 0'
+git worktree add -q -b chief/evwt "$WORK/elsewhere"
+PATH="$WORK/fakebin:$PATH" RETRY_MAX=1 "$CHIEF" run -p 1 >"$WORK/run5.log" 2>&1 || true
+LOG5="$(grep -l '"evwt"' "$CHIEF_RUNS"/*.events.jsonl)" || { tail -30 "$WORK/run5.log" >&2; fail "run 5 left no event log"; }
+validate "$LOG5" "run 5" >/dev/null
+[ "$(state_of "$LOG5" tasklist.worktree-failed)" = failed ] || fail "run 5: $(cat "$LOG5")"
+grep -q '"detail":"could not attach worktree to chief/evwt: .*elsewhere' "$LOG5" || fail "run 5 does not say why: $(cat "$LOG5")"
+grep -q '"agent.turn"' "$LOG5" && fail "run 5 started an agent"
+echo "   ok  tasklist.worktree-failed says that no worktree could be made, with git's own reason"
+
 # ── Backward compatibility: the stream is purely additive ───────────────────
 # The live records ps/monitor read are untouched by all of the above, and the event
 # logs are never committed into the repo they describe.

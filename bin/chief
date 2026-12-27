@@ -1004,9 +1004,13 @@ EOF
   if [ -n "$otlp" ]; then
     # The run as an OpenTelemetry trace. Printed, never sent.
     command -v jq >/dev/null 2>&1 || { echo "chief events: --otlp needs jq" >&2; return 1; }
-    local going=""
-    id="$(events_id_of "$file")"
-    events_live_ids | grep -qxF -- "$id" && going=1
+    # The run's own word for its id: a log that was copied may have any name.
+    local going="" live
+    id="$(jq -Rnr 'first(inputs | fromjson? | objects | .runId | strings | select(. != ""))' "$file" 2>/dev/null)" || id=""
+    [ -n "$id" ] || id="$(events_id_of "$file")"
+    # Not `events_live_ids | grep -q`: under pipefail that is false whenever another run comes after this one.
+    live="$(events_live_ids)" || true
+    case $'\n'$live$'\n' in *$'\n'"$id"$'\n'*) going=1 ;; esac
     [ -z "$going" ] || echo "chief events: $id is still going, so this is what it has done so far" >&2
     # shellcheck source=engine/otlp.sh
     . "$ENGINE/otlp.sh"

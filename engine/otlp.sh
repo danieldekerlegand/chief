@@ -47,7 +47,7 @@ chief_otlp() {
 
     [inputs | select(test("[^ \t\r]"))] as $lines
     | [$lines | to_entries[] | .key as $n | .value | (try fromjson catch null)
-       | select(type == "object" and .v == 1 and (.ts | type) == "number" and (.event | type) == "string"
+       | select(type == "object" and .v == 1 and (.ts | type == "number" and . >= 0 and . < 1e10) and (.event | type) == "string"
          and all(.name, .story, .state, .detail, .repo; . == null or type == "string")) | .line = $n + 1] as $known
     | ($known | sort_by(.ts, .line)) as $log
     | if any($log[]; .event == "run.started" or .event == "tasklist.launched") | not then empty else

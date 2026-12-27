@@ -2558,6 +2558,17 @@ mark_reengage() {
   event_emit tasklist.re-engaged name="$name" state=running detail="$1"
 }
 
+# worktree_make WHY ARGS… — add the worker's worktree, or end the tasklist and say so on
+# every surface: its status, its log, and the event stream, with git's own reason. A
+# tasklist that stopped here without an event looks unfinished to whoever follows a run.
+worktree_make() {
+  local why="$1" said; shift
+  said="$(wt_git add "$wt" "$@" 2>&1)" && return 0
+  echo "WORKTREE-FAILED" > "$STATE/$name.status"; echo "!! $why"; echo "$said"
+  event_emit tasklist.worktree-failed name="$name" state=failed detail="$why: $(printf '%s\n' "$said" | tail -1)"
+  return 1
+}
+
 # ---------------------------------------------------------------------------
 # Worker — one per tasklist. Runs the agent loop in an isolated worktree, then
 # (serialized) rebases → verifies → merges. Writes $STATE/<name>.status + .log.
@@ -2620,9 +2631,9 @@ run_worker() {
       if [ "$left" = "?" ]; then
         echo ">> $name: branch $branch unreadable — resetting from $work_base"
         git -C "$work_repo" branch -D "$branch" 2>/dev/null || true
-        wt_git add "$wt" -b "$branch" "$work_base" >/dev/null 2>&1 || { echo "WORKTREE-FAILED" > "$STATE/$name.status"; echo "!! could not create worktree"; return 0; }
+        worktree_make "could not create worktree" -b "$branch" "$work_base" || return 0
       else
-        wt_git add "$wt" "$branch" >/dev/null 2>&1 || { echo "WORKTREE-FAILED" > "$STATE/$name.status"; echo "!! could not attach worktree to $branch"; return 0; }
+        worktree_make "could not attach worktree to $branch" "$branch" || return 0
         # The two RE-ENGAGE arms each say it twice: once to the log for a human, once
         # into the record + event stream for everything else (mark_reengage above).
         if [ "$left" = "0" ] && [ -n "$vfail" ]; then
@@ -2660,7 +2671,7 @@ run_worker() {
       fi
     else
       git -C "$work_repo" branch -D "$branch" 2>/dev/null || true
-      wt_git add "$wt" -b "$branch" "$work_base" >/dev/null 2>&1 || { echo "WORKTREE-FAILED" > "$STATE/$name.status"; echo "!! could not create worktree"; return 0; }
+      worktree_make "could not create worktree" -b "$branch" "$work_base" || return 0
     fi
     # A submodule doesn't gitignore chief's runtime state (only `chief init` adds that
     # to the project). Exclude .chief/ locally in the work-repo so the agent can't
