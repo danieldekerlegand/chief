@@ -59,6 +59,9 @@ printf 'pid=%s\nrunid=r\n' "$$" > "$CHIEF_RUNS/$$.run"; trace cut; is '.[0].a["c
   say 103 tasklist.rate-limit-wait '{name:"a", state:"rate-limited"}'; } > "$CHIEF_RUNS/asleep.events.jsonl"; trace asleep
 is 'map("\(.name) \(.a["chief.finished"])") | join("|")' 'chief run false|tasklist a false' "PART B · killed while it waited for a limit"
 is '.[1].events[0].attributes | map(.key) | join(" ")' 'chief.tasklist chief.usage.output_tokens' "PART B · numbers that cannot be"
+printf '%s\n' '{"v":1,"ts":100.0,"event":"tasklist.launched","name":"a"}' '{"v":1,"ts":101,"event":"agent.turn","name":"a","usage":{"input_tokens":1200.0,"output_tokens":1e2,"duration_ms":500000}}' > "$CHIEF_RUNS/spelt.events.jsonl"; trace spelt
+is '.[1].events[0].attributes | map(.value.intValue // empty) | join(" ")' '1200 100' "PART B · whole numbers written as decimals"
+is '[.[] | .startTimeUnixNano, .endTimeUnixNano | test("^[0-9]+$")] | all' true "PART B · a turn longer than time itself"
 sleep 0 & wait $!; gone=$!; printf 'pid=%s\nrunid=old\n' "$gone" > "$CHIEF_RUNS/zz.run"; printf 'pid=%s\nrunid=other\n' "$$" > "$CHIEF_RUNS/zy.run"
 trace cut; is '.[0].a["chief.running"]' true "PART B · one of several runs that are going"
 cp "$CHIEF_RUNS/cut.events.jsonl" "$WORK/copy"; trace "$WORK/copy"; is '.[0].a["chief.run.id"]' r "PART B · a copy under another name"; grep -q 'still going' "$WORK/said" || fail "PART B · nobody was told that it is going"

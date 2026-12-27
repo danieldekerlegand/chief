@@ -26,10 +26,11 @@ chief_otlp() {
     def ns: (. * 1000 | round | tostring) + "000000";
     # A number that no parser would take is no number: the rest of the run is worth more than it.
     def sane: isnan or fabs > 1e15 | not;
+    # floor again, because jq from 1.7 keeps the 1200.0 that a line says, and that is no integer to a parser.
     def attr($key; $value):
       if $value == null or ($value | type == "number" and (sane | not)) then empty
       else {key: $key, value: ($value | if type == "boolean" then {boolValue: .}
-        elif type == "number" then (if . == floor then {intValue: tostring} else {doubleValue: .} end)
+        elif type == "number" then (if . == floor then {intValue: (floor | tostring)} else {doubleValue: .} end)
         else {stringValue: tostring} end)} end;
     # A cost is a decimal number whatever its value: a key whose type changes is refused by some backends.
     def used: (.usage | objects) as $u | attr("gen_ai.request.model"; $u.model),
@@ -42,7 +43,7 @@ chief_otlp() {
     def ends: (.event | startswith("tasklist.")) and .event != "tasklist.rate-limit-wait" and (.state as $state
       | ["done", "failed", "blocked", "paused", "rate-limited", "provider-unavailable", "awaiting-review",
          "awaiting-approval", "awaiting-decision", "decision-declined", "retired"] | index([$state]) != null);
-    def timed: .event == "agent.turn" and ((.usage.duration_ms? // 0) | type == "number" and . > 0 and . < 1e10);
+    def timed: .ts as $at | .event == "agent.turn" and ((.usage.duration_ms? // 0) | type == "number" and . > 0 and . <= $at * 1000);
     def span($n; $parent; $name; $start; $stop): {traceId: $hash[0:32], spanId: ($n | span_id)}
       + (if $parent == null then {} else {parentSpanId: ($parent | span_id)} end)
       + {name: $name, kind: 1, startTimeUnixNano: ($start | ns), endTimeUnixNano: ([$start, $stop] | max | ns)};

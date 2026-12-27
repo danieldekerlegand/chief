@@ -1902,10 +1902,10 @@
       "wave": 8,
       "id": "otel-signals",
       "title": "OpenTelemetry-compatible run signals",
-      "status": "in-progress",
+      "status": "review",
       "category": "feature",
       "source": "ROADMAP monorepo row",
-      "note": "Done when: one command turns a run that chief recorded into OpenTelemetry's own JSON, with the run, each launch of a tasklist and each agent turn of known length as spans on one timeline, and all else as events on them; OpenTelemetry's own parser reads it; a run that is still going, was killed or has odd lines gives a valid document that says so; what is unknown is left out; and chief itself sends nothing anywhere.",
+      "note": "Five rounds: 7, 7, 7, 9, 8, with nothing major in the last two. The gap that the last one found, a count written as 1200.0, is mended and tested and not judged again. Nothing known is open. The operator accepts it or asks for one more round.",
       "rounds": [
         {
           "at": "2026-12-27T00:18:18+00:00",
@@ -1934,6 +1934,13 @@
           "blockers": 0,
           "majors": 0,
           "note": "Real runs, live, stopped and killed, were taken by a real collector. Numbers that cannot be are now left out."
+        },
+        {
+          "at": "2026-12-27T00:49:53+00:00",
+          "score": 8,
+          "blockers": 0,
+          "majors": 0,
+          "note": "A whole number written as 1200.0 spoiled the document. Fixed after this round."
         }
       ]
     },
@@ -2326,7 +2333,7 @@
     },
     {
       "id": "worktree-failed-event",
-      "status": "in-progress",
+      "status": "done",
       "category": "fix",
       "source": "found by chief-main",
       "wave": 8,
@@ -2346,23 +2353,31 @@
           "blockers": 0,
           "majors": 0,
           "note": "Each failure is one event with git's reason. A hook that fails without a word now says that there was no reason."
+        },
+        {
+          "at": "2026-12-27T00:49:53+00:00",
+          "score": 9,
+          "blockers": 0,
+          "majors": 0,
+          "note": "Two 9s in a row. Every such failure is one event with git's reason."
         }
-      ]
+      ],
+      "doneAt": "2026-12-27T00:49:53+00:00"
     }
   ],
   "loops": [
     {
       "id": "chief-main",
-      "status": "active",
+      "status": "paused",
       "item": "otel-signals",
       "harness": "claude-code",
       "machine": "claude.ai cloud session",
-      "summary": "The OpenTelemetry trace and the failed-worktree event both reached 9. With their last critic.",
+      "summary": "The failed-worktree event is done. The OpenTelemetry trace waits for the operator: 7, 7, 7, 9, 8, with everything found mended.",
       "title": "Backlog and observatory UI",
       "round": 5,
-      "updatedAt": "2026-12-27T00:42:39+00:00",
+      "updatedAt": "2026-12-27T00:49:54+00:00",
       "stage": "critic"
     }
   ],
-  "updated": "2026-12-27T00:47:27+00:00"
+  "updated": "2026-12-27T00:49:54+00:00"
 }
