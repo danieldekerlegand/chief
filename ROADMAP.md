@@ -5,7 +5,7 @@
 > Claude Code, Codex, OpenCode, or their worktree and agent managers.* The stock-Bash tasklist runner
 > remains a supported compatibility engine with its existing merge guarantees.
 
-**Status:** Shipping & self-hosting (**v0.9.130** — [`VERSION`](VERSION) is the source of truth; this
+**Status:** Shipping & self-hosting (**v0.9.131** — [`VERSION`](VERSION) is the source of truth; this
 line is checked against it by `test/doc-sync.sh`) — **56 tasklists merged**
 (`77`–`129`, `900`, `901` and `910`, every record in [`tasks/chief/completed/`](tasks/chief/completed/)
 stamped with a real `mergedToMain` that `git merge-base --is-ancestor` finds on `main`). No
@@ -20,9 +20,9 @@ shipped capabilities vs. planned harness improvements and maps them to those tas
 
 ## Development-operations monorepo — 🚧 active
 
-The runner remains a dependency-free package. Reusable Chief Cloud and Rosetta capabilities now
-converge here as observer applications, contracts, and collectors; private workspace data stays in
-a separately configured source. The boundary and migration rules are recorded in
+The runner remains a dependency-free package. Reusable Rosetta capabilities now converge here as
+observer applications, contracts, and collectors; Chief Cloud stays in its own repository, and private
+workspace data stays in a separately configured source. The boundary and migration rules are recorded in
 [`docs/decisions/portfolio-monorepo.md`](docs/decisions/portfolio-monorepo.md).
 
 | Status | Milestone | Evidence |
@@ -33,7 +33,7 @@ a separately configured source. The boundary and migration rules are recorded in
 | ✅ | Local `chiefd` API, SSE updates, and durable SQLite history | `services/chiefd` |
 | ✅ | Live observatory UI for loops, decisions, backlog, projects, roadmaps, history, research, and sources | `apps/portfolio` |
 | ✅ | Installable macOS/Linux Tauri tray shell with autostart and notifications | `apps/desktop` |
-| ⬜ | Import the former Chief Cloud control plane behind the engine's existing event and account seams | migration inventory required before source movement |
+| 🚫 | Import the former Chief Cloud control plane behind the engine's existing event and account seams | dropped by the operator on 2026-12-26: Chief Cloud stays a read-only view across machines, in its own repository |
 | ⏸️ | Rosetta's competitor watch stays private (operator, 2026-12-27); Chief reads its results as workspace data and none of its code moves here | compatibility collector reads the private workspace |
 | 🔨 | Emit OpenTelemetry-compatible run signals (`chief events --otlp`, 0.9.129); optional trace-backend adapters are open | preserve Chief NDJSON as the local source contract |
 | ✅ | First-class evidence for a loop's run: screenshots, video, logs, documents, hashes, and object storage by address | `docs/reference/loop-runs.md` |
