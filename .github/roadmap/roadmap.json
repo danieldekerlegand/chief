@@ -3,7 +3,7 @@
   "project": "chief",
   "title": "chief — roadmap and loop tracker",
   "lede": "chief started as a Ralph-loop tasklist runner and is now an observer-first observatory: contracts, collectors, chiefd and a portfolio app. The direction from here: make chief the easy way to follow many long-running gauntlet loops across repos, machines, harnesses (Claude Code, Codex, Antigravity, Devin, OpenCode) and companies — by owning the README tracker this page is drawn with, reading each harness's own state read-only, and using Git and GitHub as the transport and the second display.",
-  "updated": "2026-12-26T23:56:59+00:00",
+  "updated": "2026-12-27T00:00:19+00:00",
   "nextUp": "the three operator decisions in wave 1, then green CI with the Python suites in the gate.",
   "waves": [
     {
@@ -1525,10 +1525,10 @@
       "wave": 8,
       "id": "evidence-manifests",
       "title": "First-class evidence: screenshots, video, logs, hashes, object storage",
-      "status": "review",
+      "status": "done",
       "category": "feature",
       "source": "ROADMAP monorepo row",
-      "note": "Five rounds: 5, 8, 8, 9, 8, never two nines running, and nothing major since the first. The four small gaps the last one found are mended and not judged again. Nothing known is open. The operator decides: accept, or one more round.",
+      "note": "Accepted by the operator on 2026-12-27, below the target of 9 twice running. Five rounds: 5, 8, 8, 9, 8, with nothing major since the first. The four small gaps the last one found are mended and not judged again. Nothing known is open.",
       "rounds": [
         {
           "at": "2026-12-26T23:33:56+00:00",
@@ -1565,7 +1565,8 @@
           "majors": 0,
           "note": "Every clause held. The next round could not have the same file as the last; fixed, with three smaller ones."
         }
-      ]
+      ],
+      "doneAt": "2026-12-27T00:00:19+00:00"
     },
     {
       "wave": 8,
@@ -1946,10 +1947,10 @@
       "item": "evidence-manifests",
       "harness": "claude-code",
       "machine": "claude.ai cloud session",
-      "summary": "Evidence is with the operator after five rounds (5, 8, 8, 9, 8). The local service now answers only to its own address: with its first critic.",
+      "summary": "Evidence is done: accepted by the operator. The local service now answers only to its own address: with its first critic.",
       "title": "Backlog and observatory UI",
       "round": 1,
-      "updatedAt": "2026-12-26T23:56:59+00:00",
+      "updatedAt": "2026-12-27T00:00:19+00:00",
       "stage": "critic"
     }
   ]
