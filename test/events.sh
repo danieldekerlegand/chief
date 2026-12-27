@@ -328,6 +328,10 @@ printf '%s' "$u" | jq -e '
   || fail "the limited turn (which printed no usage) was given a usage block"
 echo "   ok  $n3 events: limit slept out with limit{hit,retry_at,waits,max_waits}; the reporting turn carries usage{tokens,cost,duration}"
 
+# The same log as an OpenTelemetry trace: a turn is a span only when its length was reported.
+"$CHIEF" events "$(basename "$LOG3" .events.jsonl)" --otlp > "$WORK/trace" 2>&1 || fail "run 3 as a trace: $(cat "$WORK/trace")"
+[ "$(jq -r '[.resourceSpans[0].scopeSpans[0].spans[] | "\(.name) \(.status.code)"] | join("|")' "$WORK/trace")" = "chief run null|tasklist evlim null|agent turn null" ] || fail "run 3 as a trace: $(cat "$WORK/trace")"
+
 # ══ RUN 4 — the driver-side stop: a limit the loop will not retry ════════════
 # RATE_LIMIT_RETRY=0 stops the agent loop at once (exit 2) and RATE_LIMIT_REDISPATCH_MAX=0
 # spends the scheduler's re-dispatch budget immediately, so the run ends without waiting

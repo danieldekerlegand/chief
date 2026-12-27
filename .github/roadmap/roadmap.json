@@ -3,7 +3,7 @@
   "project": "chief",
   "title": "chief — roadmap and loop tracker",
   "lede": "chief started as a Ralph-loop tasklist runner and is now an observer-first observatory: contracts, collectors, chiefd and a portfolio app. The direction from here: make chief the easy way to follow many long-running gauntlet loops across repos, machines, harnesses (Claude Code, Codex, Antigravity, Devin, OpenCode) and companies — by owning the README tracker this page is drawn with, reading each harness's own state read-only, and using Git and GitHub as the transport and the second display.",
-  "updated": "2026-12-27T00:09:07+00:00",
+  "updated": "2026-12-27T00:11:56+00:00",
   "nextUp": "the three operator decisions in wave 1, then green CI with the Python suites in the gate.",
   "waves": [
     {
@@ -1576,7 +1576,7 @@
       "status": "in-progress",
       "category": "feature",
       "source": "ROADMAP monorepo row",
-      "note": "Done when: one command turns a run that chief recorded into OpenTelemetry's own JSON, with the run, each tasklist, iteration and check as spans on one timeline; an ordinary collector accepts it; a run that is still going, was killed or has odd lines gives a valid document that says so; what is unknown is left out; and chief itself sends nothing anywhere."
+      "note": "Done when: one command turns a run that chief recorded into OpenTelemetry's own JSON, with the run, each launch of a tasklist and each agent turn of known length as spans on one timeline, and all else as events on them; OpenTelemetry's own parser reads it; a run that is still going, was killed or has odd lines gives a valid document that says so; what is unknown is left out; and chief itself sends nothing anywhere."
     },
     {
       "wave": 8,
@@ -1973,11 +1973,11 @@
       "item": "evidence-manifests",
       "harness": "claude-code",
       "machine": "claude.ai cloud session",
-      "summary": "The local service now answers only to its own address: passed with two 9s. Next: a run's signals in OpenTelemetry's format.",
+      "summary": "A run as an OpenTelemetry trace, printed and never sent: with its first critic.",
       "title": "Backlog and observatory UI",
       "round": 1,
-      "updatedAt": "2026-12-27T00:09:07+00:00",
-      "stage": "build"
+      "updatedAt": "2026-12-27T00:11:56+00:00",
+      "stage": "critic"
     }
   ]
 }

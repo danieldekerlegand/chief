@@ -5,7 +5,7 @@
 > Claude Code, Codex, OpenCode, or their worktree and agent managers.* The stock-Bash tasklist runner
 > remains a supported compatibility engine with its existing merge guarantees.
 
-**Status:** Shipping & self-hosting (**v0.9.128** — [`VERSION`](VERSION) is the source of truth; this
+**Status:** Shipping & self-hosting (**v0.9.129** — [`VERSION`](VERSION) is the source of truth; this
 line is checked against it by `test/doc-sync.sh`) — **56 tasklists merged**
 (`77`–`129`, `900`, `901` and `910`, every record in [`tasks/chief/completed/`](tasks/chief/completed/)
 stamped with a real `mergedToMain` that `git merge-base --is-ancestor` finds on `main`). No
@@ -35,8 +35,8 @@ a separately configured source. The boundary and migration rules are recorded in
 | ✅ | Installable macOS/Linux Tauri tray shell with autostart and notifications | `apps/desktop` |
 | ⬜ | Import the former Chief Cloud control plane behind the engine's existing event and account seams | migration inventory required before source movement |
 | ⬜ | Extract Rosetta's reusable competitor watch and source adapters while preserving its private strategy as workspace data | compatibility collector reads Rosetta in place first |
-| ⬜ | Emit OpenTelemetry-compatible run signals and add optional trace-backend adapters | preserve Chief NDJSON as the local source contract |
-| ⬜ | Make evidence manifests first-class for screenshots, video, logs, documents, hashes, and object-storage references | `packages/contracts/portfolio.schema.json` seeds the record |
+| 🔨 | Emit OpenTelemetry-compatible run signals (`chief events --otlp`, 0.9.129); optional trace-backend adapters are open | preserve Chief NDJSON as the local source contract |
+| ✅ | First-class evidence for a loop's run: screenshots, video, logs, documents, hashes, and object storage by address | `docs/reference/loop-runs.md` |
 
 ### Observatory follow-ups — ✅ fixed 2026-12-24
 

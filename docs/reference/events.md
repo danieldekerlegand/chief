@@ -110,6 +110,40 @@ Nothing about this is privileged: the file is plain NDJSON, so `tail -f` (or any
 language's file watcher) is an equally valid subscriber. `chief events` never writes
 to the registry and never touches a run.
 
+## As an OpenTelemetry trace: `chief events --otlp`
+
+```sh
+chief events <run-id> --otlp > run.json
+curl -sS -H 'Content-Type: application/json' --data-binary @run.json http://localhost:4318/v1/traces
+```
+
+`--otlp` prints one run as one document in OpenTelemetry's own JSON (OTLP/JSON, traces). **Chief sends it nowhere**; the
+second line is yours to run, against your own collector. The stream above stays the source contract, and the trace is made
+from it alone.
+
+| Span | From | To |
+|---|---|---|
+| `chief run`, the root | `run.started` | `run.finished` |
+| `tasklist <name>`, once for each time it was launched | `tasklist.launched` | the last thing that is said of it before it is launched again |
+| `agent turn` | its end, less the duration its provider gave | `agent.turn` |
+
+- **Every other line** is an event on the span it happened in, with `chief.story`, `chief.state`, `chief.detail` and
+  `chief.refusal` where the line has them. So is a turn whose provider gave no duration: the log does not say when it
+  began. When a verify began is not in the log either, so only its verdict is there.
+- **What had not finished** ends at the last thing that is known, and has `chief.finished=false`. For a run that is
+  still going `chief.running=true` is there too; without it, chief cannot tell whether the run was killed or is going
+  on elsewhere.
+- **An error** is only what the run itself calls a failure. A usage limit, a pause or a wait for a person is not one.
+  `chief.outcome` holds the word.
+- **A turn** has `gen_ai.request.model`, `gen_ai.usage.input_tokens` and `gen_ai.usage.output_tokens` from
+  OpenTelemetry's conventions for generative AI, and `chief.usage.cost_usd`. What was not reported is left out, never zero.
+- **Ids** come from the run's id, so a run has the same trace however often it is printed. A backend that keeps both
+  copies shows a run twice, so send one that is over.
+- A line that cannot be read is skipped, and `chief.unreadable_lines` counts them.
+
+The repository's path is left out, but its folder's name is there, and `chief.detail` is the free text of the stream: it
+can name branches, files and paths. Look at the document before you send it to anyone else's server.
+
 ## The line schema
 
 Every line is an independently valid JSON object:

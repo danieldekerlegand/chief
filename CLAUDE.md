@@ -472,6 +472,9 @@ engine/
                      #   module's. Liveness AND an idle-age floor, so a run between iterations
                      #   is safe; an unanswerable mtime reads as "leave it alone", never as old.
                      #   CHIEF_SWEEP=0 opts out
+  otlp.sh            #   one run's event log as an OpenTelemetry trace (`chief events --otlp`): a PROJECTION
+                     #   of events.sh's stream, printed and never SENT. A turn is a span only when its
+                     #   provider gave a duration — a start chief made up would look like a measured one
   reap.sh            #   find + reap ORPHANED chief processes, in TWO KINDS reported separately
                      #   because they cost different things to end: agent WORK (a process tree with
                      #   no live, registered run behind it) and an abandoned VIEW (a `chief monitor`

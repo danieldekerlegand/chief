@@ -114,7 +114,8 @@ Usage:
                               ($CHIEF_RUNS/<run-id>.events.jsonl). Defaults to the live run (else the
                               most recent log); -f/--follow streams events as they land, -l/--list
                               enumerates the logs on this host, -n N starts N lines back. stdout is
-                              pure NDJSON (pipe it to jq) — notes go to stderr. This is the contract
+                              pure NDJSON (pipe it to jq) — notes go to stderr. --otlp prints the whole run
+                              as an OpenTelemetry trace instead, and sends nothing. This is the contract
                               chief-cloud and embedding hosts read: docs/reference/events.md
   chief usage [--days N]      report turns, provider usage, and rate-limit incidents from the
        [--repo PATH] [--json] existing event logs; --json emits one machine-readable document
@@ -932,18 +933,22 @@ events_newest() {
 }
 
 cmd_events() {
-  local follow="" want="" lines="" list="" f id file="" any=""
+  local follow="" want="" lines="" list="" otlp="" f id file="" any=""
   while [ $# -gt 0 ]; do
     case "$1" in
       -f|--follow) follow=1 ;;
       -n|--lines)  shift; lines="${1:-}" ;;
       -l|--list)   list=1 ;;
+      --otlp)      otlp=1 ;;
       -*)          echo "chief events: unknown flag: $1" >&2; return 2 ;;
       *)           want="$1" ;;
     esac; shift
   done
   if [ -n "$lines" ]; then
     case "$lines" in ''|*[!0-9]*) echo "chief events: -n wants a number of lines" >&2; return 2 ;; esac
+  fi
+  if [ -n "$otlp" ] && [ -n "$follow$lines$list" ]; then
+    echo "chief events: --otlp gives one whole run, so it takes no -f, -n or -l" >&2; return 2
   fi
 
   # -l/--list: what a host can subscribe to on this machine.
@@ -995,6 +1000,19 @@ EOF
     while [ ! -f "$file" ] && [ "$w" -lt 15 ]; do sleep 1; w=$(( w + 1 )); done
   fi
   [ -f "$file" ] || { echo "chief events: no event log at $file" >&2; return 1; }
+
+  if [ -n "$otlp" ]; then
+    # The run as an OpenTelemetry trace. Printed, never sent.
+    command -v jq >/dev/null 2>&1 || { echo "chief events: --otlp needs jq" >&2; return 1; }
+    local going=""
+    id="$(events_id_of "$file")"
+    events_live_ids | grep -qxF -- "$id" && going=1
+    [ -z "$going" ] || echo "chief events: $id is still going, so this is what it has done so far" >&2
+    # shellcheck source=engine/otlp.sh
+    . "$ENGINE/otlp.sh"
+    chief_otlp "$file" "$id" "$going" "$VERSION" || { echo "chief events: $file holds no run" >&2; return 1; }
+    return 0
+  fi
 
   if [ -n "$follow" ]; then
     printf '── events · %s · %s (Ctrl-C to stop) ──\n' "$(events_id_of "$file")" "$file" >&2
