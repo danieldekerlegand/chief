@@ -1066,8 +1066,9 @@ cmd_usage() {
   if [ -n "$as" ]; then
     # shellcheck source=engine/otlp.sh
     . "$ENGINE/otlp.sh"
-    [ "${#files[@]}" -gt 0 ] || echo "chief usage: no event logs in $CHIEF_RUNS" >&2
-    chief_figures "$as" "$repo" "$cutoff" "$now" "$(events_live_ids)" "$VERSION" "${files[@]:-/dev/null}" \
+    # Not an empty report: that would take the place of the last good one.
+    [ "${#files[@]}" -gt 0 ] || { echo "chief usage: no event logs in $CHIEF_RUNS" >&2; return 1; }
+    chief_figures "$as" "$repo" "$cutoff" "$now" "$(events_live_ids)" "$VERSION" "${files[@]}" \
       || { echo "chief usage: could not read event logs in $CHIEF_RUNS" >&2; return 1; }
     return 0
   fi

@@ -40,8 +40,12 @@ nothing**: write them to a file, and let what you already run pick it up. For th
 node_exporter, every five minutes from cron:
 
 ```sh
-*/5 * * * * chief usage --days 7 --prometheus > /var/lib/node_exporter/chief.tmp && mv /var/lib/node_exporter/chief.tmp /var/lib/node_exporter/chief.prom
+*/5 * * * * $HOME/.local/bin/chief usage --days 7 --prometheus > /var/lib/node_exporter/chief.tmp && mv /var/lib/node_exporter/chief.tmp /var/lib/node_exporter/chief.prom
 ```
+
+It has to be the crontab of whoever runs chief, with a folder that they may write to. Cron does not look in `~/.local/bin` by
+itself, so the line has the whole path; `jq` and `git` have to be on cron's `PATH`. When the command fails, or there are no logs, the
+last good figures stay. `time() - node_textfile_mtime_seconds{file=~".*chief.prom"} > 900` tells you that they are old.
 
 `--otlp` prints the same figures as OpenTelemetry metrics in OTLP/JSON, which a collector takes at `/v1/metrics`. One run as
 a trace is [`chief events --otlp`](events.md#as-an-opentelemetry-trace-chief-events---otlp). Both need jq 1.6 or later.
@@ -52,19 +56,24 @@ a trace is [`chief events --otlp`](events.md#as-an-opentelemetry-trace-chief-eve
 | `chief_tasklists` | tasklists that were started, by the last end each came to in a run: `merged`, `verify-failed`, `rate-limited` and so on | `outcome` |
 | `chief_run_seconds` | time that finished runs took | |
 | `chief_last_run_end_timestamp_seconds` | when a run last finished | |
-| `chief_agent_turns` | turns that an agent took | `model` |
-| `chief_agent_turns_unmeasured` | those for which the provider reported neither tokens nor cost | `model` |
+| `chief_agent_turns` | turns that an agent took; a request that the provider refused, with nothing spent, is none | `model` |
+| `chief_agent_turns_unmeasured` | those for which the provider did not report `of`: `tokens`, `cost` or `time` | `model`, `of` |
 | `chief_agent_seconds` | time that turns took | `model` |
 | `chief_input_tokens`, `chief_output_tokens`, `chief_total_tokens` | tokens | `model` |
 | `chief_cost_usd` | cost | `model` |
 | `chief_usage_limit_hits` | times that a provider said its limit was reached | |
-| `chief_usage_limit_wait_seconds` | time spent waiting for it to lift, until the time that was named or until the work went on, whichever was first | |
-| `chief_usage_limit_reset_timestamp_seconds` | the latest time that was named for it to lift | |
+| `chief_usage_limit_wait_seconds` | time that tasklists waited before chief tried again, added up: four that wait an hour side by side make four hours | |
+| `chief_usage_limit_retry_timestamp_seconds` | the latest time at which chief meant to try again | |
+| `chief_unreadable_lines` | lines of the logs that could not be read, for the whole host and only when there are any | |
 
 - **Every figure** has `repo`, the name of the repository's folder; `path`, because two folders can share a name; and
   `provider`, where the log says which.
 - **A figure that was not reported has no line.** It is never a zero. Where only some turns were measured, the sum is of
   those, and `chief_agent_turns_unmeasured` says how many are not in it.
+- **When chief tries again is not when the limit lifts.** Chief takes the time from the provider's message where it can read
+  one, and a time of its own where it cannot, and never waits more than six hours at once.
+- **`--days N` counts what happened in those days.** Of a run or a wait that began before them, only the part inside counts.
+  A run or a tasklist counts whole, by how it ended.
 - **They are gauges, not counters**: each is a sum over the logs that chief still has, 14 days of them unless
   `CHIEF_EVENTS_KEEP_DAYS` says otherwise, or over `--days N`. So they can go down. Compare the figure itself, and do not
   take its `rate()`.

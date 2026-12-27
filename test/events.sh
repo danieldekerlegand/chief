@@ -333,6 +333,11 @@ echo "   ok  $n3 events: limit slept out with limit{hit,retry_at,waits,max_waits
 "$CHIEF" events "$(basename "$LOG3" .events.jsonl)" --otlp > "$WORK/trace" 2>&1 || fail "run 3 as a trace: $(cat "$WORK/trace")"
 [ "$(jq -r '[.resourceSpans[0].scopeSpans[0].spans[] | "\(.name) \(.status.code)"] | join("|")' "$WORK/trace")" = "chief run null|tasklist evlim null|agent turn null" ] || fail "run 3 as a trace: $(cat "$WORK/trace")"
 
+# And as figures: the turn that the limit refused was none, and the one that worked was measured.
+"$CHIEF" usage --repo "$PWD" --prometheus > "$WORK/figures" 2>&1 || fail "run 3 as figures: $(cat "$WORK/figures")"
+for want in 'chief_agent_turns{.*} 1' 'chief_agent_turns_unmeasured{.*of="cost"} 0' 'chief_usage_limit_hits{.*provider="claude"} 1' 'chief_cost_usd{.*} 0.0421'; do
+  grep -q "^$want\$" "$WORK/figures" || fail "run 3 as figures, no $want: $(cat "$WORK/figures")"; done
+
 # ══ RUN 4 — the driver-side stop: a limit the loop will not retry ════════════
 # RATE_LIMIT_RETRY=0 stops the agent loop at once (exit 2) and RATE_LIMIT_REDISPATCH_MAX=0
 # spends the scheduler's re-dispatch budget immediately, so the run ends without waiting
