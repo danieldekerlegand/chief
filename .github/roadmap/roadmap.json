@@ -2402,7 +2402,7 @@
     },
     {
       "id": "account-picking",
-      "status": "in-progress",
+      "status": "review",
       "category": "feature",
       "source": "operator, 2026-12-27",
       "wave": 8,
@@ -2436,6 +2436,13 @@
           "blockers": 0,
           "majors": 0,
           "note": "No serious fault. A check in the test failed now and then on a busy machine; a turn that may have hit a limit opened a shut account; and the name of a listed account did not select it. All fixed."
+        },
+        {
+          "at": "2026-12-27T01:52:15+00:00",
+          "score": 7,
+          "blockers": 0,
+          "majors": 1,
+          "note": "The picking was right in every sequence. But --account-env had begun to follow links, so a run lost its key when the file behind a link was swapped, as Kubernetes does. A run keeps the path it was given again. Also: a flag that names a listed account beats a setting, and a name that is not listed is said."
         }
       ]
     }
@@ -2447,12 +2454,12 @@
       "item": "otel-signals",
       "harness": "claude-code",
       "machine": "claude.ai cloud session",
-      "summary": "The operator accepted the dashboard figures. Account picking is with its fifth and last critic.",
+      "summary": "Account picking has had its five rounds. Its last serious finding is fixed and tested, and the operator decides whether it is done or gets one more critic.",
       "title": "Backlog and observatory UI",
       "round": 12,
-      "updatedAt": "2026-12-27T01:46:34+00:00",
+      "updatedAt": "2026-12-27T01:52:15+00:00",
       "stage": "critic"
     }
   ],
-  "updated": "2026-12-27T01:46:34+00:00"
+  "updated": "2026-12-27T01:52:15+00:00"
 }

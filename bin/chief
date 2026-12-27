@@ -766,25 +766,24 @@ cmd_run() {
   # resolved HERE, against the invoking cwd — the driver and every worker run from a
   # worktree, so a relative path handed onward would resolve somewhere else entirely.
   # Unreadable = a launch error, never a silent fall-back to the inherited account.
-  account_env="${account_env:-${CHIEF_ACCOUNT_ENV_FILE:-}}"
-  # Nobody named an env file: take it from the accounts that are listed on this machine, if any are, and by name if one was given. A preset brings an
-  # endpoint and a credential of its own, and an account's would take their place: a paid one under --local.
-  # shellcheck source=engine/accounts.sh
-  . "$ENGINE/accounts.sh"
-  if [ -z "$preset$account_env" ]; then
-    account_label="${account_label:-${CHIEF_ACCOUNT_LABEL:-}}"
+  # When no env file is named, it comes from the accounts that are listed on this machine, if any are: the one that a
+  # flag names, or else, where no setting names a file either, one that is open. A preset brings an endpoint and a
+  # credential of its own, and an account's would take their place: a paid one under --local.
+  if [ -z "$preset$account_env" ] && { [ -n "$account_label" ] || [ -z "${CHIEF_ACCOUNT_ENV_FILE:-}" ]; }; then
     # shellcheck source=engine/otlp.sh
     . "$ENGINE/otlp.sh"
-    account_pick "$provider" "$account_label" || exit 2
-    account_env="$ACCOUNT_PICK_ENV" account_label="${account_label:-$ACCOUNT_PICK_LABEL}"
+    # shellcheck source=engine/accounts.sh
+    . "$ENGINE/accounts.sh"
+    account_pick "$provider" "${account_label:-${CHIEF_ACCOUNT_LABEL:-}}" || exit 2
+    if [ -n "$ACCOUNT_PICK_LABEL" ]; then account_env="$ACCOUNT_PICK_ENV" account_label="$ACCOUNT_PICK_LABEL" CHIEF_ACCOUNT_ENV_FILE=""; fi
   fi
+  account_env="${account_env:-${CHIEF_ACCOUNT_ENV_FILE:-}}"
   if [ -n "$account_env" ]; then
     case "$account_env" in /*) ;; *) account_env="$PWD/$account_env" ;; esac
     if [ ! -f "$account_env" ] || [ ! -r "$account_env" ]; then
       echo "--account-env: no readable credential env file at $account_env" >&2
       exit 2
     fi
-    account_env="$(account_path "$account_env")"
     export CHIEF_ACCOUNT_ENV_FILE="$account_env"
   else
     unset CHIEF_ACCOUNT_ENV_FILE

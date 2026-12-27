@@ -172,16 +172,17 @@ accounts: this run is on pool-b
 - **When all are shut**, chief says which opens first and starts there. The run then waits as any run at its limit does.
   When all of them were refused, nothing says which opens first: the run tries the first again, and stops if it is refused.
 - **An account that you name wins**, open or not. `--account-label pool-b` takes `pool-b` from the list; a name that is not
-  listed is only a name, and the run is on the login that is there. With `--account-env` or its setting, the list is not read.
+  listed is only a name, which chief says, and the run is on the login that is there. `--account-env` beats the list, and so
+  does its setting, unless a flag names a listed account.
 - **`--local`, or any other preset, does not use the list**: it brings an endpoint and a key of its own, and what
   happens there says nothing about an account.
 - **Without a list, nothing changes.** The same holds when it has no account for the run's provider.
 - **A list that cannot be used stops the run** before it begins, with the line that is wrong: chief never falls back to an
   account you did not choose. That includes an env file that is not there.
 - **No credential is read here.** Chief looks whether the env file is there, and opens it only for the agent's turn, as above.
-- **An account is known by its env file**, whatever name a run had and however its path was written: keep the file where it is. Containers that share
-  a runs folder share what is known, so give their accounts different paths. A run without an env file counts for
-  the `-` line.
+- **An account is known by its env file**, whatever name a run had and however its path was written: a link
+  and what is behind it are one account. Keep the file where it is. Containers that share a runs folder share what is known,
+  so give their accounts different paths. A run without an env file counts for the `-` line.
 - **A run inside an agent's turn** keeps the account of the run around it, and does not use the list.
 - The list can be elsewhere, with `CHIEF_ACCOUNTS_FILE`. `chief run -n` shows what would be picked.
 

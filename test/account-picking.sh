@@ -6,7 +6,7 @@
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"; . "$ROOT/test/lib.sh"
-WORK="$(cd -P "$(mktemp -d)" && pwd)"
+WORK="$(mktemp -d)"
 trap 'rm -rf "$WORK"' EXIT
 fail() { echo "ACCOUNT-PICKING FAIL: $*" >&2; exit 1; }
 command -v jq >/dev/null 2>&1 || { echo "ACCOUNT-PICKING SKIP — jq not installed"; exit 0; }
@@ -45,7 +45,7 @@ log r5 5 tasklist.provider-unavailable '{name:"z", refusal:"credential"}'; log r
 picks pool-b "PART A · all refused"; said 'nothing says which opens first' "PART A · all refused"; grep -q waits "$WORK/said" && fail "PART A · it does not wait"
 ln -s "$CHIEF_RUNS" "$WORK/link"; ( CHIEF_RUNS="$WORK/link"; picks pool-b "x"; said 'every account' "PART A · a folder of runs behind a link" ) || exit 1
 account_pick claude pool-c 2> "$WORK/said"; [ "$ACCOUNT_PICK_ENV" = "$WORK/keys/c.env" ] || fail "PART A · an account by its name"
-account_pick claude nobody 2> "$WORK/said"; [ -z "$ACCOUNT_PICK_LABEL$ACCOUNT_PICK_ENV" ] && [ ! -s "$WORK/said" ] || fail "PART A · a name that is not listed"
+account_pick claude nobody 2> "$WORK/said"; [ -z "$ACCOUNT_PICK_LABEL$ACCOUNT_PICK_ENV" ] || fail "PART A · a name that is not listed"; said "nobody is not in the list" "PART A · a name that is not listed"
 echo "  ok   PART A — the first that is open, or the one that opens first"
 
 # ── PART B ───────────────────────────────────────────────────────────────────
@@ -55,7 +55,7 @@ refuses "a claude $WORK/keys/none.env" 'no readable credential env file'; refuse
 refuses 'a;b claude -' 'a name has only'; refuses 'a gemini -' 'the provider is claude'; refuses 'a claude -\nb claude -' 'the same account'
 refuses 'ANTHROPIC_API_KEY=sk-secret-x' 'a name has only'; grep -q secret "$WORK/said" && fail "PART B · it repeats what may be a key"
 refuses 'a claude sk-secret-x' 'whole path'; grep -q secret "$WORK/said" && fail "PART B · it repeats what may be a key"
-printf 'a claude -\r\n\r\n' > "$LIST"; picks a "PART B · a list from Windows"
+printf 'a claude %s  \r\n\r\n' "$WORK/keys/a.env" > "$LIST"; picks a "PART B · a list from Windows"
 printf 'x codex -\n' > "$LIST"; picks "" "PART B · none for this provider"; [ ! -s "$WORK/said" ] || fail "PART B · it spoke"
 rm "$LIST"; ln -s "$WORK/none" "$LIST"; account_pick claude 2> /dev/null && fail "PART B · a link to nothing"
 rm "$LIST"; picks "" "PART B · no list"; [ ! -s "$WORK/said" ] || fail "PART B · it spoke without a list"
@@ -68,6 +68,8 @@ rm -f "$CHIEF_RUNS"/*; mkdir "$WORK/bin" "$WORK/repo"
 cat > "$WORK/bin/claude" <<'FAKE'
 #!/usr/bin/env bash
 cat > /dev/null; echo "${ANTHROPIC_API_KEY:-none}" >> "$SEEN"
+# What is behind a link is swapped while the run goes on, as Kubernetes does with a secret.
+if [ -d "${MOUNT:-}/v1" ]; then mkdir "$MOUNT/v2"; cp "$MOUNT/v1/key" "$MOUNT/v2/key"; ln -sfn v2 "$MOUNT/data"; rm "$MOUNT/v1/key"; rmdir "$MOUNT/v1"; exit 0; fi
 case "${ANTHROPIC_API_KEY:-}" in *-a) echo "Claude AI usage limit reached|$(($(date +%s) + 7200))"; exit 0 ;; esac
 prd=.chief/state/prd.json; name="$(jq -r .branchName "$prd" | sed 's#^chief/##')"; echo done > "$name.txt"
 for f in "$prd" "tasks/chief/$name.json"; do jq '.userStories[].passes = true' "$f" > "$f.new" && mv "$f.new" "$f"; done
@@ -93,8 +95,15 @@ rm -f "$CHIEF_RUNS"/*; printf 'pool-a claude %s\npool-b claude %s\n' "$WORK/keys
 jq '.branchName = "chief/two" | .userStories[].passes = false' tasks/chief/completed/it.json > tasks/chief/two.json; git add -A; git commit -qm two
 "$ROOT/bin/chief" run --account-env ../keys/a.env > "$WORK/run6" 2>&1 || true
 "$ROOT/bin/chief" run -n > "$WORK/run7" 2>&1; grep -q '^accounts: this run is on pool-b' "$WORK/run7" || fail "PART C · a path from here: $(head -5 "$WORK/run7")"
-CHIEF_ACCOUNT_LABEL=mine "$ROOT/bin/chief" run -n > "$WORK/run8" 2>&1; grep -q '^accounts:' "$WORK/run8" && fail "PART C · a run that has its account chose another"
+CHIEF_ACCOUNT_LABEL=mine "$ROOT/bin/chief" run -n > "$WORK/run8" 2>&1; grep -q '^accounts: this run' "$WORK/run8" && fail "PART C · a run that has its account chose another"
 "$ROOT/bin/chief" run --account-label pool-a -n > "$WORK/run8" 2>&1; grep -q '^accounts: this run is on pool-a, as you asked' "$WORK/run8" || fail "PART C · an account by its name: $(head -5 "$WORK/run8")"
+CHIEF_ACCOUNT_ENV_FILE="$WORK/keys/b.env" "$ROOT/bin/chief" run --account-label pool-a -n > "$WORK/run8" 2>&1; grep -q 'this run is on pool-a' "$WORK/run8" || fail "PART C · a flag beats a setting"
+CHIEF_ACCOUNT_ENV_FILE="$WORK/keys/b.env" "$ROOT/bin/chief" run -n > "$WORK/run8" 2>&1; grep -q '^accounts:' "$WORK/run8" && fail "PART C · a setting beats the list"
+# A run keeps the path that it was given, and so does the log, whatever is behind it by then.
+mkdir -p "$WORK/mount/v1"; cp "$WORK/keys/b.env" "$WORK/mount/v1/key"; ln -s v1 "$WORK/mount/data"; ln -s data/key "$WORK/mount/pool.env"
+MOUNT="$WORK/mount" "$ROOT/bin/chief" run --account-env "$WORK/mount/pool.env" > "$WORK/run10" 2>&1 || fail "PART C · a key that was swapped: $(tail -20 "$WORK/run10")"
+[ -d "$WORK/mount/v2" ] && [ -f tasks/chief/completed/two.json ] || fail "PART C · a key that was swapped, and the run did not merge"
+grep -h '"run.started"' "$CHIEF_RUNS"/*.events.jsonl | jq -se --arg env "$WORK/mount/pool.env" 'any(.run.account == "pool" and .run.account_env == $env)' > /dev/null || fail "PART C · the log has another path than the one that was given"
 echo 'torn {' > "$CHIEF_RUNS/torn.events.jsonl"; "$ROOT/bin/chief" run -n > "$WORK/run9" 2>&1; grep -q 'could not be read: 1;' "$WORK/run9" || fail "PART C · a line that was cut off went unsaid"
 grep -rl 'sk-secret'   "$CHIEF_RUNS" "$CHIEF_PREFIX" "$WORK"/run? "$WORK/repo" > "$WORK/leaks" && fail "PART C · a credential in $(cat "$WORK/leaks")"
 echo "  ok   PART C — a limit on the first account sends the next run to the second"
