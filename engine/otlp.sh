@@ -28,9 +28,13 @@ chief_otlp() {
       else {key: $key, value: ($value | if type == "boolean" then {boolValue: .}
         elif type == "number" then (if . == floor then {intValue: tostring} else {doubleValue: .} end)
         else {stringValue: tostring} end)} end;
+    # A cost is a decimal number whatever its value: a key whose type changes is refused by some backends.
+    def used: (.usage | objects) as $u | attr("gen_ai.request.model"; $u.model),
+      (["input_tokens", "output_tokens", "total_tokens", "turns"][] as $key | attr("chief.usage." + $key; $u[$key])),
+      ($u.cost_usd | numbers | {key: "chief.usage.cost_usd", value: {doubleValue: .}});
     def noted: {timeUnixNano: (.ts | ns), name: .event, attributes: [
       attr("chief.tasklist"; .name), attr("chief.story"; .story), attr("chief.state"; .state), attr("chief.detail"; .detail),
-      attr("chief.refusal"; .refusal), attr("chief.limit.retry_at"; .limit.retry_at?), attr("chief.limit.waits"; .limit.waits?)]};
+      attr("chief.refusal"; .refusal), attr("chief.limit.retry_at"; .limit.retry_at?), attr("chief.limit.waits"; .limit.waits?), used]};
     def failed: . as $state | ["failed", "conflict", "verify-failed"] | index([$state]) != null;
     def ends: (.event | startswith("tasklist.")) and .event != "tasklist.rate-limit-wait" and (.state as $state
       | ["done", "failed", "blocked", "paused", "rate-limited", "provider-unavailable", "awaiting-review",
@@ -43,7 +47,8 @@ chief_otlp() {
 
     [inputs | select(test("[^ \t\r]"))] as $lines
     | [$lines | to_entries[] | .key as $n | .value | (try fromjson catch null)
-       | select(type == "object" and .v == 1 and (.ts | type) == "number" and (.event | type) == "string") | .line = $n + 1] as $known
+       | select(type == "object" and .v == 1 and (.ts | type) == "number" and (.event | type) == "string"
+         and all(.name, .story, .state, .detail, .repo; . == null or type == "string")) | .line = $n + 1] as $known
     | ($known | sort_by(.ts, .line)) as $log
     | if any($log[]; .event == "run.started" or .event == "tasklist.launched") | not then empty else
       ([$log[] | select(.event == "run.started")][0].ts // $log[0].ts) as $start
@@ -66,11 +71,9 @@ chief_otlp() {
               attr("chief.outcome"; if $last then $last.event | ltrimstr("tasklist.") else null end)],
             events: [$task[1:][] | select(timed | not) | noted]}
             + status($last.state? == "failed"; [$last.event?, $last.detail?] | map(select(. != null)) | join(": ")),
-          ($task[] | select(timed) | .usage as $u
-            | span(.line; $first.line; "agent turn"; .ts - $u.duration_ms / 1000; .ts) + {attributes: [
-                attr("chief.tasklist"; .name), attr("gen_ai.operation.name"; "invoke_agent"), attr("gen_ai.request.model"; $u.model),
-                attr("gen_ai.usage.input_tokens"; $u.input_tokens), attr("gen_ai.usage.output_tokens"; $u.output_tokens),
-                attr("chief.usage.total_tokens"; $u.total_tokens), attr("chief.usage.cost_usd"; $u.cost_usd), attr("chief.usage.turns"; $u.turns)]})) ] as $spans
+          ($task[] | select(timed)
+            | span(.line; $first.line; "agent turn"; .ts - .usage.duration_ms / 1000; .ts) + {attributes: [
+                attr("chief.tasklist"; .name), used]})) ] as $spans
     | {resourceSpans: [{resource: {attributes: [attr("service.name"; "chief"), attr("chief.repo"; $log[0].repo // null | if . then split("/")[-1] else null end)]},
         scopeSpans: [{scope: {name: "chief.events", version: $version}, spans: $spans}]}]} end
   ' "$1"

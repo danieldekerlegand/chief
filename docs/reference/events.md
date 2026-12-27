@@ -128,15 +128,17 @@ from it alone.
 | `agent turn` | its end, less the duration its provider gave | `agent.turn` |
 
 - **Every other line** is an event on the span it happened in, with `chief.story`, `chief.state`, `chief.detail` and
-  `chief.refusal` where the line has them. So is a turn whose provider gave no duration: the log does not say when it
-  began. When a verify began is not in the log either, so only its verdict is there.
+  `chief.refusal` where the line has them, and `chief.limit.retry_at` and `chief.limit.waits` at a usage limit. So is a turn whose provider gave no duration: the log does not say when it
+  began. Such a turn still has all its figures. When a verify began is not in the log either, so only its verdict is there.
 - **What had not finished** ends at the last thing that is known, and has `chief.finished=false`. For a run that is
   still going `chief.running=true` is there too; without it, chief cannot tell whether the run was killed or is going
   on elsewhere.
 - **An error** is only what the run itself calls a failure. A usage limit, a pause or a wait for a person is not one.
   `chief.outcome` holds the word.
-- **A turn** has `gen_ai.request.model`, `gen_ai.usage.input_tokens` and `gen_ai.usage.output_tokens` from
-  OpenTelemetry's conventions for generative AI, and `chief.usage.cost_usd`. What was not reported is left out, never zero.
+- **A turn**, span or event, has `chief.usage.` `input_tokens`, `output_tokens`, `total_tokens`, `cost_usd` and `turns`, and
+  the model as `gen_ai.request.model`. What was not reported is left out, never zero. The tokens do not have
+  OpenTelemetry's own `gen_ai.usage.*` names: there the input counts what was read from a cache, and what a provider
+  prints as input may not.
 - **Ids** come from the run's id, so a run has the same trace however often it is printed. A backend that keeps both
   copies shows a run twice, so send one that is over.
 - A line that cannot be read is skipped, and `chief.unreadable_lines` counts them.
