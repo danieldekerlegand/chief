@@ -2562,10 +2562,13 @@ mark_reengage() {
 # every surface: its status, its log, and the event stream, with git's own reason. A
 # tasklist that stopped here without an event looks unfinished to whoever follows a run.
 worktree_make() {
-  local why="$1" said; shift
-  said="$(wt_git add "$wt" "$@" 2>&1)" && return 0
-  echo "WORKTREE-FAILED" > "$STATE/$name.status"; echo "!! $why"; echo "$said"
-  event_emit tasklist.worktree-failed name="$name" state=failed detail="$why: $(printf '%s\n' "$said" | tail -1)"
+  # Into a file, because $( ) would wait for whatever a post-checkout hook left running.
+  local why="$1" said="$STATE/$name.worktree" reason; shift
+  wt_git add "$wt" "$@" >"$said" 2>&1 && { rm -f "$said"; return 0; }
+  # Git's reason is its first complaint; advice may follow it, and progress come before it.
+  reason="$(grep -m1 -E '^(fatal|error): ' "$said")" || reason="$(grep '[^[:space:]]' "$said" | tail -1)"
+  echo "WORKTREE-FAILED" > "$STATE/$name.status"; echo "!! $why"; cat "$said"; rm -f "$said"
+  event_emit tasklist.worktree-failed name="$name" state=failed detail="$why: ${reason:-git gave no reason}"
   return 1
 }
 

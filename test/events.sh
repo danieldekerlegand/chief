@@ -18,7 +18,7 @@
 # and a runId that matches the file it lives in. Each run gets its OWN log file, and
 # `chief events` replays it byte-for-byte on a pure stdout.
 #
-# Two more runs pin the OBSERVATION-ONLY usage/cost/limit block (docs/reference/events.md), the
+# Three more runs; two pin the OBSERVATION-ONLY usage/cost/limit block (docs/reference/events.md), the
 # runner-side data source chief-cloud's spend/quota ledger persists — both halves of
 # "populated only when the provider exposes the signal":
 #   3. A provider that PRINTS usage and trips a limit mid-turn — the sleep-and-retry
@@ -26,6 +26,7 @@
 #      the working turn's agent.turn carries usage{tokens,cost,duration}.
 #   4. A provider that only ever answers with a limit message — the driver-side stop:
 #      tasklist.rate-limited carries the ETA the engine parsed out of that message.
+#   5. A worktree that cannot be made — tasklist.worktree-failed, with git's own reason.
 # Runs 1 and 2 are the negative case: their provider prints nothing usage-shaped, so
 # every line must read usage:null / limit:null rather than a hollow object of zeros.
 set -euo pipefail
@@ -377,6 +378,12 @@ validate "$LOG5" "run 5" >/dev/null
 [ "$(state_of "$LOG5" tasklist.worktree-failed)" = failed ] || fail "run 5: $(cat "$LOG5")"
 grep -q '"detail":"could not attach worktree to chief/evwt: .*elsewhere' "$LOG5" || fail "run 5 does not say why: $(cat "$LOG5")"
 grep -q '"agent.turn"' "$LOG5" && fail "run 5 started an agent"
+# And one whose branch cannot be made: git's advice comes after its reason, which has the file's name.
+mkrepo "$WORK/locked" evlock "US-1" 'echo "verify: ok"; exit 0'
+mkdir -p .git/refs/heads/chief; : > .git/refs/heads/chief/evlock.lock
+PATH="$WORK/fakebin:$PATH" RETRY_MAX=1 "$CHIEF" run -p 1 >"$WORK/run5b.log" 2>&1 || true
+grep -h '"tasklist.worktree-failed"' "$CHIEF_RUNS"/*.events.jsonl | grep -q '"detail":"could not create worktree: .*evlock.lock' \
+  || { tail -30 "$WORK/run5b.log" >&2; fail "run 5: a branch that cannot be made does not say why"; }
 echo "   ok  tasklist.worktree-failed says that no worktree could be made, with git's own reason"
 
 # ── Backward compatibility: the stream is purely additive ───────────────────

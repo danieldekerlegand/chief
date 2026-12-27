@@ -2324,7 +2324,16 @@
       "source": "found by chief-main",
       "wave": 8,
       "title": "A tasklist whose worktree cannot be made says so in the event stream",
-      "note": "Done when: each place where the driver writes WORKTREE-FAILED also emits a tasklist event with state failed, documented in the catalogue and tested; until then such a tasklist looks unfinished to anyone who follows the stream."
+      "note": "Done when: each place where the driver writes WORKTREE-FAILED also emits a tasklist event with state failed, documented in the catalogue and tested; until then such a tasklist looks unfinished to anyone who follows the stream.",
+      "rounds": [
+        {
+          "at": "2026-12-27T00:33:05+00:00",
+          "score": 8,
+          "blockers": 0,
+          "majors": 0,
+          "note": "Every such failure is an event, but its reason could be git's advice and not git's reason. Fixed, with a check."
+        }
+      ]
     }
   ],
   "loops": [
@@ -2341,5 +2350,5 @@
       "stage": "critic"
     }
   ],
-  "updated": "2026-12-27T00:31:35+00:00"
+  "updated": "2026-12-27T00:33:05+00:00"
 }
