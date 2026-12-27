@@ -15,7 +15,7 @@ Environment equivalents are `CHIEFD_HOST`, `CHIEFD_PORT`, `CHIEFD_SNAPSHOT`, and
 `CHIEFD_STATIC_ROOT`; `CHIEFD_DATABASE` selects the local SQLite history file. The default listener is `127.0.0.1:4174`; it is intentionally not reachable
 from other hosts. It answers to `localhost`, to the name given as `--host`, and to any IP address. A request to another name is refused
 with 421, so that no web page can read your workspace by pointing its own name at your machine. When you reach the service by a name, through
-a tunnel or in a container, give it in `CHIEFD_ALLOWED_HOSTS` (several with commas; a port is not needed and does no harm).
+a tunnel or in a container, give it in `CHIEFD_ALLOWED_HOSTS` (several with commas; a port is not needed and does no harm, and `*` is not supported).
 
 ## API
 

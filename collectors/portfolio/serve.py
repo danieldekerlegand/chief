@@ -17,9 +17,10 @@ def main() -> None:
     parser.add_argument("--port", type=int, default=4173)
     parser.add_argument("--no-collect", action="store_true")
     args = parser.parse_args()
+    snapshot = str(ROOT / "apps" / "portfolio" / "public" / "snapshot.json")
     if not args.no_collect:
-        subprocess.run([sys.executable, str(Path(__file__).with_name("collect.py"))], check=True)
-    chiefd(["--host", "127.0.0.1", "--port", str(args.port), "--no-collect"])
+        subprocess.run([sys.executable, str(Path(__file__).with_name("collect.py")), "--output", snapshot], check=True)
+    chiefd(["--host", "127.0.0.1", "--port", str(args.port), "--snapshot", snapshot, "--no-collect"])
 
 
 if __name__ == "__main__":

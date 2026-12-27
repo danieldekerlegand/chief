@@ -11,7 +11,7 @@ without taking control of those native harnesses.
 
 chief started as a Ralph-loop tasklist runner and is now an observer-first observatory: contracts, collectors, chiefd and a portfolio app. The direction from here: make chief the easy way to follow many long-running gauntlet loops across repos, machines, harnesses (Claude Code, Codex, Antigravity, Devin, OpenCode) and companies — by owning the README tracker this page is drawn with, reading each harness's own state read-only, and using Git and GitHub as the transport and the second display.
 
-**47 of 62 items done** — 2 todo · 3 in-progress · 2 decision owed · 7 blocked · 1 parked · 47 done. *Updated 2026-12-27 00:00.*
+**47 of 62 items done** — 2 todo · 3 in-progress · 2 decision owed · 7 blocked · 1 parked · 47 done. *Updated 2026-12-27 00:04.*
 
 <img src=".github/roadmap/overall.svg" width="640" alt="47 of 62 items done">
 
@@ -21,7 +21,7 @@ chief started as a Ralph-loop tasklist runner and is now an observer-first obser
 
 | Loop lane | Status | Working on | Round | Harness · machine | Updated | Latest |
 |---|---|---|---|---|---|---|
-| Backlog and observatory UI | ▶ active | `evidence-manifests` · critic | 2 | claude-code · claude.ai cloud session | 2026-12-27 00:00 | The local service answers only to its own address, and so does the older portfolio:serve command: with its second critic. |
+| Backlog and observatory UI | ▶ active | `evidence-manifests` · critic | 3 | claude-code · claude.ai cloud session | 2026-12-27 00:04 | The local service answers only to its own address: a first 9, with its third critic. |
 
 **Waiting on the operator:** `decide-chief-cloud-future` chief-cloud: a read-only multi-machine sync and hosted view, or archive · `decide-option-ab-separate` Keep Option A/B (moving tracker data or loop management) a separate quiet-time decision
 
@@ -118,7 +118,7 @@ chief started as a Ralph-loop tasklist runner and is now an observer-first obser
 | 8 | `gen-dependency-check` | chief gen -n accepts circular and unknown dependencies and exits 0<br>*Accepted by the operator (8, 8, 8, 8, 9; nothing major in any). Left: a circle through a tasklist staged in --out is not seen. Not checked: bash 3.2 by hand.* · rounds 8 → 8 → 8 → 8 → 9 | done | fix | found by chief-main |
 | 8 | `cigate-run-window` | chief cigate looks at the last 100 runs of every workflow, so a busy one can hide the gate's own run<br>*Done: 6, 8, 8, 9, 9. However busy a repository is, each workflow is reported by its own run, and no answer reads as unknown. Left, documented: after a workflow's file is renamed, the old file's runs answer for it until its first run.* · rounds 6 → 8 → 8 → 9 → 9 | done | fix | found by chief-main |
 | 8 | `tracker-merge-conflicts` | Two branches that both report to the tracker always conflict: on its updated line, the README section and the bars<br>*Done when: after a merge, rebase or cherry-pick that conflicts in the tracker, one command (chief track merge, or the vendored renderer's merge) settles it: what each side added or changed is kept, item by item, a loop's newest report wins, rounds and shots of both stay, the README section and the bars are drawn anew, and the settled files are staged. Where both sides say something different of the same thing nothing is written and each such place is named, and --take decides them. Conflicts elsewhere, in the README too, are left to the person. The other commands name it when they meet a conflict. Tested, documented, and in the loop brief. Accepted by the operator on 2026-12-25 after five rounds: 6, 7, 7, 7, 8, the last without a blocker or a major. Its minors were fixed afterwards and not judged again. Left: where both sides put items in a new order, that of ours counts, and two shots of one item in the same second share a file name.* · rounds 6 → 7 → 7 → 7 → 8 | done | fix | found by chief-main |
-| 8 | `chiefd-host-check` | The local service answers only to its own address<br>*Done when: chiefd refuses a request whose Host header is not an address it was started on, so a web page elsewhere cannot read the workspace by pointing its own name at this machine; reaching it through a container or a tunnel still works, with one documented setting.* · rounds 8 | in-progress | fix | found by chief-main |
+| 8 | `chiefd-host-check` | The local service answers only to its own address<br>*Done when: chiefd refuses a request whose Host header is not an address it was started on, so a web page elsewhere cannot read the workspace by pointing its own name at this machine; reaching it through a container or a tunnel still works, with one documented setting.* · rounds 8 → 9 | in-progress | fix | found by chief-main |
 
 </details>
 

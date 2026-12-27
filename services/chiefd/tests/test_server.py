@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import http.client
 import json
+import runpy
 import sys
 import subprocess
 import tempfile
@@ -79,14 +80,24 @@ class ChiefdServerTest(unittest.TestCase):
             self.assertEqual([ask(host), ask(host, "/"), ask(host, "/health", "HEAD"), ask(host, "/api/v1/refresh", "POST")], [421] * 4, host)
         for host in ("", "localhost", "LOCALHOST:4174", "localhost.", "127.0.0.1:1", "[::1]:4174", "192.168.1.7:4174"):
             self.assertEqual(ask(host), 200, host)
-        with patch.dict("os.environ", {"CHIEFD_ALLOWED_HOSTS": "desk.example:4196, Chief.test,, https://tunnel.example/"}):
+        with patch.dict("os.environ", {"CHIEFD_ALLOWED_HOSTS": "desk.example:4196, Chief.test,, https://tunnel.example/, b\u00fccher.example"}):
             own = ChiefdServer(snapshot=self.snapshot, port=0, quiet=True)
         self.addCleanup(own.httpd.server_close)
-        self.assertLessEqual({"desk.example", "chief.test", "tunnel.example", "127.0.0.1", "localhost"}, own.httpd.names)
-        with patch.dict("os.environ", {"CHIEFD_ALLOWED_HOSTS": ":4174"}), self.assertRaisesRegex(ValueError, "CHIEFD_ALLOWED_HOSTS"):
-            ChiefdServer(snapshot=self.snapshot, port=0, quiet=True)
+        self.assertLessEqual({"desk.example", "chief.test", "tunnel.example", "xn--bcher-kva.example", "127.0.0.1", "localhost"}, own.httpd.names)
+        for wrong in (":4174", "[bad", "*.example.com", "desk example"):
+            with patch.dict("os.environ", {"CHIEFD_ALLOWED_HOSTS": wrong}), self.assertRaisesRegex(SystemExit, "CHIEFD_ALLOWED_HOSTS"):
+                ChiefdServer(snapshot=self.snapshot, port=0, quiet=True)
         self.service.httpd.names.add("desk.example")
         self.assertEqual(ask("desk.example:4196"), 200)
+
+    def test_the_portfolio_command_is_this_service(self) -> None:
+        root = Path(__file__).resolve().parents[3]
+        with patch("services.chiefd.server.ChiefdServer") as started, patch("signal.signal"), patch("builtins.print"), \
+                patch.object(sys, "argv", ["serve.py", "--no-collect", "--port", "4999"]), patch.dict("os.environ", {"CHIEFD_SNAPSHOT": "/elsewhere"}):
+            started.return_value.address = ("127.0.0.1", 4999)
+            runpy.run_path(str(root / "collectors/portfolio/serve.py"), run_name="__main__")
+        given = started.call_args.kwargs
+        self.assertEqual((given["host"], given["port"], given["collector_config"], given["snapshot"]), ("127.0.0.1", 4999, None, root / "apps/portfolio/public/snapshot.json"))
 
     def test_images_come_only_from_what_a_source_named_and_from_inside_it(self) -> None:
         root = Path(self.temp.name)

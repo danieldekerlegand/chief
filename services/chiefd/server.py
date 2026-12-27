@@ -188,10 +188,13 @@ class ChiefdHTTPServer(ThreadingHTTPServer):
         self.names = {"localhost", address[0].lower()}
         for given in filter(None, map(str.strip, os.environ.get("CHIEFD_ALLOWED_HOSTS", "").split(","))):
             # As it is copied from the address bar, it may have a port or all of the address.
-            name = urlsplit(given if "//" in given else f"//{given}").hostname
-            if not name:
-                raise ValueError(f"CHIEFD_ALLOWED_HOSTS: {given} is not a name")
-            self.names.add(name.rstrip("."))
+            try:
+                name = (urlsplit(given if "//" in given else f"//{given}").hostname or "").encode("idna").decode().rstrip(".")
+            except ValueError:
+                name = ""
+            if not re.fullmatch(r"[a-z0-9_.:-]+", name):
+                raise SystemExit(f"chiefd: CHIEFD_ALLOWED_HOSTS: {given} is not the name of one host")
+            self.names.add(name)
         super().__init__(address, ChiefdHandler)
 
 
