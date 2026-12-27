@@ -11,7 +11,7 @@ without taking control of those native harnesses.
 
 chief started as a Ralph-loop tasklist runner and is now an observer-first observatory: contracts, collectors, chiefd and a portfolio app. The direction from here: make chief the easy way to follow many long-running gauntlet loops across repos, machines, harnesses (Claude Code, Codex, Antigravity, Devin, OpenCode) and companies — by owning the README tracker this page is drawn with, reading each harness's own state read-only, and using Git and GitHub as the transport and the second display.
 
-**57 of 69 items done** — 4 in-progress · 6 blocked · 2 parked · 57 done. *Updated 2026-12-27 00:42.*
+**57 of 69 items done** — 4 in-progress · 6 blocked · 2 parked · 57 done. *Updated 2026-12-27 00:47.*
 
 <img src=".github/roadmap/overall.svg" width="640" alt="57 of 69 items done">
 
@@ -73,7 +73,7 @@ chief started as a Ralph-loop tasklist runner and is now an observer-first obser
 | 2 | `claude-md-refresh` | CLAUDE.md: observer-first framing, co-author line, apps/collectors/services layout<br>*Done when: CLAUDE.md opens with the observer-first boundary, names no pinned model in the commit trailer, and its layout covers apps, collectors, services and packages.* · rounds 7 → 8 → 9 → 9 | done | fix | CLAUDE.md |
 | 2 | `update-installed-runner` | Installed runner ~/.chief/src is 0.9.22; the repo is 0.9.42<br>*Only the operator can do this: run chief update on the machine that has the runner.* | blocked | fix | ~/.chief/src/VERSION |
 | 2 | `observatory-followups` | loopRuns globs; surface invalid manifests; nav.json href; ADR banners; multi-lens rounds<br>*Done when: each of the five defects ROADMAP.md lists has a fix and a test that fails without it (the ADR banners: a match with the standard's fields).* · rounds 7 → 9 → 9 | done | fix | ROADMAP observatory follow-ups |
-| 2 | `prune-stale-branches` | Delete merged wip/phase1-observation-design, docs/console-runs, chief/89<br>*Both leftover branches were compared with main and hold nothing it lacks. Deleting them on GitHub waits for the operator's go-ahead. chief/89 is already gone.* | blocked | fix | git branch -a |
+| 2 | `prune-stale-branches` | Delete merged wip/phase1-observation-design, docs/console-runs, chief/89<br>*The operator approved it on 2026-12-27, and both were compared with main and hold nothing it lacks. GitHub refused the deletion from the loop's session (403), so the operator deletes them. chief/89 is already gone.* | blocked | fix | git branch -a |
 | 2 | `competitor-retriage` | Read sentinel, chipping-orchestrator, zerofactory, Spec Kit, Gastown (untriaged since 2026-08-17)<br>*The register is private to rosetta, whose own board already carries this work. Not something to write from here or into a public repository.* | blocked | fix | rosetta COMPETITORS |
 | 2 | `reap-proc-noise` | Linux: reap prints '/proc/N/environ: No such process' for every process that exits mid-scan or is a kernel thread<br>*Fixed in 0.9.43; waiting for the critic. Done when: no reap run prints the shell's own redirect error.* · rounds 8 → 9 → 9 | done | fix | found by chief-main; engine/reap.sh chief_pids_env_marked |
 | 2 | `zombie-holds-driver-lock` | In a container whose PID 1 reaps late, a killed driver's zombie still answers kill -0, so driver.lock refuses the next run<br>*Fixed in 0.9.43 with a staged zombie in test/container.sh. Done when: a lock held by an unreaped driver is cleared.* · rounds 4 → 9 → 9 | done | fix | found by chief-main; test/dirty-checkout.sh part C, engine/driver.sh driver.lock |

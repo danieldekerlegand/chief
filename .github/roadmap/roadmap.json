@@ -380,7 +380,7 @@
       "status": "blocked",
       "category": "fix",
       "source": "git branch -a",
-      "note": "Both leftover branches were compared with main and hold nothing it lacks. Deleting them on GitHub waits for the operator's go-ahead. chief/89 is already gone."
+      "note": "The operator approved it on 2026-12-27, and both were compared with main and hold nothing it lacks. GitHub refused the deletion from the loop's session (403), so the operator deletes them. chief/89 is already gone."
     },
     {
       "wave": 2,
@@ -2364,5 +2364,5 @@
       "stage": "critic"
     }
   ],
-  "updated": "2026-12-27T00:42:39+00:00"
+  "updated": "2026-12-27T00:47:27+00:00"
 }
