@@ -11,9 +11,9 @@ without taking control of those native harnesses.
 
 chief started as a Ralph-loop tasklist runner and is now an observer-first observatory: contracts, collectors, chiefd and a portfolio app. The direction from here: make chief the easy way to follow many long-running gauntlet loops across repos, machines, harnesses (Claude Code, Codex, Antigravity, Devin, OpenCode) and companies — by owning the README tracker this page is drawn with, reading each harness's own state read-only, and using Git and GitHub as the transport and the second display.
 
-**44 of 60 items done** — 5 todo · 2 in-progress · 2 decision owed · 6 blocked · 1 parked · 44 done. *Updated 2026-12-25 06:41.*
+**44 of 61 items done** — 6 todo · 2 in-progress · 2 decision owed · 6 blocked · 1 parked · 44 done. *Updated 2026-12-27 00:15.*
 
-<img src=".github/roadmap/overall.svg" width="640" alt="44 of 60 items done">
+<img src=".github/roadmap/overall.svg" width="640" alt="44 of 61 items done">
 
 *One segment per item: green done · striped blue in progress · purple in review · amber decision owed · red blocked · light grey parked · grey not started.*
 
@@ -37,7 +37,7 @@ chief started as a Ralph-loop tasklist runner and is now an observer-first obser
 | 5 | Loop kit | What a /loop or workflow needs to report itself | <img src=".github/roadmap/wave-5.svg" width="220" alt="3 of 4"> 3 / 4 |
 | 6 | GitHub as the second display | Checks, PR comments, issues and Projects | <img src=".github/roadmap/wave-6.svg" width="220" alt="3 of 3"> 3 / 3 |
 | 7 | UI gauntlet | The observatory and desktop app, until the judge is wowed | <img src=".github/roadmap/wave-7.svg" width="220" alt="3 of 3"> 3 / 3 |
-| 8 | Later | Imports, extraction and upkeep | <img src=".github/roadmap/wave-8.svg" width="220" alt="3 of 10"> 3 / 10 |
+| 8 | Later | Imports, extraction and upkeep | <img src=".github/roadmap/wave-8.svg" width="220" alt="3 of 11"> 3 / 11 |
 
 ### Before / after
 
@@ -110,13 +110,14 @@ chief started as a Ralph-loop tasklist runner and is now an observer-first obser
 | 8 | `import-chief-cloud` | Import chief-cloud behind event/account seams (migration inventory first)<br>*Waits on decide-chief-cloud-future* | blocked | replace | portfolio-monorepo ADR |
 | 8 | `rosetta-watch-extract` | Extract rosetta's competitor watch into chief; keep strategy private | todo | replace | ROADMAP monorepo row |
 | 8 | `evidence-manifests` | First-class evidence: screenshots, video, logs, hashes, object storage | todo | feature | ROADMAP monorepo row |
-| 8 | `otel-signals` | OpenTelemetry-compatible run signals | todo | feature | ROADMAP monorepo row |
+| 8 | `otel-signals` | Run signals for OpenTelemetry and Prometheus<br>*Run outcomes, durations, tokens, cost, usage-limit hits and waits, by repo and provider, so an existing dashboard or alert can read them. A figure the provider did not report is left out, never sent as zero. Prometheus added by the operator on 2026-12-27.* | todo | feature | ROADMAP monorepo row |
 | 8 | `provider-breadth` | Keep the provider roster and model lists current | in-progress | feature | ROADMAP |
 | 8 | `bash32-upkeep` | Hold the bash-3.2 and shellcheck bar | in-progress | fix | ROADMAP |
 | 8 | `conflict-predictor` | Conflict-predictor binding behind touches | parked | feature | ROADMAP open threads |
 | 8 | `gen-dependency-check` | chief gen -n accepts circular and unknown dependencies and exits 0<br>*Accepted by the operator (8, 8, 8, 8, 9; nothing major in any). Left: a circle through a tasklist staged in --out is not seen. Not checked: bash 3.2 by hand.* · rounds 8 → 8 → 8 → 8 → 9 | done | fix | found by chief-main |
 | 8 | `cigate-run-window` | chief cigate looks at the last 100 runs of every workflow, so a busy one can hide the gate's own run<br>*Done: 6, 8, 8, 9, 9. However busy a repository is, each workflow is reported by its own run, and no answer reads as unknown. Left, documented: after a workflow's file is renamed, the old file's runs answer for it until its first run.* · rounds 6 → 8 → 8 → 9 → 9 | done | fix | found by chief-main |
 | 8 | `tracker-merge-conflicts` | Two branches that both report to the tracker always conflict: on its updated line, the README section and the bars<br>*Done when: after a merge, rebase or cherry-pick that conflicts in the tracker, one command (chief track merge, or the vendored renderer's merge) settles it: what each side added or changed is kept, item by item, a loop's newest report wins, rounds and shots of both stay, the README section and the bars are drawn anew, and the settled files are staged. Where both sides say something different of the same thing nothing is written and each such place is named, and --take decides them. Conflicts elsewhere, in the README too, are left to the person. The other commands name it when they meet a conflict. Tested, documented, and in the loop brief. Accepted by the operator on 2026-12-25 after five rounds: 6, 7, 7, 7, 8, the last without a blocker or a major. Its minors were fixed afterwards and not judged again. Left: where both sides put items in a new order, that of ours counts, and two shots of one item in the same second share a file name.* · rounds 6 → 7 → 7 → 7 → 8 | done | fix | found by chief-main |
+| 8 | `account-picking` | Pick the account for a run by itself, from the accounts listed on this machine<br>*Today chief run --account-env takes one account, chosen by the caller. Start on the listed account whose usage window is open, and when all are closed say which opens first. chief already records limit hits and reset times. Never read, log or store a credential, and change nothing when no list exists. docs/reference/account-credentials.md leaves the choosing to chief-cloud, which no longer does it, so that page has to be rewritten.* | todo | feature | operator, 2026-12-27 |
 
 </details>
 

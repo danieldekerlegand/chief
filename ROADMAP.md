@@ -36,7 +36,8 @@ a separately configured source. The boundary and migration rules are recorded in
 | ✅ | Installable macOS/Linux Tauri tray shell with autostart and notifications | `apps/desktop` |
 | ⬜ | Import the former Chief Cloud control plane behind the engine's existing event and account seams | migration inventory required before source movement |
 | ⬜ | Extract Rosetta's reusable competitor watch and source adapters while preserving its private strategy as workspace data | compatibility collector reads Rosetta in place first |
-| ⬜ | Emit OpenTelemetry-compatible run signals and add optional trace-backend adapters | preserve Chief NDJSON as the local source contract |
+| ⬜ | Emit OpenTelemetry-compatible run signals, also readable by Prometheus, and add optional trace-backend adapters | preserve Chief NDJSON as the local source contract |
+| ⬜ | Pick the account for a run by itself, from the accounts listed on this machine | on the existing `--account-env` seam; never read, log or store a credential |
 | ⬜ | Make evidence manifests first-class for screenshots, video, logs, documents, hashes, and object-storage references | `packages/contracts/portfolio.schema.json` seeds the record |
 
 ### Observatory follow-ups — ✅ fixed 2026-12-24

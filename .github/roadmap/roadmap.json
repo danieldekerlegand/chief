@@ -3,7 +3,7 @@
   "project": "chief",
   "title": "chief — roadmap and loop tracker",
   "lede": "chief started as a Ralph-loop tasklist runner and is now an observer-first observatory: contracts, collectors, chiefd and a portfolio app. The direction from here: make chief the easy way to follow many long-running gauntlet loops across repos, machines, harnesses (Claude Code, Codex, Antigravity, Devin, OpenCode) and companies — by owning the README tracker this page is drawn with, reading each harness's own state read-only, and using Git and GitHub as the transport and the second display.",
-  "updated": "2026-12-25T06:41:09+00:00",
+  "updated": "2026-12-27T00:15:14+00:00",
   "nextUp": "the three operator decisions in wave 1, then green CI with the Python suites in the gate.",
   "waves": [
     {
@@ -1447,10 +1447,11 @@
     {
       "wave": 8,
       "id": "otel-signals",
-      "title": "OpenTelemetry-compatible run signals",
+      "title": "Run signals for OpenTelemetry and Prometheus",
       "status": "todo",
       "category": "feature",
-      "source": "ROADMAP monorepo row"
+      "source": "ROADMAP monorepo row",
+      "note": "Run outcomes, durations, tokens, cost, usage-limit hits and waits, by repo and provider, so an existing dashboard or alert can read them. A figure the provider did not report is left out, never sent as zero. Prometheus added by the operator on 2026-12-27."
     },
     {
       "wave": 8,
@@ -1796,6 +1797,15 @@
         }
       ],
       "doneAt": "2026-12-25T06:06:11+00:00"
+    },
+    {
+      "id": "account-picking",
+      "status": "todo",
+      "category": "feature",
+      "source": "operator, 2026-12-27",
+      "wave": 8,
+      "title": "Pick the account for a run by itself, from the accounts listed on this machine",
+      "note": "Today chief run --account-env takes one account, chosen by the caller. Start on the listed account whose usage window is open, and when all are closed say which opens first. chief already records limit hits and reset times. Never read, log or store a credential, and change nothing when no list exists. docs/reference/account-credentials.md leaves the choosing to chief-cloud, which no longer does it, so that page has to be rewritten."
     }
   ],
   "loops": [
