@@ -419,7 +419,7 @@ headless_summary() {
   printf 'chief: outcome=%s\n' "$outcome"
   printf 'chief: exit=%s\n'    "$code"
   # `account` names WHICH account the run spent, never its credentials: the operator's
-  # label and the env-file PATH, both null on an undesignated run. A pooler (chief-cloud
+  # label and the env-file PATH, both null on an undesignated run. A caller (chief-cloud
   # 91) reconciles its assignment against this without ever seeing a secret.
   printf 'chief: summary=%s\n' \
     "$(jq -nc --arg runId "$CHIEF_RUN_ID" --arg repo "$REPO" --arg base "$BASE_BRANCH" \

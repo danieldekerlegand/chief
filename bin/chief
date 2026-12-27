@@ -765,8 +765,9 @@ cmd_run() {
   # worktree, so a relative path handed onward would resolve somewhere else entirely.
   # Unreadable = a launch error, never a silent fall-back to the inherited account.
   account_env="${account_env:-${CHIEF_ACCOUNT_ENV_FILE:-}}"
-  # Nobody named one: take it from the accounts that are listed on this machine, if any are.
-  if [ -z "$account_env$account_label${CHIEF_ACCOUNT_LABEL:-}" ]; then
+  # Nobody named one: take it from the accounts that are listed on this machine, if any are. A preset brings an
+  # endpoint and a credential of its own, and an account's would take their place: a paid one under --local.
+  if [ -z "$preset$account_env$account_label${CHIEF_ACCOUNT_LABEL:-}" ]; then
     # shellcheck source=engine/otlp.sh
     . "$ENGINE/otlp.sh"
     # shellcheck source=engine/accounts.sh
@@ -788,7 +789,7 @@ cmd_run() {
   # about its account — the registry entry `chief ps`/`chief monitor` read, the
   # run.started event a headless host subscribes to, the verbose trace — names the
   # account by this label and by the env-file PATH, never by a value out of the file.
-  # That is what lets an operator (or chief-cloud's pooler) see WHICH account a run is
+  # That is what lets an operator see WHICH account a run is
   # spending without any surface carrying the credential itself.
   # Defaulted from the file's basename (minus a .env suffix) so a designated run is
   # always identifiable even when nobody passed --account-label. Scrubbed here, once:

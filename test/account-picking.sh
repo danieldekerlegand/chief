@@ -37,12 +37,17 @@ log r1 60 agent.turn '{name:"t", usage:{output_tokens:0}}'; log r1 60 tasklist.r
 log r1 50 agent.turn '{name:"u"}'; picks pool-c "PART A · nor does another tasklist's, which may have begun before"
 log r1 40 agent.turn '{name:"t"}'; picks main "PART A · a turn that worked does"
 on r4 30000 pool-c; log r4 29000 tasklist.provider-unavailable '{name:"t", refusal:"credential"}'; log r3 20 agent.turn '{name:"t"}'; sed -i.bak /^main/d "$LIST"; picks pool-c "PART A · an old refusal is forgotten"
+on r5 15 pool-b; log r5 10 agent.turn '{name:"z"}'; log r3 9 agent.turn '{name:"t"}'; picks pool-b "PART A · a later run worked on the account that had been refused"
+log r5 5 tasklist.provider-unavailable '{name:"z", refusal:"credential"}'; log r3 5 tasklist.provider-unavailable '{name:"t", refusal:"exhausted"}'
+picks pool-b "PART A · all refused"; said 'nothing says which opens first' "PART A · all refused"; grep -q waits "$WORK/said" && fail "PART A · it does not wait"
+ln -s "$CHIEF_RUNS" "$WORK/link"; ( CHIEF_RUNS="$WORK/link"; picks pool-b "x"; said 'every account' "PART A · a folder of runs behind a link" )
 echo "  ok   PART A — the first that is open, or the one that opens first"
 
 # ── PART B ───────────────────────────────────────────────────────────────────
 refuses() { printf '%b\n' "$1" > "$LIST"; account_pick claude 2> "$WORK/said" && fail "PART B · taken: $1"; said "$2" "PART B · $1"; }
 refuses 'a b claude -' 'accounts.list:1: want NAME PROVIDER'; refuses '\na claude' ":2: want the env file's whole path"; refuses 'a claude keys/a.env' 'whole path'
 refuses "a claude $WORK/keys/none.env" 'no readable credential env file'; refuses 'a claude -\na claude -' 'there twice'; refuses 'a;b claude -' 'a name has only'; refuses 'a gemini -' 'no such provider: gemini'
+printf 'a claude -\r\n\r\n' > "$LIST"; picks a "PART B · a list from Windows"
 printf 'x codex -\n' > "$LIST"; picks "" "PART B · none for this provider"; [ ! -s "$WORK/said" ] || fail "PART B · it spoke"
 rm "$LIST"; picks "" "PART B · no list"; [ ! -s "$WORK/said" ] || fail "PART B · it spoke without a list"
 ( export CHIEF_ACCOUNTS_FILE="$WORK/none"; account_pick claude 2> /dev/null ) && fail "PART B · a list that was named and is not there"
@@ -71,6 +76,9 @@ grep -q 'accounts: pool-a is at its usage limit' "$WORK/run2" || fail "PART C ·
 git log --oneline main | grep -q 'US-1' || fail "PART C · the second run did not merge: $(tail -20 "$WORK/run2")"
 grep -h '"run.started"' "$CHIEF_RUNS"/*.events.jsonl | grep -q 'account=pool-b' || fail "PART C · the log does not say which"
 "$ROOT/bin/chief" run --account-env "$WORK/keys/a.env" -n > "$WORK/run3" 2>&1; grep -q '^accounts:' "$WORK/run3" && fail "PART C · somebody named one, and it chose"
-grep -rl 'sk-secret' "$CHIEF_RUNS" "$CHIEF_PREFIX" "$WORK"/run? "$WORK/repo" > "$WORK/leaks" && fail "PART C · a credential in $(cat "$WORK/leaks")"
+printf 'paid opencode %s\n' "$WORK/keys/a.env" > "$LIST"
+CHIEF_LOCAL_ENDPOINT=http://127.0.0.1:9/v1 CHIEF_LOCAL_MODEL=x/y "$ROOT/bin/chief" run --local -n > "$WORK/run4" 2>&1; grep -q '^accounts:' "$WORK/run4" && fail "PART C · a preset was sent to a listed account"
+"$ROOT/bin/chief" run --opencode -n > "$WORK/run5" 2>&1; grep -q '^accounts: this run is on paid' "$WORK/run5" || fail "PART C · without the preset it is: $(cat "$WORK/run5")"
+grep -rl 'sk-secret'  "$CHIEF_RUNS" "$CHIEF_PREFIX" "$WORK"/run? "$WORK/repo" > "$WORK/leaks" && fail "PART C · a credential in $(cat "$WORK/leaks")"
 echo "  ok   PART C — a limit on the first account sends the next run to the second"
 echo "ACCOUNT-PICKING PASS — a run starts on an account that is open"
