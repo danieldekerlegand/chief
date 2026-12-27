@@ -1968,9 +1968,16 @@
           "blockers": 0,
           "majors": 0,
           "note": "Every figure was right in real runs with limits, parks, retries and a stop. Five small ones fixed: an unknown wait was a zero in the table's total, a turn that passed a story and was then refused went uncounted, and three more."
+        },
+        {
+          "at": "2026-12-27T01:40:16+00:00",
+          "score": 8,
+          "blockers": 0,
+          "majors": 0,
+          "note": "No serious fault; the figures matched the critic's own model of 660 random runs. Two gaps, now said on the page: a turn that was stopped midway is in no figure, and without usage from the provider a long turn that hit a limit looks like a refused request."
         }
       ],
-      "status": "in-progress"
+      "status": "review"
     },
     {
       "wave": 8,
@@ -2432,12 +2439,12 @@
       "item": "otel-signals",
       "harness": "claude-code",
       "machine": "claude.ai cloud session",
-      "summary": "Dashboard figures and account picking both came back with an 8 and no serious fault. Their small findings are fixed, and both are with critics again.",
+      "summary": "The dashboard figures have had their five rounds and wait for the operator: no serious fault is left. Account picking is with its fourth critic.",
       "title": "Backlog and observatory UI",
       "round": 11,
-      "updatedAt": "2026-12-27T01:31:04+00:00",
+      "updatedAt": "2026-12-27T01:40:17+00:00",
       "stage": "critic"
     }
   ],
-  "updated": "2026-12-27T01:31:04+00:00"
+  "updated": "2026-12-27T01:40:17+00:00"
 }

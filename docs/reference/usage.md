@@ -57,7 +57,7 @@ a trace is [`chief events --otlp`](events.md#as-an-opentelemetry-trace-chief-eve
 | `chief_tasklists` | tasklists that were started, by the last end each came to in a run: `merged`, `verify-failed`, `rate-limited` and so on | `outcome` |
 | `chief_run_seconds` | time that finished runs took | |
 | `chief_last_run_end_timestamp_seconds` | when a run last finished | |
-| `chief_agent_turns` | turns that an agent took; a request that the provider refused, with nothing spent and no story passed, is none | `model` |
+| `chief_agent_turns` | turns that an agent took; a request that the provider refused, with nothing reported as spent and no story passed, is none | `model` |
 | `chief_agent_turns_unmeasured` | those for which the provider did not report `of`: `tokens`, `cost` or `time` | `model`, `of` |
 | `chief_agent_seconds` | time that turns took | `model` |
 | `chief_input_tokens`, `chief_output_tokens`, `chief_total_tokens` | tokens | `model` |
@@ -71,6 +71,10 @@ a trace is [`chief events --otlp`](events.md#as-an-opentelemetry-trace-chief-eve
   `provider`, where the log says which.
 - **A figure that was not reported has no line.** It is never a zero. Where only some turns were measured, the sum is of
   those, and `chief_agent_turns_unmeasured` says how many are not in it.
+- **A turn that was stopped midway is in no figure**, and neither is what it cost: chief writes a turn down when it is over.
+  After Ctrl-C or a kill, look for `chief_tasklists{outcome="unfinished"}`. So the cost of such a day is a lower limit.
+- **A provider that prints no usage** leaves no way to tell a turn that hit a limit after an hour's work from a request that was
+  refused at once. Chief counts neither, unless a story was passed in it.
 - **When chief tries again is not when the limit lifts.** Chief takes the time from the provider's message where it can read
   one, and a time of its own where it cannot, and never waits more than six hours at once.
 - **A wait can last longer than its figure.** Chief starts a tasklist again once nothing else is running, and that extra time is
