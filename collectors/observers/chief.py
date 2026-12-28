@@ -134,6 +134,8 @@ class ChiefAdapter:
                         "runId": event.get("runId"), "event": event_name,
                         "nativeState": event.get("state"), "tasklist": event.get("name"),
                         "repo": event.get("repo"), "story": event.get("story"), "detail": event.get("detail"),
+                        # Why the provider would not serve a request: transient, exhausted or credential.
+                        "refusal": event.get("refusal"),
                         "usage": event.get("usage"), "limit": event.get("limit"),
                         "hasRegistryEntry": run_id in run_ids,
                     },
