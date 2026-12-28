@@ -36,7 +36,7 @@ workspace data stays in a separately configured source. The boundary and migrati
 | 🚫 | Import the former Chief Cloud control plane behind the engine's existing event and account seams | dropped by the operator on 2026-12-26: Chief Cloud stays a read-only view across machines, in its own repository |
 | ⏸️ | Rosetta's competitor watch stays private (operator, 2026-12-27); Chief reads its results as workspace data and none of its code moves here | compatibility collector reads the private workspace |
 | 🔨 | Emit OpenTelemetry-compatible run signals, also readable by Prometheus, and add optional trace-backend adapters | a run as a trace: `chief events --otlp`; figures for a dashboard: `chief usage --prometheus`; backend adapters are open; Chief NDJSON stays the local source contract |
-| 🔨 | Pick the account for a run by itself, from the accounts listed on this machine | `~/.chief/accounts.list`, on the existing `--account-env` seam: `docs/reference/account-credentials.md` |
+| ✅ | Pick the account for a run by itself, from the accounts listed on this machine | `~/.chief/accounts.list`, on the existing `--account-env` seam: `docs/reference/account-credentials.md` |
 | ✅ | First-class evidence for a loop's run: screenshots, video, logs, documents, hashes, and object storage by address | `docs/reference/loop-runs.md` |
 
 ### Observatory follow-ups — ✅ fixed 2026-12-24

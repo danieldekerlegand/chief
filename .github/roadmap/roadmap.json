@@ -2402,12 +2402,12 @@
     },
     {
       "id": "account-picking",
-      "status": "review",
+      "status": "done",
       "category": "feature",
       "source": "operator, 2026-12-27",
       "wave": 8,
       "title": "Pick the account for a run by itself, from the accounts listed on this machine",
-      "note": "Done when: with a list of accounts on this machine, chief run starts on the first listed account of its provider whose usage window is open, by the limits and refusals that chief's own logs hold; when all are shut it says which opens first and starts there; an account that somebody names wins; without a list nothing changes; a list that cannot be used stops the run; no credential is read, logged or stored; and docs/reference/account-credentials.md says all this.",
+      "note": "Accepted by the operator on 2026-12-28 after six rounds, the last an 8 with no serious fault. With ~/.chief/accounts.list, chief run starts on the first account of its provider that is not at its limit; without the list nothing changes.",
       "rounds": [
         {
           "at": "2026-12-27T01:13:46+00:00",
@@ -2451,22 +2451,23 @@
           "majors": 0,
           "note": "No serious fault, and without a list a run is the same as before. A link pointed at another account after a limit took the limit with it: the log now has the file behind the link. Also fixed: a link to itself hung the run, two wrong statements on the page, and logs of an older chief are said to be unknown."
         }
-      ]
+      ],
+      "doneAt": "2026-12-28T05:10:24+00:00"
     }
   ],
   "loops": [
     {
       "id": "chief-main",
-      "status": "active",
+      "status": "paused",
       "item": "otel-signals",
       "harness": "claude-code",
       "machine": "claude.ai cloud session",
-      "summary": "Account picking: six rounds, no serious fault left, small ones fixed. It waits for the operator.",
+      "summary": "60 of 70. Nothing is left that the loop can build here: six items need the operator, two are parked, two are upkeep. The branch is ready for a pull request when the operator wants one.",
       "title": "Backlog and observatory UI",
       "round": 12,
-      "updatedAt": "2026-12-28T04:33:55+00:00",
+      "updatedAt": "2026-12-28T05:10:32+00:00",
       "stage": "critic"
     }
   ],
-  "updated": "2026-12-28T04:33:55+00:00"
+  "updated": "2026-12-28T05:10:32+00:00"
 }

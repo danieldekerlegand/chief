@@ -11,9 +11,9 @@ without taking control of those native harnesses.
 
 chief started as a Ralph-loop tasklist runner and is now an observer-first observatory: contracts, collectors, chiefd and a portfolio app. The direction from here: make chief the easy way to follow many long-running gauntlet loops across repos, machines, harnesses (Claude Code, Codex, Antigravity, Devin, OpenCode) and companies — by owning the README tracker this page is drawn with, reading each harness's own state read-only, and using Git and GitHub as the transport and the second display.
 
-**59 of 70 items done** — 2 in-progress · 1 review · 6 blocked · 2 parked · 59 done. *Updated 2026-12-28 04:33.*
+**60 of 70 items done** — 2 in-progress · 6 blocked · 2 parked · 60 done. *Updated 2026-12-28 05:10.*
 
-<img src=".github/roadmap/overall.svg" width="640" alt="59 of 70 items done">
+<img src=".github/roadmap/overall.svg" width="640" alt="60 of 70 items done">
 
 *One segment per item: green done · striped blue in progress · purple in review · amber decision owed · red blocked · light grey parked · grey not started.*
 
@@ -21,9 +21,9 @@ chief started as a Ralph-loop tasklist runner and is now an observer-first obser
 
 | Loop lane | Status | Working on | Round | Harness · machine | Updated | Latest |
 |---|---|---|---|---|---|---|
-| Backlog and observatory UI | ▶ active | `otel-signals` · critic | 12 | claude-code · claude.ai cloud session | 2026-12-28 04:33 | Account picking: six rounds, no serious fault left, small ones fixed. It waits for the operator. |
+| Backlog and observatory UI | ⏸ paused | `otel-signals` · critic | 12 | claude-code · claude.ai cloud session | 2026-12-28 05:10 | 60 of 70. Nothing is left that the loop can build here: six items need the operator, two are parked, two are upkeep. The branch is ready for a pull request when the operator wants one. |
 
-**Recently done:** `otel-signals` (2026-12-27) · `worktree-failed-event` (2026-12-27) · `chiefd-host-check` (2026-12-27) · `evidence-manifests` (2026-12-27) · `claude-hooks-sidecar` (2026-12-26)
+**Recently done:** `account-picking` (2026-12-28) · `otel-signals` (2026-12-27) · `worktree-failed-event` (2026-12-27) · `chiefd-host-check` (2026-12-27) · `evidence-manifests` (2026-12-27)
 
 | Wave | Theme | Focus | Progress |
 |---|---|---|---|
@@ -35,7 +35,7 @@ chief started as a Ralph-loop tasklist runner and is now an observer-first obser
 | 5 | Loop kit | What a /loop or workflow needs to report itself | <img src=".github/roadmap/wave-5.svg" width="220" alt="4 of 4"> 4 / 4 |
 | 6 | GitHub as the second display | Checks, PR comments, issues and Projects | <img src=".github/roadmap/wave-6.svg" width="220" alt="3 of 3"> 3 / 3 |
 | 7 | UI gauntlet | The observatory and desktop app, until the judge is wowed | <img src=".github/roadmap/wave-7.svg" width="220" alt="10 of 10"> 10 / 10 |
-| 8 | Later | Imports, extraction and upkeep | <img src=".github/roadmap/wave-8.svg" width="220" alt="7 of 12"> 7 / 12 |
+| 8 | Later | Imports, extraction and upkeep | <img src=".github/roadmap/wave-8.svg" width="220" alt="8 of 12"> 8 / 12 |
 
 ### Before / after
 
@@ -124,7 +124,7 @@ chief started as a Ralph-loop tasklist runner and is now an observer-first obser
 | 8 | `tracker-merge-conflicts` | Two branches that both report to the tracker always conflict: on its updated line, the README section and the bars<br>*Done when: after a merge, rebase or cherry-pick that conflicts in the tracker, one command (chief track merge, or the vendored renderer's merge) settles it: what each side added or changed is kept, item by item, a loop's newest report wins, rounds and shots of both stay, the README section and the bars are drawn anew, and the settled files are staged. Where both sides say something different of the same thing nothing is written and each such place is named, and --take decides them. Conflicts elsewhere, in the README too, are left to the person. The other commands name it when they meet a conflict. Tested, documented, and in the loop brief. Accepted by the operator on 2026-12-25 after five rounds: 6, 7, 7, 7, 8, the last without a blocker or a major. Its minors were fixed afterwards and not judged again. Left: where both sides put items in a new order, that of ours counts, and two shots of one item in the same second share a file name.* · rounds 6 → 7 → 7 → 7 → 8 | done | fix | found by chief-main |
 | 8 | `chiefd-host-check` | The local service answers only to its own address<br>*Done when: chiefd refuses a request whose Host header is not an address it was started on, so a web page elsewhere cannot read the workspace by pointing its own name at this machine; reaching it through a container or a tunnel still works, with one documented setting.* · rounds 8 → 9 → 9 | done | fix | found by chief-main |
 | 8 | `worktree-failed-event` | A tasklist whose worktree cannot be made says so in the event stream<br>*Done when: each place where the driver writes WORKTREE-FAILED also emits a tasklist event with state failed, documented in the catalogue and tested; until then such a tasklist looks unfinished to anyone who follows the stream.* · rounds 8 → 9 → 9 | done | fix | found by chief-main |
-| 8 | `account-picking` | Pick the account for a run by itself, from the accounts listed on this machine<br>*Done when: with a list of accounts on this machine, chief run starts on the first listed account of its provider whose usage window is open, by the limits and refusals that chief's own logs hold; when all are shut it says which opens first and starts there; an account that somebody names wins; without a list nothing changes; a list that cannot be used stops the run; no credential is read, logged or stored; and docs/reference/account-credentials.md says all this.* · rounds 7 → 7 → 8 → 8 → 7 → 8 | review | feature | operator, 2026-12-27 |
+| 8 | `account-picking` | Pick the account for a run by itself, from the accounts listed on this machine<br>*Accepted by the operator on 2026-12-28 after six rounds, the last an 8 with no serious fault. With ~/.chief/accounts.list, chief run starts on the first account of its provider that is not at its limit; without the list nothing changes.* · rounds 7 → 7 → 8 → 8 → 7 → 8 | done | feature | operator, 2026-12-27 |
 
 </details>
 
