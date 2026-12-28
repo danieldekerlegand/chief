@@ -1,0 +1,20 @@
+[package]
+name = "chief-view"
+# The read-only view: docs/explanation/read-only-view.md. Of Chief it
+# may link only net/, and tests/isolation.rs fails if it links more.
+version = "0.1.0"
+authors = ["Chief"]
+edition = "2021"
+rust-version = "1.85"
+license = "Apache-2.0"
+publish = false
+
+[dependencies]
+chief-net = { path = "net" }
+serde = { version = "1", features = ["derive"] }
+serde_json = { version = "1", features = ["raw_value"] }
+
+# It is copied to small machines by hand.
+[profile.release]
+strip = true
+lto = true

@@ -5,7 +5,7 @@
 > Claude Code, Codex, OpenCode, or their worktree and agent managers.* The stock-Bash tasklist runner
 > remains a supported compatibility engine with its existing merge guarantees.
 
-**Status:** Shipping & self-hosting (**v0.9.147** — [`VERSION`](VERSION) is the source of truth; this
+**Status:** Shipping & self-hosting (**v0.9.148** — [`VERSION`](VERSION) is the source of truth; this
 line is checked against it by `test/doc-sync.sh`) — **56 tasklists merged**
 (`77`–`129`, `900`, `901` and `910`, every record in [`tasks/chief/completed/`](tasks/chief/completed/)
 stamped with a real `mergedToMain` that `git merge-base --is-ancestor` finds on `main`). No
@@ -21,9 +21,10 @@ shipped capabilities vs. planned harness improvements and maps them to those tas
 ## Development-operations monorepo — 🚧 active
 
 The runner remains a dependency-free package. Reusable Rosetta capabilities now converge here as
-observer applications, contracts, and collectors; Chief Cloud stays in its own repository, and private
+observer applications, contracts, and collectors, Chief Cloud's features have moved in, and private
 workspace data stays in a separately configured source. The boundary and migration rules are recorded in
-[`docs/decisions/portfolio-monorepo.md`](docs/decisions/portfolio-monorepo.md).
+[`docs/decisions/portfolio-monorepo.md`](docs/decisions/portfolio-monorepo.md) and
+[`docs/decisions/chief-cloud-folded-in.md`](docs/decisions/chief-cloud-folded-in.md).
 
 | Status | Milestone | Evidence |
 |---|---|---|
@@ -33,7 +34,9 @@ workspace data stays in a separately configured source. The boundary and migrati
 | ✅ | Local `chiefd` API, SSE updates, and durable SQLite history | `services/chiefd` |
 | ✅ | Live observatory UI for loops, decisions, backlog, projects, roadmaps, history, research, and sources | `apps/portfolio` |
 | ✅ | Installable macOS/Linux Tauri tray shell with autostart and notifications | `apps/desktop` |
-| 🚫 | Import the former Chief Cloud control plane behind the engine's existing event and account seams | dropped by the operator on 2026-12-26: Chief Cloud stays a read-only view across machines, in its own repository |
+| ✅ | A read-only page of every machine's loops, moved in from Chief Cloud | `apps/view`; not yet tried on a real tailnet or a Mac |
+| ✅ | `forge`: each phase of a change on its own model, moved in from Chief Cloud | `apps/forge`; whether it pays off has not been measured |
+| 🚫 | Import Chief Cloud's control plane | dropped by the operator on 2026-12-26 and retired on 2026-12-27: no remote control of runs |
 | ⏸️ | Rosetta's competitor watch stays private (operator, 2026-12-27); Chief reads its results as workspace data and none of its code moves here | compatibility collector reads the private workspace |
 | 🔨 | Emit OpenTelemetry-compatible run signals, also readable by Prometheus, and add optional trace-backend adapters | a run as a trace: `chief events --otlp`; figures for a dashboard: `chief usage --prometheus`; backend adapters are open; Chief NDJSON stays the local source contract |
 | ✅ | Pick the account for a run by itself, from the accounts listed on this machine | `~/.chief/accounts.list`, on the existing `--account-env` seam: `docs/reference/account-credentials.md` |
@@ -321,8 +324,7 @@ rows are additive seams around the shipped engine, not a rewrite.
 | ✅ | Run-inside-a-container — worktree / path / git assumptions hold inside a container or Riju workspace: `engine/paths.sh` resolves state with `$HOME` unset or read-only, `engine/gitenv.sh` handles a repo owned by another uid ([`docs/guides/containers.md`](docs/guides/containers.md)) · S/M | `chief/84-run-inside-a-container` · `10cde32` |
 | ✅ | Account/credential selection seam — `chief run --account-env <file>` / `CHIEF_ACCOUNT_ENV_FILE`, applied around the provider invocation only, documented + hermetically tested, secrets never in logs/registry/state ([`docs/reference/account-credentials.md`](docs/reference/account-credentials.md)) · S/M | `chief/87-account-credential-seam` · `f765431` |
 
-**Depends on:** none — chief is the provider here. **Consumed by** chief-cloud (the status stream)
-and cuneiform / insimul / formant / lugh / praxis / vita (the embedding hosts).
+**Depends on:** none — chief is the provider here. **Consumed by** cuneiform / insimul / formant / lugh / praxis / vita (the embedding hosts).
 
 ### By design — never a tasklist
 
@@ -332,7 +334,7 @@ Deliberate non-goals, not backlog:
 |---|---|---|
 | ⬜ | No AI auto-conflict-resolution — a real content conflict stops that tasklist for a human, by design | never |
 | ⬜ | `touches` tags stay advisory *by default* — the **merge floor**, not perfect tagging, is the correctness guarantee (under-tagging costs a wasted rebase, over-tagging costs parallelism; neither costs correctness). A project may opt a named domain into policy with `91`'s overlap zones; nothing is enforced that was not declared | never |
-| ⬜ | Cross-host run aggregation — the monitor + registry stay per host/user; the fleet-wide view across machines is **chief-cloud's** (its daemon + control plane aggregate over chief's on-disk state and its `81` event stream), never a chief feature | never — chief-cloud's |
+| ⬜ | Cross-host run aggregation — the monitor + registry stay per host/user; the fleet-wide view across machines is [`apps/view`](apps/view/README.md)'s, a separate read-only program, never the runner's | never in the runner |
 
 ### Checked outcomes — ✅ shipped (`114`–`116`, `119`, `122`; 2026-08-26 → 09-11)
 
@@ -377,7 +379,7 @@ Nothing is planned here now.
 Not a wishlist: each is a thread with a **recorded decision and a stated condition for re-opening**.
 Chief is a tool and its scope stays deliberately small, so anything else known is either an authored
 tasklist, a **Planned** row above, an ongoing bar, or a **By design** non-goal above (cross-host run aggregation moved there:
-it is chief-cloud's, not a chief convenience).
+it is `apps/view`'s, not the runner's).
 
 | Status | Thread | Disposition |
 |---|---|---|

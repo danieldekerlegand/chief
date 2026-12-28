@@ -10,6 +10,9 @@
 >
 > **2026-12-26:** the operator drops the import of Chief Cloud. Where the text below counts its control plane
 > among the code that moves here, that part no longer holds; Rosetta's reusable code still moves.
+>
+> **2026-12-28:** the operator moves what is left of Chief Cloud here after all, and archives it:
+> [the decision](chief-cloud-folded-in.md).
 
 **Phase:** decided
 

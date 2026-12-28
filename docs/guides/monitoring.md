@@ -461,23 +461,17 @@ chief events -f | jq -c 'select(.event == "tasklist.merged")'
 The stream is a *projection* of the very same transitions this page describes — the
 live records and `ps`/`monitor`/`logs` are unchanged by it. The path, the versioned
 line schema and the full event catalogue are in [`events.md`](../reference/events.md), which is
-the contract chief-cloud and embedding hosts code against.
+the contract other programs code against.
 
 ## Is there a GUI?
 
-**Not in chief — by design.** `chief ps` / `chief monitor` / `chief logs` are the
-monitoring surface this repo ships, and the run registry above is deliberately plain
-files so *anything* can read it. The desktop **GUI** — and the cross-host, many-repo
-aggregation a fleet view needs — belongs to **chief-cloud**, the separate control
-plane, whose Tauri app builds over that data via its `chiefd` daemon. chief stays
-daemon-free and GUI-free; keeping the registry (and the machine-readable status
-stream) stable and documented is its side of that seam. See
-[`desktop-gui-decision.md`](../decisions/desktop-gui-decision.md) for the full decision and
-rationale.
+**Two, and the runner needs neither.** The [desktop app](../../apps/desktop/README.md) shows the machine you sit at.
+[`chief-view`](chief-view.md) is a read-only web page of every machine you set it up on. Both read the plain files
+above and cannot change a run. `chief ps` / `chief monitor` / `chief logs` stay the surface of the runner itself.
 
 ## Notes
 
 - `chief ps` is plain text when piped (no color/ANSI), so `chief ps | grep …`
   works cleanly in scripts.
 - Dry runs (`chief run -n`) don't register — they spawn nothing.
-- The registry is per host/user. Runs on other machines don't appear.
+- The registry is per host/user. Runs on other machines appear only in [`chief-view`](chief-view.md).

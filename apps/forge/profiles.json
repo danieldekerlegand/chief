@@ -1,0 +1,18 @@
+{
+  "all-free": {
+    "default_model": "free"
+  },
+  "balanced": {
+    "models": {
+      "0": "free",
+      "1": "free",
+      "2": "strong",
+      "3": "strong",
+      "4": "free",
+      "5": "strong"
+    }
+  },
+  "max": {
+    "default_model": "strong"
+  }
+}

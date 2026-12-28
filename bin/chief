@@ -116,7 +116,7 @@ Usage:
                               enumerates the logs on this host, -n N starts N lines back. stdout is
                               pure NDJSON (pipe it to jq) — notes go to stderr. --otlp prints the whole run
                               as an OpenTelemetry trace instead, and sends nothing. This is the contract
-                              chief-cloud and embedding hosts read: docs/reference/events.md
+                              embedding hosts read: docs/reference/events.md
   chief usage [--days N]      report turns, provider usage, and rate-limit incidents from the
        [--repo PATH]          existing event logs; --json emits one machine-readable document,
                               --prometheus and --otlp the figures for a dashboard, by repo and provider

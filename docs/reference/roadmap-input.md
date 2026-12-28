@@ -8,7 +8,7 @@ per roadmap item — `tasks/chief/NN-slug.json`, numbered in the next free band,
 ([tasklist-schema.md](tasklist-schema.md)).
 
 This is the operation an **embedding host** calls to author tasklists programmatically
-instead of hand-writing JSON: Cuneiform's Chief-in-Riju operator loop, chief-cloud, a CI
+instead of hand-writing JSON: Cuneiform's Chief-in-Riju operator loop, a CI
 job. **The input shape below is a published contract, not an internal detail** — it is
 normative, and the generator rejects anything that does not match it (including fields it
 does not recognise, so a mis-spelled key is never silently dropped).

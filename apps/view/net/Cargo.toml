@@ -1,0 +1,14 @@
+[package]
+name = "chief-net"
+# What chief-view needs to answer a request safely: reading its head,
+# naming its caller, and hashing. It starts no process and writes no file.
+version = "0.1.0"
+authors = ["Chief"]
+edition = "2021"
+rust-version = "1.85"
+license = "Apache-2.0"
+publish = false
+
+[dependencies]
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"

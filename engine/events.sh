@@ -16,7 +16,7 @@
 # and deleting every event_emit call would leave the run byte-identical. That is the
 # invariant: if an event and the live record ever disagree, the event is the bug.
 #
-# CONTRACT (the consumer-facing half is docs/reference/events.md — chief-cloud reads it)
+# CONTRACT (the consumer-facing half is docs/reference/events.md)
 #   • Path comes from $CHIEF_EVENTS_FILE. EMPTY (or absent jq) makes every emit a
 #     silent no-op, so agent.sh standalone and an older/partial install behave exactly
 #     as before. Diagnostics must never take down a run.
