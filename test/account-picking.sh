@@ -16,7 +16,7 @@ LIST="$CHIEF_PREFIX/accounts.list"
 NOW="$(date +%s)"
 mkdir "$WORK/keys"; for one in a b c; do echo "ANTHROPIC_API_KEY=sk-secret-$one" > "$WORK/keys/$one.env"; done
 
-log() { jq -nc --arg run "$1" --argjson ts "$((NOW - $2))" --arg event "$3" "{v:1, ts:\$ts, runId:\$run, repo:\"/r\", event:\$event} + ${4:-{\}}" >> "$CHIEF_RUNS/$1.events.jsonl"; }
+log() { jq -nc --arg run "$1" --argjson ts "$((NOW - $2))" --arg event "$3" "{v:1, ts:\$ts, runId:\$run, repo:\"/r\", event:\$event} + ${4:-null}" >> "$CHIEF_RUNS/$1.events.jsonl"; }
 on() { log "$1" "$2" run.started "{detail:\"provider=fake\", run:{provider:\"${4:-claude}\", account:\"any\", account_env:$([ -n "$3" ] && echo "\"$WORK/keys/$3.env\"" || echo null), preset:${5:-null}}}"; }
 # picks WANT WHY — what is chosen for claude, by name.
 picks() { account_pick claude 2> "$WORK/said" || fail "$2: $(cat "$WORK/said")"; [ "$ACCOUNT_PICK_LABEL" = "$1" ] || fail "$2: chose '$ACCOUNT_PICK_LABEL', not '$1': $(cat "$WORK/said")"; }
