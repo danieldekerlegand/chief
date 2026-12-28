@@ -11,9 +11,9 @@ without taking control of those native harnesses.
 
 chief started as a Ralph-loop tasklist runner and is now an observer-first observatory: contracts, collectors, chiefd and a portfolio app. The direction from here: make chief the easy way to follow many long-running gauntlet loops across repos, machines, harnesses (Claude Code, Codex, Antigravity, Devin, OpenCode) and companies — by owning the README tracker this page is drawn with, reading each harness's own state read-only, and using Git and GitHub as the transport and the second display.
 
-**60 of 80 items done** — 2 todo · 2 in-progress · 4 review · 1 decision owed · 8 blocked · 3 parked · 60 done. *Updated 2026-12-28 05:40.*
+**64 of 80 items done** — 2 todo · 2 in-progress · 1 decision owed · 8 blocked · 3 parked · 64 done. *Updated 2026-12-28 06:23.*
 
-<img src=".github/roadmap/overall.svg" width="640" alt="60 of 80 items done">
+<img src=".github/roadmap/overall.svg" width="640" alt="64 of 80 items done">
 
 *One segment per item: green done · striped blue in progress · purple in review · amber decision owed · red blocked · light grey parked · grey not started.*
 
@@ -21,11 +21,11 @@ chief started as a Ralph-loop tasklist runner and is now an observer-first obser
 
 | Loop lane | Status | Working on | Round | Harness · machine | Updated | Latest |
 |---|---|---|---|---|---|---|
-| Backlog and observatory UI | ⏸ paused | `chief-cloud-fold-in` · fixes in, waiting for the operator | 2 | claude-code · claude.ai cloud session | 2026-12-28 05:40 | Chief Cloud's features and open work are in Chief. Waiting for the operator to accept them and to ask for a pull request. |
+| Backlog and observatory UI | ⏸ paused | `chief-cloud-fold-in` · accepted | 2 | claude-code · claude.ai cloud session | 2026-12-28 06:23 | Chief Cloud's features and open work are in Chief, accepted by the operator. The pull request is open. |
 
 **Waiting on the operator:** `decide-relay` Reaching chief-view from outside: a self-hosted encrypted relay, or the tailnet only
 
-**Recently done:** `account-picking` (2026-12-28) · `otel-signals` (2026-12-27) · `worktree-failed-event` (2026-12-27) · `chiefd-host-check` (2026-12-27) · `evidence-manifests` (2026-12-27)
+**Recently done:** `chief-cloud-fold-in` (2026-12-28) · `provider-refusal-reason` (2026-12-28) · `view-reads-tracker-v1` (2026-12-28) · `forge-bash5-crash` (2026-12-28) · `account-picking` (2026-12-28)
 
 | Wave | Theme | Focus | Progress |
 |---|---|---|---|
@@ -38,7 +38,7 @@ chief started as a Ralph-loop tasklist runner and is now an observer-first obser
 | 6 | GitHub as the second display | Checks, PR comments, issues and Projects | <img src=".github/roadmap/wave-6.svg" width="220" alt="3 of 3"> 3 / 3 |
 | 7 | UI gauntlet | The observatory and desktop app, until the judge is wowed | <img src=".github/roadmap/wave-7.svg" width="220" alt="10 of 10"> 10 / 10 |
 | 8 | Later | Imports, extraction and upkeep | <img src=".github/roadmap/wave-8.svg" width="220" alt="8 of 12"> 8 / 12 |
-| 9 | From Chief Cloud | chief-view, forge and the work still open there | <img src=".github/roadmap/wave-9.svg" width="220" alt="0 of 10"> 0 / 10 |
+| 9 | From Chief Cloud | chief-view, forge and the work still open there | <img src=".github/roadmap/wave-9.svg" width="220" alt="4 of 10"> 4 / 10 |
 
 ### Before / after
 
@@ -128,10 +128,10 @@ chief started as a Ralph-loop tasklist runner and is now an observer-first obser
 | 8 | `chiefd-host-check` | The local service answers only to its own address<br>*Done when: chiefd refuses a request whose Host header is not an address it was started on, so a web page elsewhere cannot read the workspace by pointing its own name at this machine; reaching it through a container or a tunnel still works, with one documented setting.* · rounds 8 → 9 → 9 | done | fix | found by chief-main |
 | 8 | `worktree-failed-event` | A tasklist whose worktree cannot be made says so in the event stream<br>*Done when: each place where the driver writes WORKTREE-FAILED also emits a tasklist event with state failed, documented in the catalogue and tested; until then such a tasklist looks unfinished to anyone who follows the stream.* · rounds 8 → 9 → 9 | done | fix | found by chief-main |
 | 8 | `account-picking` | Pick the account for a run by itself, from the accounts listed on this machine<br>*Accepted by the operator on 2026-12-28 after six rounds, the last an 8 with no serious fault. With ~/.chief/accounts.list, chief run starts on the first account of its provider that is not at its limit; without the list nothing changes.* · rounds 7 → 7 → 8 → 8 → 7 → 8 | done | feature | operator, 2026-12-27 |
-| 9 | `chief-cloud-fold-in` | Move chief-view and forge into Chief, with their tests and documents<br>*One review round, 6 of 10; all it found is fixed. The operator says whether to accept it.* · rounds 6 | review | feature | operator, 2026-12-28 |
-| 9 | `provider-refusal-reason` | chief-view says why a provider refused a run: nothing left to spend, or a bad key | review | feature | Chief Cloud |
-| 9 | `view-reads-tracker-v1` | chief-view reads the tracker format Chief writes now | review | fix | found while moving |
-| 9 | `forge-bash5-crash` | forge stops in phase 1 on current Bash, and finds no tests in a Rust project | review | fix | Chief Cloud |
+| 9 | `chief-cloud-fold-in` | Move chief-view and forge into Chief, with their tests and documents<br>*Accepted by the operator on 2026-12-28.* · rounds 6 | done | feature | operator, 2026-12-28 |
+| 9 | `provider-refusal-reason` | chief-view says why a provider refused a run: nothing left to spend, or a bad key<br>*Accepted by the operator on 2026-12-28.* | done | feature | Chief Cloud |
+| 9 | `view-reads-tracker-v1` | chief-view reads the tracker format Chief writes now<br>*Accepted by the operator on 2026-12-28.* | done | fix | found while moving |
+| 9 | `forge-bash5-crash` | forge stops in phase 1 on current Bash, and finds no tests in a Rust project<br>*Accepted by the operator on 2026-12-28.* | done | fix | Chief Cloud |
 | 9 | `view-page-polish` | chief-view: small wording and density points the judges left | todo | fix | Chief Cloud |
 | 9 | `view-live-trial` | Try chief-view on a real tailnet, a Mac and a small ARM machine<br>*Needs the operator's machines: docs/guides/chief-view.md says how.* | blocked | feature | Chief Cloud |
 | 9 | `decide-relay` | Reaching chief-view from outside: a self-hosted encrypted relay, or the tailnet only | decision | feature | Chief Cloud |

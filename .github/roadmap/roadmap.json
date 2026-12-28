@@ -2461,7 +2461,7 @@
     },
     {
       "id": "chief-cloud-fold-in",
-      "status": "review",
+      "status": "done",
       "category": "feature",
       "source": "operator, 2026-12-28",
       "wave": 9,
@@ -2475,31 +2475,38 @@
           "note": "competitor names from a private list in the tracker; the Mac tests looked for the snapshot in the Linux folder; forge sent large files empty; the roadmap guard's own test was left behind"
         }
       ],
-      "note": "One review round, 6 of 10; all it found is fixed. The operator says whether to accept it."
+      "note": "Accepted by the operator on 2026-12-28.",
+      "doneAt": "2026-12-28T06:22:59+00:00"
     },
     {
       "id": "provider-refusal-reason",
-      "status": "review",
+      "status": "done",
       "category": "feature",
       "source": "Chief Cloud",
       "wave": 9,
-      "title": "chief-view says why a provider refused a run: nothing left to spend, or a bad key"
+      "title": "chief-view says why a provider refused a run: nothing left to spend, or a bad key",
+      "doneAt": "2026-12-28T06:22:59+00:00",
+      "note": "Accepted by the operator on 2026-12-28."
     },
     {
       "id": "view-reads-tracker-v1",
-      "status": "review",
+      "status": "done",
       "category": "fix",
       "source": "found while moving",
       "wave": 9,
-      "title": "chief-view reads the tracker format Chief writes now"
+      "title": "chief-view reads the tracker format Chief writes now",
+      "doneAt": "2026-12-28T06:22:59+00:00",
+      "note": "Accepted by the operator on 2026-12-28."
     },
     {
       "id": "forge-bash5-crash",
-      "status": "review",
+      "status": "done",
       "category": "fix",
       "source": "Chief Cloud",
       "wave": 9,
-      "title": "forge stops in phase 1 on current Bash, and finds no tests in a Rust project"
+      "title": "forge stops in phase 1 on current Bash, and finds no tests in a Rust project",
+      "doneAt": "2026-12-28T06:22:59+00:00",
+      "note": "Accepted by the operator on 2026-12-28."
     },
     {
       "id": "view-page-polish",
@@ -2560,12 +2567,12 @@
       "item": "chief-cloud-fold-in",
       "harness": "claude-code",
       "machine": "claude.ai cloud session",
-      "summary": "Chief Cloud's features and open work are in Chief. Waiting for the operator to accept them and to ask for a pull request.",
+      "summary": "Chief Cloud's features and open work are in Chief, accepted by the operator. The pull request is open.",
       "title": "Backlog and observatory UI",
       "round": 2,
-      "updatedAt": "2026-12-28T05:40:51+00:00",
-      "stage": "fixes in, waiting for the operator"
+      "updatedAt": "2026-12-28T06:23:00+00:00",
+      "stage": "accepted"
     }
   ],
-  "updated": "2026-12-28T05:40:51+00:00"
+  "updated": "2026-12-28T06:23:00+00:00"
 }
