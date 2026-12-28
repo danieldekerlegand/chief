@@ -135,6 +135,16 @@ pub fn collect(repo: &Path, folder: &str) -> Result<Repo, String> {
             answer.push(one.map_or("unfetched".into(), |a| String::from_utf8_lossy(&a).trim().to_string()));
         }
     }
+    // Newer gits call a file that was never fetched "missing", as they do one that is not there.
+    let missing: Vec<usize> = (0..answer.len()).filter(|i| answer[*i].ends_with(" missing")).collect();
+    if !missing.is_empty() && git(repo, &["config", "--get", "remote.origin.promisor"], String::new(), 1 << 10).is_ok_and(|v| v.trim_ascii() == b"true") {
+        let refs: Vec<String> = missing.iter().map(|i| full(&branches[*i])).collect();
+        for (i, listed) in missing.iter().zip(listed(repo, &refs)) {
+            if listed {
+                answer[*i] = "unfetched".into();
+            }
+        }
+    }
     let mut blobs: BTreeMap<String, Vec<&Branch>> = BTreeMap::new();
     let mut order = Vec::new();
     let mut unreadable = Vec::new();
@@ -218,6 +228,35 @@ pub fn collect(repo: &Path, folder: &str) -> Result<Repo, String> {
     let origin = git(repo, &["config", "--get", "remote.origin.url"], String::new(), 1 << 16).ok();
     let origin = origin.and_then(|url| repo_key(String::from_utf8_lossy(&url).trim()));
     Ok(Repo { origin, folder: folder.into(), default_branch: default, copies, left_out, unreadable, ..Repo::default() })
+}
+
+/// Which of `refs` have the tracker by the folders above it, for files that could not
+/// be read. Where a folder was not fetched either, the one above it is asked, and what
+/// nothing can tell counts as there: better said to be unreadable than left out.
+fn listed(repo: &Path, refs: &[String]) -> Vec<bool> {
+    let mut found = vec![None; refs.len()];
+    let mut path = FILE;
+    while !path.is_empty() {
+        let (folder, name) = path.rsplit_once('/').unwrap_or(("", path));
+        let open: Vec<usize> = (0..refs.len()).filter(|i| found[*i].is_none()).collect();
+        let asked: String = open.iter().map(|i| format!("{}:{folder}\n", refs[*i])).collect();
+        let Ok(answer) = git(repo, &["cat-file", "--batch"], asked, BATCH) else { break };
+        let mut rest = &answer[..];
+        for i in open {
+            let Some(end) = rest.iter().position(|b| *b == b'\n') else { break };
+            let head = String::from_utf8_lossy(&rest[..end]).into_owned();
+            rest = &rest[end + 1..];
+            if let [_, kind, size] = head.split(' ').collect::<Vec<_>>()[..] {
+                let Some(body) = size.parse().ok().and_then(|n: usize| rest.get(..n)) else { break };
+                // An entry is its mode, a space, its name, a zero and its id.
+                let entry = format!(" {name}\0");
+                found[i] = Some(kind == "tree" && body.windows(entry.len()).any(|w| w == entry.as_bytes()));
+                rest = rest.get(body.len() + 1..).unwrap_or_default();
+            }
+        }
+        path = folder;
+    }
+    found.into_iter().map(|f| f.unwrap_or(true)).collect()
 }
 
 /// Keep the default branch's copies, the folder's, and the newest of the others by

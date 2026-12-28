@@ -352,8 +352,15 @@ fn what_cannot_be_read_hides_only_itself() {
     git(&full, &["checkout", "-qb", "side"]);
     commit(&full, &tracker(&at(-30), "on side", &[]));
     git(&full, &["checkout", "-q", "main"]);
+    // This branch has no tracker, which is not the same as one that was never fetched.
+    git(&full, &["checkout", "-qb", "bare"]);
+    git(&full, &["rm", "-q", ".github/roadmap/roadmap.json"]);
+    git(&full, &["commit", "-qm", "no tracker"]);
+    git(&full, &["checkout", "-q", "main"]);
     git(&full, &["config", "uploadpack.allowFilter", "true"]);
     git(&lab.root, &["clone", "-q", "--filter=blob:none", &format!("file://{}", full.display()), "partial"]);
+    // In this one the folders were not fetched either.
+    git(&lab.root, &["clone", "-q", "--filter=tree:0", &format!("file://{}", full.display()), "treeless"]);
     // A tracker that is a pipe never ends.
     let piped = lab.root.join("piped");
     repo(&piped, None, &tracker(&at(-60), "committed", &[]));
@@ -370,12 +377,14 @@ fn what_cannot_be_read_hides_only_itself() {
     // A folder that is no repo is not the one around it.
     let plain = piped.join("plain");
     fs::create_dir(&plain).unwrap();
-    host.config(&json!({ "repos": [partial, piped, linked, plain, linked], "readers": { "alice@example.com": ["mini/partial", "mini/piped", "mini/linked", "mini/plain"] } }));
+    host.config(&json!({ "repos": [partial, lab.root.join("treeless"), piped, linked, plain, linked], "readers": { "alice@example.com": ["mini/partial", "mini/treeless", "mini/piped", "mini/linked", "mini/plain"] } }));
     host.start();
     let view = host.view();
     let of = |key: &str| view["repos"].as_array().unwrap().iter().find(|r| r["key"] == key).unwrap_or_else(|| panic!("{view}")).clone();
     assert_eq!(of("mini/partial")["tracker"]["title"], "on main", "{view}");
     assert_eq!(of("mini/partial")["unreadable"][0]["branches"], json!(["origin/side"]));
+    assert_eq!(of("mini/treeless")["tracker"]["title"], "on main", "{view}");
+    assert!(of("mini/treeless")["unreadable"][0]["branches"].as_array().unwrap().contains(&json!("origin/side")), "{view}");
     assert_eq!(of("mini/piped")["tracker"]["title"], "committed");
     assert_eq!(of("mini/piped")["unreadable"][0]["branches"], json!(["the folder itself"]));
     assert_eq!(of("mini/linked")["tracker"]["title"], "committed");
