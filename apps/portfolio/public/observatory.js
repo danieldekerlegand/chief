@@ -1,6 +1,6 @@
 import { example } from './example.js';
 import { build, changes, findings, stage, reached, STAGES, digest, readable, seenKey, time, GROUPS, PROVIDERS, VERDICTS } from './model.js';
-import { ago, axis, badge, chart, climb, DAY, empty, hit, html, icon, judged, link, marks, MEANS, meter, plural, sentence, short, shot, span, tally, ticks, timeline, when, WORDS } from './parts.js';
+import { ago, axis, badge, chart, climb, DAY, empty, hit, html, icon, judged, link, marks, MEANS, meter, plural, proofs, redraw, sentence, short, shot, span, tally, ticks, timeline, when, WORDS } from './parts.js';
 
 // The desktop app serves this page itself, and listens for `chief:model` to keep its menu.
 const API = window.CHIEF_API || '';
@@ -130,7 +130,7 @@ show.loop = (m, now, [, id, wanted]) => {
     ['Round', loop.round ? `${loop.round}${loop.cap ? ` of ${loop.cap}` : ''}` : 'Not reported', doing(loop.phase) || (loop.step ? loop.step : '')],
     ['Last score', last ? last.score : loop.group === 'ended' || loop.rounds.length || !lanesOf ? 'Not scored' : 'None yet', last ? [last.bar ? `Its bar is ${last.bar}` : '', last.at === null ? '' : ago(last.at, now)].filter(Boolean).join(' · ') : ''],
     ['Last heard', loop.updated === null ? 'Unknown' : ago(loop.updated, now), loop.group === 'quiet' ? 'It still says it is running' : loop.updated === null ? '' : when(loop.updated)],
-    loop.next !== null ? [loop.overdue ? 'Was due' : 'Next wakeup', loop.overdue ? ago(loop.next, now) : `In ${span(loop.next - now)}`, when(loop.next)] : loop.active !== null ? ['Time at work', span(loop.active * 1000), 'About, without pauses'] : null].filter(Boolean);
+    loop.next !== null ? [loop.overdue ? 'Was due' : 'Next wakeup', loop.overdue ? ago(loop.next, now) : `In ${span(loop.next - now)}`, when(loop.next)] : loop.active !== null ? ['Time at work', span(loop.active * 1000), 'About, without pauses'] : loop.kind === 'run' ? ['Time at work', 'Unknown', 'The loop does not measure it'] : null].filter(Boolean);
   const lanes = loop.lanes.map((lane) => laneBlock(lane, chosen, loop.unit === 'items', wide));
   return html`${head(loop.title, loop.summary, html`${back} / ${loop.project ? html`<a href="${to('project', loop.project)}">${loop.project}</a>` : 'No project'}`)}
     <p class="under">${badge(loop.group === 'ended' ? loop.status : loop.group)}${loop.decisions.length ? badge('needs') : ''}<span class="muted">${[tool(loop.harness), loop.machine].filter(Boolean).join(' on ')}</span>${url ? html`<a class="link" href="${url}" target="_blank" rel="noreferrer">Open its page</a>` : ''}</p>
@@ -138,6 +138,7 @@ show.loop = (m, now, [, id, wanted]) => {
     ${loop.decisions.map(call)}
     ${lanes.length ? html`<div class="split"><div><section>${title(loop.unit === 'items' ? 'Roadmap' : 'Stages')}<div class="panel">${colours(stages)}${lanes}</div></section></div>${stagePanel(chosen, now, loop.unit)}</div>${gantt(loop, now)}` : html`<div class="panel empty"><strong>That is all it reports</strong>${loop.kind === 'session' ? 'This is a session with a timer or a goal, not a tracked loop.' : loop.round ? 'It gives the number of its round, but no stages and no scores.' : 'It names no stages and no rounds.'}${loop.group === 'ended' ? '' : html` <code>chief track init</code> in its repository starts a roadmap, which would fill this page.`}</div>`}
     ${loop.shots.length ? html`<section>${title('Before and after', plural(loop.shots.length, 'shot'))}<div class="shots">${[...loop.shots].sort((a, b) => (b.at ?? 0) - (a.at ?? 0)).slice(0, 6).map((s) => shot(s, now, ''))}</div></section>` : ''}
+    ${loop.proof?.length ? html`<section>${title('Evidence', plural(loop.proof.length, 'piece'))}${proofs([...loop.proof].sort((a, b) => (b.at ?? 0) - (a.at ?? 0)), now)}</section>` : ''}
     ${sessions.length ? html`<section>${title('Sessions', '')}${sessionList(sessions, now, m.loops)}</section>` : ''}
     ${loop.source ? html`<p class="faint" style="font-size:12.5px;overflow-wrap:anywhere;margin-top:20px">Read from ${loop.source}</p>` : ''}`;
 };
@@ -434,7 +435,7 @@ const STOPS = 'a[href], button, summary, input, select, [tabindex]';
 const same = (e) => [e.id, e.tagName, e.getAttribute('href'), e.getAttribute('href') ? '' : `${e.closest('details[id]')?.id} ${(e.querySelector('[data-was]') || e).dataset.was || e.textContent}`].join('|');
 function swap(box, markup, moved) {
   const all = () => [...box.querySelectorAll(STOPS)], old = moved ? [] : all(), focused = old.indexOf(document.activeElement), first = focused >= 0 ? focused : scrollY ? old.findIndex((e) => e.getBoundingClientRect().top >= 0) : -1, held = old[first], key = held && same(held), nth = held && old.filter((e) => same(e) === key).indexOf(held), top = held?.getBoundingClientRect().top, scrolled = scrollY;
-  box.innerHTML = markup;
+  redraw(box, markup, !moved);
   return () => {
     if (!held) return;
     const now = all(), alike = now.filter((e) => same(e) === key), next = alike[nth] || alike[0] || now[Math.min(first, now.length - 1)];
@@ -445,7 +446,7 @@ function swap(box, markup, moved) {
 
 const retry = html`<button type="button" class="tool" data-retry>Try now</button>`;
 
-/* Drawing. Focus, open lists and dividers outlive a refresh, which can come at any moment. */
+/* Drawing. Focus, open lists, dividers and a video that plays outlive a refresh, which can come at any moment. */
 function draw(moved) {
   const parts = route(), now = Date.now(), m = page.model, at = INSIDE[parts[0]] || parts[0], chosen = VIEWS.find((v) => v?.[0] === at) || VIEWS[0], view = page.query ? 'find' : INSIDE[parts[0]] ? parts[0] : chosen[0], content = $('#content');
   const views = VIEWS.map((v) => (v ? html`<a href="${to(v[0])}" ${v === chosen && (m || parts[0]) ? html`aria-current="page"` : ''}>${v[1]}${m && v[2](m) ? html`<b class="${v[0] === 'decisions' || (v[0] === 'sources' && m.gaps.length) ? 'hot' : ''}">${v[2](m)}</b>` : ''}</a>` : html`<hr>`).markup).join('') + (m?.links.some((l) => link(l.url)) ? html`<hr>${m.links.filter((l) => link(l.url)).map((l) => html`<a href="${link(l.url)}" target="_blank" rel="noreferrer" title="${l.name}"><span class="clip">${l.name}</span><b aria-hidden="true">↗</b></a>`)}`.markup : '');
@@ -471,7 +472,7 @@ function draw(moved) {
   if (held || (broken && parts[0] === 'project')) page.notice = html`${m.failed ? page.notice : ''}<div class="notice is-held">${badge('failed', held ? 'Newest market record not used' : 'Its rivals are not shown')}<div><b>${broken.what}.</b> ${broken.rule} ${held ? `Until then you see the record from ${ago(held, now).toLowerCase()}.` : 'The market record could not be read.'}${held && old && page.live && !m.failed ? ` All else was read ${ago(m.collected, now)}.` : ''}<div class="ways">${broken.repair}<details id="held-where"><summary>Where it is</summary><code>${broken.place}</code><br>${broken.code}</details></div></div></div>`;
   const next = show[view](m, now, parts).markup;
   document.title = `${m.decisions.length ? `(${m.decisions.length}) ` : ''}${parts[0] === 'rivals' && parts[1] ? `${parts[1]} · ` : parts[0] === 'finding' && m.market ? ((w) => (w ? `${w.ask || w.title} · ` : ''))(m.market.work.find((w) => w.id === parts[1])) : ''}${chosen[1]} · Chief`;
-  if (next === page.drawn && !moved) return;
+  if (!moved && (next === page.drawn || content.contains(document.fullscreenElement))) return;
   page.drawn = next;
   const open = moved ? null : new Map([...content.querySelectorAll('details[id]')].map((d) => [d.id, d.open])), slid = moved ? [] : [...content.querySelectorAll('.frame input')].map((i) => i.value), side = content.querySelector('.side')?.scrollTop;
   const settle = swap(content, next, moved);

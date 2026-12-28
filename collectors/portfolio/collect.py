@@ -19,6 +19,7 @@ REPO_ROOT = Path(__file__).resolve().parents[2]
 if str(REPO_ROOT) not in sys.path:
     sys.path.insert(0, str(REPO_ROOT))
 
+from collectors.observers.base import parse_time
 from collectors.observers.chief import ChiefAdapter
 from collectors.observers.claude import ClaudeAdapter
 from collectors.observers.claude_files import ClaudeFilesAdapter
@@ -311,11 +312,38 @@ def external_runs(private_root: Path, pattern: str) -> tuple[list[dict[str, Any]
     return runs, issues
 
 
+EVIDENCE_BYTES = 64_000_000
+
+
+def evidence_state(folder: Path, item: dict[str, Any]) -> str:
+    """Whether a piece of evidence is still the file that was recorded.
+
+    Only a file in the record's own folder is read, and nothing is fetched: what lies
+    elsewhere is ``remote``, and what may not be read is ``unread``.
+    """
+    if re.match(r"[A-Za-z][A-Za-z0-9+.-]+:", item["uri"]):
+        return "remote"
+    try:
+        path, root = (folder / item["uri"]).resolve(), folder.resolve()
+        if any(part.startswith(".") for part in path.relative_to(root).parts):
+            return "unread"
+        if not path.is_file():
+            return "missing"
+        if not item.get("sha256"):
+            return "unchecked"
+        if path.stat().st_size > EVIDENCE_BYTES:
+            return "large"
+        return "same" if hashlib.sha256(path.read_bytes()).hexdigest() == item["sha256"] else "changed"
+    except (OSError, ValueError):
+        return "unread"
+
+
 def loop_run_manifests(private_root: Path, patterns: str | list[str]) -> tuple[list[dict[str, Any]], list[str]]:
     """Import every valid loop-run manifest, and name every file that is not one.
 
     A pattern is relative to the private workspace unless it is absolute or starts
-    with ``~``, so a manifest can be read where its run wrote it.
+    with ``~``, so a manifest can be read where its run wrote it. Two checkouts of one
+    repository hold the same runs: of each, the copy that was written last counts.
     """
     paths: dict[Path, Path] = {}
     issues: list[str] = []
@@ -327,7 +355,7 @@ def loop_run_manifests(private_root: Path, patterns: str | list[str]) -> tuple[l
         issues += unseen
         for path in found:
             paths.setdefault(path.resolve(), path)
-    runs = []
+    runs: dict[str, dict[str, Any]] = {}
     for path in paths.values():
         try:
             data = load_json(path)
@@ -343,11 +371,18 @@ def loop_run_manifests(private_root: Path, patterns: str | list[str]) -> tuple[l
             more = f" (and {len(errors) - 1} more)" if len(errors) > 1 else ""
             issues.append(f"{path}: invalid: {errors[0]}{more}")
             continue
+        if not parse_time(data["observedAt"]):
+            issues.append(f"{path}: invalid: observedAt is not a time")
+            continue
         item = dict(data)
         item["extensions"] = dict(item.get("extensions", {}))
         item["extensions"]["chief.portfolio"] = {"source": str(path)}
-        runs.append(item)
-    return runs, issues
+        if item["id"] not in runs or parse_time(item["observedAt"]) > parse_time(runs[item["id"]]["observedAt"]):
+            runs[item["id"]] = item
+    for item in runs.values():
+        shown = item["extensions"]["chief.portfolio"]
+        shown["evidence"] = {one["id"]: evidence_state(Path(shown["source"]).parent, one) for one in item["evidence"]}
+    return list(runs.values()), issues
 
 
 def native_observations(settings: dict[str, Any], root: Path | None = None) -> dict[str, Any]:

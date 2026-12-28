@@ -52,6 +52,13 @@ class ObservationContractTests(unittest.TestCase):
         self.assertFalse(data["runtime"]["pausedSecondsKnown"])
         self.assertEqual(data["operatorDecisions"][0]["status"], "pending")
 
+    def test_a_loop_that_does_not_measure_its_time_says_so(self):
+        data = self.fixture()
+        data["runtime"] |= {"activeSeconds": None, "activeApproximate": False}
+        self.assertEqual(MODULE.validate(data), [])
+        data["runtime"]["activeApproximate"] = True
+        self.assertIn("runtime: activeSeconds is unknown, so it cannot be approximate", MODULE.validate(data))
+
     def test_bad_progress_and_broken_dependency_are_rejected(self):
         data = copy.deepcopy(self.fixture())
         data["lanes"][0]["progress"]["completed"] = 8
@@ -64,6 +71,10 @@ class ObservationContractTests(unittest.TestCase):
         data = self.fixture()
         data["nativeSessions"][0]["madeUpState"] = True
         self.assertTrue(any("unknown property madeUpState" in error for error in MODULE.validate(data)))
+        run = self.fixture()
+        piece = {"schemaVersion": "chief.evidence/v1", "id": "e", "kind": "log", "uri": "a.log", "title": "A", "capturedAt": "2026-12-26T00:00:00Z", "source": "x", "links": {"laneId": "nobody"}}
+        run["evidence"] += [piece, piece]
+        self.assertEqual([e for e in MODULE.validate(run) if "evidence" in e], ["evidence e: unknown lane nobody"] * 2 + ["duplicate evidence id: e"])
 
     def test_lens_rounds_may_share_the_current_number(self):
         data = self.fixture()

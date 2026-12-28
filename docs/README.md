@@ -38,6 +38,7 @@ a sibling repository and no relative link to it resolves from a chief worktree �
 - [Roadmap input contract (`chief gen`)](reference/roadmap-input.md)
 - [`chief status` — what is left, and what can start now](reference/status.md)
 - [The README tracker (`chief track`)](reference/readme-tracker.md)
+- [Loop status files (`chief track run`)](reference/loop-runs.md)
 - [Tasklist schema](reference/tasklist-schema.md)
 - [The verify hook (`.chief/verify.sh`)](reference/verify-hook.md)
 - [`chief usage` — cost and rate-limit reporting from the event logs](reference/usage.md)

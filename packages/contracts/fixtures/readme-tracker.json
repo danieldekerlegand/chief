@@ -26,7 +26,7 @@
     {"id": "import-path", "wave": 1, "title": "Import existing logs", "status": "in-progress", "category": "feature"}
   ],
   "loops": [
-    {"id": "lighthouse-main", "status": "active", "title": "Import", "item": "import-path", "stage": "building", "round": 1, "harness": "codex", "machine": "laptop", "summary": "Reading the old log format.", "updatedAt": "2026-12-24T03:30:00-06:00"}
+    {"id": "lighthouse-main", "status": "active", "title": "Import", "item": "import-path", "stage": "building", "round": 1, "harness": "codex", "machine": "laptop", "summary": "Reading the old log format.", "updatedAt": "2026-12-24T03:30:00-06:00", "extensions": {"example.shift": "night"}}
   ],
   "extensions": {"example.owner": "platform"}
 }

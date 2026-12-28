@@ -419,7 +419,7 @@ headless_summary() {
   printf 'chief: outcome=%s\n' "$outcome"
   printf 'chief: exit=%s\n'    "$code"
   # `account` names WHICH account the run spent, never its credentials: the operator's
-  # label and the env-file PATH, both null on an undesignated run. A pooler (chief-cloud
+  # label and the env-file PATH, both null on an undesignated run. A caller (chief-cloud
   # 91) reconciles its assignment against this without ever seeing a secret.
   printf 'chief: summary=%s\n' \
     "$(jq -nc --arg runId "$CHIEF_RUN_ID" --arg repo "$REPO" --arg base "$BASE_BRANCH" \
@@ -586,6 +586,8 @@ live_of() { printf '%s' "$STATE/$1.live.json"; }   # the record for tasklist $1
 # hosts. $CHIEF_EVENTS_FILE is EXPORTED so the agent loop (a child process) appends
 # its story events to the SAME log; empty makes every emit a no-op.
 source "$ENGINE/events.sh"
+# For account_path only: the driver never chooses an account.
+source "$ENGINE/accounts.sh"
 CHIEF_EVENTS_FILE="$(events_file_for "$CHIEF_RUNS" "$CHIEF_RUN_ID")"
 CHIEF_EVENT_REPO="$REPO"
 export CHIEF_EVENTS_FILE CHIEF_EVENT_REPO
@@ -2353,6 +2355,8 @@ headless_announce
 # are pruned first — they outlive their run by design, so nothing else bounds them.
 events_prune "$CHIEF_RUNS" "${CHIEF_EVENTS_KEEP_DAYS:-14}"
 event_emit run.started state=running \
+  provider="$PROVIDER" account="$ACCOUNT_LABEL" account_env="$ACCOUNT_ENV_FILE" \
+  account_file="$([ -z "$ACCOUNT_ENV_FILE" ] || account_path "$ACCOUNT_ENV_FILE")" preset="${CHIEF_PRESET:-}" \
   detail="base=$BASE_BRANCH parallel=$PARALLEL machine_budget=$CHIEF_MACHINE_BUDGET machine_budget_disabled=$CHIEF_MACHINE_BUDGET_DISABLED provider=$PROVIDER automerge=$AUTO_MERGE_MAIN${ACCOUNT_LABEL:+ account=$ACCOUNT_LABEL} names:$NAMES"
 # Reap ORPHANED agent loops left by a prior crashed run on THIS repo. We hold the
 # driver lock, so nothing legitimate is using them.
@@ -2558,6 +2562,20 @@ mark_reengage() {
   event_emit tasklist.re-engaged name="$name" state=running detail="$1"
 }
 
+# worktree_make WHY ARGS… — add the worker's worktree, or end the tasklist and say so on
+# every surface: its status, its log, and the event stream, with git's own reason. A
+# tasklist that stopped here without an event looks unfinished to whoever follows a run.
+worktree_make() {
+  # Into a file, because $( ) would wait for whatever a post-checkout hook left running.
+  local why="$1" said="$STATE/$name.worktree" reason; shift
+  wt_git add "$wt" "$@" >"$said" 2>&1 && { rm -f "$said"; return 0; }
+  # Git's reason is its first complaint; advice may follow it, and progress come before it.
+  reason="$(grep -m1 -E '^(fatal|error): ' "$said")" || reason="$(grep -vE '^(Preparing worktree|HEAD is now at|[[:space:]]*$)' "$said" | tail -1)"
+  echo "WORKTREE-FAILED" > "$STATE/$name.status"; echo "!! $why"; cat "$said"; rm -f "$said"
+  event_emit tasklist.worktree-failed name="$name" state=failed detail="$why: ${reason:-git gave no reason}"
+  return 1
+}
+
 # ---------------------------------------------------------------------------
 # Worker — one per tasklist. Runs the agent loop in an isolated worktree, then
 # (serialized) rebases → verifies → merges. Writes $STATE/<name>.status + .log.
@@ -2620,9 +2638,9 @@ run_worker() {
       if [ "$left" = "?" ]; then
         echo ">> $name: branch $branch unreadable — resetting from $work_base"
         git -C "$work_repo" branch -D "$branch" 2>/dev/null || true
-        wt_git add "$wt" -b "$branch" "$work_base" >/dev/null 2>&1 || { echo "WORKTREE-FAILED" > "$STATE/$name.status"; echo "!! could not create worktree"; return 0; }
+        worktree_make "could not create worktree" -b "$branch" "$work_base" || return 0
       else
-        wt_git add "$wt" "$branch" >/dev/null 2>&1 || { echo "WORKTREE-FAILED" > "$STATE/$name.status"; echo "!! could not attach worktree to $branch"; return 0; }
+        worktree_make "could not attach worktree to $branch" "$branch" || return 0
         # The two RE-ENGAGE arms each say it twice: once to the log for a human, once
         # into the record + event stream for everything else (mark_reengage above).
         if [ "$left" = "0" ] && [ -n "$vfail" ]; then
@@ -2660,7 +2678,7 @@ run_worker() {
       fi
     else
       git -C "$work_repo" branch -D "$branch" 2>/dev/null || true
-      wt_git add "$wt" -b "$branch" "$work_base" >/dev/null 2>&1 || { echo "WORKTREE-FAILED" > "$STATE/$name.status"; echo "!! could not create worktree"; return 0; }
+      worktree_make "could not create worktree" -b "$branch" "$work_base" || return 0
     fi
     # A submodule doesn't gitignore chief's runtime state (only `chief init` adds that
     # to the project). Exclude .chief/ locally in the work-repo so the agent can't

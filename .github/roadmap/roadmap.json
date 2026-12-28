@@ -380,7 +380,7 @@
       "status": "blocked",
       "category": "fix",
       "source": "git branch -a",
-      "note": "Both leftover branches were compared with main and hold nothing it lacks. Deleting them on GitHub waits for the operator's go-ahead. chief/89 is already gone."
+      "note": "The operator approved it on 2026-12-27, and both were compared with main and hold nothing it lacks. GitHub refused the deletion from the loop's session (403), so the operator deletes them. chief/89 is already gone."
     },
     {
       "wave": 2,
@@ -731,9 +731,55 @@
       "wave": 4,
       "id": "claude-hooks-sidecar",
       "title": "Claude Code hooks (Stop, SubagentStop) write loop-run sidecars and tracker rows",
-      "status": "todo",
+      "status": "done",
       "category": "feature",
-      "source": "gap: attribution 'hook' exists, nothing uses it"
+      "source": "gap: attribution 'hook' exists, nothing uses it",
+      "note": "Accepted by the operator after six rounds: 5, 6, 7, 7, 6, 7. chief track hooks makes Claude Code pause a loop whose session failed, ended or stopped with nothing scheduled. Tested with simulated events only; the live trial is an item of its own.",
+      "rounds": [
+        {
+          "at": "2026-12-25T08:08:56+00:00",
+          "score": 5,
+          "blockers": 0,
+          "majors": 3,
+          "note": "A loop in a worktree was missed, a session woken by a cloud schedule was called stopped, and a critic could be put under the wrong stage. All fixed, with five minors."
+        },
+        {
+          "at": "2026-12-25T08:15:47+00:00",
+          "score": 6,
+          "blockers": 0,
+          "majors": 2,
+          "note": "The end of a session could reopen a run that was finished in another worktree, and a paused row did not resume from another clone. Both fixed, with three minors."
+        },
+        {
+          "at": "2026-12-25T08:26:13+00:00",
+          "score": 7,
+          "blockers": 0,
+          "majors": 1,
+          "note": "A critic sent while the run was on hold was not recorded. Fixed, and a round or a status now takes a paused loop up again too."
+        },
+        {
+          "at": "2026-12-25T08:30:48+00:00",
+          "score": 7,
+          "blockers": 0,
+          "majors": 1,
+          "note": "Another session that only looked after the item made a stopped loop read active again. Fixed, with three minors."
+        },
+        {
+          "at": "2026-12-25T08:37:07+00:00",
+          "score": 6,
+          "blockers": 0,
+          "majors": 2,
+          "note": "A session that had handed its loop over could still pause it, and a loop whose worktree was merged and removed was never paused. Both fixed, with four minors."
+        },
+        {
+          "at": "2026-12-26T23:12:41+00:00",
+          "score": 7,
+          "blockers": 0,
+          "majors": 1,
+          "note": "The extra round. A loop that moved to another worktree and reported there only with round or set was not found there. Fixed, with three minors."
+        }
+      ],
+      "doneAt": "2026-12-26T23:17:24+00:00"
     },
     {
       "wave": 4,
@@ -1039,9 +1085,48 @@
       "wave": 5,
       "id": "loop-sidecar-kit",
       "title": "A reusable writer (script + skill) so /loop and workflow scripts emit loop-run/v1",
-      "status": "todo",
+      "status": "done",
       "category": "feature",
-      "source": "portable-gauntlet-observation Phase 2"
+      "source": "portable-gauntlet-observation Phase 2",
+      "note": "Accepted by the operator after five rounds: 6, 7, 8, 7, 8. A loop writes one status file per run with chief track run, and chief track skill teaches Claude Code to. Known gap: two repositories with the same folder name and the same lane name count as one loop on the board. Not tried on macOS or in a live Claude Code session.",
+      "rounds": [
+        {
+          "at": "2026-12-25T07:51:40+00:00",
+          "score": 6,
+          "blockers": 0,
+          "majors": 2,
+          "note": "A question outlived its run and could not be answered; the skill's lines failed in zsh. Both fixed, with five minors."
+        },
+        {
+          "at": "2026-12-25T07:55:50+00:00",
+          "score": 7,
+          "blockers": 0,
+          "majors": 1,
+          "note": "A run of 16 stages rounded its percentage the other way from the validator and was dropped. Fixed, with three minors."
+        },
+        {
+          "at": "2026-12-25T08:02:25+00:00",
+          "score": 8,
+          "blockers": 0,
+          "majors": 0,
+          "note": "Given-up runs stayed on the board, a session with two runs was linked to neither, and an answer left the run blocked. All fixed. 3,000 random commands broke nothing."
+        },
+        {
+          "at": "2026-12-25T08:08:56+00:00",
+          "score": 7,
+          "blockers": 0,
+          "majors": 1,
+          "note": "The last fix hid the gauntlet runner's unfinished runs from the board, since they share one definition. Fixed, with three minors."
+        },
+        {
+          "at": "2026-12-25T08:15:47+00:00",
+          "score": 8,
+          "blockers": 0,
+          "majors": 0,
+          "note": "The page's example missed loops in Claude Code's worktrees, and a stage kept a failed round's score. Both fixed after this round."
+        }
+      ],
+      "doneAt": "2026-12-26T23:07:46+00:00"
     },
     {
       "wave": 5,
@@ -1136,7 +1221,7 @@
       "title": "Agent SDK gauntlet runner apps/console-run (US-1…7)",
       "status": "done",
       "category": "feature",
-      "source": "tasks/chief/129-chief-console.json",
+      "source": "tasks/chief/completed/129-chief-console.json",
       "note": "Accepted by the operator (4, 5, 6, 6, 8). Not checked: a paid run, the real CLI's permission matching, the macOS Keychain.",
       "rounds": [
         {
@@ -1761,26 +1846,139 @@
       "wave": 8,
       "id": "rosetta-watch-extract",
       "title": "Extract rosetta's competitor watch into chief; keep strategy private",
-      "status": "todo",
+      "status": "parked",
       "category": "replace",
-      "source": "ROADMAP monorepo row"
+      "source": "ROADMAP monorepo row",
+      "note": "Operator, 2026-12-27: rosetta stays private, so none of its code is published here. Chief reads a market record from a private workspace instead."
     },
     {
       "wave": 8,
       "id": "evidence-manifests",
       "title": "First-class evidence: screenshots, video, logs, hashes, object storage",
-      "status": "todo",
+      "status": "done",
       "category": "feature",
-      "source": "ROADMAP monorepo row"
+      "source": "ROADMAP monorepo row",
+      "note": "Accepted by the operator on 2026-12-27, below the target of 9 twice running. Five rounds: 5, 8, 8, 9, 8, with nothing major since the first. The four small gaps the last one found are mended and not judged again. Nothing known is open.",
+      "rounds": [
+        {
+          "at": "2026-12-26T23:33:56+00:00",
+          "score": 5,
+          "blockers": 0,
+          "majors": 3,
+          "note": "A log Git ignores was left behind, a video restarted at every refresh, and the page loaded remote pictures by itself. All fixed, with five smaller ones."
+        },
+        {
+          "at": "2026-12-26T23:40:53+00:00",
+          "score": 8,
+          "blockers": 0,
+          "majors": 0,
+          "note": "A log still being written did not match its own hash, and a changed picture was shown unmarked. Both fixed, with three smaller ones."
+        },
+        {
+          "at": "2026-12-26T23:46:08+00:00",
+          "score": 8,
+          "blockers": 0,
+          "majors": 0,
+          "note": "A copy that was lost could not be attached again, and the command said it was there. Fixed, with three smaller ones."
+        },
+        {
+          "at": "2026-12-26T23:50:54+00:00",
+          "score": 9,
+          "blockers": 0,
+          "majors": 0,
+          "note": "Every clause held. Three trivial findings, all fixed; a file that holds a common access token is now refused as well."
+        },
+        {
+          "at": "2026-12-26T23:55:14+00:00",
+          "score": 8,
+          "blockers": 0,
+          "majors": 0,
+          "note": "Every clause held. The next round could not have the same file as the last; fixed, with three smaller ones."
+        }
+      ],
+      "doneAt": "2026-12-27T00:00:19+00:00"
     },
     {
       "wave": 8,
       "id": "otel-signals",
       "title": "Run signals for OpenTelemetry and Prometheus",
-      "status": "todo",
       "category": "feature",
       "source": "ROADMAP monorepo row",
-      "note": "Run outcomes, durations, tokens, cost, usage-limit hits and waits, by repo and provider, so an existing dashboard or alert can read them. A figure the provider did not report is left out, never sent as zero. Prometheus added by the operator on 2026-12-27."
+      "note": "Accepted by the operator on 2026-12-27 after five rounds, the last an 8 with no serious fault. chief usage --prometheus and --otlp print what the runs came to; chief events --otlp prints one run as a trace. Not in the figures, and said on the page: a turn stopped midway, and some turns of a provider that prints no usage.",
+      "rounds": [
+        {
+          "at": "2026-12-27T00:18:18+00:00",
+          "score": 7,
+          "blockers": 0,
+          "majors": 1,
+          "note": "A turn whose length was not reported lost its tokens, cost and model without a word. Fixed, with four smaller ones."
+        },
+        {
+          "at": "2026-12-27T00:23:19+00:00",
+          "score": 7,
+          "blockers": 0,
+          "majors": 1,
+          "note": "With two runs going at once, the trace did not say that its own was. Fixed, with a run's id from its own lines and absurd times left out."
+        },
+        {
+          "at": "2026-12-27T00:31:34+00:00",
+          "score": 7,
+          "blockers": 0,
+          "majors": 1,
+          "note": "It did not run on jq 1.6, which Ubuntu 22.04 has. Fixed and tested there in CI; a turn says which iteration it was, and a real collector took the documented line."
+        },
+        {
+          "at": "2026-12-27T00:42:38+00:00",
+          "score": 9,
+          "blockers": 0,
+          "majors": 0,
+          "note": "Real runs, live, stopped and killed, were taken by a real collector. Numbers that cannot be are now left out."
+        },
+        {
+          "at": "2026-12-27T00:49:53+00:00",
+          "score": 8,
+          "blockers": 0,
+          "majors": 0,
+          "note": "A whole number written as 1200.0 spoiled the document. Fixed after this round."
+        },
+        {
+          "at": "2026-12-27T01:02:20+00:00",
+          "score": 6,
+          "blockers": 0,
+          "majors": 2,
+          "note": "The figures: a request that the provider refused counted as a turn, and chief's own time to try again was given as the provider's. Fixed, with seven smaller ones, and checked on what a real run writes."
+        },
+        {
+          "at": "2026-12-27T01:11:26+00:00",
+          "score": 7,
+          "blockers": 0,
+          "majors": 1,
+          "note": "The figures again: when a run ended on a usage limit, the time to try again was missing or out of date. Fixed, with four small ones: a live run that --days dropped, noise in summed costs, and two descriptions."
+        },
+        {
+          "at": "2026-12-27T01:22:45+00:00",
+          "score": 8,
+          "blockers": 0,
+          "majors": 0,
+          "note": "No serious fault. The older chief usage table counted refused requests as turns, re-dispatches as limits, and waits in full when they were cut short. The table, the JSON and the figures now count by the same rules."
+        },
+        {
+          "at": "2026-12-27T01:31:04+00:00",
+          "score": 8,
+          "blockers": 0,
+          "majors": 0,
+          "note": "Every figure was right in real runs with limits, parks, retries and a stop. Five small ones fixed: an unknown wait was a zero in the table's total, a turn that passed a story and was then refused went uncounted, and three more."
+        },
+        {
+          "at": "2026-12-27T01:40:16+00:00",
+          "score": 8,
+          "blockers": 0,
+          "majors": 0,
+          "note": "No serious fault; the figures matched the critic's own model of 660 random runs. Two gaps, now said on the page: a turn that was stopped midway is in no figure, and without usage from the provider a long turn that hit a limit looks like a refused request."
+        }
+      ],
+      "status": "done",
+      "doneAt": "2026-12-27T01:46:33+00:00"
     },
     {
       "wave": 8,
@@ -2128,28 +2326,148 @@
       "doneAt": "2026-12-25T06:06:11+00:00"
     },
     {
+      "id": "hooks-live-trial",
+      "status": "blocked",
+      "category": "unblock",
+      "source": "found by chief-main",
+      "wave": 4,
+      "title": "Try the Claude Code hooks on a real loop, on the operator's Mac",
+      "note": "Needs a live session on the operator's machine: chief track hooks in one repository, commit, let a loop reach the end of a turn, and look at its tracker row."
+    },
+    {
+      "id": "chiefd-host-check",
+      "status": "done",
+      "category": "fix",
+      "source": "found by chief-main",
+      "wave": 8,
+      "title": "The local service answers only to its own address",
+      "note": "Done when: chiefd refuses a request whose Host header is not an address it was started on, so a web page elsewhere cannot read the workspace by pointing its own name at this machine; reaching it through a container or a tunnel still works, with one documented setting.",
+      "rounds": [
+        {
+          "at": "2026-12-27T00:00:44+00:00",
+          "score": 8,
+          "blockers": 0,
+          "majors": 0,
+          "note": "The hole was real and is closed in a real browser. An allowed name given with its port did not count; fixed. The older npm run portfolio:serve had the same hole, and now is chiefd itself."
+        },
+        {
+          "at": "2026-12-27T00:04:58+00:00",
+          "score": 9,
+          "blockers": 0,
+          "majors": 0,
+          "note": "Closed in a real browser, for both commands. Three trivial findings, all fixed: unusable names are refused at the start, and the older command serves what it collected and has a test."
+        },
+        {
+          "at": "2026-12-27T00:08:55+00:00",
+          "score": 9,
+          "blockers": 0,
+          "majors": 0,
+          "note": "The second 9 running. Two trivial notes: a misleading message, mended, and a line on the history file, added."
+        }
+      ],
+      "doneAt": "2026-12-27T00:08:55+00:00"
+    },
+    {
+      "id": "worktree-failed-event",
+      "status": "done",
+      "category": "fix",
+      "source": "found by chief-main",
+      "wave": 8,
+      "title": "A tasklist whose worktree cannot be made says so in the event stream",
+      "note": "Done when: each place where the driver writes WORKTREE-FAILED also emits a tasklist event with state failed, documented in the catalogue and tested; until then such a tasklist looks unfinished to anyone who follows the stream.",
+      "rounds": [
+        {
+          "at": "2026-12-27T00:33:05+00:00",
+          "score": 8,
+          "blockers": 0,
+          "majors": 0,
+          "note": "Every such failure is an event, but its reason could be git's advice and not git's reason. Fixed, with a check."
+        },
+        {
+          "at": "2026-12-27T00:42:39+00:00",
+          "score": 9,
+          "blockers": 0,
+          "majors": 0,
+          "note": "Each failure is one event with git's reason. A hook that fails without a word now says that there was no reason."
+        },
+        {
+          "at": "2026-12-27T00:49:53+00:00",
+          "score": 9,
+          "blockers": 0,
+          "majors": 0,
+          "note": "Two 9s in a row. Every such failure is one event with git's reason."
+        }
+      ],
+      "doneAt": "2026-12-27T00:49:53+00:00"
+    },
+    {
       "id": "account-picking",
-      "status": "todo",
+      "status": "done",
       "category": "feature",
       "source": "operator, 2026-12-27",
       "wave": 8,
       "title": "Pick the account for a run by itself, from the accounts listed on this machine",
-      "note": "Today chief run --account-env takes one account, chosen by the caller. Start on the listed account whose usage window is open, and when all are closed say which opens first. chief already records limit hits and reset times. Never read, log or store a credential, and change nothing when no list exists. docs/reference/account-credentials.md leaves the choosing to chief-cloud, which no longer does it, so that page has to be rewritten."
+      "note": "Accepted by the operator on 2026-12-28 after six rounds, the last an 8 with no serious fault. With ~/.chief/accounts.list, chief run starts on the first account of its provider that is not at its limit; without the list nothing changes.",
+      "rounds": [
+        {
+          "at": "2026-12-27T01:13:46+00:00",
+          "score": 7,
+          "blockers": 0,
+          "majors": 1,
+          "note": "chief run --local with a listed opencode account sent its turns to that account. A preset no longer uses the list. Also fixed: work in a later run opens an account again, what is said when all were refused, lists from Windows, and a linked folder of runs."
+        },
+        {
+          "at": "2026-12-27T01:22:45+00:00",
+          "score": 7,
+          "blockers": 0,
+          "majors": 1,
+          "note": "A --local run counted for the login that is there, so it could open a shut account or shut a good one. The log now has provider, account and preset as fields of their own, an account is known by its env file, and a bad list is never repeated on screen."
+        },
+        {
+          "at": "2026-12-27T01:31:04+00:00",
+          "score": 8,
+          "blockers": 0,
+          "majors": 0,
+          "note": "No serious fault. One env file whose path was written in two ways counted as two accounts; and in a container, the list is not in ~/.chief. Both fixed, with three smaller ones."
+        },
+        {
+          "at": "2026-12-27T01:43:56+00:00",
+          "score": 8,
+          "blockers": 0,
+          "majors": 0,
+          "note": "No serious fault. A check in the test failed now and then on a busy machine; a turn that may have hit a limit opened a shut account; and the name of a listed account did not select it. All fixed."
+        },
+        {
+          "at": "2026-12-27T01:52:15+00:00",
+          "score": 7,
+          "blockers": 0,
+          "majors": 1,
+          "note": "The picking was right in every sequence. But --account-env had begun to follow links, so a run lost its key when the file behind a link was swapped, as Kubernetes does. A run keeps the path it was given again. Also: a flag that names a listed account beats a setting, and a name that is not listed is said."
+        },
+        {
+          "at": "2026-12-28T04:33:55+00:00",
+          "score": 8,
+          "blockers": 0,
+          "majors": 0,
+          "note": "No serious fault, and without a list a run is the same as before. A link pointed at another account after a limit took the limit with it: the log now has the file behind the link. Also fixed: a link to itself hung the run, two wrong statements on the page, and logs of an older chief are said to be unknown."
+        }
+      ],
+      "doneAt": "2026-12-28T05:10:24+00:00"
     }
   ],
   "loops": [
     {
       "id": "chief-main",
-      "status": "complete",
-      "item": "market-states-a11y-copy",
+      "status": "paused",
+      "item": "otel-signals",
       "harness": "claude-code",
       "machine": "claude.ai cloud session",
-      "summary": "The market screens and the desktop app are accepted and wait in the pull request to be merged.",
+      "summary": "60 of 70. Nothing is left that the loop can build here: six items need the operator, two are parked, two are upkeep. The branch is ready for a pull request when the operator wants one.",
       "title": "Backlog and observatory UI",
-      "round": 5,
-      "updatedAt": "2026-12-26T23:11:32+00:00",
-      "stage": "accepted"
+      "round": 12,
+      "updatedAt": "2026-12-28T05:10:32+00:00",
+      "stage": "critic"
     }
   ],
-  "updated": "2026-12-27T00:20:35+00:00"
+  "updated": "2026-12-28T05:10:32+00:00"
 }

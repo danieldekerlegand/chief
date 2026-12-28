@@ -24,7 +24,7 @@ const round = (r, i) => ({ number: r.number ?? i + 1, at: time(r.completedAt) ??
   score: r.measurements?.score ?? null, bar: r.measurements?.scoreBar ?? null, blockers: r.measurements?.blockers ?? null, majors: r.measurements?.majors ?? null, summary: r.summary || '' });
 
 const count = (stages) => {
-  const closed = stages.filter((s) => ['passed', 'capped', 'skipped'].includes(s.status)).length;
+  const closed = stages.filter((s) => ['passed', 'capped', 'failed', 'skipped'].includes(s.status)).length;
   return stages.length ? { done: closed, total: stages.length, percent: Math.round((closed * 100) / stages.length) } : null;
 };
 
@@ -69,12 +69,14 @@ function fromTracker(tracker) {
 
 function fromRun(run) {
   const asked = run.operatorDecisions.filter((d) => d.status === 'pending' && d.links?.stageId), held = (lane, s) => s.status === 'blocked' && asked.some((d) => d.links.stageId === s.id && (!d.links.laneId || d.links.laneId === lane.id));
-  const evidence = (run.evidence || []).filter((e) => e.kind === 'image');
+  const shown = run.extensions?.['chief.portfolio'] || {}, source = shown.source || '', evidence = (run.evidence || []).filter((e) => e.kind === 'image' && !['missing', 'remote', 'changed', 'unread'].includes(shown.evidence?.[e.id]) && !/^[a-z][a-z0-9+.-]+:|\.svg$/i.test(e.uri));   // an SVG is served as its text; a picture is shown only while it is what the loop saw, and what lies elsewhere is only a link
+  // A file beside the record is named from there.
+  const placed = (uri) => (/^([a-z][a-z0-9+.-]+:|\/)/i.test(uri) || !source ? uri : `${source.replace(/\/[^/]*$/, '')}/${uri}`);
   const lanes = run.lanes.map((lane) => {
     const stages = lane.stages.map((s) => ({
       id: s.id, title: s.title, status: held(lane, s) ? 'waiting' : stageStatus(s.status), said: s.status, result: s.result?.summary || '', target: s.result?.scoreBar ?? null, rounds: s.rounds.map(round),
       seen: s.roundSummary.observed, current: s.roundSummary.current, cap: s.roundSummary.cap, score: s.result?.score ?? null, doneAt: null, estimate: s.estimate || '',
-      shots: evidence.filter((e) => e.links?.stageId === s.id && (!e.links.laneId || e.links.laneId === lane.id)).map((e) => ({ at: time(e.capturedAt), before: null, after: e.uri, caption: e.caption || e.title, stage: s.id })),
+      shots: evidence.filter((e) => e.links?.stageId === s.id && (!e.links.laneId || e.links.laneId === lane.id)).map((e) => ({ at: time(e.capturedAt), before: null, after: placed(e.uri), caption: e.caption || e.title, stage: s.id })),
     }));
     return { id: lane.id, title: lane.title, note: lane.summary || '', status: lane.status === 'blocked' && stages.some((s) => s.status === 'waiting') ? 'needs' : loopStatus(lane.status), stages, progress: count(stages) };
   });
@@ -82,11 +84,12 @@ function fromRun(run) {
   const now = stages.find((s) => s.status === 'running') || stages.find((s) => ['waiting', 'blocked', 'paused'].includes(s.status)) || null;
   const decisions = run.operatorDecisions.filter((d) => d.status === 'pending').map((d) => ({ id: `${run.id}:${d.id}`, title: d.title, question: d.question, kind: 'choice', options: d.options, at: time(d.requestedAt),
     project: run.project, loop: run.id, stage: d.links?.stageId || null, answerIn: '', evidence: stages.find((s) => s.id === d.links?.stageId && (!d.links.laneId || s.lane === d.links.laneId)) || null }));
-  const source = run.extensions?.['chief.portfolio']?.source || '';
+  const proof = (run.evidence || []).map((e) => { const s = stages.find((one) => one.id === e.links?.stageId && (!e.links.laneId || one.lane === e.links.laneId)), r = run.lanes.flatMap((lane) => lane.stages.flatMap((one) => one.rounds)).find((one) => one.id === e.links?.roundId);
+    return { id: e.id, run: run.id, title: e.title, caption: e.caption || '', kind: e.kind, stage: s?.title || '', round: r?.number ?? null, at: time(e.capturedAt), uri: e.uri, state: shown.evidence?.[e.id] || 'unchecked', hash: e.sha256 || '' }; });
   return {
     id: run.id, kind: 'run', title: run.title, project: run.project, said: run.status, status: loopStatus(run.status), harness: [...new Set(run.nativeSessions.map((s) => s.provider))].join(', '), machine: '',
     summary: run.runtime.summary, updated: time(run.observedAt), stage: now?.id ?? null, phase: '', step: now?.title || '', round: now?.current ?? null, cap: now?.cap ?? null, lanes, unit: 'stages', progress: count(stages), scope: 'run',
-    rounds: stages.flatMap((s) => s.rounds.map((r) => ({ ...r, stage: s.id, title: s.title }))), shots: stages.flatMap((s) => s.shots), decisions, sessions: [], next: null, overdue: false, source, url: '',
+    rounds: stages.flatMap((s) => s.rounds.map((r) => ({ ...r, stage: s.id, title: s.title }))), shots: stages.flatMap((s) => s.shots), proof, decisions, sessions: [], next: null, overdue: false, source, url: '',
     active: run.runtime.activeSeconds ?? null,
   };
 }

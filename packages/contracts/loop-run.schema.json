@@ -20,7 +20,7 @@
       "additionalProperties": false,
       "required": ["activeSeconds", "activeApproximate", "pausedSeconds", "pausedSecondsKnown", "pauseReasons", "summary"],
       "properties": {
-        "activeSeconds": {"type": "integer", "minimum": 0},
+        "activeSeconds": {"type": ["integer", "null"], "minimum": 0, "description": "null when the loop does not measure it"},
         "activeApproximate": {"type": "boolean"},
         "pausedSeconds": {"type": ["integer", "null"], "minimum": 0},
         "pausedSecondsKnown": {"type": "boolean"},

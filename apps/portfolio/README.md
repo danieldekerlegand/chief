@@ -26,6 +26,9 @@ npm run portfolio:collect
 npm run portfolio:serve
 ```
 
+`npm run portfolio:serve` collects once and starts [chiefd](../../services/chiefd/README.md) on port 4173, which keeps its history in a small
+database in your user data folder.
+
 `npm run portfolio:board` collects anew and writes the snapshot as one Markdown page, `apps/portfolio/board/README.md`:
 every repository's roadmap bar, the open loops with how long ago each reported, the decisions waiting on
 the operator and the latest before/after images. The page quotes private repositories, so that directory is
@@ -54,7 +57,7 @@ page's `runs`; a page takes its status from its rows. `project` says which proje
 A status, a count or a file that cannot be read is reported as unknown or named on the Sources page.
 
 `private.loopRuns` is one glob or a list of them, each relative to `private.root` unless it is absolute
-or starts with `~`. A matching file that is not a valid `chief.loop-run/v1` manifest is named, with the
+or starts with `~`. Loops write such files with [`chief track run`](../../docs/reference/loop-runs.md). A matching file that is not a valid `chief.loop-run/v1` manifest is named, with the
 reason, on the Sources page.
 
 `portfolio.json` is local configuration and may point at private repositories. Generated

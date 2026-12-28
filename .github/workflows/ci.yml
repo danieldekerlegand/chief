@@ -200,6 +200,26 @@ jobs:
       - name: NDJSON event stream (per-run log, versioned schema, merged + verify-failed sequences)
         run: bash test/events.sh
 
+      - name: A run as an OpenTelemetry trace
+        run: bash test/otlp.sh
+
+      - name: A run starts on a listed account that is open
+        run: bash test/account-picking.sh
+
+      - name: What the runs came to, for Prometheus
+        run: bash test/usage-metrics.sh
+
+      - name: The same on jq 1.6, which older systems still have
+        if: runner.os == 'Linux'
+        run: |
+          mkdir -p "$RUNNER_TEMP/jq16"
+          curl -fsSL --retry 3 -o "$RUNNER_TEMP/jq16/jq" https://github.com/jqlang/jq/releases/download/jq-1.6/jq-linux64
+          echo "af986793a515d500ab2d35f8d2aecd656e764504b789b66d7e1a0b727a124c44  $RUNNER_TEMP/jq16/jq" | sha256sum -c -
+          chmod +x "$RUNNER_TEMP/jq16/jq"
+          PATH="$RUNNER_TEMP/jq16:$PATH" bash test/otlp.sh
+          PATH="$RUNNER_TEMP/jq16:$PATH" bash test/usage-metrics.sh
+          PATH="$RUNNER_TEMP/jq16:$PATH" bash test/account-picking.sh
+
       - name: Decision verdicts (refusal, unpark, retirement, event stream)
         run: bash test/decision.sh
 
@@ -300,7 +320,7 @@ jobs:
         run: bash test/doc-claims.sh
 
       - name: README tracker (chief track in any repo; refusals write nothing; a drifted renderer fails)
-        run: bash test/track.sh && bash test/track-sync.sh && node scripts/roadmap-tracker.mjs --check
+        run: bash test/track.sh && bash test/track-sync.sh && bash test/loop-run.sh && bash test/loop-hooks.sh && node scripts/roadmap-tracker.mjs --check
 
       - name: Gauntlet runner (rehearsal calls nothing; the key is never written down; the collector finds the run)
         run: bash test/console-dry-run.sh && bash test/console-credential.sh && bash test/console-observed.sh

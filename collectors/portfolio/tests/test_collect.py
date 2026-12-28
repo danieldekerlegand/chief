@@ -6,7 +6,7 @@ from pathlib import Path
 from unittest.mock import patch
 import sys
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from collect import REPO_ROOT, about, collect, external_runs, gauntlet_compendium, link_gauntlet_runs, loop_run_manifests, roadmap_items, research_sources, readme_trackers
+from collect import REPO_ROOT, about, collect, evidence_state, external_runs, gauntlet_compendium, link_gauntlet_runs, loop_run_manifests, roadmap_items, research_sources, readme_trackers
 from collectors.gauntlet.validate_observation import validate, validate_schema
 
 TRACKER=Path(__file__).resolve().parents[3]/'packages/contracts/fixtures/readme-tracker.json'
@@ -63,6 +63,15 @@ class CollectorTests(unittest.TestCase):
             self.assertEqual(issues, []); imported=runs[0]
             self.assertEqual(imported['id'],'insimul:dual-native-lanes-2026-10-17')
             self.assertEqual(validate(imported), [])
+
+    def test_evidence_is_read_only_beside_its_record(self):
+        with tempfile.TemporaryDirectory() as d:
+            root=Path(d); (root/'run/.git').mkdir(parents=True); (root/'secret').write_text('x'); (root/'run/.git/config').write_text('x'); (root/'run/link').symlink_to(root/'secret'); (root/'run/a').write_text('x')
+            state=lambda uri, digest='0'*64: evidence_state(root/'run', {"uri": uri, "sha256": digest})
+            self.assertEqual([state(uri) for uri in ('../secret',str(root/'secret'),'link','.git/config','a\0b')], ['unread']*5)
+            with (root/'run/big').open('wb') as big: big.truncate(64_000_001)
+            self.assertEqual(state('big'), 'large')
+            self.assertEqual([state('a'),state('a',None),state('none'),state('s3://a/b')], ['changed','unchecked','missing','remote'])
 
     def test_a_file_that_is_not_a_valid_loop_run_is_named(self):
         with tempfile.TemporaryDirectory() as d:

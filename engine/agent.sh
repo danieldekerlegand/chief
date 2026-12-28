@@ -1949,7 +1949,7 @@ _provider_unavailable() {
 # credential.
 #
 # Parsed, never SOURCED, on purpose: an env file is data handed to chief by an
-# operator (or by a pooler like chief-cloud), and `.`-ing it would execute whatever
+# operator (or by whoever launches chief), and `.`-ing it would execute whatever
 # it contains under the agent's privileges. Only lines that ARE assignments are
 # honoured; anything else is ignored rather than run. Values are exported by the
 # `export` BUILTIN — never spliced into a command line — so they never reach argv

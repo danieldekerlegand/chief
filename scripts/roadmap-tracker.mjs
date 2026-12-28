@@ -21,6 +21,9 @@
 //   node scripts/roadmap-tracker.mjs link <id> [--issue <number|none>] [--dry-run] tie an item to a GitHub issue
 //   node scripts/roadmap-tracker.mjs sync [--dry-run]                             linked issues and the board, both ways
 //   node scripts/roadmap-tracker.mjs merge [--take ours|theirs]             settle a git merge conflict in the tracker
+//   node scripts/roadmap-tracker.mjs run <start|stage|round|evidence|report|ask|answer|finish> <lane> …
+//                                                                           one file per run of a loop; needs no tracker
+//   node scripts/roadmap-tracker.mjs hook           what Claude Code's hooks call; 'chief track hooks' sets it up
 //
 // Item status: todo | in-progress | review | decision | blocked | parked | done
 // Loop status (chief.lane/v1 words): queued | active | paused | blocked | complete | incomplete | cancelled
@@ -29,7 +32,8 @@
 // `chief track --check` fails when the copy has drifted.
 
 import { spawnSync } from 'node:child_process';
-import { copyFileSync, readdirSync, readFileSync, writeFileSync, mkdirSync, existsSync, linkSync, realpathSync, renameSync, rmSync, statSync } from 'node:fs';
+import { createHash } from 'node:crypto';
+import { closeSync, copyFileSync, openSync, readSync, readdirSync, readFileSync, writeFileSync, mkdirSync, existsSync, linkSync, realpathSync, renameSync, rmSync, statSync } from 'node:fs';
 import { basename, dirname, join, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { isDeepStrictEqual as same } from 'node:util';
@@ -73,10 +77,14 @@ function commit(s, at = nowIso()) {
 }
 // One writer per repository at a time. Several lanes report to one file, and a command that read it
 // before another wrote it would put the old state back.
-function lock() {
-  // In the git directory: every writer of this checkout finds the same one, and it is never committed.
+// In the git directory: every writer of this checkout finds the same file there, and it is never committed.
+function ours(name) {
   const git = spawnSync('git', ['-C', ROOT, 'rev-parse', '--absolute-git-dir'], { encoding: 'utf8' });
-  const file = join(git.status === 0 ? git.stdout.trim() : OUT, 'roadmap-tracker.lock');
+  return git.status === 0 ? join(git.stdout.trim(), name) : undefined;
+}
+function lock(patience = 1200) {
+  const file = ours('roadmap-tracker.lock') ?? join(OUT, 'roadmap-tracker.lock');
+  if (!existsSync(dirname(file))) die(`${ROOT} is not in a Git repository`);
   const mine = `${file}.${process.pid}`, breaking = `${file}.breaking`;
   const take = (path) => { try { linkSync(mine, path); return true; } catch (e) { if (e.code === 'EEXIST') return false; die(`cannot lock: ${e.message}`); } };
   // Whether the process holding the lock is gone. A lock is linked whole, so it always names one. The
@@ -100,7 +108,7 @@ function lock() {
       if (take(breaking)) { if (dead()) rmSync(file, { force: true }); rmSync(breaking, { force: true }); continue; }
       try { if (Date.now() - statSync(breaking).mtimeMs > 10000) rmSync(breaking, { force: true }); } catch { /* cleared */ }
     }
-    if (tries > 1200) die(`${file} has been held for 30 seconds. If no tracker command is running, delete it`);
+    if (tries > patience) die(`${file} has been held for ${patience / 40} seconds. If no tracker command is running, delete it`);
     Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 25);
   }
   process.on('exit', () => rmSync(file, { force: true }));
@@ -128,7 +136,7 @@ function parse(args, positionals, options) {
 }
 function number(name, value, min, max = Infinity, whole = true) {
   const n = Number(value);
-  if (value.trim() === '' || Number.isNaN(n) || n < min || n > max || (whole && !Number.isInteger(n))) {
+  if (value.trim() === '' || Number.isNaN(n) || n < min || n > max || (whole && !Number.isSafeInteger(n))) {
     die(`--${name} must be a ${whole ? 'whole ' : ''}number ${max === Infinity ? `of ${min} or more` : `from ${min} to ${max}`}, not "${value}"`);
   }
   return n;
@@ -377,7 +385,324 @@ function publish(s, page) {
     for (const [part, to] of moves) renameSync(part, to);
   } catch (e) { die(`cannot write: ${e.message}`); }
   leftovers.clear();
-  console.log(`roadmap-tracker: ${counts(s.items).done}/${s.items.length} done; README and ${Object.keys(page).filter((path) => path.endsWith('.svg')).length} SVGs written`);
+  if (s) console.log(`roadmap-tracker: ${counts(s.items).done}/${s.items.length} done; README and ${Object.keys(page).filter((path) => path.endsWith('.svg')).length} SVGs written`);
+}
+
+// ---------- a file per run ----------
+// What one run of a loop did, in chief's loop-run contract (packages/contracts/loop-run.schema.json), for a loop
+// whose repository has no tracker, or that wants its stages and rounds told apart per run. The loop is the only
+// writer of its run, and commits the file with its work. Nothing it was not told is made up: it stays null.
+const RUNS = join(ROOT, '.github/loop-runs');
+const RUN_ENDED = ['complete', 'incomplete', 'cancelled'];
+const STAGE_CLOSED = ['passed', 'capped', 'failed', 'skipped'];
+const STAGE_STATUSES = ['not-started', 'queued', 'blocked', 'running', 'judging', 'paused', ...STAGE_CLOSED];
+const ROUND_OPEN = ['queued', 'running', 'builder-complete', 'judging'];
+const ROUND_STATUSES = [...ROUND_OPEN, 'passed', 'failed', 'void', 'capped'];
+const HARNESSES = ['claude', 'codex', 'opencode', 'chief', 'devin', 'amp', 'other'];
+function oneOf(what, value, all) { return all.includes(value) ? value : die(`${what} must be one of ${all.join(', ')}, not "${value}"`); }
+// "map: Map the code; plan: Write the plan" → [['map', 'Map the code'], …]. A name alone is its own title.
+function named(text, option) {
+  const all = String(text ?? '').split(';').map((x) => x.trim()).filter(Boolean).map((x) => { const [, id, title] = x.match(/^([^:\s]+)(?::\s*(.*))?$/s) ?? die(`--${option} takes "id: Title; id: Title", not "${x}"`); return [id, title || id]; });
+  if (!all.length) die(`--${option} needs at least one, as "id: Title; id: Title"`);
+  const twice = all.find(([id], n) => all.findIndex(([x]) => x === id) !== n);
+  if (twice) die(`--${option} names ${twice[0]} twice`);
+  return all;
+}
+function newStage(id, title) {
+  if (!/^[A-Za-z0-9][A-Za-z0-9.-]*$/.test(id)) die(`a stage's id is letters, digits, dots and dashes, not "${id}"`);
+  return { schemaVersion: 'chief.stage/v1', id, title, status: 'not-started', roundSummary: { observed: 0, void: 0, current: null, cap: null }, rounds: [], result: { summary: '' } };
+}
+// The lane's run that has not ended: the newest, for a lane has one at a time.
+function openRun(lane) { return runs(lane).findLast(({ run }) => !RUN_ENDED.includes(run.status)); }
+// Every run of a lane, or of all, by when it began.
+function runs(lane) {
+  const found = [];
+  for (const name of existsSync(RUNS) ? readdirSync(RUNS).filter((x) => x.endsWith('.json')) : []) {
+    const path = join(RUNS, name);
+    let run, text;
+    try { text = readFileSync(path, 'utf8'); run = JSON.parse(text); } catch (e) { if (name.startsWith(`${lane}-`) && /^\d{8}t\d{6}z\.json$/.test(name.slice(lane.length + 1))) die(`${relative(ROOT, path)} cannot be read: ${/^<{7,} /m.test(text ?? '') ? `it is in a merge conflict. A run has one writer, so keep that one's: git checkout --ours, or --theirs, -- ${relative(ROOT, path)}` : e.message}`); continue; }
+    if (run?.schemaVersion === 'chief.loop-run/v1' && (lane === undefined ? run.lanes?.[0] : run.lanes?.[0]?.id === lane)) found.push({ path, run });
+  }
+  return found.sort((a, b) => Date.parse(a.run.startedAt) - Date.parse(b.run.startedAt));
+}
+// Counts follow from the records, and the session that reports is one of the run's. `on` is the stage it works on.
+function saveRun({ path, run }, o, says, on) {
+  const [lane] = run.lanes, at = nowIso(), harness = oneOf('--harness', (o.harness ?? (process.env.CLAUDECODE ? 'claude' : 'other')).replace(/^claude-code$/, 'claude'), HARNESSES);
+  for (const s of lane.stages) {
+    const numbers = [...new Set(s.rounds.map((x) => x.number))];
+    Object.assign(s.roundSummary, { observed: numbers.length, void: numbers.filter((n) => s.rounds.every((x) => x.number !== n || x.status === 'void')).length, current: numbers.at(-1) ?? null });
+  }
+  const tally = counts(lane.stages), completed = STAGE_CLOSED.reduce((n, k) => n + (tally[k] ?? 0), 0), total = lane.stages.length;
+  lane.progress = { metric: 'closed', completed, total, percent: Math.round(completed * 1000 / total) / 10, passed: tally.passed ?? 0, capped: tally.capped ?? 0 };
+  lane.status = run.status;
+  run.observedAt = run.sources[0].observedAt = at;
+  const id = o.session ?? (harness === 'claude' ? process.env.CLAUDE_CODE_SESSION_ID : undefined);
+  if (id && id !== 'none') {
+    const key = `${harness}:${id}`, known = run.nativeSessions.find((x) => x.id === key), link = { laneId: lane.id, stageId: on ?? known?.links[0].stageId ?? null };
+    // The last to report comes last: the run is its. Whether it still runs is for its harness to say, through a hook.
+    run.nativeSessions = [...run.nativeSessions.filter((x) => x !== known), { schemaVersion: 'chief.native-session/v1', id: key, provider: harness, externalId: id, status: o.seen ?? 'unknown', observedAt: at, attribution: o.seen ? 'hook' : 'tracker', links: [link] }];
+  }
+  o.first?.();   // what the record names is there before it, and only when all else is in order
+  publish(null, { [path]: JSON.stringify(run, null, 2) + '\n' });
+  if (!o.hook) mind('runs', lane.id, !RUN_ENDED.includes(run.status) && harness === 'claude' && id === process.env.CLAUDE_CODE_SESSION_ID && id);
+  console.log(`${says}; written to ${relative(ROOT, path)}`);
+}
+const EVIDENCE = ['report', 'log', 'document', 'image', 'video', 'artifact', 'commit', 'test', 'link'], MAX_EVIDENCE = 5e6;
+// Keys and tokens that look like nothing else, and the addresses that are a key themselves.
+const SECRET = /-----BEGIN [A-Z ]*PRIVATE KEY|\b(gh[pousr]_\w{36}|github_pat_\w{50}|AKIA[0-9A-Z]{16}\b|xox[abprs]-[\w-]{20}|sk-ant-[\w-]{20})|hooks\.slack\.com\/services\/\w|api\.telegram\.org\/(file\/)?bot\d/;
+const TYPES = { avif: ['image', 'image/avif'], heic: ['image', 'image/heic'], svg: ['image', 'image/svg+xml'], xml: ['report', 'application/xml'], png: ['image', 'image/png'], jpg: ['image', 'image/jpeg'], jpeg: ['image', 'image/jpeg'], gif: ['image', 'image/gif'], webp: ['image', 'image/webp'], mp4: ['video', 'video/mp4'], mov: ['video', 'video/quicktime'], webm: ['video', 'video/webm'], log: ['log', 'text/plain'], txt: ['document', 'text/plain'], md: ['document', 'text/markdown'], html: ['document', 'text/html'], json: ['document', 'application/json'], pdf: ['document', 'application/pdf'], zip: ['artifact', 'application/zip'] };
+const RUN = {
+  start(args) {
+    const [lane, o] = parse(args, 'lane', ['title', 'stages', 'summary', 'project', 'harness', 'session']);
+    if (!/^[a-z0-9][a-z0-9-]*$/.test(lane)) die(`a lane is lower-case letters, digits and dashes, not "${lane}"`);
+    if (!o.title) die('--title says what this run is for');
+    const stages = named(o.stages, 'stages').map(([id, title]) => newStage(id, title)), open = openRun(lane);
+    if (open) die(`${lane} has a run that has not ended, ${relative(ROOT, open.path)}. Go on with it, or end it first: run finish ${lane} incomplete`);
+    // A linked worktree is named after its branch; the repository is the folder that holds the .git.
+    const shared = resolve(ROOT, git('rev-parse', '--git-common-dir')), at = nowIso(), stamp = new Date().toISOString().slice(0, 19).replace(/[-:]/g, '').toLowerCase();
+    // A second clone may have another folder name, and is the same project: the runs that are here say which.
+    const project = o.project || runs().at(-1)?.run.project || basename(/^\.(git|bare)$/.test(basename(shared)) ? dirname(shared) : shared, '.git');
+    const path = join(RUNS, `${lane}-${stamp}z.json`), summary = o.summary || o.title;
+    if (existsSync(path)) die(`${relative(ROOT, path)} is there already; a lane starts one run a second`);
+    const run = {
+      schemaVersion: 'chief.loop-run/v1', id: `${project.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'run'}:${lane}:${stamp}z`, definitionId: lane, project, title: o.title, status: 'active', observedAt: at, startedAt: at, startedAtPrecision: 'exact',
+      runtime: { activeSeconds: null, activeApproximate: false, pausedSeconds: null, pausedSecondsKnown: false, pauseReasons: [], summary },
+      lanes: [{ schemaVersion: 'chief.lane/v1', id: lane, title: o.title, status: 'active', summary, progress: {}, stages }],
+      nativeSessions: [], findings: [], operatorDecisions: [], evidence: [], events: [], followOnWork: [],
+      sources: [{ kind: 'tracker', ref: relative(ROOT, path), observedAt: at, authority: 'the loop itself' }],
+    };
+    saveRun({ path, run }, o, `${lane} has begun a run`);
+  },
+  stage(args) {
+    const [lane, id, status, o] = parse(args, 'lane stage status', ['title', 'cap', 'summary', 'harness', 'session']), open = goingOn(lane), { stages } = open.run.lanes[0];
+    oneOf('a stage', status, STAGE_STATUSES);
+    let s = stages.find((x) => x.id === id);
+    if (!s) stages.push(s = newStage(id, o.title || id));
+    const unjudged = s.rounds.find((x) => ROUND_OPEN.includes(x.status));
+    if (STAGE_CLOSED.includes(status) && unjudged) die(`round ${unjudged.number} of ${id} has no verdict yet. Give it one first: run round ${lane} ${id} <passed|failed|void|capped>`);
+    if (o.title) s.title = o.title;
+    if (o.cap !== undefined) s.roundSummary.cap = number('cap', o.cap, Math.max(1, s.roundSummary.current ?? 1));
+    if (o.summary) s.result.summary = o.summary;
+    s.status = status;
+    if (['running', 'judging'].includes(status)) open.run.status = 'active';
+    saveRun(open, o, `${lane}: ${id} is ${status}`, id);
+  },
+  // The last round while it has no verdict, and otherwise the next.
+  round(args) {
+    const [lane, id, status, o] = parse(args, 'lane stage status', ['score', 'bar', 'blockers', 'majors', 'note', 'phase', 'harness', 'session']), open = goingOn(lane);
+    const s = open.run.lanes[0].stages.find((x) => x.id === id) || die(`${lane} has no stage ${id}; run stage ${lane} ${id} running adds it`);
+    oneOf('a round', status, ROUND_STATUSES);
+    const at = nowIso(), last = s.rounds.at(-1), going = ROUND_OPEN.includes(status), { cap } = s.roundSummary;
+    let x = last && ROUND_OPEN.includes(last.status) ? last : null;
+    if (!x) {
+      const n = (last?.number ?? 0) + 1;
+      if (cap && n > cap) die(`round ${n} is past the cap of ${cap}. End the stage, or raise it: run stage ${lane} ${id} running --cap ${n}`);
+      s.rounds.push(x = { schemaVersion: 'chief.round/v1', id: `${id}/r${n}`, number: n, status, phase: 'round', startedAt: null, completedAt: null });
+    }
+    if (going && status !== 'queued') x.startedAt ??= at;
+    x.status = status;
+    if (o.phase) x.phase = o.phase;
+    if (!going) x.completedAt = at;
+    if (o.note) x.summary = o.note;
+    const said = { ...(o.score !== undefined && { score: number('score', o.score, 1, 10, false) }), ...(o.bar !== undefined && { scoreBar: number('bar', o.bar, 1, 10, false) }), ...(o.blockers !== undefined && { blockers: number('blockers', o.blockers, 0) }), ...(o.majors !== undefined && { majors: number('majors', o.majors, 0) }) };
+    if (Object.keys(said).length) x.measurements = { ...x.measurements, ...said };
+    // The bar stays from round to round. A score is of its round, and one that nobody scored has none.
+    if (said.scoreBar !== undefined) s.result.scoreBar = said.scoreBar;
+    if (x.measurements?.score !== undefined) s.result.score = x.measurements.score; else if (!going) delete s.result.score;
+    s.status = status === 'judging' ? 'judging' : 'running';
+    open.run.status = 'active';
+    saveRun(open, o, `${lane}: round ${x.number} of ${id} is ${status}`, id);
+  },
+  report(args) {
+    const [lane, o] = parse(args, 'lane', ['status', 'summary', 'active-seconds', 'harness', 'session']), open = goingOn(lane), { run } = open;
+    if (o.status) run.status = oneOf('--status', o.status, ['active', 'paused', 'blocked']);
+    if (o.status === 'paused' && o.summary) run.runtime.pauseReasons.push(o.summary);
+    told(run, o);
+    saveRun(open, o, `${lane} is ${run.status}`);
+  },
+  ask(args) {
+    const [lane, id, o] = parse(args, 'lane question-id', ['question', 'title', 'options', 'stage', 'harness', 'session']), open = goingOn(lane), { run } = open;
+    if (!/^[A-Za-z0-9][\w.-]*$/.test(id)) die(`a question's id is letters, digits, dots and dashes, not "${id}"`);
+    if (!o.question) die('--question is what the operator has to answer');
+    if (run.operatorDecisions.some((d) => d.id === id)) die(`${lane} has asked ${id} already`);
+    const options = named(o.options, 'options').map(([key, label]) => ({ id: key, label, description: '' })), s = o.stage && (run.lanes[0].stages.find((x) => x.id === o.stage) || die(`${lane} has no stage ${o.stage}`));
+    if (s && STAGE_CLOSED.includes(s.status)) die(`${s.id} is ${s.status}, so nothing there waits for an answer. Leave out --stage, or take it up again: run stage ${lane} ${s.id} running`);
+    const was = !s ? undefined : s.status === 'blocked' ? run.operatorDecisions.findLast((d) => d.links.stageId === s.id)?.extensions?.['chief.loop-writer']?.was : s.status;   // to go back to
+    if (s) s.status = 'blocked';
+    run.operatorDecisions.push({ schemaVersion: 'chief.operator-decision/v1', id, status: 'pending', title: o.title || o.question, question: o.question, requestedAt: nowIso(), resolvedAt: null, links: { laneId: lane, ...(s && { stageId: s.id }) }, options, selectedOptionId: null, ...(was && { extensions: { 'chief.loop-writer': { was } } }) });
+    saveRun(open, o, `${lane} asks the operator: ${id}`, s?.id);
+  },
+  // Something to look at: a small file is copied beside the record, and of one that lies elsewhere the address is kept.
+  evidence(args) {
+    const [lane, ref, o] = parse(args, 'lane file-or-address', ['title', 'caption', 'stage', 'kind', 'file', 'public', 'harness', 'session']), open = goingOn(lane), { run } = open;
+    const s = o.stage && (run.lanes[0].stages.find((x) => x.id === o.stage) || die(`${lane} has no stage ${o.stage}`)), away = /^[a-z][a-z0-9+.-]+:/i.test(ref) && !existsSync(ref);
+    if (!away && o.file) die('--file is the local copy of what lies at an address');
+    if (away) {
+      // The record is read by everyone who can read the repository, so an address may not open the door for them.
+      let url;
+      try { url = new URL(ref); } catch { die(`${ref} is not an address`); }
+      const key = url.username || url.password ? 'a password' : [...new URLSearchParams(`${url.search}&${url.hash.slice(1)}&${(url.pathname.match(/[^;/]+=[^;/]*/g) ?? []).join('&')}`).keys()].find((x) => /^(x-(amz|goog)-|sig$|key$|auth$|jwt$|pwd$|policy$)|signature|password|token|secret|(api|access|pair).?(key|id)|credential/i.test(x));
+      oneOf('an address', url.protocol.slice(0, -1), ['https', 'http', 's3', 'gs', 'az', 'r2', 'b2']);
+      if (SECRET.test(ref)) die('the address holds an access token. Give one that is safe for everyone to read');
+      if (key) die(`the address holds a credential (${key}). Give the plain address, without what signs it`);
+      // The names of keys are without number, so whatever follows the plain address is somebody's word.
+      if (/[?#]/.test(ref) && o.public !== 'yes') die('what follows the ? or # of an address can be a key. Give it without, or add --public yes when anyone may have all of it');
+    }
+    const from = away ? o.file && resolve(o.file) : [resolve(ref), join(ROOT, ref)].find((x) => existsSync(x)) ?? die(`no file at ${ref}`);
+    if (from && !(existsSync(from) && statSync(from).isFile())) die(`${from} is not a file`);
+    const name = away ? new URLSearchParams(`n=${new URL(ref).pathname.split('/').at(-1).replace(/\+/g, '%2B')}`).get('n') : basename(from), type = TYPES[name.match(/\.(\w+)$/)?.[1].toLowerCase()];
+    // A link is judged by what it leads to. In the repository, .github holds nothing that is hidden.
+    const real = away ? '' : realpathSync(from), home = realpathSync(ROOT) + '/', secret = (real.startsWith(home) ? real.slice(home.length).replace(/^\.github\//, '') : real).split('/').find((x) => x.startsWith('.'));
+    if (!away && /^id_(rsa|dsa|ecdsa|ed25519)|\.(pem|key|p12|pfx|env|kdbx?|tfstate)(\.|$)|^(credentials|secrets|kubeconfig|service-account)([.-]|$)/i.test(basename(real))) die(`${ref} has the name of a file that holds a secret. Give a copy under another name if it does not`);
+    if (secret) die(`${ref} is hidden, or in the hidden folder ${secret}, which may hold a secret. Give a copy from another place if it does not`);
+    if (!away && statSync(from).size > MAX_EVIDENCE) die(`${name} is over ${MAX_EVIDENCE / 1e6} MB, too large for Git. Put it in your own storage and give its address: run evidence ${lane} https://… --file ${ref}`);
+    let sha256 = null, body;
+    if (from) {
+      const hash = createHash('sha256');
+      // What is hashed is what is kept, though a log may be growing meanwhile.
+      if (!away) hash.update(body = readFileSync(from));
+      else {   // a recording can be larger than what Node reads at once
+        const piece = Buffer.alloc(1 << 20), file = openSync(from, 'r');
+        for (let n; (n = readSync(file, piece, 0, piece.length, null)) > 0;) hash.update(piece.subarray(0, n));
+        closeSync(file);
+      }
+      sha256 = hash.digest('hex');
+      if (body && SECRET.test(body.toString('latin1'))) die(`${ref} holds a private key or an access token. Take it out first`);
+    }
+    const uri = away ? ref : `${basename(open.path, '.json')}/${sha256.slice(0, 8)}-${name.replace(/[^\w.-]+/g, '-').slice(-120)}`;
+    // It belongs to the round that is going on, or to the one that was judged last. Another round may have the same file.
+    const round = s?.rounds.at(-1), kind = o.kind ? oneOf('--kind', o.kind, EVIDENCE) : type?.[0] ?? (away ? 'link' : 'artifact'), twice = run.evidence.find((x) => x.uri === uri && x.links?.stageId === s?.id && x.links?.roundId === round?.id && x.sha256 === sha256);
+    // The same file again is a mistake, unless the copy was lost or altered: then it is put back.
+    const lost = twice && !away && !(existsSync(join(RUNS, uri)) && readFileSync(join(RUNS, uri)).equals(body));
+    if (twice && !lost) die(`${ref} is there already, as ${twice.id}`);
+    const id = `e${run.evidence.reduce((n, x) => Math.max(n, Number(x.id.match(/^e(\d+)$/)?.[1] ?? 0)), 0) + 1}`;
+    if (!lost) run.evidence.push({ schemaVersion: 'chief.evidence/v1', id, kind, uri, title: o.title || name || ref, ...(o.caption && { caption: o.caption }), capturedAt: nowIso(), source: 'the loop itself', sha256, mediaType: type?.[1] ?? null, links: { laneId: lane, ...(s && { stageId: s.id }), ...(round && { roundId: round.id }) } });
+    if (round && !lost) round.evidenceIds = [...round.evidenceIds ?? [], id];
+    if (!away) o.first = () => {
+      mkdirSync(dirname(join(RUNS, uri)), { recursive: true });
+      // Git leaves out no log here, and changes no line's end and sends none to LFS, whatever the repository's rules say of other folders.
+      for (const [rules, text] of [['.gitignore', '!*\n.DS_Store\n'], ['.gitattributes', '* -text -filter\n']]) if (!existsSync(join(RUNS, rules))) writeFileSync(join(RUNS, rules), text);
+      writeFileSync(join(RUNS, uri), body);
+    };
+    saveRun(open, o, lost ? `${lane}: ${twice.id} has its file again` : `${lane}: ${id} is ${name || ref}`, s?.id);
+    if (!away && real.startsWith(home) && spawnSync('git', ['check-ignore', '-q', real], { cwd: ROOT }).status === 0) console.error(`Git ignores ${ref} where it lies, and carries this copy to everyone who can read the repository`);
+    if (!away && spawnSync('git', ['check-ignore', '-q', join(RUNS, uri)], { cwd: ROOT }).status === 0) console.error(`Git ignores ${relative(ROOT, join(RUNS, uri))}, so nobody else gets it. Change the rule, or commit it with: git add -f`);
+  },
+  // What the operator said. It is never the loop's to choose.
+  answer(args) {
+    const [lane, id, option, o] = parse(args, 'lane question-id option', ['harness', 'session']), returns = Boolean(process.env.CLAUDECODE || o.session), open = goingOn(lane, returns), { run } = open;
+    o.hook = !returns;   // a person who answers is not the loop
+    const d = run.operatorDecisions.find((x) => x.id === id) || die(`${lane} has not asked ${id}`);
+    if (d.status !== 'pending') die(`${id} is ${d.status} already`);
+    oneOf('the answer', option, d.options.map((x) => x.id));
+    Object.assign(d, { status: 'resolved', resolvedAt: nowIso(), selectedOptionId: option });
+    const s = run.lanes[0].stages.find((x) => x.id === d.links.stageId);
+    if (s?.status === 'blocked' && !run.operatorDecisions.some((x) => x.status === 'pending' && x.links.stageId === s.id)) {
+      const { was } = d.extensions?.['chief.loop-writer'] ?? {};
+      s.status = ['running', 'judging'].includes(was) ? was : 'queued';
+    }
+    if (run.status === 'blocked' && !run.operatorDecisions.some((x) => x.status === 'pending')) run.status = 'active';
+    saveRun(open, o, `${id} is answered: ${option}`, s?.id);
+  },
+  finish(args) {
+    const [lane, status, o] = parse(args, 'lane status', ['summary', 'active-seconds', 'harness', 'session']), open = goingOn(lane), { run } = open, { stages } = run.lanes[0];
+    oneOf('a finished run', status, RUN_ENDED);
+    if (status === 'complete') {
+      const left = [...stages.filter((s) => !STAGE_CLOSED.includes(s.status)).map((s) => `${s.id} is ${s.status}`), ...run.operatorDecisions.filter((d) => d.status === 'pending').map((d) => `${d.id} is unanswered`)];
+      if (left.length) die(`${lane} is not complete: ${left.join(', ')}. Close them first, or finish it as incomplete`);
+    }
+    for (const s of stages) {
+      if (['running', 'judging'].includes(s.status)) s.status = 'paused';
+      for (const x of s.rounds) if (ROUND_OPEN.includes(x.status)) x.status = 'unknown';   // nobody will say any more
+    }
+    for (const d of run.operatorDecisions) if (d.status === 'pending') d.status = 'withdrawn';   // the next run asks again, where it can be answered
+    run.status = status;
+    told(run, o);
+    saveRun(open, o, `${lane} is ${status}`);
+  },
+};
+function goingOn(lane, returns = true) {
+  const open = openRun(lane) ?? die(`${lane} has no open run; run start ${lane} --title "…" --stages "…" begins one`);
+  // One that a hook put on hold is at work again when it reports.
+  if (returns && open.run.status === 'paused' && open.run.nativeSessions.at(-1)?.attribution === 'hook') open.run.status = 'active';
+  return open;
+}
+// Time at work is what the loop says it was. Nothing here can measure it, so it is approximate, or unknown.
+function told(run, o) {
+  if (o.summary) run.runtime.summary = run.lanes[0].summary = o.summary;
+  if (o['active-seconds'] !== undefined) Object.assign(run.runtime, { activeSeconds: number('active-seconds', o['active-seconds'], 0), activeApproximate: true });
+}
+
+// ---------- Claude Code's hooks ----------
+// Which session reported each loop last in this checkout, and where a subagent was sent. That is this machine's own
+// knowledge and never committed. It lies in the git directory that all worktrees share, one file per checkout, for a
+// loop goes on when the worktree it began in is merged and removed.
+function shared() {
+  const run = spawnSync('git', ['-C', ROOT, 'rev-parse', '--git-common-dir'], { encoding: 'utf8' });
+  return run.status === 0 ? resolve(ROOT, run.stdout.trim()) : undefined;
+}
+function minded() {
+  if (!shared()) return { held: { loops: {}, runs: {}, agents: {} } };   // a tracker outside Git has no worktrees
+  const path = join(shared(), `roadmap-loops-${createHash('sha256').update(ROOT).digest('hex').slice(0, 12)}.json`), none = { root: ROOT, at: prefix(), loops: {}, runs: {}, agents: {} };
+  try { return { path, held: { ...none, ...JSON.parse(readFileSync(path, 'utf8')) } }; } catch { return { path, held: none }; }
+}
+function note(change) {
+  const { path, held } = minded(), after = structuredClone(held);
+  change(after);
+  if (path && !same(held, after)) publish(null, { [path]: JSON.stringify(after) });
+}
+// With the time: another worktree may have taken the loop over since, and the last word counts, a run's end included.
+function mind(kind, lane, session) { note((m) => { m[kind][lane] = { session: session || null, at: Date.now() }; }); }
+// For a session, the checkouts with loops that it reported last, each with the time, and where the subagent was sent.
+function claims(id, agent) {
+  const common = shared(), last = new Map(), found = new Map();
+  if (!common) return { checkouts: [] };
+  // The main checkout; next to a bare repository, the worktree that has its branch.
+  const trees = git('worktree', 'list', '--porcelain').split('\n\n').map((x) => x.split('\n')), bare = trees[0].includes('bare');
+  const [main] = bare ? trees.find((x) => x.includes(`branch ${git('--git-dir', common, 'symbolic-ref', 'HEAD')}`)) ?? trees[1] ?? trees[0] : trees[0];
+  const all = readdirSync(common).filter((x) => /^roadmap-loops-\w+\.json$/.test(x)).flatMap((x) => { try { return [JSON.parse(readFileSync(join(common, x), 'utf8'))]; } catch { return []; } });
+  for (const { root, at, loops, runs } of all) {
+    for (const [kind, lanes] of Object.entries({ loops, runs })) for (const [lane, c] of Object.entries(lanes)) {
+      const key = JSON.stringify([at, kind, lane]);
+      // What was in a worktree that is gone is looked for in the main checkout.
+      if (!(last.get(key)?.at >= c.at)) last.set(key, { ...c, kind, lane, root: existsSync(root) ? root : join(main.replace(/^worktree /, ''), at) });
+    }
+  }
+  const checkout = (root) => found.get(root) ?? found.set(root, { root, loops: {}, runs: {} }).get(root);
+  for (const { kind, lane, root, session, at } of last.values()) if (session === id && existsSync(root)) checkout(root)[kind][lane] = at;
+  const from = agent ? all.find((x) => x.agents[agent]) : undefined;
+  if (from && existsSync(from.root)) checkout(from.root).sent = true;
+  return { sent: from ? from.agents[agent] : undefined, checkouts: [...found.values()] };
+}
+const FAILED = { rate_limit: 'The account reached its limit', billing_error: 'The account has a billing problem', account_on_hold: 'The account is on hold', authentication_failed: 'The account is signed out' };
+// Why a session is no longer at work, and in what state that leaves it. Undefined while it goes on, or cannot be told.
+function halted(e) {
+  if (e.hook_event_name === 'SessionEnd') return ['stopped', 'Its session ended'];
+  if (e.hook_event_name === 'StopFailure') return [e.error === 'rate_limit' ? 'rate-limited' : 'failed', FAILED[e.error] ?? `Claude Code stopped: ${e.error || 'unknown error'}`];
+  // The end of a turn is the end of the work only when nothing will wake the session again.
+  if (e.hook_event_name !== 'Stop' || ![e.background_tasks, e.session_crons].every((x) => Array.isArray(x) && !x.length)) return undefined;
+  // Nor when it ever asked something outside itself, by its transcript. One that cannot be read does not tell.
+  try { const all = readFileSync(e.transcript_path); if (OUTSIDE.some((tool) => all.includes(`${tool}","input":`))) return undefined; } catch { return undefined; }
+  return ['waiting', 'Its session stopped with nothing scheduled'];
+}
+// Tools that have something outside the session start it again. The event lists only what the session itself holds.
+const OUTSIDE = ['CronCreate', 'RemoteTrigger', 'send_later', 'create_trigger', 'update_trigger', 'subscribe_pr_activity', 'watch_url', 'create_session', 'send_message'];
+// The loop's own session that reports on an item is the loop at work. Another one that does, or a person, is not. A
+// session with several loops is at work on the one whose item it is.
+function working(s, id) {
+  const session = process.env.CLAUDECODE && process.env.CLAUDE_CODE_SESSION_ID;
+  if (!session) return;
+  const loops = Object.assign({}, ...claims(session).checkouts.map((x) => x.loops));
+  // Not one that somebody else reported since, unless that was a hook that put it on hold.
+  const own = s.loops.filter((l) => loops[l.id] && (l.extensions?.held || !(Date.parse(l.updatedAt) > loops[l.id]))), its = own.length === 1 ? own : own.filter((l) => l.item === id);
+  for (const l of its) { takeUp(l); mind('loops', l.id, session); }   // the loop is in this checkout now
+}
+// A loop that a hook put on hold is at work again when it reports.
+function takeUp(l) {
+  if (!l.extensions?.held) return;
+  const { held, ...others } = l.extensions;
+  if (l.status === 'paused') { l.status = 'active'; l.stage = held.stage; l.updatedAt = nowIso(); }
+  if (Object.keys(others).length) l.extensions = others; else delete l.extensions;
 }
 
 // ---------- GitHub ----------
@@ -822,6 +1147,7 @@ const COMMANDS = {
     it.status = status;
     if (status === 'done') it.doneAt ??= nowIso(); else delete it.doneAt;
     if (o.note) it.note = o.note; else if (o.note === '') delete it.note;
+    working(s, id);
     commit(s);
   },
   round(args) {
@@ -832,6 +1158,7 @@ const COMMANDS = {
     if (o.note) r.note = o.note;
     (it.rounds ??= []).push(r);
     if (it.status === 'todo') it.status = 'in-progress';
+    working(s, id);
     commit(s, r.at);
   },
   loop(args) {
@@ -840,8 +1167,10 @@ const COMMANDS = {
     let l = s.loops.find((x) => x.id === id);
     if (!l) { l = { id }; s.loops.push(l); }
     if (o.round !== undefined) o.round = number('round', o.round, 0);
+    takeUp(l);
     Object.assign(l, o, { updatedAt: nowIso() });
     commit(s, l.updatedAt);
+    mind('loops', id, process.env.CLAUDECODE && process.env.CLAUDE_CODE_SESSION_ID);
   },
   shot(args) {
     const [id, o] = parse(args, 'id', ['before', 'after', 'caption']);
@@ -954,6 +1283,61 @@ const COMMANDS = {
     const left = git('diff', '--name-only', '--diff-filter=U');
     console.log(`the tracker is settled and staged${left ? `. Still open:\n${left.replace(/^/gm, '  ')}` : '; go on with the merge or the rebase'}`);
   },
+  // Called by Claude Code, with the event on stdin. It speaks for a loop only when the session was the last to report
+  // it, writes only what has changed, and never fails: a hook that does can keep the session from stopping.
+  hook([root]) {
+    process.on('exit', () => { process.exitCode = 0; });
+    console.log = () => {};
+    const event = readFileSync(0, 'utf8'), e = JSON.parse(event), id = e.session_id;
+    const agent = /^Subagent(Start|Stop)$/.test(e.hook_event_name) && e.agent_type && e.agent_id, halt = agent ? undefined : root ? e.halt : halted(e);
+    if (!id || (!agent && !halt)) return;
+    // The loop may report from any worktree of this repository, wherever the session stands. Each is done by a process of its own.
+    if (!root) {
+      const { sent, checkouts } = claims(id, agent), start = e.hook_event_name === 'SubagentStart';
+      if (start && checkouts.reduce((n, x) => n + Object.keys(x.runs).length, 0) !== 1) return;   // nobody has said for which
+      // The runs and the tracker each by themselves: one that cannot be read does not keep the other from being written.
+      const jobs = checkouts.flatMap(({ root: at, runs, loops, sent: here }) => [...(Object.keys(runs).length || here ? [{ at, own: { runs, loops: {} } }] : []), ...(Object.keys(loops).length && !agent ? [{ at, own: { runs: {}, loops } }] : [])]);
+      for (const { at, own } of jobs) {
+        spawnSync(process.execPath, [fileURLToPath(import.meta.url), 'hook', at], { env: { ...process.env, ROADMAP_ROOT: at }, input: JSON.stringify({ ...e, halt, own, sent }), stdio: ['pipe', 'ignore', 'inherit'] });
+      }
+      return;
+    }
+    lock(200);
+    // The record has the last word: another clone may have taken the loop over, and what it wrote was pulled since.
+    const mine = minded().held, still = (kind) => Object.keys(e.own[kind]).filter((lane) => !(mine[kind][lane]?.at > e.own[kind][lane]));
+    const all = still('runs').map(openRun).filter((x) => x?.run.nativeSessions.at(-1)?.id === `claude:${id}`), active = all.filter((x) => x.run.status === 'active');
+    if (e.hook_event_name === 'SubagentStart') {
+      // The one round open in it is what the agent is for, or else the one stage at work. Otherwise nobody has said.
+      if (all.length !== 1) return;
+      const [{ run }] = all, { stages } = run.lanes[0], rounds = stages.flatMap((s) => s.rounds.filter((x) => ROUND_OPEN.includes(x.status)).map((x) => ({ stageId: s.id, roundId: x.id })));
+      const open = rounds.length ? rounds : stages.filter((s) => ['running', 'judging'].includes(s.status)).map((s) => ({ stageId: s.id, roundId: null }));
+      return note((m) => { m.agents[agent] = { run: run.id, link: { laneId: run.lanes[0].id, ...(open.length === 1 ? open[0] : { stageId: null, roundId: null }) } }; });
+    }
+    if (agent) {
+      const { sent } = e, open = all.find(({ run }) => run.id === sent?.run);
+      if (open) {
+        const { run } = open, key = `claude:${agent}`, last = run.nativeSessions.at(-1);
+        run.nativeSessions = [{ schemaVersion: 'chief.native-session/v1', id: key, provider: 'claude', externalId: agent, status: 'complete', observedAt: nowIso(), attribution: 'hook', links: [...(run.nativeSessions.find((x) => x.id === key)?.links ?? []).filter((x) => !same(x, sent.link)), sent.link], extensions: { 'claude-code': { agentType: e.agent_type, parentSessionId: id } } }, ...run.nativeSessions.filter((x) => x.id !== key)];
+        saveRun(open, { hook: true, harness: 'claude', session: id, seen: last?.attribution === 'hook' ? last.status : undefined }, '');
+      }
+      return note((m) => { delete m.agents[agent]; });
+    }
+    for (const open of active) {
+      open.run.status = 'paused';
+      open.run.runtime.pauseReasons.push(halt[1]);
+      saveRun(open, { hook: true, harness: 'claude', session: id, seen: halt[0] }, '');
+    }
+    if (!existsSync(STATE)) return;
+    const s = load(), rows = s.loops.filter((l) => l.status === 'active' && still('loops').includes(l.id) && !(Date.parse(l.updatedAt) > e.own.loops[l.id]));
+    if (!rows.length) return;
+    // What to go back to is in the row, for the next report may come from another clone.
+    for (const l of rows) Object.assign(l, { extensions: { ...l.extensions, held: { stage: l.stage } }, status: 'paused', stage: halt[1], updatedAt: nowIso() });
+    commit(s);
+  },
+  run([what, ...args]) {
+    if (!Object.hasOwn(RUN, what ?? '')) die(`run takes ${Object.keys(RUN).join(', ')}${what ? `, not ${what}` : ''}`);
+    RUN[what](args);
+  },
   // Writes nothing here, and on GitHub only what the commit already says. Only a GitHub App may make a check
   // run, and in Actions gh is one; a person's own gh makes commit statuses.
   checks(args) {
@@ -1062,8 +1446,8 @@ if (process.argv[1] && realpathSync(process.argv[1]) === fileURLToPath(import.me
   let [cmd = 'render', ...args] = process.argv.slice(2);
   if (cmd === '--check') { cmd = 'render'; args = ['--check', ...args]; }
   if (!Object.hasOwn(COMMANDS, cmd)) die(`unknown command ${cmd}; one of ${Object.keys(COMMANDS).join(', ')}`);
-  if (cmd !== 'merge' && !args.includes('--check') && !['checks', 'comment'].includes(cmd) && Object.keys(stages()).length) die(`${relative(ROOT, STATE)} is in a merge conflict; 'chief track merge', or this file's own merge command, settles it`);
-  if (!args.includes('--check') && !['checks', 'comment', 'link', 'sync'].includes(cmd)) lock();
+  if (!['merge', 'run', 'hook'].includes(cmd) && !args.includes('--check') && !['checks', 'comment'].includes(cmd) && Object.keys(stages()).length) die(`${relative(ROOT, STATE)} is in a merge conflict; 'chief track merge', or this file's own merge command, settles it`);
+  if (!args.includes('--check') && !['checks', 'comment', 'link', 'sync', 'hook'].includes(cmd)) lock();
   // A file or folder that the system refuses is said in one line, like every other refusal.
   try { COMMANDS[cmd](args); } catch (e) { if (!e.syscall) throw e; die(e.message); }
 }

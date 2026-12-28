@@ -110,7 +110,7 @@ if touches '^(bin/chief|engine/.+\.sh|install\.sh|templates/.+\.sh|test/.+\.sh)$
   # here is paid for twice, and a failing test is named and its output streamed.
   if [ "${CHIEF_VERIFY_TESTS:-1}" = "1" ]; then
     say "behavioral — the hermetic subset, under the bystander guard (test/bystander.sh)"
-    CHIEF_BYSTANDER_TESTS="smoke provider-conformance ratelimit provider-unavailable provider-backoff provider-credit worktree-pending limitstate limitresume limitmonitor activity-line turn-activity-row pause plan-review research liveliness teardown reapscope reapenv reap-escaped sweep noworkguard evidence-gate criteria-scope measured-bars terminal-false repeat-stop retire-negative unverified-resume boundary-demotion bookkeeping-progress five-cases stall-flag suspectlimit unavailnote headless events container account-env stale-resume conflict-forensics rebase-refusal dirty-checkout submodule-gitlink submodule-resume status-deps status-scope status-categories status-json park-reasons parked-decisions decision decision-agent decision-e2e touches-audit quality-ratchet overlap-zones zone-surface zone-friction resolution-deletions resolution-incident merge-batch merge-checkout verify-cache verify-stream stream-activity cigate track portfolio-board crossrepo doc-claims gen update-reroot concurrency machine-budget gate-budget host-isolation signal-cleanup load-admission concurrency-monitor mid-run-admission admission-refusals" \
+    CHIEF_BYSTANDER_TESTS="smoke provider-conformance ratelimit provider-unavailable provider-backoff provider-credit worktree-pending limitstate limitresume limitmonitor activity-line otlp usage-metrics account-picking turn-activity-row pause plan-review research liveliness teardown reapscope reapenv reap-escaped sweep noworkguard evidence-gate criteria-scope measured-bars terminal-false repeat-stop retire-negative unverified-resume boundary-demotion bookkeeping-progress five-cases stall-flag suspectlimit unavailnote headless events container account-env stale-resume conflict-forensics rebase-refusal dirty-checkout submodule-gitlink submodule-resume status-deps status-scope status-categories status-json park-reasons parked-decisions decision decision-agent decision-e2e touches-audit quality-ratchet overlap-zones zone-surface zone-friction resolution-deletions resolution-incident merge-batch merge-checkout verify-cache verify-stream stream-activity cigate track portfolio-board crossrepo doc-claims gen update-reroot concurrency machine-budget gate-budget host-isolation signal-cleanup load-admission concurrency-monitor mid-run-admission admission-refusals" \
       bash test/bystander.sh || block "behavioral tests failed (see above)"
   else
     say "behavioral tests skipped (CHIEF_VERIFY_TESTS=0)"
@@ -163,11 +163,13 @@ if touches '^(apps|collectors|services|packages|scripts|\.github/roadmap)/|^test
 fi
 
 # ── 6) The README tracker — the one renderer every repo copies, and chief's own page ──
-if touches '^(scripts/(roadmap-tracker|portfolio-board)\.mjs|test/(track|track-sync|portfolio-board|lib)\.sh|templates/loop-this-repo\.md|bin/chief|README\.md|(\.github/roadmap|collectors|packages/contracts)/.*)$' \
+if touches '^(scripts/(roadmap-tracker|portfolio-board)\.mjs|test/(track|track-sync|loop-run|loop-hooks|portfolio-board|lib)\.sh|templates/loop-(this-repo|status-skill)\.md|bin/chief|README\.md|(\.github/roadmap|collectors|packages/contracts)/.*)$' \
    && command -v node >/dev/null 2>&1; then
   say "tracker — chief track, the board, and this repo's own README"
   bash test/track.sh || block "chief track is broken"
   bash test/track-sync.sh || block "chief track link or sync is broken"
+  bash test/loop-hooks.sh || block "the hooks that say when a loop's session stopped are broken"
+  bash test/loop-run.sh || block "chief track run, or the skill, is broken"
   bash test/portfolio-board.sh || block "the portfolio board is broken"
   node scripts/roadmap-tracker.mjs --check || block "this repo's README tracker is stale"
 fi

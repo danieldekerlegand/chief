@@ -18,7 +18,7 @@
 # and a runId that matches the file it lives in. Each run gets its OWN log file, and
 # `chief events` replays it byte-for-byte on a pure stdout.
 #
-# Two more runs pin the OBSERVATION-ONLY usage/cost/limit block (docs/reference/events.md), the
+# Three more runs; two pin the OBSERVATION-ONLY usage/cost/limit block (docs/reference/events.md), the
 # runner-side data source chief-cloud's spend/quota ledger persists — both halves of
 # "populated only when the provider exposes the signal":
 #   3. A provider that PRINTS usage and trips a limit mid-turn — the sleep-and-retry
@@ -26,6 +26,7 @@
 #      the working turn's agent.turn carries usage{tokens,cost,duration}.
 #   4. A provider that only ever answers with a limit message — the driver-side stop:
 #      tasklist.rate-limited carries the ETA the engine parsed out of that message.
+#   5. A worktree that cannot be made — tasklist.worktree-failed, with git's own reason.
 # Runs 1 and 2 are the negative case: their provider prints nothing usage-shaped, so
 # every line must read usage:null / limit:null rather than a hollow object of zeros.
 set -euo pipefail
@@ -328,6 +329,15 @@ printf '%s' "$u" | jq -e '
   || fail "the limited turn (which printed no usage) was given a usage block"
 echo "   ok  $n3 events: limit slept out with limit{hit,retry_at,waits,max_waits}; the reporting turn carries usage{tokens,cost,duration}"
 
+# The same log as an OpenTelemetry trace: a turn is a span only when its length was reported.
+"$CHIEF" events "$(basename "$LOG3" .events.jsonl)" --otlp > "$WORK/trace" 2>&1 || fail "run 3 as a trace: $(cat "$WORK/trace")"
+[ "$(jq -r '[.resourceSpans[0].scopeSpans[0].spans[] | "\(.name) \(.status.code)"] | join("|")' "$WORK/trace")" = "chief run null|tasklist evlim null|agent turn null" ] || fail "run 3 as a trace: $(cat "$WORK/trace")"
+
+# And as figures: the turn that the limit refused was none, and the one that worked was measured.
+"$CHIEF" usage --repo "$PWD" --prometheus > "$WORK/figures" 2>&1 || fail "run 3 as figures: $(cat "$WORK/figures")"
+for want in 'chief_agent_turns{.*} 1' 'chief_agent_turns_unmeasured{.*of="cost"} 0' 'chief_usage_limit_hits{.*provider="claude"} 1' 'chief_cost_usd{.*} 0.0421'; do
+  grep -q "^$want\$" "$WORK/figures" || fail "run 3 as figures, no $want: $(cat "$WORK/figures")"; done
+
 # ══ RUN 4 — the driver-side stop: a limit the loop will not retry ════════════
 # RATE_LIMIT_RETRY=0 stops the agent loop at once (exit 2) and RATE_LIMIT_REDISPATCH_MAX=0
 # spends the scheduler's re-dispatch budget immediately, so the run ends without waiting
@@ -360,6 +370,26 @@ printf '%s' "$rl" | jq -e --argjson eta "$EV_RESET" \
   = "$(jq -r 'select(.event=="tasklist.rate-limited")|.limit.retry_at' "$LOG4")" ] \
   || fail "the published retry_at differs from the ETA the scheduler recorded"
 echo "   ok  $n4 events: tasklist.rate-limited carries the parsed reset ETA the scheduler itself is using"
+
+# ══ RUN 5 — a worktree that cannot be made ═══════════════════════════════════
+# Its branch is checked out somewhere else, which git refuses to do twice. No agent is
+# ever started, and the stream says that it failed and why.
+echo "events: run 5 — a worktree that cannot be made"
+mkrepo "$WORK/taken" evwt "US-1" 'echo "verify: ok"; exit 0'
+git worktree add -q -b chief/evwt "$WORK/elsewhere"
+PATH="$WORK/fakebin:$PATH" RETRY_MAX=1 "$CHIEF" run -p 1 >"$WORK/run5.log" 2>&1 || true
+LOG5="$(grep -l '"evwt"' "$CHIEF_RUNS"/*.events.jsonl)" || { tail -30 "$WORK/run5.log" >&2; fail "run 5 left no event log"; }
+validate "$LOG5" "run 5" >/dev/null
+[ "$(state_of "$LOG5" tasklist.worktree-failed)" = failed ] || fail "run 5: $(cat "$LOG5")"
+grep -q '"detail":"could not attach worktree to chief/evwt: .*elsewhere' "$LOG5" || fail "run 5 does not say why: $(cat "$LOG5")"
+grep -q '"agent.turn"' "$LOG5" && fail "run 5 started an agent"
+# And one whose branch cannot be made: git's advice comes after its reason, which has the file's name.
+mkrepo "$WORK/locked" evlock "US-1" 'echo "verify: ok"; exit 0'
+mkdir -p .git/refs/heads/chief; : > .git/refs/heads/chief/evlock.lock
+PATH="$WORK/fakebin:$PATH" RETRY_MAX=1 "$CHIEF" run -p 1 >"$WORK/run5b.log" 2>&1 || true
+grep -h '"tasklist.worktree-failed"' "$CHIEF_RUNS"/*.events.jsonl | grep -q '"detail":"could not create worktree: .*evlock.lock' \
+  || { tail -30 "$WORK/run5b.log" >&2; fail "run 5: a branch that cannot be made does not say why"; }
+echo "   ok  tasklist.worktree-failed says that no worktree could be made, with git's own reason"
 
 # ── Backward compatibility: the stream is purely additive ───────────────────
 # The live records ps/monitor read are untouched by all of the above, and the event

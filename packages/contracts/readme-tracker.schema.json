@@ -86,7 +86,8 @@
         "harness": {"type": "string"},
         "machine": {"type": "string"},
         "summary": {"type": "string"},
-        "updatedAt": {"type": "string", "description": "ISO 8601, a date or a time"}
+        "updatedAt": {"type": "string", "description": "ISO 8601, a date or a time"},
+        "extensions": {"type": "object", "description": "held: what to go back to when a hook paused the loop and it reports again"}
       }
     }
   }

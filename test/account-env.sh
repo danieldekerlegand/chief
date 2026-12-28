@@ -2,8 +2,7 @@
 # test/account-env.sh — pin the ACCOUNT CREDENTIAL SEAM (docs/reference/account-credentials.md).
 #
 # The seam lets a caller start a run UNDER A DESIGNATED PROVIDER ACCOUNT — the
-# runner-side prerequisite chief-cloud's account pooler drives (chief itself does no
-# pooling). Its correctness bar is two-sided, so both sides are asserted here rather
+# what test/account-picking.sh's list hands over to as well. Its correctness bar is two-sided, so both sides are asserted here rather
 # than left to inspection:
 #
 #   · REACH — the KEY=VALUE file named by `chief run --account-env` (or

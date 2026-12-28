@@ -9,10 +9,12 @@ from __future__ import annotations
 
 import argparse
 import hashlib
+import ipaddress
 import json
 import mimetypes
 import os
 import platform
+import re
 import signal
 import sqlite3
 import sys
@@ -70,6 +72,28 @@ ALLOWED_ORIGINS = {
     "https://tauri.localhost",
     "tauri://localhost",
 }
+
+
+def media_type(head: bytes) -> str | None:
+    """What a file is by how it begins, not by its name. Text is text whatever it is written in."""
+    for start, kind in ((b"\x89PNG\r\n\x1a\n", "image/png"), (b"\xff\xd8\xff", "image/jpeg"), (b"GIF8", "image/gif"), (b"%PDF-", "application/pdf"), (b"\x1aE\xdf\xa3", "video/webm")):
+        if head.startswith(start):
+            return kind
+    if head[:4] == b"RIFF" and head[8:12] == b"WEBP":
+        return "image/webp"
+    if head[4:8] == b"ftyp":
+        # The same box begins a picture of a phone or a browser.
+        pictures = {b"avif": "image/avif", b"avis": "image/avif", b"heic": "image/heic", b"heix": "image/heic", b"mif1": "image/heif"}
+        return pictures.get(head[8:12]) or ("video/quicktime" if head[8:10] == b"qt" else "video/mp4")
+    if b"\0" in head:
+        return None
+    try:
+        head.decode()
+    except UnicodeDecodeError as error:
+        if error.start < len(head) - 4:  # it may have been cut inside a letter
+            # Text in an older encoding has no control characters either, and a packed file has some.
+            return None if re.search(rb"[\x00-\x08\x0e-\x1a\x1c-\x1f]", head) else "text/plain; charset=windows-1252"
+    return "text/plain; charset=utf-8"
 
 
 def utc_now() -> str:
@@ -161,6 +185,16 @@ class ChiefdHTTPServer(ThreadingHTTPServer):
         self.history = history
         self.refresher = refresher
         self.started_at = time.monotonic()
+        self.names = {"localhost", address[0].lower()}
+        for given in filter(None, map(str.strip, os.environ.get("CHIEFD_ALLOWED_HOSTS", "").split(","))):
+            # As it is copied from the address bar, it may have a port or all of the address.
+            try:
+                name = (urlsplit(given if "//" in given else f"//{given}").hostname or "").encode("idna").decode().rstrip(".")
+            except ValueError:
+                name = ""
+            if not re.fullmatch(r"[a-z0-9_.:-]+", name):
+                raise SystemExit(f"chiefd: CHIEFD_ALLOWED_HOSTS: {given} is not the name of one host; an IP address needs no entry")
+            self.names.add(name)
         super().__init__(address, ChiefdHandler)
 
 
@@ -179,6 +213,23 @@ class ChiefdHandler(BaseHTTPRequestHandler):
         if origin in ALLOWED_ORIGINS or origin.startswith("http://127.0.0.1:"):
             return origin
         return None
+
+    def _misaddressed(self) -> bool:
+        """Refuse a request sent to a name that is not this service's.
+
+        A web page can point its own name at this machine, and the browser then takes this service
+        for a part of that page and lets it read everything. It cannot do that with a number.
+        """
+        given = self.headers.get("Host", "")
+        try:
+            name = (urlsplit(f"//{given}").hostname or "").rstrip(".")
+            if not given or name in self.server.names or ipaddress.ip_address(name):
+                return False
+        except ValueError:
+            pass
+        self.close_connection = True  # what else it sent is not read
+        self._json(HTTPStatus.MISDIRECTED_REQUEST, {"error": "host_not_allowed", "message": "Add this name to CHIEFD_ALLOWED_HOSTS if it is yours"})
+        return True
 
     def _headers(self, content_type: str, length: int | None = None) -> None:
         self.send_header("Content-Type", content_type)
@@ -216,6 +267,8 @@ class ChiefdHandler(BaseHTTPRequestHandler):
         self.do_GET()
 
     def do_GET(self) -> None:  # noqa: N802 - stdlib callback name
+        if self._misaddressed():
+            return
         path = urlsplit(self.path).path
         if path == "/health":
             self._health()
@@ -227,18 +280,22 @@ class ChiefdHandler(BaseHTTPRequestHandler):
             self._history()
         elif path == "/api/v1/image":
             self._image()
+        elif path == "/api/v1/evidence":
+            self._evidence()
         elif path == "/api/v1":
             self._json(
                 HTTPStatus.OK,
                 {
                     "schemaVersion": SERVICE_SCHEMA,
-                    "endpoints": ["/health", "/api/v1/snapshot", "/api/v1/events", "/api/v1/history", "/api/v1/image", "/api/v1/refresh"],
+                    "endpoints": ["/health", "/api/v1/snapshot", "/api/v1/events", "/api/v1/history", "/api/v1/image", "/api/v1/evidence", "/api/v1/refresh"],
                 },
             )
         else:
             self._static(path)
 
     def do_POST(self) -> None:  # noqa: N802 - stdlib callback name
+        if self._misaddressed():
+            return
         path = urlsplit(self.path).path
         if path != "/api/v1/refresh":
             self._json(HTTPStatus.NOT_FOUND, {"error": "not_found"})
@@ -366,8 +423,8 @@ class ChiefdHandler(BaseHTTPRequestHandler):
         named += [(str(media["uri"]), Path(run["source"]).parent.parent) for run in data.get("runs") or [] if run.get("source")
                   for media in run.get("media") or [] if media.get("uri")]
         manifests = [(run, ((run.get("extensions") or {}).get("chief.portfolio") or {}).get("source")) for run in data.get("loopRuns") or []]
-        named += [(str(evidence["uri"]), Path(source).parent) for run, source in manifests if source
-                  for evidence in run.get("evidence") or [] if evidence.get("kind") == "image"]
+        named += [(uri if os.path.isabs(uri) else f"{Path(source).parent}/{uri}", Path(source).parent) for run, source in manifests if source
+                  for evidence in run.get("evidence") or [] if evidence.get("kind") == "image" for uri in [str(evidence["uri"])]]
         try:
             root = dict(named)[name]
             file = (Path(name) if os.path.isabs(name) else root / name).resolve(strict=True)
@@ -377,8 +434,8 @@ class ChiefdHandler(BaseHTTPRequestHandler):
         except (KeyError, OSError, ValueError):
             body = b""
         # What it is, not what it is called: a tracker could name any file.
-        kind = "image/png" if body.startswith(b"\x89PNG\r\n\x1a\n") else "image/jpeg" if body.startswith(b"\xff\xd8\xff") else None
-        if kind is None or len(body) > IMAGE_BYTES:
+        kind = media_type(body)
+        if not (kind or "").startswith("image/") or len(body) > IMAGE_BYTES:
             self._json(HTTPStatus.NOT_FOUND, {"error": "not_found"})
             return
         self.send_response(HTTPStatus.OK)
@@ -386,6 +443,60 @@ class ChiefdHandler(BaseHTTPRequestHandler):
         self.end_headers()
         if self.command != "HEAD":
             self.wfile.write(body)
+
+    def _evidence(self) -> None:
+        """One piece of evidence, by its run and its id: only from the folder that holds the run's record."""
+        query = parse_qs(urlsplit(self.path).query)
+        run_id, evidence_id = (query.get(key, [""])[0] for key in ("run", "id"))
+        snapshot = self.server.store.load()
+        found = [(Path(source).parent, str(item["uri"])) for run in (snapshot.document.get("loopRuns") or [] if snapshot else []) if run.get("id") == run_id
+                 for source in [((run.get("extensions") or {}).get("chief.portfolio") or {}).get("source")] if source
+                 for item in run.get("evidence") or [] if item.get("id") == evidence_id]
+        try:
+            folder, uri = found[0]
+            file = (folder / uri).resolve(strict=True)
+            if any(part.startswith(".") for part in file.relative_to(folder.resolve()).parts) or not file.is_file():
+                raise ValueError(uri)
+            handle = file.open("rb")
+        except (IndexError, OSError, ValueError):
+            self._json(HTTPStatus.NOT_FOUND, {"error": "not_found"})
+            return
+        with handle:
+            size = os.fstat(handle.fileno()).st_size
+            # A page is shown as its text: what a loop wrote never runs here.
+            kind = media_type(handle.read(4096)) or "application/octet-stream"
+            first, last = 0, size - 1
+            # A player asks for a video in pieces, and Safari plays none that comes whole.
+            wanted = re.fullmatch(r"bytes=(\d{0,18})-(\d{0,18})", self.headers.get("Range", ""))
+            if wanted and (not any(wanted.groups()) or all(wanted.groups()) and int(wanted[1]) > int(wanted[2])):
+                wanted = None  # not a range, so the whole file is the answer
+            if wanted:
+                start, end = wanted.groups()
+                first = int(start) if start else max(0, size - int(end))
+                last = min(last, int(end)) if start and end else last
+                if first > last:
+                    self.send_response(HTTPStatus.REQUESTED_RANGE_NOT_SATISFIABLE)
+                    self.send_header("Content-Range", f"bytes */{size}")
+                    self._headers("text/plain", 0)
+                    self.end_headers()
+                    return
+            self.send_response(HTTPStatus.PARTIAL_CONTENT if wanted else HTTPStatus.OK)
+            if wanted:
+                self.send_header("Content-Range", f"bytes {first}-{last}/{size}")
+            self.send_header("Accept-Ranges", "bytes")
+            self.send_header("Content-Disposition", "attachment" if kind == "application/octet-stream" else "inline")
+            self._headers(kind, last - first + 1)
+            self.end_headers()
+            if self.command == "HEAD":
+                return
+            handle.seek(first)
+            left = last - first + 1
+            try:
+                while left > 0 and (piece := handle.read(min(left, 1 << 16))):
+                    self.wfile.write(piece)
+                    left -= len(piece)
+            except (BrokenPipeError, ConnectionResetError):
+                self.close_connection = True
 
     def _static(self, request_path: str) -> None:
         root = self.server.static_root

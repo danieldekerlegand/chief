@@ -98,5 +98,6 @@
       "notes": "Accepted by the operator on 2026-12-24, after five critic rounds (4, 5, 6, 6, 8; the last: no blocker, no major). Observed that day against the stub Agent SDK: test/console-dry-run.sh, console-credential.sh and console-observed.sh exit 0, and the package's own tests pass. No paid run was made.",
       "passes": true
     }
-  ]
+  ],
+  "mergedToMain": "4963d29"
 }
