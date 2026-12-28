@@ -96,7 +96,7 @@ event_emit() {
   command -v jq >/dev/null 2>&1 || return 0
   shift
   local kv k v dir line
-  local e_name="" e_story="" e_state="" e_detail="" e_refusal="" r_provider="" r_account="" r_env="" r_preset=""
+  local e_name="" e_story="" e_state="" e_detail="" e_refusal="" r_provider="" r_account="" r_env="" r_file="" r_preset=""
   local u_in="" u_out="" u_total="" u_cost="" u_dur="" u_turns="" u_model=""
   local l_hit="" l_retry="" l_waits="" l_max=""
   for kv in "$@"; do
@@ -110,6 +110,7 @@ event_emit() {
       provider)    r_provider="$v" ;;
       account)     r_account="$v" ;;
       account_env) r_env="$v" ;;
+      account_file) r_file="$v" ;;
       preset)      r_preset="$v" ;;
       in_tokens)    u_in="$(_event_num "$v")" ;;
       out_tokens)   u_out="$(_event_num "$v")" ;;
@@ -140,7 +141,7 @@ event_emit() {
       --arg event "$ev" --arg name "$e_name" --arg story "$e_story" \
       --arg state "$e_state" --arg detail "$e_detail" \
       --arg refusal "$e_refusal" --arg rprovider "$r_provider" \
-      --arg raccount "$r_account" --arg renv "$r_env" --arg rpreset "$r_preset" \
+      --arg raccount "$r_account" --arg renv "$r_env" --arg rfile "$r_file" --arg rpreset "$r_preset" \
       --arg uin "$u_in" --arg uout "$u_out" --arg utot "$u_total" \
       --arg ucost "$u_cost" --arg udur "$u_dur" --arg uturns "$u_turns" \
       --arg umodel "$u_model" \
@@ -156,7 +157,7 @@ event_emit() {
         detail: str($detail),
         refusal: str($refusal),
         run:    obj({provider: str($rprovider), account: str($raccount),
-                     account_env: str($renv), preset: str($rpreset)}),
+                     account_env: str($renv), account_file: str($rfile), preset: str($rpreset)}),
         usage:  obj({input_tokens:  num($uin),   output_tokens: num($uout),
                      total_tokens:  num($utot),  cost_usd:      num($ucost),
                      duration_ms:   num($udur),  turns:         num($uturns),

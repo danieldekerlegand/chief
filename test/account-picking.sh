@@ -85,7 +85,7 @@ printf 'pool-a claude %s\npool-b claude %s\n' "$WORK/keys/a.env" "$WORK/keys/b.e
 [ "$(uniq "$SEEN" | tr '\n' ' ')" = "sk-secret-a sk-secret-b " ] || fail "PART C · the runs spent $(tr '\n' ' ' < "$SEEN"): $(tail -20 "$WORK/run2")"
 grep -q 'accounts: pool-a is at its usage limit' "$WORK/run2" || fail "PART C · nobody was told: $(head -5 "$WORK/run2")"
 [ -n "$(git log --oneline --grep=US-1 main)" ] || fail "PART C · the second run did not merge: $(tail -20 "$WORK/run2")"
-grep -h '"run.started"' "$CHIEF_RUNS"/*.events.jsonl | jq -se --arg env "$WORK/keys/b.env" 'any(.run == {provider: "claude", account: "pool-b", account_env: $env, preset: null})' > /dev/null || fail "PART C · the log does not say which"
+grep -h '"run.started"' "$CHIEF_RUNS"/*.events.jsonl | jq -se --arg env "$WORK/keys/b.env" --arg keys "$(cd -P "$WORK/keys" && pwd)/" 'any(.run == {provider: "claude", account: "pool-b", account_env: $env, account_file: ($env | sub("^.*/keys/"; $keys)), preset: null})' > /dev/null || fail "PART C · the log does not say which"
 "$ROOT/bin/chief" run --account-env "$WORK/keys/a.env" -n > "$WORK/run3" 2>&1; grep -q '^accounts:' "$WORK/run3" && fail "PART C · somebody named one, and it chose"
 printf 'paid opencode %s\n' "$WORK/keys/a.env" > "$LIST"
 CHIEF_LOCAL_ENDPOINT=http://127.0.0.1:9/v1 CHIEF_LOCAL_MODEL=x/y "$ROOT/bin/chief" run --local -n > "$WORK/run4" 2>&1; grep -q '^accounts:' "$WORK/run4" && fail "PART C · a preset was sent to a listed account"
@@ -104,6 +104,14 @@ mkdir -p "$WORK/mount/v1"; cp "$WORK/keys/b.env" "$WORK/mount/v1/key"; ln -s v1 
 MOUNT="$WORK/mount" "$ROOT/bin/chief" run --account-env "$WORK/mount/pool.env" > "$WORK/run10" 2>&1 || fail "PART C · a key that was swapped: $(tail -20 "$WORK/run10")"
 [ -d "$WORK/mount/v2" ] && [ -f tasks/chief/completed/two.json ] || fail "PART C · a key that was swapped, and the run did not merge"
 grep -h '"run.started"' "$CHIEF_RUNS"/*.events.jsonl | jq -se --arg env "$WORK/mount/pool.env" 'any(.run.account == "pool" and .run.account_env == $env)' > /dev/null || fail "PART C · the log has another path than the one that was given"
+# A link that is pointed at another account after a limit does not take the limit with it; and one that leads nowhere stops nobody.
+rm -f "$CHIEF_RUNS"/*; ln -s a.env "$WORK/keys/current.env"
+jq '.branchName = "chief/three" | .userStories[].passes = false' tasks/chief/completed/it.json > tasks/chief/three.json; git add -A; git commit -qm three
+"$ROOT/bin/chief" run --account-env "$WORK/keys/current.env" > "$WORK/run11" 2>&1 || true
+for to in b.env current.env; do ln -sfn "$to" "$WORK/keys/current.env"; "$ROOT/bin/chief" run -n > "$WORK/run12" 2>&1
+  grep -q '^accounts: this run is on pool-b' "$WORK/run12" || fail "PART C · a link that was pointed at $to: $(head -5 "$WORK/run12")"; done
+sed 's/,"run":{[^}]*}//' "$CHIEF_RUNS"/*.events.jsonl > "$WORK/old"; cp "$WORK/old" "$CHIEF_RUNS/old.events.jsonl"
+"$ROOT/bin/chief" run -n > "$WORK/run13" 2>&1; grep -q 'before 0.9.143' "$WORK/run13" || fail "PART C · an older log went unsaid"
 echo 'torn {' > "$CHIEF_RUNS/torn.events.jsonl"; "$ROOT/bin/chief" run -n > "$WORK/run9" 2>&1; grep -q 'could not be read: 1;' "$WORK/run9" || fail "PART C · a line that was cut off went unsaid"
 grep -rl 'sk-secret'   "$CHIEF_RUNS" "$CHIEF_PREFIX" "$WORK"/run? "$WORK/repo" > "$WORK/leaks" && fail "PART C · a credential in $(cat "$WORK/leaks")"
 echo "  ok   PART C — a limit on the first account sends the next run to the second"

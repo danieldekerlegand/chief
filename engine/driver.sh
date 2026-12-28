@@ -586,6 +586,8 @@ live_of() { printf '%s' "$STATE/$1.live.json"; }   # the record for tasklist $1
 # hosts. $CHIEF_EVENTS_FILE is EXPORTED so the agent loop (a child process) appends
 # its story events to the SAME log; empty makes every emit a no-op.
 source "$ENGINE/events.sh"
+# For account_path only: the driver never chooses an account.
+source "$ENGINE/accounts.sh"
 CHIEF_EVENTS_FILE="$(events_file_for "$CHIEF_RUNS" "$CHIEF_RUN_ID")"
 CHIEF_EVENT_REPO="$REPO"
 export CHIEF_EVENTS_FILE CHIEF_EVENT_REPO
@@ -2353,7 +2355,8 @@ headless_announce
 # are pruned first — they outlive their run by design, so nothing else bounds them.
 events_prune "$CHIEF_RUNS" "${CHIEF_EVENTS_KEEP_DAYS:-14}"
 event_emit run.started state=running \
-  provider="$PROVIDER" account="$ACCOUNT_LABEL" account_env="$ACCOUNT_ENV_FILE" preset="${CHIEF_PRESET:-}" \
+  provider="$PROVIDER" account="$ACCOUNT_LABEL" account_env="$ACCOUNT_ENV_FILE" \
+  account_file="$([ -z "$ACCOUNT_ENV_FILE" ] || account_path "$ACCOUNT_ENV_FILE")" preset="${CHIEF_PRESET:-}" \
   detail="base=$BASE_BRANCH parallel=$PARALLEL machine_budget=$CHIEF_MACHINE_BUDGET machine_budget_disabled=$CHIEF_MACHINE_BUDGET_DISABLED provider=$PROVIDER automerge=$AUTO_MERGE_MAIN${ACCOUNT_LABEL:+ account=$ACCOUNT_LABEL} names:$NAMES"
 # Reap ORPHANED agent loops left by a prior crashed run on THIS repo. We hold the
 # driver lock, so nothing legitimate is using them.

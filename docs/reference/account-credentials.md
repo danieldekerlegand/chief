@@ -28,8 +28,8 @@ Chief does not store a credential, move a run to another account or spread runs 
 | Form | Where it comes from |
 | --- | --- |
 | `chief run --account-env <file>` | the command line (wins over everything below) |
+| `CHIEF_ACCOUNT_ENV_FILE=<file>` in `.chief/config` | the project's setting (wins over the environment) |
 | `CHIEF_ACCOUNT_ENV_FILE=<file>` | the environment — how a headless/parent process sets it |
-| `CHIEF_ACCOUNT_ENV_FILE=<file>` in `.chief/config` | a per-project default |
 | `chief run --account-label <name>` / `CHIEF_ACCOUNT_LABEL` | the name the account is **reported** under (defaults to the env file's basename minus `.env`) |
 
 A **file**, never a value on the command line: `chief run --api-key sk-…` would put the
@@ -181,9 +181,11 @@ accounts: this run is on pool-b
   account you did not choose. That includes an env file that is not there.
 - **No credential is read here.** Chief looks whether the env file is there, and opens it only for the agent's turn, as above.
 - **An account is known by its env file**, whatever name a run had and however its path was written: a link
-  and what is behind it are one account. Keep the file where it is. Containers that share a runs folder share what is known,
+  and what is behind it are one account. What counts is the file that was behind the link when the run
+  began, so you may point the link at another account. Keep the files themselves where they are. Containers that share a runs folder share what is known,
   so give their accounts different paths. A run without an env file counts for the `-` line.
-- **A run inside an agent's turn** keeps the account of the run around it, and does not use the list.
+- **A run inside an agent's turn** keeps the account of the run around it, unless its own project names an env file. It uses
+  the list only when the run around it had no account.
 - The list can be elsewhere, with `CHIEF_ACCOUNTS_FILE`. `chief run -n` shows what would be picked.
 
 Two runs that start at the same time pick the same account. A run that hits its limit stays on its account and waits.

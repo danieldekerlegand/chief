@@ -2443,6 +2443,13 @@
           "blockers": 0,
           "majors": 1,
           "note": "The picking was right in every sequence. But --account-env had begun to follow links, so a run lost its key when the file behind a link was swapped, as Kubernetes does. A run keeps the path it was given again. Also: a flag that names a listed account beats a setting, and a name that is not listed is said."
+        },
+        {
+          "at": "2026-12-28T04:33:55+00:00",
+          "score": 8,
+          "blockers": 0,
+          "majors": 0,
+          "note": "No serious fault, and without a list a run is the same as before. A link pointed at another account after a limit took the limit with it: the log now has the file behind the link. Also fixed: a link to itself hung the run, two wrong statements on the page, and logs of an older chief are said to be unknown."
         }
       ]
     }
@@ -2454,12 +2461,12 @@
       "item": "otel-signals",
       "harness": "claude-code",
       "machine": "claude.ai cloud session",
-      "summary": "Account picking has had its five rounds. Its last serious finding is fixed and tested, and the operator decides whether it is done or gets one more critic.",
+      "summary": "Account picking: six rounds, no serious fault left, small ones fixed. It waits for the operator.",
       "title": "Backlog and observatory UI",
       "round": 12,
-      "updatedAt": "2026-12-27T01:52:15+00:00",
+      "updatedAt": "2026-12-28T04:33:55+00:00",
       "stage": "critic"
     }
   ],
-  "updated": "2026-12-27T01:52:15+00:00"
+  "updated": "2026-12-28T04:33:55+00:00"
 }
