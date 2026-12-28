@@ -43,7 +43,7 @@ table="$(CHIEF_RUNS="$WORK/runs" bash "$ROOT/bin/chief" usage --repo "$repo")"
 [ "$(grep '^null-provider' <<<"$table" | cut -c33-39,40-54,86-97 | tr -s ' ')" = " 1 " ] || fail "a figure that is not known moved the others in its row: $table"
 
 # What the provider refused was no turn, a re-dispatch is no second limit, and a wait that was cut short is not counted in full.
-line() { printf '{"v":1,"ts":%s,"runId":"limited","repo":"%s","event":"%s"%s%s}\n' "$((now - $1))" "$repo" "$2" "$(case "$2" in run.*) ;; *) echo ',"name":"t"' ;; esac)" "${3:-}"; }
+line() { printf '{"v":1,"ts":%s,"runId":"limited","repo":"%s","event":"%s"%s%s}\n' "$((now - $1))" "$repo" "$2" "$(case "$2" in (run.*) ;; (*) echo ',"name":"t"' ;; esac)" "${3:-}"; }
 mkdir "$WORK/limited"
 { line 900 run.started; line 800 agent.turn; line 800 tasklist.rate-limited ",\"limit\":{\"hit\":true,\"retry_at\":$((now - 100))}"
   line 700 tasklist.re-dispatch ',"limit":{"hit":true}'; line 600 agent.turn ',"usage":{"cost_usd":0.1}'; line 500 agent.turn ',"usage":{"cost_usd":0.2}'; line 400 run.finished; echo 'torn {'; } > "$WORK/limited/limited.events.jsonl"
