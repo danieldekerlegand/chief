@@ -1053,7 +1053,7 @@ EOF
 # Usage is nullable in the event schema, so blank measurements remain distinct from zero.
 cmd_usage() {
   local files=() f rows
-  local days="" repo="" json=0 as="" cutoff now
+  local days="" repo="" known_as="" json=0 as="" cutoff now
   while [ $# -gt 0 ]; do
     case "$1" in
       --days|-d) shift; days="${1:-}" ;;
@@ -1081,10 +1081,11 @@ cmd_usage() {
   done
   # shellcheck source=engine/otlp.sh
   . "$ENGINE/otlp.sh"
+  [ -z "$repo" ] || [ "${#files[@]}" -eq 0 ] || known_as="$(chief_repo_names "$repo" "${files[@]}")"
   if [ -n "$as" ]; then
     # Not an empty report: that would take the place of the last good one.
     [ "${#files[@]}" -gt 0 ] || { echo "chief usage: no event logs in $CHIEF_RUNS" >&2; return 1; }
-    chief_figures "$as" "$repo" "$cutoff" "$now" "$(events_live_ids)" "$VERSION" "${files[@]}" \
+    chief_figures "$as" "$known_as" "$cutoff" "$now" "$(events_live_ids)" "$VERSION" "${files[@]}" \
       || { echo "chief usage: could not read event logs in $CHIEF_RUNS" >&2; return 1; }
     return 0
   fi
@@ -1097,12 +1098,12 @@ cmd_usage() {
   fi
 
   # Counted as the figures are: the same turns, and the same limits and waits.
-  rows="$(LC_ALL=C awk 1 "${files[@]}" | jq -Rnr --arg repo "$repo" --argjson cutoff "$cutoff" --argjson now "$now" --arg live "$(events_live_ids)" "$CHIEF_SIGNALS_JQ"'
+  rows="$(LC_ALL=C awk 1 "${files[@]}" | jq -Rnr --arg repo "$known_as" --argjson cutoff "$cutoff" --argjson now "$now" --arg live "$(events_live_ids)" "$CHIEF_SIGNALS_JQ"'
     def text: if . == null then "" else tostring end;
     ($live | split("\n")) as $going
     | [inputs | select(test("[^ \t\r]"))] as $lines | ($lines | known) as $read
     | ($lines | length) - ($read | length),
-      ($read | map(select($repo == "" or .repo == $repo or ((.repo // "") | startswith($repo + "/")))) | group_by(.runId)[] | sort_by(.ts)
+      ($read | map(select($repo == "" or (.repo | IN($repo | split("\n")[])))) | group_by(.runId)[] | sort_by(.ts)
         | (.[0].runId | IN($going[])) as $goes | select($goes or .[-1].ts >= $cutoff)
         | [taken | select(.ts >= $cutoff)] as $turns | [limits($cutoff; $now; $goes)] as $limits
         | def sum($key): [$turns[] | .usage | objects | .[$key] | numbers | select(sane and . >= 0)] | if length > 0 then add else null end;

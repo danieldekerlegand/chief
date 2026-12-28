@@ -42,6 +42,15 @@ jq -e '
 table="$(CHIEF_RUNS="$WORK/runs" bash "$ROOT/bin/chief" usage --repo "$repo")"
 [ "$(grep '^null-provider' <<<"$table" | cut -c33-39,40-54,86-97 | tr -s ' ')" = " 1 " ] || fail "a figure that is not known moved the others in its row: $table"
 
+# A run that was started through a link is logged under that name, and is the same folder's. Its neighbour is not.
+ln -s "$WORK" "$WORK/link"; mkdir -p "$WORK/repo-2" "$WORK/linked"; sed "s|\"repo\":\"$repo\"|\"repo\":\"$WORK/link/repo\"|; s/measured/linked/" "$WORK/runs/measured.events.jsonl" > "$WORK/linked/linked.events.jsonl"
+printf '{"v":1,"ts":%s,"runId":"linked","repo":"%s","event":"run.started"}\n' "$now" "$WORK/link/repo" >> "$WORK/linked/linked.events.jsonl"
+for at in "$repo" "$WORK/link/repo" "$WORK"; do
+  [ "$(CHIEF_RUNS="$WORK/linked" bash "$ROOT/bin/chief" usage --repo "$at" --json | jq .total.turns)" = 2 ] || fail "a run started through a link is not in $at"
+  CHIEF_RUNS="$WORK/linked" bash "$ROOT/bin/chief" usage --repo "$at" --prometheus | grep '^chief_agent_turns{.*} 2$' > /dev/null || fail "no figures of a run started through a link in $at"
+done
+[ "$(CHIEF_RUNS="$WORK/linked" bash "$ROOT/bin/chief" usage --repo "$WORK/repo-2" --json | jq .total.turns)" = 0 ] || fail "a neighbour's run was counted"
+
 # What the provider refused was no turn, a re-dispatch is no second limit, and a wait that was cut short is not counted in full.
 line() { printf '{"v":1,"ts":%s,"runId":"limited","repo":"%s","event":"%s"%s%s}\n' "$((now - $1))" "$repo" "$2" "$(case "$2" in (run.*) ;; (*) echo ',"name":"t"' ;; esac)" "${3:-}"; }
 mkdir "$WORK/limited"
