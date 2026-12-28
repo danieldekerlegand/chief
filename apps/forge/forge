@@ -1,0 +1,638 @@
+#!/usr/bin/env bash
+# forge — run independently replayable, artifact-in/artifact-out phases.
+set -uo pipefail
+
+usage() {
+  cat >&2 <<'EOF'
+Usage:
+  forge phase <number> --run-id <id> --provider <command> --model <model> [--kcb <command>] [--supporting <path>] [--allow-supporting-data-sharing] [--root <dir>]
+  forge run --run-id <id> --provider <command> --model <model> [--supporting <path>] [--allow-supporting-data-sharing] [--root <dir>]
+  forge run --profile <name> --run-id <id> --provider <command> [--root <dir>]
+  forge run --from <number> | --only <number> ... [--approve] [--allow-unproven-gate]
+
+The provider command receives the phase prompt on stdin and must write the artifact
+contents to stdout. The run directory defaults to .forge/<run-id>.
+EOF
+}
+
+fail() { echo "forge: $*" >&2; exit 2; }
+
+phase_name() {
+  case "$1" in
+    0) printf '%s\n' 00-intent.md ;;
+    1) printf '%s\n' 01-research.md ;;
+    2) printf '%s\n' 02-architecture.md ;;
+    3) printf '%s\n' 03-plan.md ;;
+    4) printf '%s\n' 04-execution.md ;;
+    5) printf '%s\n' 05-review.md ;;
+    *) return 1 ;;
+  esac
+}
+
+phase_input() {
+  case "$1" in
+    0) printf '%s\n' "" ;;
+    1) printf '%s\n' 00-intent.md ;;
+    2) printf '%s\n' 01-research.md ;;
+    3) printf '%s\n' 02-architecture.md ;;
+    4) printf '%s\n' 03-plan.md ;;
+    5) printf '%s\n' 04-execution.md ;;
+    *) return 1 ;;
+  esac
+}
+
+phase_title() {
+  case "$1" in
+    0) printf '%s\n' scope ;; 1) printf '%s\n' research ;; 2) printf '%s\n' architect ;;
+    3) printf '%s\n' plan ;; 4) printf '%s\n' execute ;; 5) printf '%s\n' review ;;
+  esac
+}
+
+phase_capabilities() {
+  [ "$1" -eq 1 ] || return 0
+  printf '%s\n' document_analysis media_analysis knowledge_query web_search
+}
+
+phase_number() {
+  case "$1" in
+    0|1|2|3|4|5) printf '%s\n' "$1" ;; *) fail "unknown phase '$1' (expected 0 through 5)" ;;
+  esac
+}
+
+remaining_phases() {
+  local phase="$1" p names=""
+  for p in 0 1 2 3 4 5; do
+    if [ "$p" -gt "$phase" ]; then
+      [ -n "$names" ] && names="$names,"
+      names="$names$p"
+    fi
+  done
+  [ -n "$names" ] && printf '%s\n' "$names" || printf '%s\n' none
+}
+
+discover_phase_capabilities() {
+  local root="$1" run_id="$2" kcb="$3" capability response address peer contract terms reason
+  capabilities_json='[]'
+  [ -n "$kcb" ] || kcb="${FORGE_KCB:-}"
+  while IFS= read -r capability; do
+    [ -n "$capability" ] || continue
+    response=''; address=''; peer=''; contract='forge-supporting-material/v1'; terms='operator-approved per-run'; reason='unresolved'
+    if [ -n "$kcb" ]; then
+      response="$("$kcb" discover "$capability" 2>/dev/null || true)"
+      if printf '%s' "$response" | jq -e . >/dev/null 2>&1; then
+        address="$(printf '%s' "$response" | jq -r '.address // empty')"
+        peer="$(printf '%s' "$response" | jq -r '.provider // .peer // empty')"
+        contract="$(printf '%s' "$response" | jq -r '.contract // "forge-supporting-material/v1"')"
+        terms="$(printf '%s' "$response" | jq -r '.data_sharing_terms // "operator-approved per-run"')"
+        [ -n "$address" ] && reason='resolved' || reason='registry returned no address'
+      else
+        reason='registry returned invalid discovery data'
+      fi
+    else
+      reason='no KCB registry configured'
+    fi
+    if [ "$reason" = resolved ]; then
+      capabilities_json="$(jq -c --arg capability "$capability" --arg address "$address" --arg peer "$peer" --arg contract "$contract" --arg terms "$terms" \
+        '. + [{capability:$capability,status:"resolved",address:$address,provider:$peer,contract:$contract,data_sharing_terms:$terms}]' <<<"$capabilities_json")"
+    else
+      capabilities_json="$(jq -c --arg capability "$capability" --arg reason "$reason" \
+        '. + [{capability:$capability,status:"unavailable",reason:$reason}]' <<<"$capabilities_json")"
+    fi
+  done < <(phase_capabilities 1)
+  mkdir -p "$root/.forge/$run_id"
+  jq -cn --argjson capabilities "$capabilities_json" '{capabilities:$capabilities}' >"$root/.forge/$run_id/.capabilities-1"
+}
+
+capability_prompt() {
+  local capability_json="$1"
+  jq -r '
+    "Capability resolution (KCB addresses are direct peers; do not route traffic through forge):",
+    (.[] | if .status == "resolved" then "- " + .capability + ": resolved to " + (.provider // "unnamed peer") + " at " + .address
+           else "- " + .capability + ": UNAVAILABLE (" + .reason + ")" end)' <<<"$capability_json"
+}
+
+supporting_capability() {
+  case "$1" in
+    *.pdf|*.PDF|*.png|*.PNG|*.jpg|*.JPG|*.jpeg|*.JPEG|*.gif|*.GIF|*.webp|*.WEBP|*.mp3|*.MP3|*.wav|*.WAV|*.mp4|*.MP4|*.mov|*.MOV|*.avi|*.AVI) printf '%s\n' media_analysis ;;
+    *) printf '%s\n' document_analysis ;;
+  esac
+}
+
+analyze_supporting() {
+  local root="$1" run_id="$2" manifest="$root/.forge/$run_id/.supporting-manifest-1" analyses="$root/.forge/$run_id/.supporting-analysis-1"
+  local path file timestamp approved_json=false
+  local max_bytes=10485760
+  mkdir -p "$root/.forge/$run_id"
+  timestamp="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
+  printf '%s\n' '[]' >"$manifest"
+  printf '%s\n' '[]' >"$analyses"
+  [ "$allow_supporting_data_sharing" -eq 1 ] && approved_json=true
+  jq -cn --arg at "$timestamp" --argjson approved "$approved_json" \
+    --argjson paths "$(printf '%s\n' "${supporting_paths[@]-}" | jq -Rsc 'split("\n") | map(select(length > 0))')" \
+    '{contract:"forge-supporting-material/v1",data_sharing_terms:"Supporting material is sent to the resolved peer only when the operator approves this run; no default sharing across ownership boundaries.",approved:$approved,reviewed_at:$at,requested_paths:$paths}' \
+    >"$root/.forge/$run_id/.supporting-sharing-review-1.json"
+  if [ "${#supporting_paths[@]}" -gt 0 ]; then
+    for path in "${supporting_paths[@]}"; do
+      if [ -d "$path" ]; then
+        while IFS= read -r -d '' file; do
+          analyze_supporting_file "$root" "$run_id" "$file" "$timestamp" "$max_bytes" "$manifest" "$analyses"
+        done < <(find "$path" -type f -print0)
+      elif [ -f "$path" ]; then
+        analyze_supporting_file "$root" "$run_id" "$path" "$timestamp" "$max_bytes" "$manifest" "$analyses"
+      else
+        jq --arg source "$path" --arg at "$timestamp" '. + [{source:$source,status:"unavailable",reason:"path does not exist",at:$at}]' "$analyses" >"$analyses.tmp" && mv "$analyses.tmp" "$analyses"
+      fi
+    done
+  fi
+}
+
+analyze_supporting_file() {
+  local root="$1" run_id="$2" file="$3" timestamp="$4" max_bytes="$5" manifest="$6" analyses="$7"
+  local capability address provider contract terms size request response status detail name
+  size="$(wc -c <"$file" 2>/dev/null | tr -d ' ')"; size="${size:-0}"
+  capability="$(supporting_capability "$file")"
+  name="$(basename "$file")"
+  jq --arg source "$file" --arg name "$name" --arg capability "$capability" --arg at "$timestamp" --argjson size "$size" \
+    '. + [{source:$source,name:$name,capability:$capability,size_bytes:$size,at:$at}]' "$manifest" >"$manifest.tmp" && mv "$manifest.tmp" "$manifest"
+  if [ "$allow_supporting_data_sharing" -ne 1 ]; then
+    jq --arg source "$file" --arg capability "$capability" --arg at "$timestamp" \
+      '. + [{source:$source,capability:$capability,status:"unavailable",reason:"external data sharing not approved for this run",at:$at}]' "$analyses" >"$analyses.tmp" && mv "$analyses.tmp" "$analyses"
+    return 0
+  fi
+  if [ "$size" -gt "$max_bytes" ]; then
+    jq --arg source "$file" --arg capability "$capability" --arg at "$timestamp" '. + [{source:$source,capability:$capability,status:"unavailable",reason:"file exceeds 10485760 byte limit",at:$at}]' "$analyses" >"$analyses.tmp" && mv "$analyses.tmp" "$analyses"
+    return 0
+  fi
+  address="$(jq -r --arg capability "$capability" '.capabilities[] | select(.capability == $capability and .status == "resolved") | .address' "$root/.forge/$run_id/.capabilities-1" | head -n 1)"
+  provider="$(jq -r --arg capability "$capability" '.capabilities[] | select(.capability == $capability and .status == "resolved") | (.provider // "unnamed peer")' "$root/.forge/$run_id/.capabilities-1" | head -n 1)"
+  contract="$(jq -r --arg capability "$capability" '.capabilities[] | select(.capability == $capability and .status == "resolved") | (.contract // "forge-supporting-material/v1")' "$root/.forge/$run_id/.capabilities-1" | head -n 1)"
+  terms="$(jq -r --arg capability "$capability" '.capabilities[] | select(.capability == $capability and .status == "resolved") | (.data_sharing_terms // "operator-approved per-run")' "$root/.forge/$run_id/.capabilities-1" | head -n 1)"
+  if [ -z "$address" ]; then
+    jq --arg source "$file" --arg capability "$capability" --arg at "$timestamp" '. + [{source:$source,capability:$capability,status:"unavailable",reason:"capability unresolved",at:$at}]' "$analyses" >"$analyses.tmp" && mv "$analyses.tmp" "$analyses"
+    return 0
+  fi
+  request="$root/.forge/$run_id/.supporting-request.$$"
+  # Through files: one argument to a program is limited to 128 KB on Linux.
+  if ! base64 <"$file" | tr -d '\n' >"$request.b64" ||
+     ! jq -cn --arg contract "$contract" --arg terms "$terms" --arg source "$file" --arg name "$name" --arg capability "$capability" --arg at "$timestamp" --argjson size "$size" --rawfile content_base64 "$request.b64" \
+    '{contract:$contract,data_sharing_terms:$terms,source:$source,name:$name,capability:$capability,submitted_at:$at,size_bytes:$size,content_base64:$content_base64}' >"$request"; then
+    rm -f "$request" "$request.b64"
+    jq --arg source "$file" --arg capability "$capability" --arg at "$timestamp" '. + [{source:$source,capability:$capability,status:"unavailable",reason:"file could not be read",at:$at}]' "$analyses" >"$analyses.tmp" && mv "$analyses.tmp" "$analyses"
+    return 0
+  fi
+  response=''
+  if [[ "$address" == http://* || "$address" == https://* ]]; then
+    response="$(curl -fsS --max-time 30 -X POST -H 'content-type: application/json' --data-binary @"$request" "$address" 2>/dev/null || true)"
+  elif [ -x "$address" ]; then
+    response="$("$address" analyze <"$request" 2>/dev/null || true)"
+  else
+    response=''
+  fi
+  rm -f "$request" "$request.b64"
+  if [ -z "$response" ]; then
+    status='unavailable'; detail='provider refused or could not be reached'
+  elif printf '%s' "$response" | jq -e . >/dev/null 2>&1 && [ "$(printf '%s' "$response" | jq -r '.status // "ok"')" = refused ]; then
+    status='unavailable'; detail="$(printf '%s' "$response" | jq -r '.reason // "provider refused material"')"
+  else
+    status='analysed'; detail="$(printf '%s' "$response" | jq -r 'if type == "object" then (.analysis // .result // tostring) else tostring end' 2>/dev/null || printf '%s' "$response")"
+  fi
+  jq --arg source "$file" --arg capability "$capability" --arg provider "$provider" --arg address "$address" --arg at "$timestamp" --arg status "$status" --rawfile detail <(printf '%s' "$detail") \
+    '. + [{source:$source,capability:$capability,provider:$provider,address:$address,status:$status,analysis:$detail,reason:(if $status == "unavailable" then $detail else null end),at:$at}]' "$analyses" >"$analyses.tmp" && mv "$analyses.tmp" "$analyses"
+}
+
+supporting_prompt() {
+  local analyses="$1"
+  jq -r 'if length == 0 then "No supporting material was supplied." else "Supporting material was submitted for capability analysis; do not treat raw files as prompt input:", (.[] | if .status == "analysed" then "- " + .source + " [" + .provider + ", " + .at + "]: " + .analysis else "- " + .source + ": UNAVAILABLE (" + .reason + ")" end) end' "$analyses"
+}
+
+supporting_artifact() {
+  local analyses="$1"
+  jq -r 'if length > 0 then "\n\n## Supporting material analysis\n\n" + (map(if .status == "analysed" then "- Source: " + .source + "\n  Provider: " + .provider + "\n  Analysed: " + .at + "\n  Result: " + .analysis else "- Source: " + .source + "\n  Status: UNAVAILABLE\n  Reason: " + (.reason // .analysis) + "\n  Recorded: " + .at end) | join("\n")) else "" end' "$analyses"
+}
+
+harness_toolchain() {
+  case "$1" in
+    *.swift|*Package.swift|*Swift*|*swift*|*iOS*|*ios*) printf '%s\n' swift ;;
+    *.kt|*.java|*build.gradle*|*settings.gradle*|*gradlew*|*Android*|*android*) printf '%s\n' gradle ;;
+    *.rs|*Cargo.toml|*Rust*|*rust*) printf '%s\n' cargo ;;
+    *.ts|*.tsx|*.js|*.jsx|*package.json|*React*|*react*|*Node*|*node*) printf '%s\n' npm ;;
+    *.sh|*verify.sh|*Bash*|*bash*) printf '%s\n' bash ;;
+    *) return 1 ;;
+  esac
+}
+
+harness_toolchain_status() {
+  local root="$1" tool="$2"
+  if [ "$tool" = gradle ] && [ -x "$root/gradlew" ]; then
+    printf '%s\n' PRESENT
+  elif command -v "$tool" >/dev/null 2>&1; then
+    printf '%s\n' PRESENT
+  else
+    printf '%s\n' 'UNVERIFIABLE HERE'
+  fi
+}
+
+harness_command() {
+  case "$1" in
+    swift) printf '%s\n' 'swift test' ;;
+    gradle) printf '%s\n' './gradlew test (or gradle test)' ;;
+    cargo) printf '%s\n' 'cargo test' ;;
+    npm) printf '%s\n' 'npm test' ;;
+    bash) printf '%s\n' 'bash -n <check script>' ;;
+  esac
+}
+
+harness_probe_tool() {
+  case "$1" in
+    swift|gradle|cargo|npm|bash) printf '%s\n' "$1" ;;
+    *) return 1 ;;
+  esac
+}
+
+harness_is_runner() {
+  case "$1" in
+    swift|gradle|cargo|npm) return 0 ;;
+    *) return 1 ;;
+  esac
+}
+
+harness_discovery() {
+  local root="$1" tool="$2" manifest tests test_sources
+  shopt -s nullglob
+  case "$tool" in
+    swift)
+      manifest=("$root"/Package.swift "$root"/*/Package.swift "$root"/*/*/Package.swift "$root"/*/*/*/Package.swift)
+      [ "${#manifest[@]}" -gt 0 ] || { printf '%s\t%s\n' "UNVERIFIABLE HERE" "no Package.swift found"; return; }
+      tests="$(grep -hEc '\.testTarget[[:space:]]*\(' "${manifest[@]}" 2>/dev/null | awk '{sum += $1} END {print sum + 0}')"
+      if [ "$tests" -eq 0 ]; then
+        printf '%s\t%s\n' FAILED "found Package.swift but no .testTarget (executableTarget is not a discoverable test suite)"
+      elif ! command -v swift >/dev/null 2>&1; then
+        printf '%s\t%s\n' "UNVERIFIABLE HERE" "found $tests Swift test target(s), but swift is unavailable"
+      else
+        local listed
+        listed="$(cd "$root" && swift test --list-tests 2>&1 || true)"
+        listed="$(printf '%s' "$listed" | tr '\n' ' ' | sed 's/[[:space:]][[:space:]]*/ /g')"
+        if [ -z "$listed" ] || printf '%s' "$listed" | grep -Eiq 'no tests found|0 tests'; then
+          printf '%s\t%s\n' FAILED "swift test --list-tests ran but discovered no tests"
+        else
+          printf '%s\t%s\n' FOUND "swift test --list-tests ran; found $tests target(s): $listed"
+        fi
+      fi
+      ;;
+    cargo)
+      manifest=("$root"/Cargo.toml "$root"/*/Cargo.toml "$root"/*/*/Cargo.toml "$root"/*/*/*/Cargo.toml)
+      [ "${#manifest[@]}" -gt 0 ] || { printf '%s\t%s\n' "UNVERIFIABLE HERE" "no Cargo.toml found"; return; }
+      tests="$(find "$root" -name target -prune -o -name .git -prune -o -name '*.rs' -exec grep -lE '#\[([a-z_]+::)*(test|rstest)[](]' {} + 2>/dev/null | wc -l)"
+      [ "$tests" -gt 0 ] && printf '%s\t%s\n' FOUND "found Rust test declarations" || printf '%s\t%s\n' FAILED "found Cargo.toml but no Rust tests"
+      ;;
+    npm)
+      manifest=("$root"/package.json "$root"/*/package.json "$root"/*/*/package.json "$root"/*/*/*/package.json)
+      [ "${#manifest[@]}" -gt 0 ] || { printf '%s\t%s\n' "UNVERIFIABLE HERE" "no package.json found"; return; }
+      tests="$(grep -hEc '"test"[[:space:]]*:' "${manifest[@]}" 2>/dev/null | awk '{sum += $1} END {print sum + 0}')"
+      [ "$tests" -gt 0 ] && printf '%s\t%s\n' FOUND "found $tests npm test script(s); npm test discovery is required before execution" || printf '%s\t%s\n' FAILED "found package.json but no test script"
+      ;;
+    gradle)
+      manifest=("$root"/build.gradle "$root"/build.gradle.kts "$root"/gradlew "$root"/*/build.gradle "$root"/*/build.gradle.kts "$root"/*/gradlew "$root"/*/*/build.gradle "$root"/*/*/build.gradle.kts "$root"/*/*/gradlew)
+      [ "${#manifest[@]}" -gt 0 ] || { printf '%s\t%s\n' "UNVERIFIABLE HERE" "no Gradle build file or wrapper found"; return; }
+      test_sources=("$root"/src/test/* "$root"/*/src/test/* "$root"/*/*/src/test/*)
+      [ "${#test_sources[@]}" -gt 0 ] && printf '%s\t%s\n' FOUND "found Gradle test source(s); Gradle test discovery is required before execution" || printf '%s\t%s\n' FAILED "found Gradle build but no src/test tests"
+      ;;
+  esac
+  shopt -u nullglob
+}
+
+assert_harness_discovery() {
+  local root="$1" run_id="$2" spec="$root/.forge/$run_id/03-harness.json"
+  local check tool result status details failures=0
+  while IFS=$'\t' read -r check tool; do
+    harness_is_runner "$tool" || continue
+    result="$(harness_discovery "$root" "$tool")"
+    status="${result%%$'\t'*}"
+    details="${result#*$'\t'}"
+    jq --arg name "$check" --arg status "$status" --arg details "$details" \
+      '(.checks[] | select(.name == $name)) |= (.discovery_status = $status | .discovery_details = $details)' \
+      "$spec" >"$spec.tmp" && mv "$spec.tmp" "$spec"
+    if [ "$status" != FOUND ]; then
+      echo "forge: phase 4 refused: $check discovery $status ($details)" >&2
+      failures=$((failures + 1))
+    fi
+  done < <(jq -r '.checks[] | [.name, (.toolchain // "")] | @tsv' "$spec")
+  [ "$failures" -eq 0 ]
+}
+
+record_harness_probe() {
+  local root="$1" run_id="$2" status="$3" override="$4" details="$5" override_json=false
+  [ "$override" -eq 1 ] && override_json=true
+  jq -cn --arg status "$status" --argjson override "$override_json" --arg details "$details" \
+    '{kind:"harness_gate_probe",status:$status,override:$override,details:$details}' \
+    >>"$root/.forge/$run_id/invocations.ndjson"
+}
+
+probe_harness_gate() {
+  local root="$1" run_id="$2" allow_override="$3" spec="$root/.forge/$run_id/03-harness.json"
+  local gate check tool shim_dir gate_status failures=0 details='' command
+  [ -f "$spec" ] || { echo "forge: phase 4 refused: missing harness specification" >&2; return 1; }
+  if ! assert_harness_discovery "$root" "$run_id"; then
+    details='test discovery was not proven'
+    failures=$((failures + 1))
+  fi
+  gate="$(jq -er '.gate.command // empty' "$spec" 2>/dev/null || true)"
+  if [ -z "$gate" ]; then
+    echo "forge: phase 4 refused: no project gate is declared" >&2
+    record_harness_probe "$root" "$run_id" REFUSED "$allow_override" 'no project gate declared'
+    return 1
+  fi
+
+  if ! (cd "$root" && bash -c "$gate") >/dev/null 2>&1; then
+    details='project gate: baseline failed'
+    if [ "$allow_override" -eq 1 ]; then
+      record_harness_probe "$root" "$run_id" OVERRIDDEN 1 "$details"
+      echo "forge: proceeding with overridden harness gate: $details" >&2
+      return 0
+    fi
+    record_harness_probe "$root" "$run_id" REFUSED 0 "$details"
+    echo "forge: phase 4 refused: project gate is not green before probing" >&2
+    return 1
+  fi
+  shim_dir="$(mktemp -d "${TMPDIR:-/tmp}/forge-probe.XXXXXX")" || return 1
+  while IFS=$'\t' read -r check tool command; do
+    [ -n "$tool" ] || continue
+    [ "$check" = "project gate" ] && continue
+    shim_dir="$shim_dir" tool="$tool"
+    cat >"$shim_dir/$tool" <<EOF
+#!/usr/bin/env bash
+printf '%s\\n' "forge harness probe: deliberately broken $tool input" >&2
+exit 97
+EOF
+    chmod +x "$shim_dir/$tool"
+    if (cd "$root" && PATH="$shim_dir:$PATH" /bin/bash -c "$gate") >/dev/null 2>&1; then
+      echo "forge: phase 4 refused: check '$check' passed its deliberately broken $tool input" >&2
+      details="${details:+$details; }$check:PASS"
+      failures=$((failures + 1))
+    else
+      details="${details:+$details; }$check:FAIL"
+    fi
+    rm -f "$shim_dir/$tool"
+  done < <(jq -r '.checks[] | [.name, (.toolchain // ""), (.command // "")] | @tsv' "$spec")
+
+  if grep -Eq '^[[:space:]]*exit[[:space:]]+0([[:space:]]*#.*)?$' "$root/.chief/verify.sh" 2>/dev/null; then
+    echo "forge: phase 4 refused: project gate contains an unconditional exit 0" >&2
+    details="${details:+$details; }project gate: unconditional exit 0"
+    failures=$((failures + 1))
+  fi
+  if [ "$failures" -ne 0 ] && [ "$allow_override" -ne 1 ]; then
+    record_harness_probe "$root" "$run_id" REFUSED 0 "$details"
+    echo "forge: phase 4 refused: harness gate did not prove every check fails ($details)" >&2
+    echo "forge: use --allow-unproven-gate to proceed knowingly; this override is recorded" >&2
+    rm -rf "$shim_dir"
+    return 1
+  fi
+  if [ "$failures" -ne 0 ]; then
+    record_harness_probe "$root" "$run_id" OVERRIDDEN 1 "$details"
+    echo "forge: proceeding with overridden harness gate: $details" >&2
+  else
+    record_harness_probe "$root" "$run_id" PROVEN 0 "$details"
+    echo "forge: harness gate proven: $details" >&2
+  fi
+  rm -rf "$shim_dir"
+}
+
+write_harness_spec() {
+  local root="$1" run_id="$2" roadmap="$3" spec="$root/.forge/$run_id/03-harness.json"
+  local verify=''
+  [ -f "$root/.chief/verify.sh" ] && verify='./.chief/verify.sh'
+  jq -n --arg roadmap ".forge/$run_id/03-plan.md" --arg verify "$verify" \
+    '{version:1, roadmap_artifact:$roadmap, gate:(if $verify == "" then {status:"UNDECLARED", command:null} else {status:"DECLARED", command:$verify} end), checks:[]}' \
+    >"$spec" || fail "could not initialize harness specification"
+
+  local path tool seen=''
+  while IFS= read -r path; do
+    tool="$(harness_toolchain "$path" || true)"
+    [ -n "$tool" ] || continue
+    case ",$seen," in *,"$tool",*) continue ;; esac
+    seen="${seen:+$seen,}$tool"
+    jq --arg toolchain "$tool" --arg command "$(harness_command "$tool")" \
+      --arg failing "Provide a deliberately broken input for this check (for example, a syntax error) and require a non-zero exit." \
+      --arg availability "$(harness_toolchain_status "$root" "$tool")" \
+      '.checks += [{name:($toolchain + " check"), command:$command, toolchain:$toolchain, toolchain_status:$availability, status:(if $availability == "UNVERIFIABLE HERE" then "UNVERIFIABLE HERE" else "NOT_RUN" end), discovery_required:($toolchain == "swift" or $toolchain == "gradle" or $toolchain == "cargo" or $toolchain == "npm"), discovery_status:(if ($toolchain == "swift" or $toolchain == "gradle" or $toolchain == "cargo" or $toolchain == "npm") then "NOT_RUN" else "NOT_APPLICABLE" end), failing_input:$failing}]' \
+      "$spec" >"$spec.tmp" && mv "$spec.tmp" "$spec"
+  done < <(jq -r '.. | strings' "$roadmap" 2>/dev/null | sort -u)
+
+  if [ -n "$verify" ]; then
+    jq --arg command "$verify" \
+      --arg availability "$(if command -v bash >/dev/null 2>&1; then printf '%s' PRESENT; else printf '%s' 'UNVERIFIABLE HERE'; fi)" \
+      '.checks += [{name:"project gate", command:$command, toolchain:"bash", toolchain_status:$availability, status:(if $availability == "UNVERIFIABLE HERE" then "UNVERIFIABLE HERE" else "NOT_RUN" end), discovery_required:false, discovery_status:"NOT_APPLICABLE", failing_input:"Temporarily introduce a known syntax or assertion failure in the project gate and require a non-zero exit."}]' \
+      "$spec" >"$spec.tmp" && mv "$spec.tmp" "$spec"
+    local line gate_tool gate_number=0
+    while IFS= read -r line; do
+      gate_tool="$(harness_toolchain "$line" || true)"
+      [ -n "$gate_tool" ] || continue
+      case "$line" in '#'*|'#!'*) continue ;; esac
+      gate_number=$((gate_number + 1))
+      jq --arg name "gate check $gate_number" --arg command "$line" --arg toolchain "$gate_tool" --arg availability "$(harness_toolchain_status "$root" "$gate_tool")" \
+        '.checks += [{name:$name,command:$command,toolchain:$toolchain,toolchain_status:$availability,status:(if $availability == "UNVERIFIABLE HERE" then "UNVERIFIABLE HERE" else "NOT_RUN" end),discovery_required:($toolchain == "swift" or $toolchain == "gradle" or $toolchain == "cargo" or $toolchain == "npm"),discovery_status:(if ($toolchain == "swift" or $toolchain == "gradle" or $toolchain == "cargo" or $toolchain == "npm") then "NOT_RUN" else "NOT_APPLICABLE" end),failing_input:"Replace this check input with a deliberately broken input and require a non-zero exit."}]' \
+        "$spec" >"$spec.tmp" && mv "$spec.tmp" "$spec"
+    done < "$root/.chief/verify.sh"
+  fi
+}
+
+record_invocation() {
+  local root="$1" run_id="$2" phase="$3" provider="$4" model="$5" profile="$6" start="$7" end="$8" status="$9" artifact="${10}" raw="${11:-}" tokens_file="${12:-}"
+  local tokens_json='null' capabilities='null'
+  if [ -n "$tokens_file" ] && [ -s "$tokens_file" ] && jq -e . "$tokens_file" >/dev/null 2>&1; then
+    tokens_json="$(jq -c '{status:"REPORTED", input:(.input // .input_tokens), output:(.output // .output_tokens), total:(.total // .total_tokens)} | with_entries(select(.value != null))' "$tokens_file")"
+  fi
+  if [ "$phase" -eq 1 ] && [ -s "$root/.forge/$run_id/.capabilities-1" ]; then
+    capabilities="$(jq -c '.capabilities' "$root/.forge/$run_id/.capabilities-1")"
+  fi
+  jq -cn --argjson phase "$phase" --arg provider "$provider" --arg model "$model" --arg profile "$profile" \
+    --argjson started "$start" --argjson finished "$end" --argjson wall_time_secs "$((end - start))" \
+    --argjson exit_status "$status" --arg artifact "$artifact" --argjson tokens "$tokens_json" --argjson capabilities "$capabilities" \
+    --arg raw_artifact "$raw" \
+    '{phase:$phase,provider:$provider,model:$model,profile:$profile,started:$started,finished:$finished,wall_time_secs:$wall_time_secs,exit_status:$exit_status,artifact:$artifact} + (if $tokens == null then {} else {tokens:$tokens} end) + (if $capabilities == null then {} else {capabilities:$capabilities} end) + (if $raw_artifact == "" then {} else {raw_artifact:$raw_artifact} end)' \
+    >>"$root/.forge/$run_id/invocations.ndjson"
+}
+
+profile_model() {
+  local profile_file="$1" profile="$2" phase="$3" model
+  [ -f "$profile_file" ] || fail "profile file not found: $profile_file"
+  model="$(jq -er --arg profile "$profile" --arg phase "$phase" \
+    '.[$profile].models[$phase] // .[$profile].default_model' "$profile_file" 2>/dev/null)" \
+    || fail "profile '$profile' has no model for phase $phase"
+  printf '%s\n' "$model"
+}
+
+profile_node() {
+  local profile_file="$1" profile="$2" phase="$3"
+  jq -er --arg profile "$profile" --arg phase "$phase" \
+    '.[$profile].nodes[$phase] // .[$profile].node // empty' "$profile_file" 2>/dev/null || true
+}
+
+wait_for_pinned_node() {
+  local root="$1" run_id="$2" phase="$3" profile="$4" profile_file="$5" pinned current marker
+  [ -n "$profile" ] || return 0
+  mkdir -p "$root/.forge/$run_id"
+  pinned="$(profile_node "$profile_file" "$profile" "$phase")"
+  [ -n "$pinned" ] || return 0
+  current="${CHIEF_NODE:-local}"
+  [ "$current" = "$pinned" ] && return 0
+  marker="$root/.forge/$run_id/.waiting-$phase.json"
+  jq -cn --arg phase "$phase" --arg profile "$profile" --arg pinned "$pinned" --arg current "$current" \
+    '{state:"waiting",phase:($phase|tonumber),profile:$profile,pinned_node:$pinned,current_node:$current,reason:("phase " + $phase + " is pinned to node " + $pinned + "; waiting for that node (current node: " + $current + ")")}' >"$marker"
+  echo "forge: phase $phase waiting: profile '$profile' is pinned to node $pinned; current node $current is unavailable for this phase" >&2
+  return 75
+}
+
+run_phase() {
+  local phase="$1" root="$2" run_id="$3" provider="$4" model="$5" profile="$6" profile_file="$7"
+  local output input input_path prompt tmp start end status artifact_path validation preview attempt max_attempts raw_path tokens_file
+  wait_for_pinned_node "$root" "$run_id" "$phase" "$profile" "$profile_file" || return $?
+  rm -f "$root/.forge/$run_id/.waiting-$phase.json"
+  phase_number "$phase" >/dev/null
+  if [ "$phase" -eq 4 ]; then
+    probe_harness_gate "$root" "$run_id" "$allow_unproven_gate" || return $?
+  fi
+  if [ -n "$profile" ]; then
+    model="$(profile_model "$profile_file" "$profile" "$phase")"
+  fi
+  tokens_file="$root/.forge/$run_id/.tokens-$phase"
+  rm -f "$tokens_file"
+  output="$(phase_name "$phase")"
+  input="$(phase_input "$phase")"
+  artifact_path="$root/.forge/$run_id/$output"
+  mkdir -p "$root/.forge/$run_id" || fail "cannot create run directory"
+  if [ "$phase" -eq 1 ]; then
+    discover_phase_capabilities "$root" "$run_id" "$kcb"
+    analyze_supporting "$root" "$run_id"
+  fi
+
+  if [ -n "$input" ]; then
+    input_path="$root/.forge/$run_id/$input"
+    [ -f "$input_path" ] || { echo "forge: phase $phase ($(phase_title "$phase")) missing declared input $input" >&2; return 1; }
+    prompt="Phase $phase ($(phase_title "$phase"))\nRead the declared input artifact:\n$(cat "$input_path")\n\nWrite only the output artifact."
+  else
+    prompt="Phase $phase ($(phase_title "$phase"))\nWrite only the output artifact."
+  fi
+  if [ "$phase" -eq 1 ]; then
+    prompt="$prompt\n\n$(capability_prompt "$(jq -c '.capabilities' "$root/.forge/$run_id/.capabilities-1")")"
+    prompt="$prompt\n\n$(supporting_prompt "$root/.forge/$run_id/.supporting-analysis-1")"
+  fi
+
+  attempt=1
+  max_attempts=3
+  while [ "$attempt" -le "$max_attempts" ]; do
+    start="$(date +%s)"
+    tmp="${artifact_path}.tmp.$$.$attempt"
+    # Invariant 2: preserve the provider's exit status; invoke it directly, never through a pipe.
+    FORGE_TOKENS_FILE="$tokens_file" "$provider" --model "$model" >"$tmp" <<< "$prompt"
+    status=$?
+    end="$(date +%s)"
+    if [ "$status" -ne 0 ]; then
+      record_invocation "$root" "$run_id" "$phase" "$provider" "$model" "$profile" "$start" "$end" "$status" ".forge/$run_id/$output" "" "$tokens_file"
+      rm -f "$tmp"
+      if [ "$status" -eq 75 ]; then
+        echo "forge: phase $phase ($(phase_title "$phase")) stopped by rate limit (provider exit $status); remaining phases: $(remaining_phases "$phase")" >&2
+      else
+        echo "forge: phase $phase ($(phase_title "$phase")) failed (provider exit $status); previous artifact was kept" >&2
+      fi
+      echo "forge: previous artifact was kept" >&2
+      return "$status"
+    fi
+
+    if [ "$phase" -eq 1 ]; then
+      {
+        printf '\n\n## Capability resolution\n\n'
+        capability_prompt "$(jq -c '.capabilities' "$root/.forge/$run_id/.capabilities-1")"
+        supporting_artifact "$root/.forge/$run_id/.supporting-analysis-1"
+      } >>"$tmp"
+    fi
+    if [ "$phase" -eq 3 ]; then
+      preview="${tmp}.preview"
+      validation="${tmp}.validation"
+      if ! chief gen - --dry-run <"$tmp" >"$preview" 2>"$validation"; then
+        raw_path=".forge/$run_id/03-plan.invalid-$attempt.md"
+        mv "$tmp" "$root/$raw_path" || fail "could not preserve invalid roadmap"
+        record_invocation "$root" "$run_id" "$phase" "$provider" "$model" "$profile" "$start" "$end" 2 ".forge/$run_id/$output" "$raw_path" "$tokens_file"
+        if [ "$attempt" -eq "$max_attempts" ]; then
+          echo "forge: phase 3 (plan) produced an invalid roadmap after $max_attempts attempts; previous artifact was kept" >&2
+          cat "$validation" >&2
+          return 2
+        fi
+        prompt="$prompt\n\nYour previous roadmap failed validation:\n$(cat "$validation")\nCorrect it and write only the complete roadmap JSON."
+        attempt=$((attempt + 1))
+        continue
+      fi
+      echo "forge: generated tasklists (approve before phase 4):" >&2
+      cat "$preview" >&2
+      rm -f "$preview" "$validation"
+      write_harness_spec "$root" "$run_id" "$tmp"
+      echo "forge: generated harness specification -> .forge/$run_id/03-harness.json" >&2
+    fi
+
+    mv "$tmp" "$artifact_path" || fail "could not publish $artifact_path"
+    record_invocation "$root" "$run_id" "$phase" "$provider" "$model" "$profile" "$start" "$end" 0 ".forge/$run_id/$output" "" "$tokens_file"
+    echo "forge: phase $phase ($(phase_title "$phase")) -> .forge/$run_id/$output" >&2
+    return 0
+  done
+}
+
+root="$(pwd)"; run_id=""; provider=""; model=""; profile=""; profile_file=""; kcb=""; from=0; only=""; phase_arg=""; approve=0; allow_unproven_gate=0; allow_supporting_data_sharing=0; supporting_paths=()
+script_dir="$(cd "$(dirname "$0")" && pwd)"
+[ "$#" -gt 0 ] || { usage; exit 2; }
+command="$1"; shift
+if [ "$command" = phase ]; then
+  [ "$#" -gt 0 ] || fail "phase number is required"
+  phase_arg="$1"; shift
+elif [ "$command" != run ]; then
+  fail "unknown command '$command'"
+fi
+while [ "$#" -gt 0 ]; do
+  case "$1" in
+    --root) [ "$#" -ge 2 ] || fail "--root needs a value"; root="$2"; shift 2 ;;
+    --run-id) [ "$#" -ge 2 ] || fail "--run-id needs a value"; run_id="$2"; shift 2 ;;
+    --provider) [ "$#" -ge 2 ] || fail "--provider needs a value"; provider="$2"; shift 2 ;;
+    --model) [ "$#" -ge 2 ] || fail "--model needs a value"; model="$2"; shift 2 ;;
+    --kcb) [ "$#" -ge 2 ] || fail "--kcb needs a value"; kcb="$2"; shift 2 ;;
+    --supporting) [ "$#" -ge 2 ] || fail "--supporting needs a path"; supporting_paths+=("$2"); shift 2 ;;
+    --allow-supporting-data-sharing) allow_supporting_data_sharing=1; shift ;;
+    --profile) [ "$#" -ge 2 ] || fail "--profile needs a value"; profile="$2"; shift 2 ;;
+    --profiles) [ "$#" -ge 2 ] || fail "--profiles needs a value"; profile_file="$2"; shift 2 ;;
+    --from) [ "$#" -ge 2 ] || fail "--from needs a value"; from="$2"; shift 2 ;;
+    --only) [ "$#" -ge 2 ] || fail "--only needs a value"; only="$2"; shift 2 ;;
+    --approve) approve=1; shift ;;
+    --allow-unproven-gate) allow_unproven_gate=1; shift ;;
+    -h|--help) usage; exit 0 ;;
+    *) fail "unknown option '$1'" ;;
+  esac
+done
+[ -n "$run_id" ] || fail "--run-id is required"
+[ -n "$provider" ] || fail "--provider is required"
+if [ -n "$profile" ]; then
+  [ -n "$profile_file" ] || { [ -f "$root/.forge/profiles.json" ] && profile_file="$root/.forge/profiles.json" || profile_file="$script_dir/profiles.json"; }
+else
+  [ -n "$model" ] || fail "--model or --profile is required"
+fi
+if [ "$command" = phase ]; then
+  run_phase "$phase_arg" "$root" "$run_id" "$provider" "$model" "$profile" "$profile_file" || exit $?
+elif [ "$only" != "" ]; then
+  run_phase "$only" "$root" "$run_id" "$provider" "$model" "$profile" "$profile_file" || exit $?
+elif [ "$from" != 0 ]; then
+  phase_number "$from" >/dev/null
+  for p in 0 1 2 3 4 5; do
+    if [ "$p" -ge "$from" ]; then
+      run_phase "$p" "$root" "$run_id" "$provider" "$model" "$profile" "$profile_file" || exit $?
+      if [ "$p" -eq 3 ] && [ "$approve" -ne 1 ]; then
+        echo "forge: plan is ready; inspect the generated tasklists and rerun with --approve to start phase 4" >&2
+        exit 0
+      fi
+    fi
+  done
+else
+  for p in 0 1 2 3 4 5; do
+    run_phase "$p" "$root" "$run_id" "$provider" "$model" "$profile" "$profile_file" || exit $?
+    if [ "$p" -eq 3 ] && [ "$approve" -ne 1 ]; then
+      echo "forge: plan is ready; inspect the generated tasklists and rerun with --approve to start phase 4" >&2
+      exit 0
+    fi
+  done
+fi

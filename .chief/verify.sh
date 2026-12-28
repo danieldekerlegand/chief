@@ -130,6 +130,10 @@ if touches '^(bin/|engine/|VERSION$|README\.md$|ROADMAP\.md$|tasks/chief/complet
   say "docs — test/doc-sync.sh (README + ROADMAP vs VERSION, bin/chief dispatch, completed/)"
   bash test/doc-sync.sh || block "README or ROADMAP is out of sync with the engine"
 fi
+# The guard at the top runs on every merge; this proves that it can still fail.
+if touches '^(scripts/(check-roadmap-truth|roadmap-ledger)|test/(roadmap-truth|lib))\.sh$'; then
+  bash test/roadmap-truth.sh || block "the roadmap guard no longer catches what it is for"
+fi
 
 # ── 4) Tasklists — every changed tasks/chief/*.json must be valid JSON ──────
 if touches '^tasks/chief/.+\.json$'; then
@@ -179,6 +183,26 @@ if touches '^(apps/console-run|templates/console|collectors)/|^(bin/chief|instal
    && command -v python3 >/dev/null 2>&1; then
   say "gauntlet runner — the rehearsal, the credential, the observation"
   for t in console-dry-run console-credential console-observed; do bash "test/$t.sh" || block "$t is broken"; done
+fi
+
+# ── 8) chief-view and forge — separate programs that the runner does not need ──
+if touches '^apps/(view|forge)/|^test/((view|forge|lib)\.sh|fixtures/forge-)|^docs/guides/chief-view\.md$|^(bin/chief|engine/gen\.sh)$'; then
+  say "chief-view and forge — packaging, phases, lint"
+  bash -n apps/forge/forge || block "bash -n failed: apps/forge/forge"
+  if command -v shellcheck >/dev/null 2>&1; then
+    shellcheck -S error apps/forge/forge apps/view/*.sh || block "shellcheck errors"
+  fi
+  for t in view forge; do bash "test/$t.sh" >/dev/null || block "test/$t.sh"; done
+fi
+if touches '^apps/view/|^docs/guides/chief-view\.md$'; then
+  if command -v cargo >/dev/null 2>&1; then
+    say "chief-view — cargo clippy + test"
+    for m in apps/view/net/Cargo.toml apps/view/Cargo.toml; do
+      cargo clippy --manifest-path "$m" --all-targets --quiet -- -D warnings && cargo test --manifest-path "$m" --quiet || block "chief-view: $m"
+    done
+  else
+    say "cargo not installed — chief-view's Rust tests skipped (CI enforces them)"
+  fi
 fi
 
 say "OK (allowing merge)"

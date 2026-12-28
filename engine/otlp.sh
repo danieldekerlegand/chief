@@ -106,8 +106,19 @@ chief_otlp() {
   ' "$1"
 }
 
-# chief_figures prometheus|otlp REPO CUTOFF NOW LIVE_IDS VERSION LOG… — what the runs in these logs came to, by
-# repository and provider, for a dashboard or an alert. Each is a gauge over the logs that are there: chief drops old
+# chief_repo_names REPO LOG… — REPO, a real path, and every name that the logs have for it or for something in it. A run
+# is logged under the path that it was started from, and a link on the way there makes that another name for one folder.
+chief_repo_names() {
+  local repo="$1" name real; shift
+  printf '%s\n' "$repo"
+  { LC_ALL=C grep -hoE '"repo": *"([^"\\]|\\.)*"' "$@" || true; } | sort -u | jq -Rr '"{\(.)}" | fromjson? | .repo' | while IFS= read -r name; do
+    real="$(cd -P "$name" 2>/dev/null && pwd)" || real="$name"
+    case "$real/" in "$repo"/*) printf '%s\n' "$name" ;; esac
+  done
+}
+
+# chief_figures prometheus|otlp REPOS CUTOFF NOW LIVE_IDS VERSION LOG… — what the runs in these logs came to, by
+# repository and provider, for a dashboard or an alert. REPOS are names, one a line, and nothing is all. Each is a gauge over the logs that are there: chief drops old
 # logs, so a counter made from them would go down. What no provider reported has no line; it is never a zero.
 chief_figures() {
   local as="$1" repo="$2" cutoff="$3" now="$4" live="$5" version="$6"; shift 6
@@ -123,7 +134,7 @@ chief_figures() {
     ($live | split("\n")) as $going
     | [inputs | select(test("[^ \t\r]"))] as $lines | ($lines | known) as $read
     | [ $read | map(select(.runId | type == "string" and . != "")) | group_by(.runId)[] | sort_by(.ts) | select(of_a_run)
-        | ([.[].repo | strings][0]) as $path | select($repo == "" or $path == $repo or ($path // "" | startswith($repo + "/")))
+        | ([.[].repo | strings][0]) as $path | select($repo == "" or ($path | IN($repo | split("\n")[])))
         # Before 0.9.143 only the sentence said it.
         | ([.[] | select(.event == "run.started") | .run.provider? // (.detail // "" | capture("(^| )provider=(?<is>[^ ]+)").is)][0]) as $provider
         | {by: [($path // null | if . then split("/") | map(select(. != ""))[-1] else null end), $path, $provider], all: ., in: map(select(.ts >= $cutoff)),

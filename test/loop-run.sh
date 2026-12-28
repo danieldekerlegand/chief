@@ -122,7 +122,8 @@ collect ", \"loopRuns\": \"$DEV/*/.github/loop-runs/*.json\""
 [ "$(jq -r '[.loopRuns[].title] | sort | join("|")' "$WORK/snapshot.json")" = 'Many|Pier|Pier again|Port the web app' ] || fail "PART D · what was read: $(jq -c '[.loopRuns[].title], .sources' "$WORK/snapshot.json")"
 # A loop in one of Claude Code's worktrees, with the two patterns that the page gives.
 mkdir -p "$REPO/.claude/worktrees/w/.github/loop-runs"; jq '.id = "harbour:tree:1" | .title = "In a tree"' "$(file pier)" > "$REPO/.claude/worktrees/w/.github/loop-runs/tree.json"; cp "$WORK/snapshot.json" "$WORK/first.json"
-collect "$(sed -n '/"loopRuns": \[/,/^\]}}/p' "$ROOT/docs/reference/loop-runs.md" | sed "s|^{.*\"loopRuns\"|, \"loopRuns\"|; s|^\]}}|]|; s|~/Development|$DEV|")"
+edit="s|^{.*\"loopRuns\"|, \"loopRuns\"|; s|^\]}}|]|; s|~/Development|$DEV|"   # out here: inside, bash 3.2 would split it at the comma
+collect "$(sed -n '/"loopRuns": \[/,/^\]}}/p' "$ROOT/docs/reference/loop-runs.md" | sed "$edit")"
 [ "$(jq -r '.loopRuns | length' "$WORK/snapshot.json")" = "$(jq '.loopRuns | length + 1' "$WORK/first.json")" ] || fail "PART D · a loop in a worktree: $(jq -c .sources "$WORK/snapshot.json")"; cp "$WORK/first.json" "$WORK/snapshot.json"
 node "$ROOT/scripts/portfolio-board.mjs" --snapshot "$WORK/snapshot.json" --out "$WORK/board" >/dev/null || fail "PART D · the board"
 grep -qF '| harbour | Pier again | ▶ active | one · 0 of 1 closed | 1 |' "$WORK/board/README.md" || fail "PART D · the board's row: $(grep Pier "$WORK/board/README.md")"

@@ -46,7 +46,7 @@ BASH_SUITE=(
   status-deps status-scope status-categories status-json status-perf park-reasons parked-decisions decision decision-agent decision-e2e
   stale-resume conflict-forensics rebase-refusal dirty-checkout submodule-gitlink submodule-resume touches-audit
   quality-ratchet overlap-zones zone-surface zone-friction resolution-deletions resolution-incident merge-batch merge-checkout verify-cache verify-stream stream-activity cigate track track-sync loop-run loop-hooks portfolio-board console-dry-run console-credential console-observed
-  gen doc-sync
+  gen doc-sync roadmap-truth view forge
   crossrepo doc-claims submodule nested-submodule nested-submodule-pointer retry-on-failure per-tasklist-verify retire-dirty-tasklist
   version-bump update-reroot python-suites
 )

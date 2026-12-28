@@ -41,6 +41,25 @@ jobs:
       - name: Compile and test the desktop app
         run: python3 apps/desktop/scripts/check.py
 
+  # The read-only page of every machine's loops. It runs on both systems and links nothing else of Chief's.
+  view:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: The crate it is built on
+        run: cargo clippy --manifest-path apps/view/net/Cargo.toml --all-targets --quiet -- -D warnings && cargo test --manifest-path apps/view/net/Cargo.toml
+
+      - name: The program, and that it can only look
+        run: cargo clippy --manifest-path apps/view/Cargo.toml --all-targets --quiet -- -D warnings && cargo test --manifest-path apps/view/Cargo.toml
+
+      - name: Installing it, with stand-ins for systemd, launchd and Tailscale
+        run: bash test/view.sh
+
   test:
     strategy:
       fail-fast: false
@@ -69,7 +88,7 @@ jobs:
           done
 
       - name: ShellCheck (errors only — the scripts use deliberate word-splitting)
-        run: shellcheck -S error bin/chief engine/*.sh install.sh test/*.sh templates/verify.sh
+        run: shellcheck -S error bin/chief engine/*.sh install.sh test/*.sh templates/verify.sh apps/forge/forge apps/view/*.sh
 
       - name: End-to-end smoke test (offline, deterministic)
         run: bash test/smoke.sh
@@ -205,6 +224,12 @@ jobs:
 
       - name: A run starts on a listed account that is open
         run: bash test/account-picking.sh
+
+      - name: The roadmap guard is seen to fail
+        run: bash test/roadmap-truth.sh
+
+      - name: Each phase of a change on its own model (forge)
+        run: bash test/forge.sh
 
       - name: What the runs came to, for Prometheus
         run: bash test/usage-metrics.sh

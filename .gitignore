@@ -5,3 +5,4 @@ collectors/portfolio/portfolio.json
 apps/portfolio/public/snapshot.json
 apps/portfolio/board/
 __pycache__/
+/dist/

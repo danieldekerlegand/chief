@@ -1,0 +1,16 @@
+# chief-view as a systemd user service. apps/view/install.sh writes it to
+# ~/.config/systemd/user/, with @HOME@ filled in, and starts it.
+
+[Unit]
+Description=chief-view: a read-only view of the roadmaps and loops on your machines
+After=network-online.target
+
+[Service]
+ExecStart="@HOME@/.local/bin/chief-view"
+Environment="PATH=@HOME@/.local/bin:/usr/local/bin:/usr/bin:/bin"
+NoNewPrivileges=yes
+Restart=on-failure
+RestartSec=5
+
+[Install]
+WantedBy=default.target

@@ -1,4 +1,6 @@
 import json
+import os
+import subprocess
 import tempfile
 import unittest
 from datetime import datetime, timezone
@@ -91,6 +93,23 @@ class ChiefAdapterTest(unittest.TestCase):
         events_seen = [item for item in batch.observations if item.kind == "activity-event"]
         self.assertEqual(len(events_seen), 2)
         self.assertTrue(all(item.attributes["hasRegistryEntry"] for item in events_seen))
+
+    def test_event_says_why_the_provider_refused(self):
+        # Written by chief's own emitter, so a renamed field fails here and not on a page.
+        engine = Path(__file__).resolve().parents[3] / "engine" / "events.sh"
+        with tempfile.TemporaryDirectory() as raw:
+            log = Path(raw) / "app-7.events.jsonl"
+            script = f'. "{engine}"\n' + "".join(
+                f"event_emit tasklist.provider-unavailable name=ui state=provider-unavailable {field}\n"
+                for field in ("refusal=exhausted", "refusal=credential", "refusal=transient", "")
+            )
+            subprocess.run(["bash", "-c", script], check=True,
+                           env={**os.environ, "CHIEF_EVENTS_FILE": str(log), "CHIEF_RUN_ID": "app-7"})
+            batch = ChiefAdapter(Path(raw)).collect(NOW)
+        events = [item for item in batch.observations if item.kind == "activity-event"]
+        self.assertEqual([item.to_dict()["attributes"]["refusal"] for item in events],
+                         ["exhausted", "credential", "transient", None])
+        self.assertEqual({item.status for item in events}, {"blocked"})
 
     def test_dead_registry_process_is_gone_without_terminal_event(self):
         with tempfile.TemporaryDirectory() as raw:

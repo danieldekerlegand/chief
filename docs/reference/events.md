@@ -27,7 +27,7 @@ re-implements the driver's state machine in the consumer.
 The **event stream** is the missing third view: an append-only **NDJSON** log of the
 transitions themselves, one JSON object per line, written as they happen.
 
-**This document is the contract.** chief-cloud's `chiefd` daemon and embedding hosts
+**This document is the contract.** Embedding hosts
 (Cuneiform, CI jobs, a dashboard) code against what is written here. Chief's side of
 the bargain is that the fields below keep their meaning within a schema version — see
 [Versioning](#versioning-what-may-change).
@@ -267,9 +267,8 @@ infers a figure: it reports what the provider already printed on the stdout it w
 capturing anyway, plus the rate-limit bookkeeping the engine already does to decide
 when to sleep and re-dispatch. If the signal is not there, the field is `null`.
 
-**This block is the runner-side data source for chief-cloud's
-`82-run-history-analytics-and-cost-persistence`** — the spend/quota ledger persists
-these fields; chief does not persist, aggregate, or bill anything itself.
+**This block is the data source for a spend or quota ledger** — a consumer persists
+these fields; the runner does not persist, aggregate, or bill anything itself.
 
 ### `usage` — on `agent.turn`
 
@@ -375,8 +374,8 @@ chief events "$id" -f | your-consumer
   the `.live.json` liveliness records this stream projects.
 - [`headless-invocation.md`](../guides/headless-invocation.md) — the run-id, the `chief:` lines
   and the exit-code table a host starts from.
-- [`desktop-gui-decision.md`](../decisions/desktop-gui-decision.md) — why the GUI lives in
-  chief-cloud and chief ships the stable data seam instead.
+- [`desktop-gui-decision.md`](../decisions/desktop-gui-decision.md) — why the runner
+  has no GUI of its own and ships the stable data seam instead.
 - `engine/events.sh` — the emitter, and the engine-side half of this contract.
 - `test/events.sh` — the hermetic test that pins this document: it drives a real run
   (fake provider, temp `CHIEF_*` prefixes) and asserts the merged and verify-failed

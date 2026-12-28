@@ -1,6 +1,6 @@
 # Native observation adapters
 
-> **Status:** Current · **Updated:** 2026-12-24 · **Owner:** chief
+> **Status:** Current · **Updated:** 2026-12-28 · **Owner:** chief
 
 Chief observes native coding tools without owning their execution loop. The adapters in
 `collectors/observers/` only run read commands or read local state files, some of them undocumented
@@ -102,4 +102,6 @@ account running Chief.
 The adapters intentionally avoid terminal scraping and
 process-name heuristics. Tracker Markdown is indexed as a document with unknown status; prose is
 not treated as a state machine. Chief event details remain human text and are never parsed to infer
-new transitions.
+new transitions. Why a provider refused a request is a field of its own, `attributes.refusal` on
+the event: `transient`, `exhausted` (nothing left to spend) or `credential`, as Chief wrote it, and
+null where the event does not say ([event reference](events.md)).

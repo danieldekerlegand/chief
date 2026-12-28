@@ -27,7 +27,8 @@ picture is in `../CLAUDE.md`; the tasklist schema and the parallel-safety model 
   (`engine/gen.sh`, `chief gen` — input contract in `docs/reference/roadmap-input.md`).
 - The hermetic **test suite** (`test/*.sh`), the `chief init` **templates** (`templates/`), and the
   **docs** (`docs/`).
-- Reusable development-operations applications under `apps/`, portable schemas under `packages/`,
+- Reusable development-operations applications under `apps/` (`view` must stay read-only and link nothing else of
+  Chief's: `apps/view/tests/isolation.rs`), portable schemas under `packages/`,
   read-only source adapters under `collectors/`, and the local API under `services/`. The generated
   workspace snapshot is private local data and never committed.
 
@@ -73,6 +74,7 @@ those two reads are served from. It records for HEAD's tree only, so commit firs
 | Docs vs engine (`README.md`, `ROADMAP.md`, `VERSION`, `bin/chief`, `tasks/chief/completed/`) | README's **and** ROADMAP's bold `**vX.Y.Z**` == `VERSION`; README's command table covers every `bin/chief` subcommand; ROADMAP names every merged tasklist stem in `completed/`, and its bold `**N tasklists merged**` equals the records there (`test/doc-sync.sh`). The roadmap half was added by `114` because `86` gated the README and stopped there — and the roadmap is the file that then rotted, to `v0.8.0` beside a `VERSION` of `0.8.94` with 21 merged bands invisible, while the gated README stayed correct to the patch. **Retiring a tasklist is now a roadmap edit**: a record in `completed/` that `ROADMAP.md` never names fails CI. |
 | Tasklists (`tasks/chief/*.json`) | valid JSON (`jq -e .`); `branchName == chief/NN-slug`; `mergedToMain:false` until merged; no acceptance criterion naming another repo unless `crossRepo` declares it (`chief lint`) |
 | Collectors, services, contracts and apps (`collectors/`, `services/`, `packages/`, `apps/`) | `test/python-suites.sh`: every tracked `test_*.py` directory (discovered, never listed; a zero-test suite fails), `node --check` on every app script, and the example configuration collected into a valid snapshot |
+| chief-view and forge (`apps/view`, `apps/forge`) | `cargo clippy --all-targets -- -D warnings` and `cargo test` in `apps/view/net` and `apps/view`; `test/view.sh` (installing it); `test/forge.sh`. The page's tests are in `test/python-suites.sh` |
 
 Notes: the behavioral tests install chief from **`git rev-parse HEAD`**, not from your working
 tree — an uncommitted `engine/` edit is invisible to them. Commit first, then run the test, then
@@ -455,7 +457,7 @@ engine/
                      #   must never assert on a heading that appears in both
   live.sh            #   per-tasklist liveliness record (iteration · story · phase · last activity), read by ps/monitor
   events.sh          #   append-only NDJSON event stream ($CHIEF_RUNS/<run-id>.events.jsonl) — a projection
-                     #   of the transitions above, for chief-cloud + embedding hosts to subscribe to
+                     #   of the transitions above, for embedding hosts to subscribe to
   sweep.sh           #   the DISK half of reaping: what chief CAUSED TO BE BUILT inside a worktree
                      #   goes with the worktree. A TABLE of toolchain artifact dirs (target/ ·
                      #   node_modules/ · .venv/ · build/) — adding a toolchain is a row. Runs

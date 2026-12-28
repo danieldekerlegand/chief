@@ -25,7 +25,7 @@ SET="$REPO/.claude/settings.json"
 [ "$(jq -r '[.permissions.allow[0], (.hooks.Stop | length), .hooks.Stop[0].hooks[0].command, (.hooks.SessionEnd | length)] | join(" ")' "$SET")" = 'Bash(ls) 2 mine 1' ] || fail "PART A · the settings: $(cat "$SET")"
 # As Claude Code runs it: the settings' own command line, in a shell, where the session stands, with the event on stdin.
 hook() { ( cd "$REPO/src" && printf '%s' "$1" | bash -c "$(jq -r --arg e "$(jq -r .hook_event_name <<<"$1")" '.hooks[$e][-1].hooks[0].command' "$SET")" ) > "$WORK/out" 2> "$WORK/err" || fail "a hook exited $?: $1"; [ ! -s "$WORK/out" ] || fail "a hook printed: $(cat "$WORK/out")"; }
-event() { jq -nc --arg e "$1" --arg s "$2" --arg t "$WORK/transcript" --argjson more "${3:-{\}}" '{hook_event_name: $e, session_id: $s, transcript_path: $t} + $more'; }
+event() { jq -nc --arg e "$1" --arg s "$2" --arg t "$WORK/transcript" --argjson more "${3:-null}" '{hook_event_name: $e, session_id: $s, transcript_path: $t} + $more'; }
 says() { printf '%s\n' "$@" > "$WORK/transcript"; }
 ASKED='{"type":"user","message":{"role":"user","content":"go"}}'
 RESULT='{"type":"user","message":{"content":[{"type":"tool_result","content":"ok"}]}}'
@@ -72,7 +72,7 @@ ok loop web --status active --stage critic; ok run round web map judging
 echo "  ok   PART B — nothing is said of a session that goes on, is another's, or cannot be told"
 
 # ── PART C ───────────────────────────────────────────────────────────────────
-agent() { hook "$(event "Subagent$1" s1 "{\"agent_id\":\"$2\",\"agent_type\":\"critic\"}")"; }
+agent() { local more="{\"agent_id\":\"$2\",\"agent_type\":\"critic\"}"; hook "$(event "Subagent$1" s1 "$more")"; }   # bash 3.2 would split it at the comma in there
 where() { run --arg a "$1" '[.nativeSessions[] | select(.externalId == $a) | "\(.status) \(.attribution) \(.links[0].stageId) \(.links[0].roundId) \(.extensions["claude-code"].agentType)"] | join("|")'; }
 run() { jq -r "$@" "$REPO"/.github/loop-runs/web-*.json; }
 agent Start a7; ok run round web map passed; ok run stage web docs running; ok run round web docs running; agent Stop a7

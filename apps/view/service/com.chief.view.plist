@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!-- chief-view as a launchd agent. apps/view/install.sh writes it to
+     ~/Library/LaunchAgents/, with @HOME@ filled in, and starts it. -->
+<plist version="1.0">
+<dict>
+  <key>Label</key><string>com.chief.view</string>
+  <key>ProgramArguments</key><array><string>@HOME@/.local/bin/chief-view</string></array>
+  <key>EnvironmentVariables</key>
+  <dict>
+    <key>HOME</key><string>@HOME@</string>
+    <key>PATH</key><string>@HOME@/.local/bin:/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin</string>
+  </dict>
+  <key>RunAtLoad</key><true/>
+  <key>KeepAlive</key><dict><key>SuccessfulExit</key><false/></dict>
+  <key>ThrottleInterval</key><integer>5</integer>
+  <key>StandardErrorPath</key><string>@HOME@/.chief-view/log</string>
+</dict>
+</plist>

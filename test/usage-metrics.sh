@@ -15,7 +15,7 @@ NOW="$(date +%s)"
 
 # say RUN REPO SECONDS-AGO EVENT [JSON FIELDS] — one line of that run's log, as the engine writes it.
 say() { jq -nc --arg run "$1" --arg repo "$2" --argjson ts "$((NOW - $3))" --arg event "$4" \
-  "{v:1, schema:\"chief.event/1\", ts:\$ts, runId:\$run, repo:\$repo, event:\$event, name:null, story:null, state:null, detail:null, usage:null, limit:null} + ${5:-{\}}" >> "$CHIEF_RUNS/$1.events.jsonl"; }
+  "{v:1, schema:\"chief.event/1\", ts:\$ts, runId:\$run, repo:\$repo, event:\$event, name:null, story:null, state:null, detail:null, usage:null, limit:null} + ${5:-null}" >> "$CHIEF_RUNS/$1.events.jsonl"; }
 figures() { "$ROOT/bin/chief" usage --prometheus "$@" > "$WORK/out" 2> "$WORK/said" || fail "$(cat "$WORK/said")"; }
 has() { grep -qxF -- "$1" "$WORK/out" || fail "$2: no line $1 in
 $(grep "^${1%%\{*}" "$WORK/out" || echo nothing)"; }

@@ -11,9 +11,9 @@ without taking control of those native harnesses.
 
 chief started as a Ralph-loop tasklist runner and is now an observer-first observatory: contracts, collectors, chiefd and a portfolio app. The direction from here: make chief the easy way to follow many long-running gauntlet loops across repos, machines, harnesses (Claude Code, Codex, Antigravity, Devin, OpenCode) and companies — by owning the README tracker this page is drawn with, reading each harness's own state read-only, and using Git and GitHub as the transport and the second display.
 
-**60 of 70 items done** — 2 in-progress · 6 blocked · 2 parked · 60 done. *Updated 2026-12-28 05:10.*
+**64 of 80 items done** — 2 todo · 2 in-progress · 1 decision owed · 8 blocked · 3 parked · 64 done. *Updated 2026-12-28 06:23.*
 
-<img src=".github/roadmap/overall.svg" width="640" alt="60 of 70 items done">
+<img src=".github/roadmap/overall.svg" width="640" alt="64 of 80 items done">
 
 *One segment per item: green done · striped blue in progress · purple in review · amber decision owed · red blocked · light grey parked · grey not started.*
 
@@ -21,9 +21,11 @@ chief started as a Ralph-loop tasklist runner and is now an observer-first obser
 
 | Loop lane | Status | Working on | Round | Harness · machine | Updated | Latest |
 |---|---|---|---|---|---|---|
-| Backlog and observatory UI | ⏸ paused | `otel-signals` · critic | 12 | claude-code · claude.ai cloud session | 2026-12-28 05:10 | 60 of 70. Nothing is left that the loop can build here: six items need the operator, two are parked, two are upkeep. The branch is ready for a pull request when the operator wants one. |
+| Backlog and observatory UI | ⏸ paused | `chief-cloud-fold-in` · accepted | 2 | claude-code · claude.ai cloud session | 2026-12-28 06:23 | Chief Cloud's features and open work are in Chief, accepted by the operator. The pull request is open. |
 
-**Recently done:** `account-picking` (2026-12-28) · `otel-signals` (2026-12-27) · `worktree-failed-event` (2026-12-27) · `chiefd-host-check` (2026-12-27) · `evidence-manifests` (2026-12-27)
+**Waiting on the operator:** `decide-relay` Reaching chief-view from outside: a self-hosted encrypted relay, or the tailnet only
+
+**Recently done:** `chief-cloud-fold-in` (2026-12-28) · `provider-refusal-reason` (2026-12-28) · `view-reads-tracker-v1` (2026-12-28) · `forge-bash5-crash` (2026-12-28) · `account-picking` (2026-12-28)
 
 | Wave | Theme | Focus | Progress |
 |---|---|---|---|
@@ -36,6 +38,7 @@ chief started as a Ralph-loop tasklist runner and is now an observer-first obser
 | 6 | GitHub as the second display | Checks, PR comments, issues and Projects | <img src=".github/roadmap/wave-6.svg" width="220" alt="3 of 3"> 3 / 3 |
 | 7 | UI gauntlet | The observatory and desktop app, until the judge is wowed | <img src=".github/roadmap/wave-7.svg" width="220" alt="10 of 10"> 10 / 10 |
 | 8 | Later | Imports, extraction and upkeep | <img src=".github/roadmap/wave-8.svg" width="220" alt="8 of 12"> 8 / 12 |
+| 9 | From Chief Cloud | chief-view, forge and the work still open there | <img src=".github/roadmap/wave-9.svg" width="220" alt="4 of 10"> 4 / 10 |
 
 ### Before / after
 
@@ -62,7 +65,7 @@ chief started as a Ralph-loop tasklist runner and is now an observer-first obser
 | 0 | `portable-observation-doc` | Provider-neutral observation design | done | feature | PR #1 |
 | 0 | `readme-tracker-v0` | README tracker v0: roadmap.json → SVG bars and a README section, in ten repos<br>*This page. Seeds wave 3.* | done | feature | scripts/roadmap-tracker.mjs |
 | 1 | `decide-option0` | Approve Option 0: per-run chief.loop-run/v1 sidecars, Git as transport, opt-in read-only collection<br>*Operator, 2026-12-25: yes. A loop that opts in writes one chief.loop-run/v1 file per run in its own repository, Git carries it, and chief only reads it, where that is switched on.* | done | unblock | rosetta tracking-source-survey Q1 |
-| 1 | `decide-chief-cloud-future` | chief-cloud: a read-only multi-machine sync and hosted view, or archive<br>*Operator, 2026-12-25: keep it, as a read-only view across the operator's machines. Operator, 2026-12-26: its import into this repository is dropped.* | done | unblock | rosetta tracking-source-survey Q2 |
+| 1 | `decide-chief-cloud-future` | chief-cloud: a read-only multi-machine sync and hosted view, or archive<br>*Operator, 2026-12-25: keep it, as a read-only view across the operator's machines. Operator, 2026-12-26: its import into this repository is dropped. Operator, 2026-12-28: move its features and open work here after all, and archive it (wave 9).* | done | unblock | rosetta tracking-source-survey Q2 |
 | 1 | `decide-option-ab-separate` | Keep Option A/B (moving tracker data or loop management) a separate quiet-time decision<br>*Operator, 2026-12-25: trackers stay where they are and chief reads them. Moving them stays a separate decision.* | done | unblock | rosetta tracking-source-survey Q3 |
 | 1 | `decide-active-seconds` | Unmeasured runtime.activeSeconds: change the contract or keep a generic observation<br>*Operator, 2026-12-25: make it optional. A loop that cannot measure its active time writes null, and it is shown as unknown. The contract changes together with the writer (loop-sidecar-kit).* | done | unblock | portable-gauntlet-observation Q2 |
 | 1 | `decide-adapter-sources` | Adapter source policy: documented sources only, or best-effort reads of SQLite/undocumented files<br>*Operator, 2026-12-24: adapters may read tools' undocumented local files, SQLite included, strictly read-only.* | done | unblock | native-harness-observer-first ADR |
@@ -74,7 +77,7 @@ chief started as a Ralph-loop tasklist runner and is now an observer-first obser
 | 2 | `update-installed-runner` | Installed runner ~/.chief/src is 0.9.22; the repo is 0.9.42<br>*Only the operator can do this: run chief update on the machine that has the runner.* | blocked | fix | ~/.chief/src/VERSION |
 | 2 | `observatory-followups` | loopRuns globs; surface invalid manifests; nav.json href; ADR banners; multi-lens rounds<br>*Done when: each of the five defects ROADMAP.md lists has a fix and a test that fails without it (the ADR banners: a match with the standard's fields).* · rounds 7 → 9 → 9 | done | fix | ROADMAP observatory follow-ups |
 | 2 | `prune-stale-branches` | Delete merged wip/phase1-observation-design, docs/console-runs, chief/89<br>*The operator approved it on 2026-12-27, and both were compared with main and hold nothing it lacks. GitHub refused the deletion from the loop's session (403), so the operator deletes them. chief/89 is already gone.* | blocked | fix | git branch -a |
-| 2 | `competitor-retriage` | Read sentinel, chipping-orchestrator, zerofactory, Spec Kit, Gastown (untriaged since 2026-08-17)<br>*The register is private to rosetta, whose own board already carries this work. Not something to write from here or into a public repository.* | blocked | fix | rosetta COMPETITORS |
+| 2 | `competitor-retriage` | Read sentinel, chipping-orchestrator, zerofactory, Spec Kit, Gastown, and those on Chief Cloud's list<br>*The register is private to rosetta, whose own board already carries this work. Not something to write from here or into a public repository.* | blocked | fix | rosetta COMPETITORS |
 | 2 | `reap-proc-noise` | Linux: reap prints '/proc/N/environ: No such process' for every process that exits mid-scan or is a kernel thread<br>*Fixed in 0.9.43; waiting for the critic. Done when: no reap run prints the shell's own redirect error.* · rounds 8 → 9 → 9 | done | fix | found by chief-main; engine/reap.sh chief_pids_env_marked |
 | 2 | `zombie-holds-driver-lock` | In a container whose PID 1 reaps late, a killed driver's zombie still answers kill -0, so driver.lock refuses the next run<br>*Fixed in 0.9.43 with a staged zombie in test/container.sh. Done when: a lock held by an unreaped driver is cleared.* · rounds 4 → 9 → 9 | done | fix | found by chief-main; test/dirty-checkout.sh part C, engine/driver.sh driver.lock |
 | 2 | `status-json-e2big` | Linux: chief status --json printed nothing once a list passed 128 KiB<br>*Fixed in 0.9.43. Done when: test/status-perf.sh passes on Linux.* · rounds 8 → 9 → 9 | done | fix | found by chief-main |
@@ -125,6 +128,16 @@ chief started as a Ralph-loop tasklist runner and is now an observer-first obser
 | 8 | `chiefd-host-check` | The local service answers only to its own address<br>*Done when: chiefd refuses a request whose Host header is not an address it was started on, so a web page elsewhere cannot read the workspace by pointing its own name at this machine; reaching it through a container or a tunnel still works, with one documented setting.* · rounds 8 → 9 → 9 | done | fix | found by chief-main |
 | 8 | `worktree-failed-event` | A tasklist whose worktree cannot be made says so in the event stream<br>*Done when: each place where the driver writes WORKTREE-FAILED also emits a tasklist event with state failed, documented in the catalogue and tested; until then such a tasklist looks unfinished to anyone who follows the stream.* · rounds 8 → 9 → 9 | done | fix | found by chief-main |
 | 8 | `account-picking` | Pick the account for a run by itself, from the accounts listed on this machine<br>*Accepted by the operator on 2026-12-28 after six rounds, the last an 8 with no serious fault. With ~/.chief/accounts.list, chief run starts on the first account of its provider that is not at its limit; without the list nothing changes.* · rounds 7 → 7 → 8 → 8 → 7 → 8 | done | feature | operator, 2026-12-27 |
+| 9 | `chief-cloud-fold-in` | Move chief-view and forge into Chief, with their tests and documents<br>*Accepted by the operator on 2026-12-28.* · rounds 6 | done | feature | operator, 2026-12-28 |
+| 9 | `provider-refusal-reason` | chief-view says why a provider refused a run: nothing left to spend, or a bad key<br>*Accepted by the operator on 2026-12-28.* | done | feature | Chief Cloud |
+| 9 | `view-reads-tracker-v1` | chief-view reads the tracker format Chief writes now<br>*Accepted by the operator on 2026-12-28.* | done | fix | found while moving |
+| 9 | `forge-bash5-crash` | forge stops in phase 1 on current Bash, and finds no tests in a Rust project<br>*Accepted by the operator on 2026-12-28.* | done | fix | Chief Cloud |
+| 9 | `view-page-polish` | chief-view: small wording and density points the judges left | todo | fix | Chief Cloud |
+| 9 | `view-live-trial` | Try chief-view on a real tailnet, a Mac and a small ARM machine<br>*Needs the operator's machines: docs/guides/chief-view.md says how.* | blocked | feature | Chief Cloud |
+| 9 | `decide-relay` | Reaching chief-view from outside: a self-hosted encrypted relay, or the tailnet only | decision | feature | Chief Cloud |
+| 9 | `forge-experiment` | Measure whether forge pays off: the four steps E1 to E4<br>*Makes paid calls to many models, so it needs the operator's go-ahead. The steps are in docs/explanation/forge.md.* | parked | feature | Chief Cloud |
+| 9 | `archive-chief-cloud` | Archive the Chief Cloud repository<br>*Waits for this move to be on main. Then the operator archives it in the repository's settings on GitHub.* | blocked | unblock | operator, 2026-12-28 |
+| 9 | `refused-400-credit` | A refusal that says the credit balance is too low, sent as a plain 400, counts as nothing left to spend | todo | fix | found while moving |
 
 </details>
 
@@ -174,7 +187,9 @@ npm run observe -- --claude --codex-home ~/.codex --chief-runs ~/.chief/runs \
 
 `apps/desktop` packages the same dashboard as a Tauri 2 macOS/Linux menu-bar application. It starts
 the bundled `chiefd` sidecar, can launch at login, reports status in its tray menu, and emits local
-notifications for notable transitions. See [`services/chiefd/README.md`](services/chiefd/README.md)
+notifications for notable transitions. `apps/view` is a read-only web page of the loops on all your machines
+([set it up](docs/guides/chief-view.md)), and `apps/forge` runs each phase of a change on its own model
+([how](docs/explanation/forge.md)). See [`services/chiefd/README.md`](services/chiefd/README.md)
 and [`packages/contracts/README.md`](packages/contracts/README.md).
 
 > Named for Chief Wiggum — Ralph's dad. It's a parallel, self-installing evolution
@@ -469,7 +484,7 @@ the run will look.
   `safe.directory`, committer identity), the guarantees, and what degrades.
 - [`docs/reference/events.md`](docs/reference/events.md) — the machine-readable event stream: the NDJSON
   path, the versioned line schema, the event catalogue and `chief events`. The
-  contract chief-cloud and embedding hosts subscribe to.
+  contract embedding hosts subscribe to.
 - [`docs/reference/account-credentials.md`](docs/reference/account-credentials.md) — running under a
   DESIGNATED provider account: `chief run --account-env <file>`, the file format, the
   provider-boundary-only application, the loud-failure rule and the non-leakage
@@ -513,7 +528,7 @@ tree at once.
 
 ## Status
 
-**v0.9.147** (current version: [`VERSION`](VERSION)) — extracted from a production setup where it drives real multi-tasklist
+**v0.9.149** (current version: [`VERSION`](VERSION)) — extracted from a production setup where it drives real multi-tasklist
 programs, then generalized: self-installing/updating, a cross-repo run monitor,
 hardened merge safety (no-work guard, verify-failure re-engagement, mid-merge
 crash recovery), and offline end-to-end tests. Known limit: parallel drivers rely on the

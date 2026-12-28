@@ -13,7 +13,7 @@ command -v jq >/dev/null 2>&1 || { echo "OTLP SKIP — jq not installed"; exit 0
 export CHIEF_RUNS="$WORK/runs"; mkdir -p "$CHIEF_RUNS"
 
 # say TS EVENT [JSON FIELDS] — one line as the engine writes it.
-say() { jq -nc --argjson ts "$1" --arg event "$2" "{v:1, schema:\"chief.event/1\", ts:\$ts, runId:\"r\", repo:\"/home/ann/my-api\", event:\$event, name:null, story:null, state:null, detail:null, usage:null, limit:null} + ${3:-{\}}"; }
+say() { jq -nc --argjson ts "$1" --arg event "$2" "{v:1, schema:\"chief.event/1\", ts:\$ts, runId:\"r\", repo:\"/home/ann/my-api\", event:\$event, name:null, story:null, state:null, detail:null, usage:null, limit:null} + ${3:-null}"; }
 trace() { "$ROOT/bin/chief" events "$1" --otlp 2> "$WORK/said" > "$WORK/trace" || fail "$1 was refused: $(cat "$WORK/said")"; [ "$(wc -l < "$WORK/trace" | tr -d ' ')" = 1 ] || fail "$1 is not one document"; }
 # Attributes as an object, so that a check can name them.
 spans() { jq -r "[.resourceSpans[].scopeSpans[].spans[] | .a = (.attributes | map({key, value: (.value | to_entries[0].value)}) | from_entries)] | $1" "$WORK/trace"; }

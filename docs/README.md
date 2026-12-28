@@ -18,6 +18,7 @@ a sibling repository and no relative link to it resolves from a chief worktree �
 - [Embedding chief — headless / programmatic invocation](guides/headless-invocation.md)
 - [The local-inference preset — cost avoidance as a supported mode](guides/local-inference-preset.md)
 - [Monitoring active runs](guides/monitoring.md)
+- [`chief-view` — every machine's loops on one read-only page](guides/chief-view.md)
 - [Providers — the onboarding recipe](guides/providers.md)
 - [Gauntlets in Chief — native harness execution and portfolio projection](gauntlet-integration.md)
 
@@ -44,6 +45,7 @@ a sibling repository and no relative link to it resolves from a chief worktree �
 - [`chief usage` — cost and rate-limit reporting from the event logs](reference/usage.md)
 - [Chief observability contracts — loop runs, lanes, stages, sessions, decisions, and evidence](../packages/contracts/README.md)
 - [Native observation adapters](reference/native-observation-adapters.md)
+- [Forge supporting-material contract](reference/forge-supporting-material-contract.md)
 - [Observer-first migration ledger](reference/observer-first-migration.md)
 - [`chiefd` local API, SSE stream, and SQLite history](../services/chiefd/README.md)
 
@@ -54,6 +56,9 @@ a sibling repository and no relative link to it resolves from a chief worktree �
 - [Drivers, scheduling, and the safety model](explanation/drivers-and-safety.md)
 - [Dead-code audit — the inventory, and the searches behind it](explanation/dead-code-audit.md)
 - [Portable gauntlet observations across native harnesses](explanation/portable-gauntlet-observation.md)
+- [The read-only view across machines — design](explanation/read-only-view.md)
+- [Remote access — who can read what `chief-view` shows](explanation/remote-access.md)
+- [`forge` — each phase of a change on its own model, and the experiment it still needs](explanation/forge.md)
 - [The research phase — buying the map once](research-phase.md)
 - [Plan review — the checkpoint between criteria and code](plan-review.md)
 - [The gauntlet runner — an opt-in Agent SDK package that Chief observes](explanation/console-runs.md) *(the package: [`apps/console-run`](../apps/console-run/README.md); not the portfolio console)*
@@ -64,6 +69,7 @@ a sibling repository and no relative link to it resolves from a chief worktree �
 
 - [Decision: chief stays CLI-only — the desktop GUI is chief-cloud's](decisions/desktop-gui-decision.md) *(superseded in part by the observer-first decision below)*
 - [Decision: Chief is the development-operations monorepo](decisions/portfolio-monorepo.md)
+- [Decision: Chief Cloud's features move into Chief](decisions/chief-cloud-folded-in.md)
 - [Decision: Chief observes native coding harnesses first](decisions/native-harness-observer-first.md)
 - [Decision: chief builds the overlap-zone registry; it does not bind a conflict predictor](decisions/conflict-predictor-adoption-decision.md)
 
